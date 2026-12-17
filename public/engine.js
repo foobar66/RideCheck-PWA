@@ -1323,10 +1323,11 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 export async function geocodeLocations(query, lang = "nl", signal) {
   const trimmed = String(query || "").trim().slice(0, 80);
   if (trimmed.length < 2) return [];
+  const validLang = ["en", "nl", "fr", "de", "es"].includes(lang) ? lang : "en";
   const params = new URLSearchParams({
     name: trimmed,
     count: "6",
-    language: lang === "en" ? "en" : "nl",
+    language: validLang,
     format: "json",
   });
   const data = await fetchJsonWithTimeout(`${OPEN_METEO_GEOCODE_URL}?${params.toString()}`, 10000, signal);

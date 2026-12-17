@@ -6,7 +6,7 @@
 
 **RideCheck** is an open-source Progressive Web App (PWA) for gravel, MTB, and road cyclists. It combines multi-model weather forecasts, a physical mud index, tailwind-optimized departure advice, air quality & pollen levels, clothing/gear recommendations, and an interactive **GPX Route Check** — running directly in your browser with a lightweight Cloudflare Worker proxy.
 
-👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English & Dutch)*
+👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English, Dutch, French, German & Spanish — auto-detected from your browser)*
 
 ---
 
@@ -57,8 +57,9 @@
 - Search for any city or town worldwide (powered by Open-Meteo Geocoding), or click **🎯 Use current location** to detect your GPS coordinates.
 - Your selected location and recent locations are saved locally in your browser (`localStorage`).
 
-### 2. Switching Language (EN / NL)
-- Click the **🇬🇧 EN / 🇳🇱 NL** button in the top bar at any time to switch the entire interface between English and Dutch.
+### 2. Switching Language (EN / NL / FR / DE / ES)
+- RideCheck automatically detects your browser language on first visit (**English, Dutch, French, German, or Spanish**).
+- You can switch languages at any time using the language selector in the top bar.
 
 ### 3. Reading the Timeline & Scores
 - Select your **ride duration (`1h`, `2h`, `3h`, `4h`)** on the right of the timeline bar.
@@ -143,6 +144,12 @@ Contributions, bug reports, and feature ideas are very welcome! Whether you want
 2. **Fork** the repository and create a feature branch (`git checkout -b feat/my-feature`).
 3. **Make your changes** (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for a quick tour of the codebase) and test locally with `npm run dev`.
 4. **Open a Pull Request** against `main` with a short description of what changed and why.
+
+### Adding a new language
+Adding another language (e.g. Polish, Italian, Portuguese) is simple:
+1. Copy [`public/i18n/fr.json`](public/i18n/fr.json) to `public/i18n/<lang>.json` and translate the values.
+2. Add the language code to `SUPPORTED_LANGS` and `<select id="langSelect">` in `public/index.html` (plus `public/sw.js` and `public/engine.js`).
+3. Open a Pull Request!
 
 *Note: All contributions are licensed under the repository's [MIT License](LICENSE).*
 

@@ -1157,7 +1157,13 @@
         <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" />
         <select id="locationSelect" aria-label="Kies startregio"></select>
         <button id="locationBtn" type="button" title="Kies of zoek locatie">📍 Grimbergen</button>
-        <button id="langBtn" type="button" title="Switch language / Wissel taal">🇬🇧 EN</button>
+        <select id="langSelect" aria-label="Language" title="Switch language / Wissel taal">
+          <option value="en">🇬🇧 EN</option>
+          <option value="nl">🇳🇱 NL</option>
+          <option value="fr">🇫🇷 FR</option>
+          <option value="de">🇩🇪 DE</option>
+          <option value="es">🇪🇸 ES</option>
+        </select>
         <button id="refreshBtn" type="button" title="Herlaad gegevens">↻ Vernieuw</button>
         <a id="githubBtn" class="btn-link" href="https://github.com/foobar66/RideCheck-PWA" target="_blank" rel="noopener noreferrer" title="GitHub repository &amp; user guide"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> GitHub</a>
       </div>
@@ -1276,47 +1282,123 @@
        try { localStorage.setItem(key, val); } catch (_) {}
      }
 
-     let lang = safeGetStorage(LANG_KEY) === "en" ? "en" : "nl";
-     const isEn = () => lang === "en";
-     const tr = (nl, en) => (lang === "en" ? en : nl);
-     const trCompass = (c) => (lang === "en" ? (COMPASS_EN_MAP[c] || c) : c);
-     const trWeather = (text) => (lang === "en" ? (WMO_EN_MAP[text] || text) : text);
-     const trEaqi = (lbl) => (lang === "en" ? (EAQI_EN_MAP[lbl] || lbl) : lbl);
-     const trPollenLvl = (lbl) => (lang === "en" ? (POLLEN_LVL_EN_MAP[lbl] || lbl) : lbl);
-     const trPollenName = (n) => (lang === "en" ? (POLLEN_NAME_EN_MAP[n] || n) : n);
-     const trSoil = (s) => (lang === "en" ? (SOIL_EN_MAP[s] || s) : s);
+     const SUPPORTED_LANGS = ["en", "nl", "fr", "de", "es"];
+     function detectInitialLang() {
+       const saved = safeGetStorage(LANG_KEY);
+       if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+       const nav = (navigator.language || "en").slice(0, 2).toLowerCase();
+       return SUPPORTED_LANGS.includes(nav) ? nav : "en";
+     }
+     let lang = detectInitialLang();
+     const i18nCache = {};
+     let activeDict = null;
+     let activePatterns = [];
+
+     async function loadLanguageDict(code) {
+       if (code === "nl" || code === "en") {
+         activeDict = null;
+         activePatterns = [];
+         return;
+       }
+       if (i18nCache[code]) {
+         activeDict = i18nCache[code].dict;
+         activePatterns = i18nCache[code].patterns;
+         return;
+       }
+       try {
+         const resp = await fetch(`/i18n/${code}.json`);
+         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+         const dict = await resp.json();
+         const patterns = Array.isArray(dict.patterns)
+           ? dict.patterns.map(([src, repl]) => [new RegExp(src), repl])
+           : [];
+         i18nCache[code] = { dict, patterns };
+         if (lang === code) {
+           activeDict = dict;
+           activePatterns = patterns;
+         }
+       } catch (_) {
+         if (lang === code) {
+           activeDict = null;
+           activePatterns = [];
+         }
+       }
+     }
+
+     const isEn = () => lang !== "nl";
+     const getDayNames = () => (activeDict?.dayNames || (lang === "nl" ? DAY_NAMES_NL : DAY_NAMES_EN));
+     function tr(nl, en) {
+       if (lang === "nl") return nl;
+       if (lang === "en" || !activeDict) return en;
+       if (activeDict.strings && Object.prototype.hasOwnProperty.call(activeDict.strings, en)) {
+         return activeDict.strings[en];
+       }
+       for (const [re, repl] of activePatterns) {
+         if (re.test(en)) return en.replace(re, repl);
+       }
+       return en;
+     }
+     const trCompass = (c) => (lang === "nl" ? c : (activeDict?.compass?.[c] || COMPASS_EN_MAP[c] || c));
+     const trWeather = (text) => {
+       if (lang === "nl") return text;
+       const en = WMO_EN_MAP[text] || text;
+       return activeDict?.wmo?.[en] || en;
+     };
+     const trEaqi = (lbl) => {
+       if (lang === "nl") return lbl;
+       const en = EAQI_EN_MAP[lbl] || lbl;
+       return activeDict?.eaqi?.[en] || en;
+     };
+     const trPollenLvl = (lbl) => {
+       if (lang === "nl") return lbl;
+       const en = POLLEN_LVL_EN_MAP[lbl] || lbl;
+       return activeDict?.pollenLevel?.[en] || en;
+     };
+     const trPollenName = (n) => {
+       if (lang === "nl") return n;
+       const en = POLLEN_NAME_EN_MAP[n] || n;
+       return activeDict?.pollenName?.[en] || en;
+     };
+     const trSoil = (s) => {
+       if (lang === "nl") return s;
+       const en = SOIL_EN_MAP[s] || s;
+       return activeDict?.soil?.[en] || en;
+     };
 
      function trMud(mud) {
-       if (!isEn()) return { label: mud.label, advice: mud.advice };
+       if (lang === "nl") return { label: mud.label, advice: mud.advice };
        const soil = trSoil(mud.soil_type || "leem");
+       const m = activeDict?.mud;
+       const fill = (tmpl, fallback) => (tmpl ? tmpl.replace("{soil}", soil) : fallback);
        if (mud.frozen && mud.score >= 35) {
          return {
-           label: "Frozen / risk of ice",
-           advice: "Wet ground around or below freezing: ruts can be frozen solid, watch out for icy bridges and shaded sections."
+           label: m?.frozenLabel || "Frozen / risk of ice",
+           advice: m?.frozenAdvice || "Wet ground around or below freezing: ruts can be frozen solid, watch out for icy bridges and shaded sections."
          };
        }
        if (mud.thaw_mud) {
          return {
-           label: "Thaw / sticky mud",
-           advice: `Thawing after overnight frost on ${soil}: top layer turns slippery and sticky quickly. Better stick to paved roads or firm gravel.`
+           label: m?.thawLabel || "Thaw / sticky mud",
+           advice: fill(m?.thawAdvice, `Thawing after overnight frost on ${soil}: top layer turns slippery and sticky quickly. Better stick to paved roads or firm gravel.`)
          };
        }
-       if (mud.score < 20) return { label: "Dry & fast", advice: `Unpaved trails (${soil}) are dry and fast. Ideal gravel and MTB conditions.` };
-       if (mud.score < 40) return { label: "Slightly damp", advice: `Good grip on ${soil} with at most a few damp patches in the woods.` };
-       if (mud.score < 60) return { label: "Damp / puddles", advice: `Puddles in low-lying sections and forest tracks (${soil}). Mudguards or knobby tyres are useful.` };
-       if (mud.score < 80) return { label: "Muddy", advice: `Heavy ${soil} and mud on unpaved tracks. Prefer firm gravel or paved roads.` };
-       return { label: "Waterlogged / heavy mud", advice: `Unpaved trails (${soil}) are saturated. Best stick to tarmac, towpaths or cycle highways today.` };
+       if (mud.score < 20) return { label: m?.dryLabel || "Dry & fast", advice: fill(m?.dryAdvice, `Unpaved trails (${soil}) are dry and fast. Ideal gravel and MTB conditions.`) };
+       if (mud.score < 40) return { label: m?.dampLabel || "Slightly damp", advice: fill(m?.dampAdvice, `Good grip on ${soil} with at most a few damp patches in the woods.`) };
+       if (mud.score < 60) return { label: m?.wetLabel || "Damp / puddles", advice: fill(m?.wetAdvice, `Puddles in low-lying sections and forest tracks (${soil}). Mudguards or knobby tyres are useful.`) };
+       if (mud.score < 80) return { label: m?.muddyLabel || "Muddy", advice: fill(m?.muddyAdvice, `Heavy ${soil} and mud on unpaved tracks. Prefer firm gravel or paved roads.`) };
+       return { label: m?.soakedLabel || "Waterlogged / heavy mud", advice: fill(m?.soakedAdvice, `Unpaved trails (${soil}) are saturated. Best stick to tarmac, towpaths or cycle highways today.`) };
      }
 
      function trMudLabel(score, nlLabel) {
-       if (!isEn()) return nlLabel;
-       if (nlLabel.includes("Opgevroren")) return "Frozen / ice risk";
-       if (nlLabel.includes("Opdooi")) return "Thaw / sticky mud";
-       if (score < 20) return "Dry & fast";
-       if (score < 40) return "Slightly damp";
-       if (score < 60) return "Damp / puddles";
-       if (score < 80) return "Muddy";
-       return "Waterlogged / heavy mud";
+       if (lang === "nl") return nlLabel;
+       const m = activeDict?.mud;
+       if (nlLabel.includes("Opgevroren")) return m?.frozenLabel || "Frozen / ice risk";
+       if (nlLabel.includes("Opdooi")) return m?.thawLabel || "Thaw / sticky mud";
+       if (score < 20) return m?.dryLabel || "Dry & fast";
+       if (score < 40) return m?.dampLabel || "Slightly damp";
+       if (score < 60) return m?.wetLabel || "Damp / puddles";
+       if (score < 80) return m?.muddyLabel || "Muddy";
+       return m?.soakedLabel || "Waterlogged / heavy mud";
      }
 
      function updateStaticHeader() {
@@ -1343,8 +1425,8 @@
        }
        const sel = document.getElementById("locationSelect");
        if (sel) sel.setAttribute("aria-label", tr("Kies startregio", "Choose starting municipality"));
-       const lbtn = document.getElementById("langBtn");
-       if (lbtn) lbtn.textContent = isEn() ? "🇳🇱 NL" : "🇬🇧 EN";
+       const lsel = document.getElementById("langSelect");
+       if (lsel) lsel.value = lang;
        const locBtn = document.getElementById("locationBtn");
        if (locBtn) {
          const activeName = customLocation?.name || appData?.locations?.[selectedLoc]?.name || "Grimbergen";
@@ -1537,7 +1619,7 @@
        else if (datePart === tomorrow) dayLbl = tr("Morgen", "Tomorrow");
        else {
          const d = new Date(datePart + "T12:00:00");
-         const names = isEn() ? DAY_NAMES_EN : DAY_NAMES_NL;
+         const names = getDayNames();
          const wd = names[d.getDay()].toUpperCase();
          dayLbl = `${wd} ${datePart.slice(8, 10)}/${datePart.slice(5, 7)}`;
        }
@@ -1548,7 +1630,7 @@
        const today = brusselsNow().dateStr;
        const tomorrow = addDaysStr(today, 1);
        const d = new Date(dateStr + "T12:00:00");
-       const wd = (isEn() ? DAY_NAMES_EN : DAY_NAMES_NL)[d.getDay()];
+       const wd = getDayNames()[d.getDay()];
        if (dateStr === today) return `${tr("Vandaag", "Today")} (${wd})`;
        if (dateStr === tomorrow) return `${tr("Morgen", "Tomorrow")} (${wd})`;
        return `${wd} ${dateStr.slice(8, 10)}/${dateStr.slice(5, 7)}`;
@@ -2002,7 +2084,7 @@
        }
        tonightRain = Math.round(tonightRain * 10) / 10;
 
-       const dayNames = isEn() ? DAY_NAMES_EN : DAY_NAMES_NL;
+       const dayNames = getDayNames();
        const days = fc.map((d, i) => {
          const dt = new Date(d.date + "T12:00:00");
          const shortDay = dayNames[dt.getDay()].toUpperCase();
@@ -3391,11 +3473,15 @@
            loadData({ fromButton: true });
          });
 
-         document.getElementById("langBtn").addEventListener("click", () => {
-           lang = lang === "en" ? "nl" : "en";
+         document.getElementById("langSelect")?.addEventListener("change", async (e) => {
+           const next = e.target.value;
+           if (!SUPPORTED_LANGS.includes(next)) return;
+           lang = next;
            safeSetStorage(LANG_KEY, lang);
+           await loadLanguageDict(lang);
            updateStaticHeader();
            render();
+           if (document.getElementById("plannerModal")?.classList.contains("open")) renderPlannerModal();
            if (document.getElementById("gpxModal")?.classList.contains("open")) renderGpxModal();
          });
 
@@ -5167,7 +5253,10 @@
            await openGpxById(gpxId, params.get("bike"), params.get("name"));
          }
 
-         loadData().then(() => { checkPendingGpxParam(); });
+         loadLanguageDict(lang).then(() => {
+           updateStaticHeader();
+           return loadData();
+         }).then(() => { checkPendingGpxParam(); });
     </script>
     <!-- Cloudflare Web Analytics -->
     <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8a30b49ad72a4a1fad857665f460d306"}'></script>

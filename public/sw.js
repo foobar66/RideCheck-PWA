@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v6";
+const CACHE_NAME = "ridecheck-public-v7";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -6,6 +6,9 @@ const STATIC_ASSETS = [
   "/manifest.json",
   "/icon-192.png",
   "/icon-512.png",
+  "/i18n/fr.json",
+  "/i18n/de.json",
+  "/i18n/es.json",
 ];
 
 self.addEventListener("install", (event) => {
@@ -40,7 +43,13 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) {
     return;
   }
-  if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/engine.js") {
+  if (
+    event.request.mode === "navigate" ||
+    url.pathname === "/" ||
+    url.pathname === "/index.html" ||
+    url.pathname === "/engine.js" ||
+    url.pathname.startsWith("/i18n/")
+  ) {
     event.respondWith(
       fetch(event.request)
         .then((resp) => {
