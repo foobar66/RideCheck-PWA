@@ -103,6 +103,7 @@ Browser (PWA: public/index.html + public/engine.js)
 
 - **No database required**: Per-user location, preferences, and 15-minute weather cache live in `localStorage`, and static assets are cached by the Service Worker (`public/sw.js`).
 - **Zero-cost static hosting**: Static PWA assets are served via Cloudflare Workers Static Assets (`wrangler.jsonc`).
+- **Source file overview**: See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for a file-by-file breakdown of the repository.
 
 ---
 
