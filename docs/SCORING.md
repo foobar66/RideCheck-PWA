@@ -1,0 +1,101 @@
+# Scoring & Weather Methodology
+
+RideCheck computes all scores transparently in [`public/engine.js`](../public/engine.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty**, and **tailwind return routing** across your chosen ride duration (`1h`, `2h`, `3h`, or `4h`).
+
+---
+
+## 1. Multi-Model Precipitation Consensus & Radar
+
+To avoid false alarms or missed showers from a single weather model, RideCheck blends four models per region:
+
+- **Europe**: `knmi_seamless` (KNMI HARMONIE), `meteofrance_seamless` (AROME), `icon_eu` (DWD ICON-EU), `ecmwf_ifs025` (ECMWF IFS)
+- **Outside Europe (US, Canada & worldwide)**: `gfs_seamless` (NOAA GFS / HRRR), `icon_global` (DWD ICON Global), `ecmwf_ifs025` (ECMWF IFS), `gem_seamless` (Environment Canada GEM)
+
+How the hourly precipitation is combined:
+1. **Median**: For every future hour, RideCheck takes the **median** precipitation across the available models (filtering out single-model outliers).
+2. **Live Radar Override (next 2–3h)**: When real-time radar detects active rain (`>= 0.05 mm` and higher than the model median), the radar value takes priority (`max(median, radar)`). In Belgium & the Netherlands this uses Buienradar's 5-minute radar (with automatic fallback to Open-Meteo `minutely_15`); worldwide it uses Open-Meteo `minutely_15`.
+3. **Model Uncertainty Penalty (`0–8 pts`)**: Used by the Onroad score when the median looks dry but individual models disagree across `[start - 1h, end)`:
+   - `1` model predicts `>= 0.2 mm` → raw penalty **5 pts**
+   - `>= 2` models predict `>= 0.2 mm` → raw penalty **8 pts**
+   - Reduced by `round(rain_total * 14)` so already-counted rain is not penalized twice.
+
+---
+
+## 2. Physical Mud Index (`0–100`)
+
+The mud index estimates how wet or muddy unpaved trails and gravel roads will be at each hour using four physical components (multiplied by a soil factor, default `1.00` for sandy loam):
+
+| Component | Weight | Formula / Physical Basis |
+| --- | --- | --- |
+| **1. Weighted Effective Rain** | `0–48 pts` | Non-overlapping past rain windows (`0–12h × 1.0`, `12–24h × 0.85`, `24–48h × 0.60`, `48–72h × 0.35`) minus `75%` of 48h FAO evapotranspiration (`ET₀`). Reaches `48 pts` at `15 mm` effective rain. |
+| **2. Surface Soil Moisture (`0–1 cm`)** | `0–30 pts` | Linearly normalized from `0.18 m³/m³` (dry) to `0.46 m³/m³` (saturated). |
+| **3. Sustained Drizzle / Wet Hours** | `0–12 pts` | `0.85 pts` per hour with `>= 0.1 mm` rain over the last 36 hours (capped at `12 pts`). |
+| **4. Fresh Rain Boost** | `0–8 pts` | `2.5 pts` per mm fallen in the last 6 hours (capped at `8 pts`). |
+
+### Winter & Freeze-Thaw Modifiers
+- **Frozen / Ice Risk**: Triggered when temperature `<= 0.5°C` and mud score `>= 35`.
+- **Thaw Mud (`+15 pts`)**: Triggered when the minimum temperature in the last 12 hours was `<= 0°C`, current temperature is `>= 1.5°C`, and surface soil moisture is `>= 0.30` (sticky freeze-thaw top layer).
+
+### Mud Levels
+| Score | Label |
+| --- | --- |
+| `0–19` | Dry & fast |
+| `20–39` | Slightly damp |
+| `40–59` | Wet / puddles |
+| `60–79` | Muddy |
+| `80–100` | Soaked / heavy mud |
+
+---
+
+## 3. Offroad / Gravel Score (`0–100`)
+
+Calculated over the full ride window (`[start, start + hours)`), starting from **`100`** and subtracting:
+
+| Factor | Penalty |
+| --- | --- |
+| Peak mud index in window (`max_mud`) | `-round(max_mud * 0.62)` |
+| Heavy-mud tier extra penalty | `-4` (`>= 45`), `-8` (`>= 60`), `-12` (`>= 75`) |
+| Frozen wet ground (`frozen` & `max_mud >= 35`) | `-18` |
+| Total rain during ride (`rain_total` in mm) | `-min(30, round(rain_total * 12))` |
+| Max wind speed `> 22 km/h` | `-min(18, round((max_wind - 22) * 0.7))` |
+| Strong wind gusts (`>= 45 km/h`) | `-10` |
+| Cold (`min_temp < 2°C`) | `-10` |
+| Darkness (starts before sunrise or ends after sunset) | `-10` |
+
+Final score is clamped to `0–100`.
+
+---
+
+## 4. Onroad / Road Bike Score (`0–100`)
+
+Road cycling is far more sensitive to **wet asphalt**, **black ice**, **fog**, and **wind** than to forest mud.
+
+### Asphalt Drying Model
+For each hour, RideCheck estimates an asphalt drying rate (`dry_rate`):
+- **Solar contribution**: `+0.9` (`>= 220 W/m²`), `+0.45` (`>= 100 W/m²`), else `0`
+- **Wind contribution**: `+0.5` (`>= 18 km/h`), `+0.25` (`>= 10 km/h`), else `0`
+- Multiplied by a **temperature factor** (`0.25` below `5°C`, `0.45` below `10°C`, `0.75` below `16°C`, `1.0` at `>= 16°C`) and a **humidity factor** (`0.15` at `>= 90%`, `0.40` at `>= 82%`, `0.70` at `>= 72%`, `1.0` below `72%`).
+
+This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estimate whether asphalt has dried or remains wet/damp.
+
+### Penalties (starting from `100`)
+| Factor | Penalty |
+| --- | --- |
+| Worst hourly road surface state in window | `-55` (ice risk: `<= 1°C` & wet/humid), `-28` (heavy rain / soaked road), `-20` (active rain / wet road), `-14` (damp / slow drying), `-10` (residual damp spots) |
+| Fog visibility | `-12` (`< 500 m`) or `-6` (`< 1000 m`) |
+| Total rain during ride (`rain_total` in mm) | `-min(35, round(rain_total * 14))` |
+| Multi-model uncertainty penalty | `-0` to `-8` |
+| Max wind speed `> 18 km/h` | `-min(22, round((max_wind - 18) * 0.9))` |
+| Strong wind gusts (`>= 45 km/h`) | `-12` |
+| Cold (`min_temp < 2°C`) | `-10` |
+| Darkness (starts before sunrise or ends after sunset) | `-10` |
+
+**Wet-day cap**: On days with significant total rainfall, the onroad score is capped at **`85`** (if daily rain `>= 1.0 mm`) or **`90`** (if `>= 0.5 mm`). Final score is clamped to `0–100`.
+
+---
+
+## 5. Wind & Tailwind Departure Advisor
+
+- RideCheck looks ahead to the wind direction at the **return leg** (`start + ride_hours`) and recommends departing **into that wind** (`depart_deg`), so you ride home with a **tailwind** (`depart_deg + 180°`).
+- If the return leg is predicted to be calm (`< 8 km/h`) while departure is breezy (`>= 10 km/h`), it aligns with the departure wind instead.
+- If the wind direction rotates by **`>= 35°`** during the ride, an explicit wind-shift note is displayed; gusts **`>= 45 km/h`** trigger a gust warning.

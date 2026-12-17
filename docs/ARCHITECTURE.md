@@ -32,6 +32,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | --- | --- |
 | [`README.md`](../README.md) | Main project overview, live app link, screenshots, user guide, deployment instructions, and third-party data attributions / legal notices. |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | This repository structure and file reference page. |
+| [`docs/SCORING.md`](SCORING.md) | Detailed breakdown of the Mud Index, Offroad/Onroad scoring formulas, multi-model consensus, and wind/tailwind logic. |
 | [`docs/screenshots/*.jpg`](screenshots/) | Application screenshots embedded in the README (`dashboard.jpg`, `ride-planner.jpg`, `gpx-map-elevation.jpg`, `gpx-analysis.jpg`). |
 | [`LICENSE`](../LICENSE) | Open-source MIT License text. |
 | [`.gitignore`](../.gitignore) | Excludes `node_modules/`, `.wrangler/`, and `dist/` from Git. |
