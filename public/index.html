@@ -917,9 +917,29 @@
        margin-bottom: 0.7rem;
      }
      #gpxModal .modal-box {
-       max-width: 1070px;
+       max-width: 1380px;
        max-height: 93vh;
        padding: 1.15rem 1.35rem;
+     }
+     .gpx-bottom-grid {
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 0.75rem;
+       align-items: start;
+     }
+     .gpx-bottom-col {
+       display: flex;
+       flex-direction: column;
+       gap: 0.75rem;
+       min-width: 0;
+     }
+     .gpx-bottom-grid .gpx-section {
+       margin-bottom: 0;
+     }
+     @media (max-width: 960px) {
+       .gpx-bottom-grid {
+         grid-template-columns: 1fr;
+       }
      }
      #gpxModal .modal-title {
        font-size: 1.15rem;
@@ -5322,88 +5342,94 @@
                ${climbsHtml}
              </div>
 
-             ${surfaceHtml}
+             <div class="gpx-bottom-grid">
+               <div class="gpx-bottom-col">
+                 ${surfaceHtml}
 
-             <div class="gpx-section">
-               <div class="gpx-section-title">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
-               <div class="gpx-wind-bar">
-                 <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
-                 <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
-                 <div style="width:${wb.tailPct}%;background:#4ade80;" title="${tr("Rugwind", "Tailwind")} ${wb.tailPct}%"></div>
+                 <div class="gpx-section">
+                   <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
+                   <div class="gpx-chips" style="margin-top:0;">
+                     <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
+                     <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
+                     <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
+                   </div>
+                   <div class="gpx-chips">
+                     ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
+                   </div>
+                 </div>
                </div>
-               <div class="gpx-wind-legend">
-                 <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
-                 <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
-                 <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
-               </div>
-               <div style="overflow-x:auto;">
-                 <table class="gpx-table">
-                   <thead>
-                     <tr>
-                       <th>${tr("Segment", "Segment")}</th>
-                       <th>${tr("Tegen", "Head")}</th>
-                       <th>${tr("Zij", "Cross")}</th>
-                       <th>${tr("Rug", "Tail")}</th>
-                       <th>${tr("Hm", "Elev")}</th>
-                       <th>${tr("Gevoel", "Feel")}</th>
-                     </tr>
-                   </thead>
-                   <tbody>${quarterRows}</tbody>
-                 </table>
+
+               <div class="gpx-bottom-col">
+                 <div class="gpx-section">
+                   <div class="gpx-section-title">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
+                   <div class="gpx-wind-bar">
+                     <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
+                     <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
+                     <div style="width:${wb.tailPct}%;background:#4ade80;" title="${tr("Rugwind", "Tailwind")} ${wb.tailPct}%"></div>
+                   </div>
+                   <div class="gpx-wind-legend">
+                     <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
+                     <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
+                     <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
+                   </div>
+                   <div style="overflow-x:auto;">
+                     <table class="gpx-table">
+                       <thead>
+                         <tr>
+                           <th>${tr("Segment", "Segment")}</th>
+                           <th>${tr("Tegen", "Head")}</th>
+                           <th>${tr("Zij", "Cross")}</th>
+                           <th>${tr("Rug", "Tail")}</th>
+                           <th>${tr("Hm", "Elev")}</th>
+                           <th>${tr("Gevoel", "Feel")}</th>
+                         </tr>
+                       </thead>
+                       <tbody>${quarterRows}</tbody>
+                     </table>
+                   </div>
+                 </div>
+
+                 ${days.length ? `
+                 <div class="gpx-section">
+                   <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
+                   <div style="overflow-x:auto;">
+                     <table class="gpx-table">
+                       <thead>
+                         <tr>
+                           <th>${tr("Dag", "Day")}</th>
+                           <th>${tr("Weer", "Weather")}</th>
+                           <th>${tr("Regen", "Rain")}</th>
+                           <th>${tr("Wind", "Wind")}</th>
+                           <th>${tr("Modder", "Mud")}</th>
+                           <th>${tr("Score", "Score")}</th>
+                           <th style="text-align:center;">${tr("Advies", "Verdict")}</th>
+                         </tr>
+                       </thead>
+                       <tbody>
+                         ${days.map(d => {
+                           const sc = isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0);
+                           const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
+                           const isBest = sc === bestDayScore;
+                           const thumb = sc >= 75 ? "👍" : "👎";
+                           const thumbTitle = sc >= 75
+                             ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
+                             : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
+                           return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
+                             <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
+                             <td>${escapeHtml(d.weather?.icon || "")} ${(d.temp_min_c ?? 0).toFixed(0)}–${(d.temp_max_c ?? 0).toFixed(0)}°C</td>
+                             <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
+                             <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
+                             <td>${d.mud_score ?? 0}</td>
+                             <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
+                             <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
+                           </tr>`;
+                         }).join("")}
+                       </tbody>
+                     </table>
+                   </div>
+                 </div>` : ""}
                </div>
              </div>
-
-             <div class="gpx-section">
-               <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
-               <div class="gpx-chips" style="margin-top:0;">
-                 <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
-                 <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
-                 <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
-               </div>
-               <div class="gpx-chips">
-                 ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
-               </div>
-             </div>
-
-             ${days.length ? `
-             <div class="gpx-section" style="margin-bottom:0;">
-               <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
-               <div style="overflow-x:auto;">
-                 <table class="gpx-table">
-                   <thead>
-                     <tr>
-                       <th>${tr("Dag", "Day")}</th>
-                       <th>${tr("Weer", "Weather")}</th>
-                       <th>${tr("Regen", "Rain")}</th>
-                       <th>${tr("Wind", "Wind")}</th>
-                       <th>${tr("Modder", "Mud")}</th>
-                       <th>${tr("Score", "Score")}</th>
-                       <th style="text-align:center;">${tr("Advies", "Verdict")}</th>
-                     </tr>
-                   </thead>
-                   <tbody>
-                     ${days.map(d => {
-                       const sc = isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0);
-                       const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
-                       const isBest = sc === bestDayScore;
-                       const thumb = sc >= 75 ? "👍" : "👎";
-                       const thumbTitle = sc >= 75
-                         ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
-                         : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
-                       return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
-                         <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
-                         <td>${escapeHtml(d.weather?.icon || "")} ${(d.temp_min_c ?? 0).toFixed(0)}–${(d.temp_max_c ?? 0).toFixed(0)}°C</td>
-                         <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
-                         <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
-                         <td>${d.mud_score ?? 0}</td>
-                         <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
-                         <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
-                       </tr>`;
-                     }).join("")}
-                   </tbody>
-                 </table>
-               </div>
-             </div>` : ""}
            `;
 
            bindGpxModalEvents();
