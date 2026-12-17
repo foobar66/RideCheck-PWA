@@ -1974,7 +1974,7 @@
            }
          }
        }
-       const minHoursRequired = Math.max(1, Math.ceil(windowSlots.length / 2));
+       const minHoursRequired = Math.max(1, windowSlots.length);
        const modelEntries = Object.entries(modelSums).filter(([k]) => (modelCounts[k] || 0) >= minHoursRequired);
        let confidenceCheck = null;
        if (modelEntries.length >= 2) {
@@ -4162,6 +4162,8 @@
            let totalDistM = 0;
            let movingSec = 0;
            let movingDistM = 0;
+           let elapsedSec = 0;
+           let elapsedDistM = 0;
            let rawElevGain = 0;
            let smoothedElevGain = 0;
            let refEle = null;
@@ -4186,9 +4188,13 @@
              cumDists.push(totalDistM);
              if (pts[i].ts !== null && pts[i - 1].ts !== null) {
                const dtSec = (pts[i].ts - pts[i - 1].ts) / 1000;
-               if (dtSec > 0 && dtSec <= 120 && (d / dtSec) >= 0.6) {
-                 movingSec += dtSec;
-                 movingDistM += d;
+               if (dtSec > 0) {
+                 elapsedSec += dtSec;
+                 elapsedDistM += d;
+                 if (dtSec <= 120 && (d / dtSec) >= 0.6) {
+                   movingSec += dtSec;
+                   movingDistM += d;
+                 }
                }
              }
              const b = gpxBearing(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
@@ -4349,10 +4355,8 @@
            });
            const surfacePts = surfaceSegStrs.join("|");
 
-           const tsPts = pts.filter(p => p.ts !== null);
-           const elapsedSec = tsPts.length >= 2 ? (tsPts[tsPts.length - 1].ts - tsPts[0].ts) / 1000 : 0;
            const effSec = movingSec >= 60 ? movingSec : (elapsedSec >= 60 ? elapsedSec : 0);
-           const effDistM = movingSec >= 60 ? movingDistM : totalDistM;
+           const effDistM = movingSec >= 60 ? movingDistM : elapsedDistM;
 
            return {
              fileName,

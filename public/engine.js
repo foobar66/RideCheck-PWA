@@ -1193,8 +1193,8 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const wind0 = computeWindAdvice(hourly, idx, 2);
           const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
 
-          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
-          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 0.0), 1) : t0;
+          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 10.0), 1);
+          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 10.0), 1) : t0;
           const p0 = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 1);
           const p1 = hasH2 ? roundDec(safeFloat(vecRefSafe(precipArr, idx2), 0.0), 1) : 0.0;
           const pWin = roundDec(p0 + p1, 1);
