@@ -1085,15 +1085,17 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const tStr = times[idx];
     const mud = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
     const wind = computeWindAdvice(hourly, idx, 2);
-    const temp = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
-    const apparent = roundDec(safeFloat(vecRefSafe(appArr, idx), 0.0), 1);
+    const tempRaw = vecRefSafe(tempsArr, idx);
+    const temp = tempRaw !== null ? roundDec(safeFloat(tempRaw, 10.0), 1) : null;
+    const appRaw = vecRefSafe(appArr, idx);
+    const apparent = appRaw !== null ? roundDec(safeFloat(appRaw, temp ?? 10.0), 1) : temp;
     const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
     const precipH = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 2);
     const uvVal = roundDec(safeFloat(vecRefSafe(uvArr, idx), 0.0), 1);
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
-    const rideScore = computeOffroadScore(mud.score, false, precipH, wind.speed_kmh, wind.gust_warning, temp);
+    const rideScore = computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0);
 
     slots.push({
       time: tStr,

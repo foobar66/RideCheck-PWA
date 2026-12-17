@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v10";
+const CACHE_NAME = "ridecheck-public-v11";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -55,7 +55,7 @@ self.addEventListener("fetch", (event) => {
         .then((resp) => {
           if (resp.ok) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
           }
           return resp;
         })
