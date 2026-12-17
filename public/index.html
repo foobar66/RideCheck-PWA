@@ -4210,7 +4210,7 @@
            }
            const furthestBearing = gpxBearing(start.lat, start.lon, pts[furthestIdx].lat, pts[furthestIdx].lon);
 
-           // Hoogteprofiel samples (~80 punten voor SVG sparkline)
+           // Hoogteprofiel samples (~80 punten met lineaire interpolatie op vaste afstandsintervallen)
            const profile = [];
            if (hasElev && totalDistM > 0) {
              const steps = 80;
@@ -4218,7 +4218,16 @@
              for (let s = 0; s <= steps; s++) {
                const targetD = (s / steps) * totalDistM;
                while (ptr < cumDists.length - 1 && cumDists[ptr] < targetD) ptr++;
-               const e = pts[ptr].ele;
+               let e = pts[ptr].ele;
+               if (ptr > 0 && !pts[ptr].newSeg) {
+                 const prevD = cumDists[ptr - 1];
+                 const nextD = cumDists[ptr];
+                 const prevE = pts[ptr - 1].ele;
+                 if (prevE !== null && e !== null && nextD > prevD) {
+                   const frac = Math.max(0, Math.min(1, (targetD - prevD) / (nextD - prevD)));
+                   e = prevE + (e - prevE) * frac;
+                 }
+               }
                if (e !== null) profile.push({ km: targetD / 1000, ele: e });
              }
            }
