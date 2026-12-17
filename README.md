@@ -12,7 +12,7 @@
 
 ## ✨ Features
 
-- **Multi-Model Weather Consensus**: Blends 4 European weather models (KNMI HARMONIE, Météo-France AROME, DWD ICON-EU, ECMWF IFS) via Open-Meteo to filter out single-model rain outliers, plus live 5-minute radar nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast worldwide).
+- **Multi-Model Weather Consensus (Worldwide)**: Automatically selects the best 4-model ensemble for your region via Open-Meteo — **KNMI HARMONIE, Météo-France AROME, DWD ICON-EU & ECMWF IFS** in Europe, and **NOAA GFS, DWD ICON Global, ECMWF IFS & GEM** outside Europe (US, Canada & worldwide) — plus live 5-minute radar nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast worldwide) and automatic local timezone detection.
 - **Separate Offroad & Onroad Ride Scores (0–100)**:
   - **Offroad / Gravel**: Physical mud index based on 72h weighted rainfall, surface soil moisture (`0–1 cm`), FAO ET₀ evaporation, sustained drizzle hours, frost, and thaw-mud detection.
   - **Onroad / Road Bike**: Asphalt drying model factoring in solar radiation, wind, temperature, humidity, recent 3h/6h/12h/24h rain, fog visibility, and model uncertainty.
@@ -20,7 +20,8 @@
 - **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (1h–4h).
 - **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, surface split (% onroad vs. % offroad via OpenStreetMap/Valhalla), quarter-by-quarter headwind/crosswind/tailwind breakdown, and multi-day suitability for that specific route.
 - **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration.
-- **Air Quality (EAQI) & Pollen**: Real-time European Air Quality Index (PM2.5, PM10, O₃) and pollen load (grass, birch, alder, mugwort, ragweed).
+- **Air Quality (EAQI) & Pollen**: Real-time Air Quality Index (PM2.5, PM10, O₃) worldwide, plus pollen load (grass, birch, alder, mugwort, ragweed) in Europe.
+- **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
 - **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
 
 ---
