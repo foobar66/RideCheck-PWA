@@ -5,6 +5,12 @@
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "ridecheck.foobar66.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
