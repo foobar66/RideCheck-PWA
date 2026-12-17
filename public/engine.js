@@ -941,6 +941,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   let maxWind = 0.0;
   let gust = false;
   let minTemp = 100.0;
+  let missingTemp = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
@@ -950,6 +951,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     rainTot += safeFloat(s.precip_mm, 0.0);
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
   }
 
@@ -962,6 +964,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
   if (gust) score -= 10;
   if (minTemp < 2.0) score -= 10;
+  if (missingTemp) score -= 25;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   return Math.max(0, Math.min(100, score));
 }
@@ -980,6 +983,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let maxWind = 0.0;
   let gust = false;
   let minTemp = 100.0;
+  let missingTemp = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
@@ -987,6 +991,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     rainTot += safeFloat(s.precip_mm, 0.0);
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
   }
 
@@ -1001,6 +1006,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (maxWind > 18.0) score -= Math.min(22, roundInt((maxWind - 18.0) * 0.9));
   if (gust) score -= 12;
   if (minTemp < 2.0) score -= 10;
+  if (missingTemp) score -= 25;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
@@ -1095,7 +1101,11 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
-    const rideScore = computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0);
+    const rideScore = Math.max(
+      0,
+      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
+        (temp === null ? 25 : 0)
+    );
 
     slots.push({
       time: tStr,

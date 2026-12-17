@@ -4191,7 +4191,8 @@
                if (dtSec > 0) {
                  elapsedSec += dtSec;
                  elapsedDistM += d;
-                 if (dtSec <= 120 && (d / dtSec) >= 0.6) {
+                 const speedMs = d / dtSec;
+                 if ((dtSec <= 120 && speedMs >= 0.6) || (dtSec > 120 && dtSec <= 1800 && speedMs >= 1.5)) {
                    movingSec += dtSec;
                    movingDistM += d;
                  }
