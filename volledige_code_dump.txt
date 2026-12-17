@@ -314,6 +314,7 @@ FILE: ./public/i18n/fr.json
     "↻ Loading...": "↻ Chargement...",
     "↻ Refresh": "↻ Actualiser",
     "⚠ Failed": "⚠ Échec",
+    "⚠️ Radar detects rain (models dry)": "⚠️ Le radar détecte la pluie (modèles secs)",
     "⚡ Fast tyres — dry trails": "⚡ Pneus rapides — chemins secs",
     "✓ Updated": "✓ Mis à jour",
     "✨ Best choice": "✨ Meilleur choix",
@@ -746,6 +747,7 @@ FILE: ./public/i18n/de.json
     "↻ Loading...": "↻ Lädt...",
     "↻ Refresh": "↻ Aktualisieren",
     "⚠ Failed": "⚠ Fehler",
+    "⚠️ Radar detects rain (models dry)": "⚠️ Radar erkennt Regen (Modelle trocken)",
     "⚡ Fast tyres — dry trails": "⚡ Schnelle Reifen — trockene Wege",
     "✓ Updated": "✓ Aktualisiert",
     "✨ Best choice": "✨ Beste Wahl",
@@ -1178,6 +1180,7 @@ FILE: ./public/i18n/es.json
     "↻ Loading...": "↻ Cargando...",
     "↻ Refresh": "↻ Actualizar",
     "⚠ Failed": "⚠ Error",
+    "⚠️ Radar detects rain (models dry)": "⚠️ El radar detecta lluvia (modelos secos)",
     "⚡ Fast tyres — dry trails": "⚡ Cubiertas rápidas — caminos secos",
     "✓ Updated": "✓ Actualizado",
     "✨ Best choice": "✨ Mejor opción",
@@ -2914,9 +2917,10 @@ FILE: ./public/index.html
      }
 
      function kmhToBft(kmh) {
-       const limits = [1, 5, 11, 19, 28, 38, 49, 61, 74, 88, 102, 117];
+       const v = Number.isFinite(Number(kmh)) ? Number(kmh) : 0;
+       const limits = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
        for (let i = 0; i < limits.length; i++) {
-         if (kmh <= limits[i]) return i;
+         if (v < limits[i]) return i;
        }
        return 12;
      }
@@ -3253,7 +3257,9 @@ FILE: ./public/index.html
          buienradar: "Buienradar"
        };
        const modelSums = {};
+       const modelCounts = {};
        let hasRadar = false;
+       let radarSum = 0;
        for (const s of windowSlots) {
          const pm = s.precip_models;
          if (!pm || typeof pm !== "object") continue;
@@ -3261,12 +3267,15 @@ FILE: ./public/index.html
            if (typeof v !== "number" || !Number.isFinite(v)) continue;
            if (k === "radar") {
              hasRadar = true;
+             radarSum += v;
            } else {
              modelSums[k] = (modelSums[k] || 0) + v;
+             modelCounts[k] = (modelCounts[k] || 0) + 1;
            }
          }
        }
-       const modelEntries = Object.entries(modelSums);
+       const minHoursRequired = Math.max(1, windowSlots.length);
+       const modelEntries = Object.entries(modelSums).filter(([k]) => (modelCounts[k] || 0) >= minHoursRequired);
        let confidenceCheck = null;
        if (modelEntries.length >= 2) {
          const modelCount = modelEntries.length;
@@ -3278,10 +3287,17 @@ FILE: ./public/index.html
          const spreadMm = maxMm - minMm;
          const allDry = wetCount === 0;
          const allWet = wetCount === modelCount;
+         const radarShowsRain = hasRadar && (radarSum >= 0.2 || rainTotal >= 0.2);
          const detailParts = modelEntries.map(([k, v]) => `${modelLabels[k] || k.toUpperCase()} ${v.toFixed(1)} mm`);
-         if (hasRadar) detailParts.push(tr("Radar actief", "Radar active"));
+         if (hasRadar) detailParts.push(`${tr("Radar actief", "Radar active")} (${radarSum.toFixed(1)} mm)`);
          const tooltip = `${tr("Neerslagconsensus", "Precipitation consensus")}: ${detailParts.join(" · ")}`;
-         if ((allDry && spreadMm < 0.2) || (allWet && spreadMm <= 1.5)) {
+         if (allDry && radarShowsRain) {
+           confidenceCheck = {
+             cls: "warn",
+             text: tr("⚠️ Radar ziet regen (modellen droog)", "⚠️ Radar detects rain (models dry)"),
+             title: tooltip
+           };
+         } else if ((allDry && spreadMm < 0.2 && rainTotal < 0.2) || (allWet && spreadMm <= 1.5)) {
            confidenceCheck = {
              cls: "ok",
              text: allDry
@@ -5446,6 +5462,8 @@ FILE: ./public/index.html
            let totalDistM = 0;
            let movingSec = 0;
            let movingDistM = 0;
+           let elapsedSec = 0;
+           let elapsedDistM = 0;
            let rawElevGain = 0;
            let smoothedElevGain = 0;
            let refEle = null;
@@ -5470,9 +5488,13 @@ FILE: ./public/index.html
              cumDists.push(totalDistM);
              if (pts[i].ts !== null && pts[i - 1].ts !== null) {
                const dtSec = (pts[i].ts - pts[i - 1].ts) / 1000;
-               if (dtSec > 0 && dtSec <= 120 && (d / dtSec) >= 0.6) {
-                 movingSec += dtSec;
-                 movingDistM += d;
+               if (dtSec > 0) {
+                 elapsedSec += dtSec;
+                 elapsedDistM += d;
+                 if (dtSec <= 120 && (d / dtSec) >= 0.6) {
+                   movingSec += dtSec;
+                   movingDistM += d;
+                 }
                }
              }
              const b = gpxBearing(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
@@ -5507,7 +5529,7 @@ FILE: ./public/index.html
            }
            const furthestBearing = gpxBearing(start.lat, start.lon, pts[furthestIdx].lat, pts[furthestIdx].lon);
 
-           // Hoogteprofiel samples (~80 punten voor SVG sparkline)
+           // Hoogteprofiel samples (~80 punten met lineaire interpolatie op vaste afstandsintervallen)
            const profile = [];
            if (hasElev && totalDistM > 0) {
              const steps = 80;
@@ -5515,7 +5537,16 @@ FILE: ./public/index.html
              for (let s = 0; s <= steps; s++) {
                const targetD = (s / steps) * totalDistM;
                while (ptr < cumDists.length - 1 && cumDists[ptr] < targetD) ptr++;
-               const e = pts[ptr].ele;
+               let e = pts[ptr].ele;
+               if (ptr > 0 && !pts[ptr].newSeg) {
+                 const prevD = cumDists[ptr - 1];
+                 const nextD = cumDists[ptr];
+                 const prevE = pts[ptr - 1].ele;
+                 if (prevE !== null && e !== null && nextD > prevD) {
+                   const frac = Math.max(0, Math.min(1, (targetD - prevD) / (nextD - prevD)));
+                   e = prevE + (e - prevE) * frac;
+                 }
+               }
                if (e !== null) profile.push({ km: targetD / 1000, ele: e });
              }
            }
@@ -5624,13 +5655,16 @@ FILE: ./public/index.html
            });
            const surfacePts = surfaceSegStrs.join("|");
 
+           const effSec = movingSec >= 60 ? movingSec : (elapsedSec >= 60 ? elapsedSec : 0);
+           const effDistM = movingSec >= 60 ? movingDistM : elapsedDistM;
+
            return {
              fileName,
              routeName,
              totalDistKm: totalDistM / 1000,
              totalDistM,
-             avgSpeedKmh: movingSec >= 60 ? (movingDistM / 1000) / (movingSec / 3600) : null,
-             movingHours: movingSec >= 60 ? movingSec / 3600 : null,
+             avgSpeedKmh: effSec >= 60 ? (effDistM / 1000) / (effSec / 3600) : null,
+             movingHours: effSec >= 60 ? effSec / 3600 : null,
              smoothedElevGain: hasElev ? Math.round(smoothedElevGain) : null,
              rawElevGain: hasElev ? Math.round(rawElevGain) : null,
              minEle: hasElev ? Math.round(minEle) : null,
@@ -7670,15 +7704,17 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const tStr = times[idx];
     const mud = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
     const wind = computeWindAdvice(hourly, idx, 2);
-    const temp = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
-    const apparent = roundDec(safeFloat(vecRefSafe(appArr, idx), 0.0), 1);
+    const tempRaw = vecRefSafe(tempsArr, idx);
+    const temp = tempRaw !== null ? roundDec(safeFloat(tempRaw, 10.0), 1) : null;
+    const appRaw = vecRefSafe(appArr, idx);
+    const apparent = appRaw !== null ? roundDec(safeFloat(appRaw, temp ?? 10.0), 1) : temp;
     const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
     const precipH = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 2);
     const uvVal = roundDec(safeFloat(vecRefSafe(uvArr, idx), 0.0), 1);
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
-    const rideScore = computeOffroadScore(mud.score, false, precipH, wind.speed_kmh, wind.gust_warning, temp);
+    const rideScore = computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0);
 
     slots.push({
       time: tStr,
@@ -7776,8 +7812,8 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const wind0 = computeWindAdvice(hourly, idx, 2);
           const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
 
-          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
-          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 0.0), 1) : t0;
+          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 10.0), 1);
+          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 10.0), 1) : t0;
           const p0 = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 1);
           const p1 = hasH2 ? roundDec(safeFloat(vecRefSafe(precipArr, idx2), 0.0), 1) : 0.0;
           const pWin = roundDec(p0 + p1, 1);
@@ -8013,7 +8049,7 @@ FILE: ./public/manifest.json
 
 
 FILE: ./public/sw.js
-const CACHE_NAME = "ridecheck-public-v9";
+const CACHE_NAME = "ridecheck-public-v12";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -8070,7 +8106,7 @@ self.addEventListener("fetch", (event) => {
         .then((resp) => {
           if (resp.ok) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
           }
           return resp;
         })
