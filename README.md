@@ -1,20 +1,150 @@
-# RideCheck PWA
+# 🚴 RideCheck PWA
 
-Publieke, serverloze PWA-versie van **RideCheck** (Modder, Wind & Fietsweer) op **Cloudflare Workers + Static Assets** (€0 Free tier).
+[![Live App](https://img.shields.io/badge/Live%20App-ridecheck.foobar66.com-22c55e?style=flat-square)](https://ridecheck.foobar66.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-F38020?style=flat-square)](https://workers.cloudflare.com/)
 
-## Architectuur (Hybride)
-- **Browser (`public/engine.js`)**: haalt rechtstreeks Open-Meteo multi-model weerdata (`knmi_seamless`, `meteofrance_seamless`, `icon_eu`, `ecmwf_ifs025`), luchtkwaliteit/pollen en geocoding op en berekent lokaal de modder-index, windadvies en offroad/onroad-fietsscores. Locatie en weercache worden per gebruiker opgeslagen in `localStorage`.
-- **Cloudflare Worker (`src/index.ts`)**: serveert de statische PWA uit `public/` en biedt een lichte proxy voor:
-  - `GET /api/buienradar?lat=...&lon=...` (live 2-uurs neerslagradar voor BE/NL, met automatische fallback naar Open-Meteo `minutely_15`)
-  - `GET /api/reverse?lat=...&lon=...` (Nominatim reverse geocoding)
-  - `GET /api/surface?pts=...` (Valhalla OSM wegdekanalyse voor GPX Route Check)
-  - `GET /api/health`
+**RideCheck** is an open-source Progressive Web App (PWA) for gravel, MTB, and road cyclists. It combines multi-model weather forecasts, a physical mud index, tailwind-optimized departure advice, air quality & pollen levels, clothing/gear recommendations, and an interactive **GPX Route Check** — running directly in your browser with a lightweight Cloudflare Worker proxy.
 
-## Deploy op Cloudflare Workers (Git-integratie)
-1. Ga naar **Cloudflare Dashboard → Workers & Pages → Create → Import a repository**.
-2. Selecteer deze repository (`foobar66/RideCheck-PWA`).
-3. Laat **Root directory** en **Build command** leeg, en gebruik als **Deploy command**:
-   ```
-   npx wrangler deploy
-   ```
-4. Klik op **Deploy**.
+👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English & Dutch)*
+
+---
+
+## ✨ Features
+
+- **Multi-Model Weather Consensus**: Blends 4 European weather models (KNMI HARMONIE, Météo-France AROME, DWD ICON-EU, ECMWF IFS) via Open-Meteo to filter out single-model rain outliers, plus live 5-minute radar nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast worldwide).
+- **Separate Offroad & Onroad Ride Scores (0–100)**:
+  - **Offroad / Gravel**: Physical mud index based on 72h weighted rainfall, surface soil moisture (`0–1 cm`), FAO ET₀ evaporation, sustained drizzle hours, frost, and thaw-mud detection.
+  - **Onroad / Road Bike**: Asphalt drying model factoring in solar radiation, wind, temperature, humidity, recent 3h/6h/12h/24h rain, fog visibility, and model uncertainty.
+- **Wind & Tailwind Advisor**: Calculates the optimal departure compass direction so you ride out into a headwind and return with a tailwind, including wind-shift and gust warnings.
+- **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (1h–4h).
+- **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, surface split (% onroad vs. % offroad via OpenStreetMap/Valhalla), quarter-by-quarter headwind/crosswind/tailwind breakdown, and multi-day suitability for that specific route.
+- **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration.
+- **Air Quality (EAQI) & Pollen**: Real-time European Air Quality Index (PM2.5, PM10, O₃) and pollen load (grass, birch, alder, mugwort, ragweed).
+- **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
+
+---
+
+## 📸 Screenshots
+
+### Main Dashboard
+*Hourly offroad & onroad scores, best ride windows, multi-model precipitation, mud trend, wind/tailwind compass, clothing & gear advice, and 5-day overview.*
+
+![RideCheck Dashboard](docs/screenshots/dashboard.jpg)
+
+### Smart Ride Planner
+*Rank the best upcoming ride windows by ride type (Offroad/Gravel, Onroad, or Best choice), duration (1h–4h), and timeframe.*
+
+![Smart Ride Planner](docs/screenshots/ride-planner.jpg)
+
+### GPX Route Check — Map & Elevation Profile
+*Interactive OpenStreetMap track view with elevation profile and climb/headwind/tailwind segment markers.*
+
+![GPX Route Check Map and Elevation](docs/screenshots/gpx-map-elevation.jpg)
+
+### GPX Route Check — Surface, Wind & Multi-Day Analysis
+*Road vs. offroad breakdown, mud score, quarter-by-quarter wind analysis, timing/clothing tips, and 5-day route suitability.*
+
+![GPX Route Check Analysis](docs/screenshots/gpx-analysis.jpg)
+
+---
+
+## 📖 User Guide
+
+### 1. Choosing Your Location
+- Click the **📍 location button** in the top bar.
+- Search for any city or town worldwide (powered by Open-Meteo Geocoding), or click **🎯 Use current location** to detect your GPS coordinates.
+- Your selected location and recent locations are saved locally in your browser (`localStorage`).
+
+### 2. Switching Language (EN / NL)
+- Click the **🇬🇧 EN / 🇳🇱 NL** button in the top bar at any time to switch the entire interface between English and Dutch.
+
+### 3. Reading the Timeline & Scores
+- Select your **ride duration (`1h`, `2h`, `3h`, `4h`)** on the right of the timeline bar.
+- Each hourly tile shows two scores at the bottom:
+  - **Left (🌲)**: Offroad / Gravel score (`0–100`)
+  - **Right (🛣️)**: Onroad / Road bike score (`0–100`)
+- Click any hour (or click **Pick this slot** on the top *Best ride window* banners) to inspect the detailed forecast, mud index, wind compass, and clothing advice for that exact ride window.
+
+### 4. Using the Smart Ride Planner
+- Click **🎯 Plan ride** in the top bar.
+- Choose **Offroad / Gravel**, **Onroad / Road**, or **Best choice**, pick your duration (`1h–4h`) and timeframe (*Today, Tomorrow, Day after tomorrow, Weekend, 5 days*).
+- Click any ranked option to jump straight to that time slot on the dashboard.
+
+### 5. Checking a GPX Route
+- Click **🗺️ GPX Check** in the top bar and select a `.gpx` file from your device.
+- Choose your bike profile (**Gravel**, **MTB**, or **Road**) and start time.
+- RideCheck parses the GPX locally in your browser, queries OpenStreetMap/Valhalla for the road vs. offroad surface split, and computes headwind/crosswind/tailwind percentages for every quarter of your route.
+
+### 6. Installing as a PWA (App)
+- **Android (Chrome/Edge)**: Tap **⬇ Install** in the top bar, or open the browser menu → *Add to Home screen / Install app*.
+- **iOS (Safari)**: Tap the **Share** button → *Add to Home Screen*.
+- **Desktop (Chrome/Edge)**: Click **⬇ Install** in the top bar or the install icon in the address bar.
+
+---
+
+## 🏗️ Architecture
+
+RideCheck PWA uses a **hybrid serverless architecture** designed to run on the **Cloudflare Workers Free Tier (€0/month)**:
+
+```text
+Browser (PWA: public/index.html + public/engine.js)
+ ├── Direct fetch (user's IP) ──▶ Open-Meteo Forecast (4 models + minutely_15)
+ ├── Direct fetch (user's IP) ──▶ Open-Meteo Air Quality & Pollen
+ ├── Direct fetch (user's IP) ──▶ Open-Meteo Geocoding
+ ├── Direct fetch (user's IP) ──▶ OpenStreetMap Map Tiles (GPX modal)
+ └── Same-origin /api/*       ──▶ Cloudflare Worker (src/index.ts)
+                                   ├── /api/buienradar  ──▶ Buienradar 5-min radar (BE/NL, optional)
+                                   ├── /api/reverse     ──▶ Nominatim reverse geocoding
+                                   ├── /api/surface     ──▶ Valhalla OSM surface map-matching
+                                   └── /api/health      ──▶ Health check
+```
+
+- **No database required**: Per-user location, preferences, and 15-minute weather cache live in `localStorage`, and static assets are cached by the Service Worker (`public/sw.js`).
+- **Zero-cost static hosting**: Static PWA assets are served via Cloudflare Workers Static Assets (`wrangler.jsonc`).
+
+---
+
+## 🚀 Self-Hosting & Deployment
+
+### Option 1: Cloudflare Workers Git Integration (Recommended)
+1. Fork or clone this repository.
+2. In the **Cloudflare Dashboard**, go to **Workers & Pages → Create → Import a repository**.
+3. Select your repository and configure:
+   - **Root directory**: *(leave empty)*
+   - **Build command**: *(leave empty)*
+   - **Deploy command**: `npx wrangler deploy`
+4. Update `"routes"` in `wrangler.jsonc` to your own domain (or remove `"routes"` to use your free `*.workers.dev` subdomain).
+5. Click **Deploy**.
+
+### Option 2: Local Development & CLI Deploy
+Requires Node.js 18+ and a Cloudflare account:
+
+```bash
+npm install
+npm run dev      # Local dev server via Wrangler
+npm run deploy   # Deploy to Cloudflare Workers
+```
+
+### Configuration (`wrangler.jsonc`)
+- `ENABLE_BUIENRADAR`: Set to `"1"` (default) to enable Buienradar 5-minute precipitation radar for Belgium & the Netherlands (with automatic fallback to Open-Meteo `minutely_15`). Set to `"0"` to disable Buienradar completely (recommended for commercial or non-Benelux deployments).
+
+---
+
+## ⚖️ License, Third-Party Data & Legal Notice
+
+### Source Code License
+This project's source code is open source and licensed under the **[MIT License](LICENSE)** — see the [LICENSE](LICENSE) file for details.
+
+### Third-Party Data Sources & Attributions
+While the RideCheck source code is MIT-licensed, the live application fetches data from third-party services that are governed by their own licenses and usage policies:
+
+| Service | Usage | License / Terms |
+| --- | --- | --- |
+| **[Open-Meteo](https://open-meteo.com/)** | Weather forecasts, multi-model consensus, air quality, pollen, geocoding | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — free API is for **non-commercial use only**. Commercial deployments require an [Open-Meteo commercial plan](https://open-meteo.com/en/pricing). |
+| **[OpenStreetMap](https://www.openstreetmap.org/copyright)** | Map tiles (`tile.openstreetmap.org`) & reverse geocoding (`nominatim.openstreetmap.org`) | © OpenStreetMap contributors, licensed under [ODbL](https://opendatacommons.org/licenses/odbl/). Subject to the [OSM Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) and [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/). |
+| **[Valhalla (FOSSGIS / openstreetmap.de)](https://valhalla1.openstreetmap.de/)** | GPX surface classification (`onroad` vs. `offroad`) | Public community instance using © OpenStreetMap contributors data ([ODbL](https://opendatacommons.org/licenses/odbl/)). High-volume or commercial deployments should self-host Valhalla. |
+| **[Buienradar](https://www.buienradar.nl/)** *(optional)* | 5-minute precipitation nowcast for Belgium & the Netherlands | Free feed is for **personal / non-commercial use only**. Can be disabled via `ENABLE_BUIENRADAR="0"` in `wrangler.jsonc`. |
+
+### Disclaimer
+RideCheck provides automated weather, mud, wind, and route estimates for **informational purposes only**. Weather and trail/road conditions can change rapidly and may differ from model predictions (including ice, flooding, storms, or fallen trees). Always use your own judgment and verify local conditions before riding. Provided "as is", without warranty of any kind, in accordance with the MIT License.

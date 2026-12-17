@@ -1,6 +1,13 @@
 {
   "name": "ridecheck-pwa",
   "version": "1.0.0",
+  "description": "Open-source cycling weather, mud index, wind/tailwind advisor and GPX route checker PWA on Cloudflare Workers",
+  "license": "MIT",
+  "homepage": "https://ridecheck.foobar66.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/foobar66/RideCheck-PWA.git"
+  },
   "private": true,
   "type": "module",
   "scripts": {
