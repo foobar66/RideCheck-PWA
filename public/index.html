@@ -4971,6 +4971,71 @@
              ));
            }
 
+           // Beste 3 vertrekuren voor deze specifieke GPX-route (komende 72u, daglicht + route-wind)
+           function findBestGpxDepartures() {
+             const nowBr = brusselsNow();
+             const maxScan = Math.min(loc.slots.length - windowHours, 72);
+             const cands = [];
+             for (let idx = 0; idx <= maxScan; idx++) {
+               const s = loc.slots[idx];
+               if (!s || !isVisibleTimelineSlot(s, nowBr)) continue;
+               const dateStr = s.time.slice(0, 10);
+               const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
+               const srMin = hmToMinutes(dSun.sunrise) ?? 480;
+               const ssMin = hmToMinutes(dSun.sunset) ?? 1020;
+               const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
+               const arrMin = depMin + Math.round(estHours * 60);
+               if (depMin < srMin - 30 || arrMin > ssMin + 30) continue;
+
+               const cWin = loc.slots.slice(idx, idx + windowHours);
+               if (cWin.length < windowHours) continue;
+               const baseSc = isOffroad
+                 ? computeOffroadRideScore(loc, idx, Math.min(4, windowHours))
+                 : computeOnroadRideScore(loc, idx, Math.min(4, windowHours));
+               const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
+               const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
+               const headBias = avgWind >= 12 ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
+               const lightOk = depMin >= srMin && arrMin <= ssMin;
+               const lightPen = lightOk ? 0 : 10;
+               const routeSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
+               const rainMm = cWin.reduce((acc, sl) => acc + (sl.precip_mm || 0), 0);
+               const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
+               const minT = temps.length ? Math.min(...temps) : null;
+               const maxT = temps.length ? Math.max(...temps) : null;
+               cands.push({
+                 idx,
+                 dayLbl: formatTimeLabel(s.time).dayLbl,
+                 depHm: s.time.slice(11, 16),
+                 arrHm: formatHmMinutes(arrMin),
+                 routeSc,
+                 rainMm,
+                 headPct: cWb.headPct,
+                 bft: kmhToBft(avgWind),
+                 minT,
+                 maxT,
+                 lightOk
+               });
+             }
+             cands.sort((a, b) => (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || (a.headPct - b.headPct) || (a.idx - b.idx));
+             const picked = [];
+             for (const c of cands) {
+               if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
+                 picked.push(c);
+                 if (picked.length === 3) break;
+               }
+             }
+             if (picked.length < 3) {
+               for (const c of cands) {
+                 if (!picked.some(p => p.idx === c.idx)) {
+                   picked.push(c);
+                   if (picked.length === 3) break;
+                 }
+               }
+             }
+             return picked;
+           }
+           const bestGpxDeps = findBestGpxDepartures();
+
            // Beste dagen vergelijking
            const days = (loc.daily_forecast || []).slice(0, 5);
            const bestDayScore = days.length ? Math.max(...days.map(d => isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0))) : 0;
@@ -5047,6 +5112,29 @@
                  <div class="gpx-kpi-sub">${forecastIncomplete ? `⚠️ ${winSlots.length}/${windowHours}${isEn() ? "h" : "u"} ${tr("voorsp.", "fcst")}` : `${escapeHtml(weather.icon)} ${minTemp.toFixed(1)}–${maxTemp.toFixed(1)}°C`}</div>
                </div>
              </div>
+
+             ${bestGpxDeps.length ? `
+             <div class="gpx-section" style="padding:0.75rem 0.85rem;">
+               <div class="gpx-section-title" style="margin-bottom:0.5rem;">🏆 ${tr("Beste vertrekuren voor deze route", "Best departure times for this route")}</div>
+               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.5rem;">
+                 ${bestGpxDeps.map((c, i) => {
+                   const isSel = c.idx === gpxSlotIdx;
+                   const tempTxt = c.minT !== null ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : "—";
+                   return `<button type="button" data-gpx-dep-idx="${c.idx}" style="text-align:left;background:${isSel ? "rgba(56,189,248,0.14)" : "rgba(255,255,255,0.03)"};border:1px solid ${isSel ? "rgba(56,189,248,0.65)" : "var(--border)"};border-radius:10px;padding:0.55rem 0.7rem;cursor:pointer;color:var(--text-primary);display:flex;flex-direction:column;gap:0.25rem;">
+                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                       <span style="font-weight:700;font-size:0.9rem;">#${i + 1} ${escapeHtml(c.dayLbl)} ${c.depHm} → ${c.arrHm}</span>
+                       <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
+                     </div>
+                     <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
+                       <span>🌧️ ${c.rainMm.toFixed(1)} mm</span>
+                       <span>💨 ${c.headPct}% ${tr("tegenwind", "headwind")} (${c.bft} Bft)</span>
+                       <span>🌡️ ${tempTxt}</span>
+                       <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
+                     </div>
+                   </button>`;
+                 }).join("")}
+               </div>
+             </div>` : ""}
 
              <div class="gpx-section">
                <div class="gpx-map-head">
@@ -5195,6 +5283,15 @@
              btn.addEventListener("click", () => {
                gpxBike = btn.dataset.gbike;
                renderGpxModal();
+             });
+           });
+           bodyEl.querySelectorAll("[data-gpx-dep-idx]").forEach(btn => {
+             btn.addEventListener("click", () => {
+               const idx = Number(btn.dataset.gpxDepIdx);
+               if (Number.isFinite(idx) && idx >= 0) {
+                 gpxSlotIdx = idx;
+                 renderGpxModal();
+               }
              });
            });
            const dz = document.getElementById("gpxDropzone");

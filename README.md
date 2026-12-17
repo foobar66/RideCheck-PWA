@@ -18,7 +18,7 @@
   - **Onroad / Road Bike**: Asphalt drying model factoring in solar radiation, wind, temperature, humidity, recent 3h/6h/12h/24h rain, fog visibility, and model uncertainty.
 - **Wind & Tailwind Advisor**: Calculates the optimal departure compass direction so you ride out into a headwind and return with a tailwind, including wind-shift and gust warnings.
 - **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (1h–4h).
-- **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, surface split (% onroad vs. % offroad via OpenStreetMap/Valhalla), quarter-by-quarter headwind/crosswind/tailwind breakdown, and multi-day suitability for that specific route.
+- **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, surface split (% onroad vs. % offroad via OpenStreetMap/Valhalla), quarter-by-quarter headwind/crosswind/tailwind breakdown, **Top 3 best departure times** ranked for your exact route, and multi-day suitability.
 - **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration.
 - **Air Quality (EAQI) & Pollen**: Real-time Air Quality Index (PM2.5, PM10, O₃) worldwide, plus pollen load (grass, birch, alder, mugwort, ragweed) in Europe.
 - **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
