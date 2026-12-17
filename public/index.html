@@ -5120,10 +5120,13 @@
                  ${bestGpxDeps.map((c, i) => {
                    const isSel = c.idx === gpxSlotIdx;
                    const tempTxt = c.minT !== null ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : "—";
-                   return `<button type="button" data-gpx-dep-idx="${c.idx}" style="text-align:left;background:${isSel ? "rgba(56,189,248,0.14)" : "rgba(255,255,255,0.03)"};border:1px solid ${isSel ? "rgba(56,189,248,0.65)" : "var(--border)"};border-radius:10px;padding:0.55rem 0.7rem;cursor:pointer;color:var(--text-primary);display:flex;flex-direction:column;gap:0.25rem;">
+                   return `<button type="button" data-gpx-dep-idx="${c.idx}" style="text-align:left;background:${isSel ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.03)"};border:${isSel ? "2px solid #38bdf8" : "1px solid var(--border)"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.2)" : "none"};border-radius:10px;padding:0.55rem 0.7rem;cursor:pointer;color:var(--text-primary);display:flex;flex-direction:column;gap:0.25rem;">
                      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
                        <span style="font-weight:700;font-size:0.9rem;">#${i + 1} ${escapeHtml(c.dayLbl)} ${c.depHm} → ${c.arrHm}</span>
-                       <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
+                       <span style="display:inline-flex;align-items:center;gap:0.35rem;">
+                         ${isSel ? `<span style="background:#38bdf8;color:#0b1220;font-weight:700;font-size:0.72rem;padding:0.1rem 0.42rem;border-radius:999px;">${tr("✓ Actief", "✓ Active")}</span>` : ""}
+                         <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
+                       </span>
                      </div>
                      <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
                        <span>🌧️ ${c.rainMm.toFixed(1)} mm</span>
