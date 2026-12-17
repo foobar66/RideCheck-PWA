@@ -4077,6 +4077,8 @@
          let gpxData = null;
          let gpxError = null;
          let gpxBike = "gravel";
+         let gpxBikeUserChosen = false;
+         let gpxAutoRoadNote = false;
          let gpxSlotIdx = null;
          let gpxMapStyle = "dark";
          let gpxMapView = { zoom: null, cx: null, cy: null, fitZoom: null, fitLat: null, fitLon: null, centerLat: null, centerLon: null };
@@ -4767,6 +4769,18 @@
              if (gpxSurfaceState.key !== key) return;
              gpxSurfaceState = { key, loading: false, data: null, error: true };
            }
+           const d = gpxSurfaceState.data;
+           const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 95;
+           if (isAlmostAllRoad && !gpxBikeUserChosen && gpxBike !== "road") {
+             gpxBike = "road";
+             gpxAutoRoadNote = true;
+             renderGpxModal();
+             return;
+           }
+           if (isAlmostAllRoad && gpxBike !== "road") {
+             renderGpxModal();
+             return;
+           }
            const target = document.getElementById("gpxSurfaceChips");
            if (target) target.innerHTML = renderGpxSurfaceChipsHtml();
          }
@@ -5065,11 +5079,16 @@
            }
 
            // Ondergrond & bodemadvies
+           const surfData = gpxSurfaceState.key === gpxData.surfacePts ? gpxSurfaceState.data : null;
+           const surfOnroadPct = (surfData && typeof surfData.onroad_pct === "number") ? surfData.onroad_pct : null;
+           const surfOffroadPct = (surfData && typeof surfData.offroad_pct === "number") ? surfData.offroad_pct : null;
+           const isPavedRoute = surfOnroadPct !== null && surfOnroadPct >= 95;
+           const showMudProfile = isOffroad && !isPavedRoute;
            const mudSc = worstMud?.score ?? 0;
            const mudLbl = trMudLabel(mudSc, worstMud?.label || "");
            const locIsLoam = (loc.soil_type || "").toLowerCase() === "leem";
            let surfaceHtml = "";
-           if (isOffroad) {
+           if (showMudProfile) {
              const loamWarn = gpxData.soilCoverage >= 0.4 && gpxData.loamPct >= 45 && !locIsLoam
                ? tr(
                    `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${m.name} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${loc.name} op ${loc.soil_type} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
@@ -5110,6 +5129,17 @@
                  <p class="gpx-note">🛞 ${escapeHtml(tireTip)}</p>
                </div>`;
            } else {
+             const pavedBikeNote = isOffroad && isPavedRoute
+               ? `<p class="gpx-note">ℹ️ ${tr(
+                   `Deze route is <strong>${surfOnroadPct}% verhard</strong> — modderprofiel is niet van toepassing; op asfalt telt vooral nat wegdek en opspattend water.`,
+                   `This route is <strong>${surfOnroadPct}% paved</strong> — mud profile does not apply; wet tarmac and road spray are the main factors.`
+                 )}</p>`
+               : (gpxAutoRoadNote && surfOnroadPct !== null
+                   ? `<p class="gpx-note">✨ ${tr(
+                       `Automatisch op <strong>Weg</strong> gezet (${surfOnroadPct}% verhard).`,
+                       `Automatically switched to <strong>Road</strong> (${surfOnroadPct}% paved).`
+                     )}</p>`
+                   : "");
              surfaceHtml = `
                <div class="gpx-section">
                  <div class="gpx-section-title">🛣️ ${tr("Wegdek & Omstandigheden", "Road Surface & Conditions")}</div>
@@ -5121,6 +5151,7 @@
                    <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
                  </div>
                  <p class="gpx-note">${escapeHtml(worstAsphalt.note || "")}</p>
+                 ${pavedBikeNote}
                </div>`;
            }
 
@@ -5428,7 +5459,7 @@
            bindGpxModalEvents();
            requestAnimationFrame(() => renderGpxMap(gpxData, wb));
            ensureGpxSurface(gpxData);
-           if (isOffroad) ensureGpxMudProfile(gpxData, startSlot.time, estHours);
+           if (showMudProfile) ensureGpxMudProfile(gpxData, startSlot.time, estHours);
          }
 
          function handleGpxFile(file) {
@@ -5440,6 +5471,8 @@
              if (mySeq !== gpxLoadSeq) return;
              try {
                gpxData = parseGpxText(String(reader.result || ""), file.name);
+               gpxBikeUserChosen = false;
+               gpxAutoRoadNote = false;
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
@@ -5465,6 +5498,8 @@
            bodyEl.querySelectorAll("[data-gbike]").forEach(btn => {
              btn.addEventListener("click", () => {
                gpxBike = btn.dataset.gbike;
+               gpxBikeUserChosen = true;
+               gpxAutoRoadNote = false;
                renderGpxModal();
              });
            });
@@ -5555,6 +5590,8 @@
              const xmlText = await resp.text();
              if (mySeq !== gpxLoadSeq) return;
              gpxData = parseGpxText(xmlText, `${cleanId}.gpx`);
+             gpxBikeUserChosen = false;
+             gpxAutoRoadNote = false;
              gpxResetMapView();
              if (cleanName) gpxData.routeName = cleanName;
              gpxSlotIdx = selectedSlotIdx || 0;
