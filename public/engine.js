@@ -5,19 +5,37 @@ const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 
-const CONSENSUS_MODELS = [
+const EUROPE_CONSENSUS_MODELS = [
   "knmi_seamless",
   "meteofrance_seamless",
   "icon_eu",
   "ecmwf_ifs025",
 ];
 
+const GLOBAL_CONSENSUS_MODELS = [
+  "gfs_seamless",
+  "icon_global",
+  "ecmwf_ifs025",
+  "gem_seamless",
+];
+
 const CONSENSUS_SHORT_NAMES = {
   knmi_seamless: "knmi",
   meteofrance_seamless: "arome",
   icon_eu: "icon",
+  icon_global: "icon",
   ecmwf_ifs025: "ecmwf",
+  gfs_seamless: "gfs",
+  gem_seamless: "gem",
 };
+
+function inEuropeConsensusZone(lat, lon) {
+  return lat >= 34.0 && lat <= 72.0 && lon >= -15.0 && lon <= 35.0;
+}
+
+function getConsensusModelsForLocation(lat, lon) {
+  return inEuropeConsensusZone(lat, lon) ? EUROPE_CONSENSUS_MODELS : GLOBAL_CONSENSUS_MODELS;
+}
 
 const COMPASS_16 = [
   "N", "NNO", "NO", "ONO",
@@ -167,22 +185,39 @@ function slugifyLocId(name, lat, lon) {
   return clean || `loc-${lat.toFixed(2)}-${lon.toFixed(2)}`;
 }
 
-function getBrusselsNowParts(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Brussels",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
+function getNowPartsForTimeZone(timeZone = "Europe/Brussels", date = new Date()) {
+  let tz = timeZone || "Europe/Brussels";
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+  } catch (_) {
+    tz = "Europe/Brussels";
+    parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+  }
   const map = {};
   for (const p of parts) map[p.type] = p.value;
   const hourStr = map.hour === "24" ? "00" : map.hour;
   const dateStr = `${map.year}-${map.month}-${map.day}`;
   return {
+    timeZone: tz,
     dateStr,
     hour: Number(hourStr),
     hourStr,
@@ -250,21 +285,21 @@ async function fetchOpenMeteo(lat, lon, signal) {
     daily: "sunrise,sunset,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code",
     past_days: "3",
     forecast_days: "6",
-    timezone: "Europe/Brussels",
+    timezone: "auto",
   });
   return fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 15000, signal);
 }
 
-async function fetchMultiModelConsensus(lat, lon, signal) {
+async function fetchMultiModelConsensus(lat, lon, models, signal) {
   try {
     const params = new URLSearchParams({
       latitude: String(lat),
       longitude: String(lon),
       hourly: "precipitation,weather_code",
-      models: CONSENSUS_MODELS.join(","),
+      models: models.join(","),
       past_days: "0",
       forecast_days: "6",
-      timezone: "Europe/Brussels",
+      timezone: "auto",
     });
     return await fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 12000, signal);
   } catch (err) {
@@ -290,7 +325,7 @@ async function fetchAirQuality(lat, lon, signal) {
         "ragweed_pollen",
       ].join(","),
       forecast_days: "5",
-      timezone: "Europe/Brussels",
+      timezone: "auto",
     });
     return await fetchJsonWithTimeout(`${OPEN_METEO_AQ_URL}?${params.toString()}`, 10000, signal);
   } catch (err) {
@@ -301,7 +336,7 @@ async function fetchAirQuality(lat, lon, signal) {
 
 async function fetchOpenMeteoMinutely15(lat, lon, signal) {
   try {
-    const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=Europe%2FBrussels`;
+    const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=auto`;
     const data = await fetchJsonWithTimeout(url, 8000, signal);
     const times = data?.minutely_15?.time;
     const precs = data?.minutely_15?.precipitation;
@@ -446,7 +481,7 @@ function buildAirQualityMap(aqRaw) {
 
 // --- 7. Multi-Model Consensus ---
 
-function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap) {
+function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
   const modelsTbl = new Map();
   const hasCons = Boolean(consensusRaw?.hourly?.time);
   if (!hasCons && !radarMap) return modelsTbl;
@@ -477,7 +512,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap) {
     let hasModels = false;
 
     if (ci !== null && consH) {
-      for (const m of CONSENSUS_MODELS) {
+      for (const m of consensusModels) {
         const pv = vecRefSafe(consH[`precipitation_${m}`], ci);
         const wv = vecRefSafe(consH[`weather_code_${m}`], ci);
         const shortK = CONSENSUS_SHORT_NAMES[m] || m;
@@ -1003,10 +1038,10 @@ function pickDaytimeWeather(hourly, dayIndices) {
 
 // --- 9. Build Location Payload ---
 
-function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap) {
+function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
-  const precipModelsMap = applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap);
+  const precipModelsMap = applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels);
   const aqMap = buildAirQualityMap(aqRaw);
 
   const hourly = raw.hourly || {};
@@ -1260,6 +1295,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap)
     name: loc.name,
     lat: loc.lat,
     lon: loc.lon,
+    timezone: nowParts.timeZone,
     soil_type: loc.soilType,
     direction_anchors: {},
     sunrise,
@@ -1321,19 +1357,23 @@ export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
     soilFactor: nearGrimbergen ? 1.02 : 1.0,
   };
 
-  const nowParts = getBrusselsNowParts();
+  const brusselsParts = getNowPartsForTimeZone("Europe/Brussels");
+  const consensusModels = getConsensusModelsForLocation(loc.lat, loc.lon);
 
   const [raw, consensusRaw, aqRaw, radarMap] = await Promise.all([
     fetchOpenMeteo(loc.lat, loc.lon, signal),
-    fetchMultiModelConsensus(loc.lat, loc.lon, signal),
+    fetchMultiModelConsensus(loc.lat, loc.lon, consensusModels, signal),
     fetchAirQuality(loc.lat, loc.lon, signal),
-    fetchLocationRadarNowcast(loc.lat, loc.lon, nowParts, signal),
+    fetchLocationRadarNowcast(loc.lat, loc.lon, brusselsParts, signal),
   ]);
 
-  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap);
+  const locTz = raw?.timezone || "Europe/Brussels";
+  const nowParts = getNowPartsForTimeZone(locTz);
+  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels);
 
   return {
     generated_at: nowParts.isoTimestamp,
+    timezone: nowParts.timeZone,
     default_location: locId,
     location_order: [locId],
     garmin_routes: [],

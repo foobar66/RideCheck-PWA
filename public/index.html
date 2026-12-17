@@ -1479,18 +1479,35 @@
        return skyScale[Math.max(0, Math.min(3, Math.round(avgRank)))];
      }
 
-     // Alle datum/tijd-logica draait in Europe/Brussels (zoals de data), niet in UTC of de tijdzone van het toestel.
-     const BRUSSELS_FMT = new Intl.DateTimeFormat("en-CA", {
-       timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-     });
+     // Alle datum/tijd-logica draait in de lokale tijdzone van de gekozen locatie (standaard Europe/Brussels).
+     const TZ_FMT_CACHE = new Map();
+     function getActiveTimeZone() {
+       return appData?.locations?.[selectedLoc]?.timezone || appData?.timezone || "Europe/Brussels";
+     }
+     function getTzFormatter(tz) {
+       const key = tz || "Europe/Brussels";
+       if (TZ_FMT_CACHE.has(key)) return TZ_FMT_CACHE.get(key);
+       let fmt;
+       try {
+         fmt = new Intl.DateTimeFormat("en-CA", {
+           timeZone: key, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+         });
+       } catch (_) {
+         fmt = new Intl.DateTimeFormat("en-CA", {
+           timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+         });
+       }
+       TZ_FMT_CACHE.set(key, fmt);
+       return fmt;
+     }
      function brusselsNow() {
-       const parts = Object.fromEntries(BRUSSELS_FMT.formatToParts(new Date()).map(p => [p.type, p.value]));
+       const parts = Object.fromEntries(getTzFormatter(getActiveTimeZone()).formatToParts(new Date()).map(p => [p.type, p.value]));
        return { dateStr: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
      }
      function formatBrusselsDateTime(ms, rawStr) {
        const hasOffset = typeof rawStr === "string" && /(Z|[+-]\d\d:?\d\d)$/.test(rawStr);
        if (!hasOffset || !Number.isFinite(ms)) return rawStr ? rawStr.replace("T", " ").slice(0, 16) : "-";
-       const parts = Object.fromEntries(BRUSSELS_FMT.formatToParts(new Date(ms)).map(p => [p.type, p.value]));
+       const parts = Object.fromEntries(getTzFormatter(getActiveTimeZone()).formatToParts(new Date(ms)).map(p => [p.type, p.value]));
        return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
      }
      function addDaysStr(dateStr, days) {
@@ -1835,8 +1852,11 @@
        const modelLabels = {
          knmi: "KNMI",
          arome: "AROME",
+         icon: "ICON",
          icon_eu: "ICON-EU",
          ecmwf: "ECMWF",
+         gfs: "NOAA GFS",
+         gem: "GEM",
          buienradar: "Buienradar"
        };
        const modelSums = {};
@@ -3102,12 +3122,20 @@
            const hasBuienradar = rows.some(s => s.precip_models && s.precip_models.buienradar !== undefined);
            const hasRadar = rows.some(s => s.precip_models && s.precip_models.radar !== undefined);
 
-           const cols = [
-             { key: "knmi", label: "KNMI" },
-             { key: "arome", label: "AROME" },
-             { key: "icon", label: "ICON-EU" },
-             { key: "ecmwf", label: "ECMWF" }
-           ];
+           const hasGlobalModels = rows.some(s => s.precip_models && (s.precip_models.gfs !== undefined || s.precip_models.gem !== undefined));
+           const cols = hasGlobalModels
+             ? [
+                 { key: "gfs", label: "NOAA GFS" },
+                 { key: "icon", label: "ICON" },
+                 { key: "ecmwf", label: "ECMWF" },
+                 { key: "gem", label: "GEM" }
+               ]
+             : [
+                 { key: "knmi", label: "KNMI" },
+                 { key: "arome", label: "AROME" },
+                 { key: "icon", label: "ICON-EU" },
+                 { key: "ecmwf", label: "ECMWF" }
+               ];
            if (hasBuienradar) cols.push({ key: "buienradar", label: "Buienradar" });
            if (hasRadar) cols.push({ key: "radar", label: tr("Radar 2u", "Radar 2h") });
 
