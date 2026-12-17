@@ -4770,7 +4770,7 @@
              gpxSurfaceState = { key, loading: false, data: null, error: true };
            }
            const d = gpxSurfaceState.data;
-           const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 95;
+           const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 90;
            if (isAlmostAllRoad && !gpxBikeUserChosen && gpxBike !== "road") {
              gpxBike = "road";
              gpxAutoRoadNote = true;
@@ -5082,7 +5082,7 @@
            const surfData = gpxSurfaceState.key === gpxData.surfacePts ? gpxSurfaceState.data : null;
            const surfOnroadPct = (surfData && typeof surfData.onroad_pct === "number") ? surfData.onroad_pct : null;
            const surfOffroadPct = (surfData && typeof surfData.offroad_pct === "number") ? surfData.offroad_pct : null;
-           const isPavedRoute = surfOnroadPct !== null && surfOnroadPct >= 95;
+           const isPavedRoute = surfOnroadPct !== null && surfOnroadPct >= 90;
            const showMudProfile = isOffroad && !isPavedRoute;
            const mudSc = worstMud?.score ?? 0;
            const mudLbl = trMudLabel(mudSc, worstMud?.label || "");
