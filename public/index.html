@@ -4754,6 +4754,165 @@
            if (target) target.innerHTML = renderGpxSurfaceChipsHtml();
          }
 
+         let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
+
+         function buildGpxMudAnchors(gpx) {
+           if (!gpx || !Array.isArray(gpx.segs) || !gpx.segs.length || !gpx.totalDistKm) return [];
+           const nSegs = Math.max(3, Math.min(6, Math.round(gpx.totalDistKm / 15) + 1));
+           const anchors = [];
+           for (let k = 0; k < nSegs; k++) {
+             const kmStart = (k / nSegs) * gpx.totalDistKm;
+             const kmEnd = ((k + 1) / nSegs) * gpx.totalDistKm;
+             const targetM = ((kmStart + kmEnd) / 2) * 1000;
+             let pick = gpx.segs[gpx.segs.length - 1];
+             for (const seg of gpx.segs) {
+               if (seg.cum >= targetM) { pick = seg; break; }
+             }
+             let soilType = "zandleem", soilFactor = 1.0, muniName = null;
+             let bestD = Infinity;
+             for (const m of VB_SOIL_MUNIS) {
+               const dm = gpxHaversine(pick.lat, pick.lon, m[1], m[2]);
+               if (dm < bestD) {
+                 bestD = dm;
+                 if (dm <= 12000) {
+                   muniName = m[0];
+                   soilType = m[3];
+                   soilFactor = m[4];
+                 }
+               }
+             }
+             anchors.push({
+               kmStart, kmEnd,
+               lat: Math.round(pick.lat * 10000) / 10000,
+               lon: Math.round(pick.lon * 10000) / 10000,
+               soilType, soilFactor, muniName
+             });
+           }
+           return anchors;
+         }
+
+         function computeLocalMudScoreAtIdx(h, idx, soilFactor) {
+           const precip = h.precipitation || [];
+           const et0 = h.et0_fao_evapotranspiration || [];
+           const soil = h.soil_moisture_0_to_1cm || [];
+           const temps = h.temperature_2m || [];
+           const sumR = (arr, s, e) => {
+             let a = 0;
+             for (let i = Math.max(0, s); i < Math.min(arr.length, e); i++) a += Number(arr[i]) || 0;
+             return a;
+           };
+           const r12 = sumR(precip, idx - 11, idx + 1);
+           const r12_24 = sumR(precip, idx - 23, idx - 11);
+           const r24_48 = sumR(precip, idx - 47, idx - 23);
+           const r48_72 = sumR(precip, idx - 71, idx - 47);
+           const rain72h = r12 + r12_24 + r24_48 + r48_72;
+           const et0_48 = sumR(et0, idx - 47, idx + 1);
+           const soilNow = Number.isFinite(Number(soil[idx])) ? Number(soil[idx]) : 0.25;
+           const tempNow = Number.isFinite(Number(temps[idx])) ? Number(temps[idx]) : 10.0;
+           let minT12 = tempNow;
+           for (let i = Math.max(0, idx - 11); i < Math.min(temps.length, idx + 1); i++) {
+             if (Number.isFinite(Number(temps[i]))) minT12 = Math.min(minT12, Number(temps[i]));
+           }
+           const thawMud = minT12 <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
+           const wRain = r12 * 1.0 + r12_24 * 0.85 + r24_48 * 0.6 + r48_72 * 0.35;
+           const effRain = Math.max(0, wRain - et0_48 * 0.75);
+           const rainSc = Math.min(48, (effRain / 15) * 48);
+           const soilSc = Math.max(0, Math.min(1, (soilNow - 0.18) / (0.46 - 0.18))) * 30;
+           let wetH = 0;
+           for (let i = Math.max(0, idx - 35); i < Math.min(precip.length, idx + 1); i++) {
+             if ((Number(precip[i]) || 0) >= 0.1) wetH++;
+           }
+           const drizzleSc = Math.min(12, wetH * 0.85);
+           const rain6h = sumR(precip, idx - 5, idx + 1);
+           const freshBoost = Math.min(8, rain6h * 2.5);
+           const score = Math.round(Math.max(0, Math.min(100, (rainSc + soilSc + drizzleSc + freshBoost) * soilFactor + (thawMud ? 15 : 0))));
+           const frozen = tempNow <= 0.5 && score >= 35;
+           const color = frozen ? "#38bdf8" : score < 20 ? "#4ade80" : score < 40 ? "#a3e635" : score < 60 ? "#facc15" : score < 80 ? "#fb923c" : "#f87171";
+           return { score, color, rain72h, frozen, thawMud };
+         }
+
+         function renderGpxMudProfileHtml(startTimeIso, estHours) {
+           if (gpxMudState.loading) {
+             return `<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--text-muted);">⏳ ${tr("Modderprofiel langs route laden...", "Loading mud profile along route...")}</div>`;
+           }
+           if (gpxMudState.error || !gpxMudState.anchors || !gpxMudState.hourlyList) {
+             return "";
+           }
+           const anchors = gpxMudState.anchors;
+           const list = gpxMudState.hourlyList;
+           const n = Math.min(anchors.length, list.length);
+           if (n < 2) return "";
+
+           const segResults = [];
+           for (let k = 0; k < n; k++) {
+             const a = anchors[k];
+             const h = list[k]?.hourly;
+             const times = h?.time || [];
+             if (!times.length) continue;
+             let baseIdx = times.indexOf(startTimeIso);
+             if (baseIdx < 0) {
+               baseIdx = times.findIndex(t => t >= startTimeIso);
+               if (baseIdx < 0) baseIdx = times.length - 1;
+             }
+             const hourOffset = Math.round(((k + 0.5) / n) * Math.max(1, estHours || 2));
+             const passIdx = Math.min(times.length - 1, baseIdx + hourOffset);
+             const res = computeLocalMudScoreAtIdx(h, passIdx, a.soilFactor);
+             segResults.push({ ...a, ...res });
+           }
+           if (!segResults.length) return "";
+
+           const worstSeg = segResults.reduce((w, s) => (s.score > w.score ? s : w), segResults[0]);
+           const minSc = Math.min(...segResults.map(s => s.score));
+           const showPeakNote = worstSeg.score >= 55 || (worstSeg.score - minSc >= 12);
+
+           return `
+             <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
+               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
+                 <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">🗺️ ${tr("Modderprofiel langs je route", "Mud profile along your route")}</span>
+                 <span style="font-size:0.76rem;color:var(--text-muted);">${segResults.length} ${tr("segmenten", "segments")}</span>
+               </div>
+               <div style="display:flex;gap:3px;height:20px;border-radius:7px;overflow:hidden;margin-bottom:0.45rem;">
+                 ${segResults.map(s => `<div style="flex:1;background:${s.color};color:#0b1220;font-size:0.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;" title="${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${s.muniName})` : ""}: ${s.score}/100 (${tr("72u regen", "72h rain")}: ${s.rain72h.toFixed(1)} mm)">${s.score}</div>`).join("")}
+               </div>
+               <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
+                 ${segResults.map(s => `<span><strong style="color:${s.color};">●</strong> ${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${escapeHtml(s.muniName)})` : ""}: <strong style="color:var(--text-primary);">${s.score}</strong> <span style="opacity:0.8;">(${s.rain72h.toFixed(1)} mm)</span></span>`).join("")}
+               </div>
+               ${showPeakNote ? `<p class="gpx-note" style="margin-top:0.4rem;">⚠️ ${tr("Modderigste stuk", "Muddiest section")}: <strong>${worstSeg.kmStart.toFixed(0)}–${worstSeg.kmEnd.toFixed(0)} km</strong>${worstSeg.muniName ? ` (${escapeHtml(worstSeg.muniName)})` : ""} — <strong style="color:${worstSeg.color};">${worstSeg.score}/100</strong> (${tr("72u regen", "72h rain")}: ${worstSeg.rain72h.toFixed(1)} mm).</p>` : ""}
+             </div>
+           `;
+         }
+
+         async function ensureGpxMudProfile(gpx, startTimeIso, estHours) {
+           if (!gpx || !gpx.surfacePts) return;
+           const key = gpx.surfacePts;
+           const box = document.getElementById("gpxMudProfileBox");
+           if (gpxMudState.key === key && gpxMudState.hourlyList) {
+             if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+             return;
+           }
+           if (gpxMudState.key === key && gpxMudState.loading) return;
+           const anchors = buildGpxMudAnchors(gpx);
+           if (anchors.length < 2) return;
+           gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false };
+           if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+           try {
+             const lats = anchors.map(a => a.lat).join(",");
+             const lons = anchors.map(a => a.lon).join(",");
+             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,temperature_2m&past_days=3&forecast_days=6&timezone=auto`;
+             const resp = await fetch(url, { cache: "no-store" });
+             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+             const json = await resp.json();
+             if (gpxMudState.key !== key) return;
+             const hourlyList = Array.isArray(json) ? json : [json];
+             gpxMudState = { key, loading: false, anchors, hourlyList, error: false };
+           } catch (_) {
+             if (gpxMudState.key !== key) return;
+             gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true };
+           }
+           const target = document.getElementById("gpxMudProfileBox");
+           if (target) target.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+         }
+
          function renderGpxModal() {
            const bodyEl = document.getElementById("gpxModalBody");
            const titleEl = document.getElementById("gpxModalTitle");
@@ -4929,6 +5088,7 @@
                    <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${rainTotal.toFixed(1)} mm</strong></span>
                  </div>
                  ${muniSummary}
+                 <div id="gpxMudProfileBox">${renderGpxMudProfileHtml(startSlot.time, estHours)}</div>
                  ${loamWarn ? `<p class="gpx-note">${loamWarn}</p>` : ""}
                  <p class="gpx-note">🛞 ${escapeHtml(tireTip)}</p>
                </div>`;
@@ -5249,6 +5409,7 @@
            bindGpxModalEvents();
            requestAnimationFrame(() => renderGpxMap(gpxData, wb));
            ensureGpxSurface(gpxData);
+           if (isOffroad) ensureGpxMudProfile(gpxData, startSlot.time, estHours);
          }
 
          function handleGpxFile(file) {

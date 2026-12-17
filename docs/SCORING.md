@@ -109,3 +109,9 @@ When a `.gpx` file is loaded, RideCheck scans all daylight-compatible departure 
 - Computes the exact **headwind vs. tailwind balance** along your GPX track segments (`computeGpxWindBreakdown`) and adjusts the route score when average wind is `>= 12 km/h`.
 - Applies a `-10` dusk penalty if the ride starts slightly before sunrise or ends slightly after sunset (up to 30 min buffer).
 - Selects the **Top 3** highest-scoring windows spaced at least 2 hours apart so you get distinct departure options.
+
+---
+
+## 7. Route-Dependent GPX Mud Profile
+
+For Gravel and MTB GPX routes, RideCheck samples **3 to 6 anchor points** evenly along your track (`1` single Open-Meteo batch request, cached per route) and computes the physical **Mud Index (`0–100`)** at the estimated passage time of each segment using that segment's own 72h rainfall, ET₀ evaporation, surface soil moisture (`0–1 cm`), and local soil factor — highlighting the muddiest section along the route.
