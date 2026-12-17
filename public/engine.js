@@ -1,0 +1,1345 @@
+// RideCheck Client-Side Weather & Scoring Engine
+// Ported 1-to-1 from ride_check.scm for the hybrid Cloudflare Workers + PWA architecture.
+
+const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
+const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
+const OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
+
+const CONSENSUS_MODELS = [
+  "knmi_seamless",
+  "meteofrance_seamless",
+  "icon_eu",
+  "ecmwf_ifs025",
+];
+
+const CONSENSUS_SHORT_NAMES = {
+  knmi_seamless: "knmi",
+  meteofrance_seamless: "arome",
+  icon_eu: "icon",
+  ecmwf_ifs025: "ecmwf",
+};
+
+const COMPASS_16 = [
+  "N", "NNO", "NO", "ONO",
+  "O", "OZO", "ZO", "ZZO",
+  "Z", "ZZW", "ZW", "WZW",
+  "W", "WNW", "NW", "NNW",
+];
+
+const WMO_TABLE = {
+  0: { text: "Helder", icon: "☀️" },
+  1: { text: "Licht bewolkt", icon: "🌤️" },
+  2: { text: "Half bewolkt", icon: "⛅" },
+  3: { text: "Bewolkt", icon: "☁️" },
+  45: { text: "Mist", icon: "🌫️" },
+  48: { text: "Rijpmist", icon: "🌫️" },
+  51: { text: "Lichte motregen", icon: "🌦️" },
+  53: { text: "Motregen", icon: "🌦️" },
+  55: { text: "Dichte motregen", icon: "🌧️" },
+  56: { text: "Ijzel / motregen", icon: "🌧️" },
+  57: { text: "Zware ijzel", icon: "🌧️" },
+  61: { text: "Lichte regen", icon: "🌧️" },
+  63: { text: "Matige regen", icon: "🌧️" },
+  65: { text: "Zware regen", icon: "🌧️" },
+  66: { text: "Aanvriezende regen", icon: "🌧️" },
+  67: { text: "Zware aanvriezende regen", icon: "🌧️" },
+  71: { text: "Lichte sneeuw", icon: "🌨️" },
+  73: { text: "Matige sneeuw", icon: "🌨️" },
+  75: { text: "Zware sneeuw", icon: "❄️" },
+  77: { text: "Sneeuwkorrels", icon: "🌨️" },
+  80: { text: "Lichte buien", icon: "🌦️" },
+  81: { text: "Matige buien", icon: "🌧️" },
+  82: { text: "Hevige buien", icon: "⛈️" },
+  85: { text: "Sneeuwbuien", icon: "🌨️" },
+  86: { text: "Zware sneeuwbuien", icon: "❄️" },
+  95: { text: "Onweer", icon: "⛈️" },
+  96: { text: "Onweer met hagel", icon: "⛈️" },
+  99: { text: "Zwaar onweer met hagel", icon: "⛈️" },
+};
+
+const POLLEN_LEVEL_META = [
+  ["none", "Geen", "#4ade80"],
+  ["low", "Laag", "#a3e635"],
+  ["moderate", "Matig", "#facc15"],
+  ["high", "Hoog", "#fb923c"],
+  ["very_high", "Zeer hoog", "#f87171"],
+];
+
+function safeFloat(val, fallback = 0.0) {
+  if (val === null || val === undefined || val === "") return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function roundDec(val, dec) {
+  const f = 10 ** dec;
+  return Math.round(val * f) / f;
+}
+
+function roundInt(val) {
+  return Math.round(val);
+}
+
+function vecRefSafe(arr, idx) {
+  if (!Array.isArray(arr) || idx < 0 || idx >= arr.length) return null;
+  const v = arr[idx];
+  return v === undefined ? null : v;
+}
+
+function fmod(a, b) {
+  return ((a % b) + b) % b;
+}
+
+export function degToCompass(deg) {
+  const idx = Math.round(fmod(safeFloat(deg, 0), 360) / 22.5) % 16;
+  return COMPASS_16[idx];
+}
+
+export function kmhToBft(kmh) {
+  const v = safeFloat(kmh, 0);
+  if (v < 1) return 0;
+  if (v < 6) return 1;
+  if (v < 12) return 2;
+  if (v < 20) return 3;
+  if (v < 29) return 4;
+  if (v < 39) return 5;
+  if (v < 50) return 6;
+  if (v < 62) return 7;
+  if (v < 75) return 8;
+  if (v < 89) return 9;
+  if (v < 103) return 10;
+  if (v < 118) return 11;
+  return 12;
+}
+
+export function wmoInfo(code) {
+  const c = code === null || code === undefined ? -1 : Math.round(safeFloat(code, -1));
+  const hit = WMO_TABLE[c];
+  if (hit) return { code: c, text: hit.text, icon: hit.icon };
+  return { code: c, text: "Onbekend", icon: "⛅" };
+}
+
+function medianFloat(vals) {
+  if (!vals.length) return 0.0;
+  const s = [...vals].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2.0;
+}
+
+function sumRange(arr, start, end) {
+  if (!Array.isArray(arr)) return 0.0;
+  const s = Math.max(0, start);
+  const e = Math.min(arr.length, end);
+  let acc = 0.0;
+  for (let i = s; i < e; i++) {
+    acc += safeFloat(arr[i], 0.0);
+  }
+  return acc;
+}
+
+function hmStrToMins(s) {
+  if (typeof s !== "string" || s.length < 5) return null;
+  const h = Number(s.slice(0, 2));
+  const m = Number(s.slice(3, 5));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+function inBeneluxRadarZone(lat, lon) {
+  return lat >= 49.4 && lat <= 53.6 && lon >= 2.5 && lon <= 7.3;
+}
+
+function geoDistKm(lat1, lon1, lat2, lon2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function slugifyLocId(name, lat, lon) {
+  const clean = String(name || "")
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+  return clean || `loc-${lat.toFixed(2)}-${lon.toFixed(2)}`;
+}
+
+function getBrusselsNowParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+  const hourStr = map.hour === "24" ? "00" : map.hour;
+  const dateStr = `${map.year}-${map.month}-${map.day}`;
+  return {
+    dateStr,
+    hour: Number(hourStr),
+    hourStr,
+    nowHourIso: `${dateStr}T${hourStr}:00`,
+    isoTimestamp: `${dateStr}T${hourStr}:${map.minute}:${map.second}`,
+  };
+}
+
+function addDaysIso(dateStr, deltaDays) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function resolveRadarDate(hh, nowH, yesterdayStr, todayStr, tomorrowStr) {
+  if (nowH >= 21 && hh < 4) return tomorrowStr;
+  if (nowH <= 2 && hh >= 21) return yesterdayStr;
+  return todayStr;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timer);
+      throw new DOMException("Aborted", "AbortError");
+    }
+    externalSignal.addEventListener("abort", onAbort, { once: true });
+  }
+  try {
+    const resp = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.json();
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function fetchOpenMeteo(lat, lon, signal) {
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    hourly: [
+      "temperature_2m",
+      "apparent_temperature",
+      "relative_humidity_2m",
+      "precipitation",
+      "rain",
+      "weather_code",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "wind_gusts_10m",
+      "uv_index",
+      "shortwave_radiation",
+      "visibility",
+      "et0_fao_evapotranspiration",
+      "soil_moisture_0_to_1cm",
+    ].join(","),
+    daily: "sunrise,sunset,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code",
+    past_days: "3",
+    forecast_days: "6",
+    timezone: "Europe/Brussels",
+  });
+  return fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 15000, signal);
+}
+
+async function fetchMultiModelConsensus(lat, lon, signal) {
+  try {
+    const params = new URLSearchParams({
+      latitude: String(lat),
+      longitude: String(lon),
+      hourly: "precipitation,weather_code",
+      models: CONSENSUS_MODELS.join(","),
+      past_days: "0",
+      forecast_days: "6",
+      timezone: "Europe/Brussels",
+    });
+    return await fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 12000, signal);
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return null;
+  }
+}
+
+async function fetchAirQuality(lat, lon, signal) {
+  try {
+    const params = new URLSearchParams({
+      latitude: String(lat),
+      longitude: String(lon),
+      hourly: [
+        "european_aqi",
+        "pm2_5",
+        "pm10",
+        "ozone",
+        "alder_pollen",
+        "birch_pollen",
+        "grass_pollen",
+        "mugwort_pollen",
+        "ragweed_pollen",
+      ].join(","),
+      forecast_days: "5",
+      timezone: "Europe/Brussels",
+    });
+    return await fetchJsonWithTimeout(`${OPEN_METEO_AQ_URL}?${params.toString()}`, 10000, signal);
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return null;
+  }
+}
+
+async function fetchOpenMeteoMinutely15(lat, lon, signal) {
+  try {
+    const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=Europe%2FBrussels`;
+    const data = await fetchJsonWithTimeout(url, 8000, signal);
+    const times = data?.minutely_15?.time;
+    const precs = data?.minutely_15?.precipitation;
+    if (!Array.isArray(times) || !Array.isArray(precs)) return null;
+    const tbl = new Map();
+    const n = Math.min(times.length, precs.length);
+    for (let i = 0; i < n; i++) {
+      const t = times[i];
+      const p = precs[i];
+      if (typeof t === "string" && t.length >= 13 && typeof p === "number" && Number.isFinite(p)) {
+        const key = `${t.slice(0, 13)}:00`;
+        tbl.set(key, (tbl.get(key) || 0) + p);
+      }
+    }
+    return tbl.size > 0 ? tbl : null;
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return null;
+  }
+}
+
+async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
+  try {
+    const url = `/api/buienradar?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
+    const data = await fetchJsonWithTimeout(url, 7000, signal);
+    const lines = Array.isArray(data?.lines) ? data.lines : [];
+    if (!lines.length) return null;
+    const tbl = new Map();
+    const yesterdayStr = addDaysIso(nowParts.dateStr, -1);
+    const tomorrowStr = addDaysIso(nowParts.dateStr, 1);
+    for (const line of lines) {
+      const bar = line.indexOf("|");
+      if (bar < 0 || line.length < bar + 6) continue;
+      const val = Number(line.slice(0, bar));
+      const hhStr = line.slice(bar + 1, bar + 3);
+      const hh = Number(hhStr);
+      if (!Number.isFinite(val) || !Number.isFinite(hh)) continue;
+      const dStr = resolveRadarDate(hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
+      const key = `${dStr}T${hhStr}:00`;
+      const mmPerH = val <= 0 ? 0.0 : 10 ** ((val - 109.0) / 32.0);
+      const mm5min = mmPerH / 12.0;
+      tbl.set(key, (tbl.get(key) || 0) + mm5min);
+    }
+    return tbl.size > 0 ? tbl : null;
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return null;
+  }
+}
+
+async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
+  if (inBeneluxRadarZone(lat, lon)) {
+    const br = await fetchBuienradarRadarNowcast(lat, lon, nowParts, signal);
+    if (br) return br;
+  }
+  return fetchOpenMeteoMinutely15(lat, lon, signal);
+}
+
+// --- 6. Air Quality & Pollen ---
+
+function classifyEaqi(eaqi) {
+  if (eaqi < 20) return ["Goed", "#4ade80"];
+  if (eaqi < 40) return ["Redelijk", "#a3e635"];
+  if (eaqi < 60) return ["Matig", "#facc15"];
+  if (eaqi < 80) return ["Slecht", "#fb923c"];
+  return ["Zeer slecht", "#f87171"];
+}
+
+function buildAirQualityMap(aqRaw) {
+  const tbl = new Map();
+  const h = aqRaw?.hourly;
+  if (!h || !Array.isArray(h.time)) return tbl;
+
+  const times = h.time;
+  const eaqiArr = h.european_aqi || [];
+  const pm25Arr = h.pm2_5 || [];
+  const pm10Arr = h.pm10 || [];
+  const o3Arr = h.ozone || [];
+  const specs = [
+    ["grass", "Gras", h.grass_pollen || [], 10.0, 50.0, 150.0],
+    ["birch", "Berk", h.birch_pollen || [], 20.0, 80.0, 200.0],
+    ["alder", "Els", h.alder_pollen || [], 20.0, 80.0, 200.0],
+    ["mugwort", "Bijvoet", h.mugwort_pollen || [], 10.0, 30.0, 100.0],
+    ["ragweed", "Ambrosia", h.ragweed_pollen || [], 10.0, 30.0, 100.0],
+  ];
+
+  for (let i = 0; i < times.length; i++) {
+    const eaqiVal = vecRefSafe(eaqiArr, i);
+    const pm25Raw = vecRefSafe(pm25Arr, i);
+    const pm10Raw = vecRefSafe(pm10Arr, i);
+    const o3Raw = vecRefSafe(o3Arr, i);
+
+    let worstRank = 0;
+    let domName = null;
+    let domVal = 0.0;
+    let hasPollen = false;
+    const pollenVals = {};
+
+    for (const [key, nl, arr, tMod, tHigh, tVHigh] of specs) {
+      const raw = vecRefSafe(arr, i);
+      if (raw !== null) {
+        const val = roundDec(safeFloat(raw, 0.0), 1);
+        const rank =
+          val >= tVHigh ? 4 :
+          val >= tHigh ? 3 :
+          val >= tMod ? 2 :
+          val >= 1.0 ? 1 : 0;
+        hasPollen = true;
+        if (rank > worstRank || (rank === worstRank && rank > 0 && val > domVal)) {
+          worstRank = rank;
+          domName = nl;
+          domVal = val;
+        }
+        pollenVals[key] = val;
+      } else {
+        pollenVals[key] = null;
+      }
+    }
+
+    if (eaqiVal !== null || pm25Raw !== null || pm10Raw !== null || o3Raw !== null || hasPollen) {
+      const eaqiInt = eaqiVal !== null ? roundInt(safeFloat(eaqiVal, 0.0)) : null;
+      const [eaqiLabel, eaqiColor] = eaqiInt !== null ? classifyEaqi(eaqiInt) : ["Onbekend", "#9ca3af"];
+      const [pollenLevel, pollenLabel, pollenColor] = POLLEN_LEVEL_META[worstRank];
+      tbl.set(times[i], {
+        eaqi: eaqiInt,
+        eaqi_label: eaqiLabel,
+        eaqi_color: eaqiColor,
+        pm2_5: pm25Raw !== null ? roundDec(safeFloat(pm25Raw, 0.0), 1) : null,
+        pm10: pm10Raw !== null ? roundDec(safeFloat(pm10Raw, 0.0), 1) : null,
+        ozone: o3Raw !== null ? roundDec(safeFloat(o3Raw, 0.0), 1) : null,
+        pollen_level: pollenLevel,
+        pollen_label: pollenLabel,
+        pollen_color: pollenColor,
+        pollen_dominant: domName,
+        pollen_max: domVal,
+        pollen: pollenVals,
+      });
+    }
+  }
+  return tbl;
+}
+
+// --- 7. Multi-Model Consensus ---
+
+function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap) {
+  const modelsTbl = new Map();
+  const hasCons = Boolean(consensusRaw?.hourly?.time);
+  if (!hasCons && !radarMap) return modelsTbl;
+
+  const baseH = raw.hourly;
+  const consH = hasCons ? consensusRaw.hourly : null;
+  const consTimeMap = new Map();
+  if (consH && Array.isArray(consH.time)) {
+    for (let i = 0; i < consH.time.length; i++) {
+      consTimeMap.set(consH.time[i], i);
+    }
+  }
+
+  const baseTimes = baseH.time || [];
+  const basePrecip = baseH.precipitation || [];
+  const baseWmo = baseH.weather_code || [];
+
+  for (let idx = 0; idx < baseTimes.length; idx++) {
+    const t = baseTimes[idx];
+    if (t < nowStr) continue;
+    const ci = consTimeMap.has(t) ? consTimeMap.get(t) : null;
+    const rmm = radarMap && radarMap.has(t) ? radarMap.get(t) : null;
+    if (ci === null && rmm === null) continue;
+
+    const pVals = [];
+    const wVals = [];
+    const mObj = {};
+    let hasModels = false;
+
+    if (ci !== null && consH) {
+      for (const m of CONSENSUS_MODELS) {
+        const pv = vecRefSafe(consH[`precipitation_${m}`], ci);
+        const wv = vecRefSafe(consH[`weather_code_${m}`], ci);
+        const shortK = CONSENSUS_SHORT_NAMES[m] || m;
+        if (pv !== null) {
+          const pf = safeFloat(pv, 0.0);
+          pVals.push(pf);
+          mObj[shortK] = roundDec(pf, 2);
+          hasModels = true;
+        }
+        if (wv !== null) {
+          wVals.push(roundInt(safeFloat(wv, 0.0)));
+        }
+      }
+    }
+
+    if (rmm !== null) {
+      mObj.radar = roundDec(rmm, 2);
+      hasModels = true;
+    }
+    if (hasModels) {
+      modelsTbl.set(t, mObj);
+    }
+
+    let modelP;
+    if (pVals.length > 0) {
+      modelP = roundDec(medianFloat(pVals), 2);
+      basePrecip[idx] = modelP;
+    } else {
+      modelP = safeFloat(vecRefSafe(basePrecip, idx), 0.0);
+    }
+
+    const radarOverride = rmm !== null && rmm > modelP && rmm >= 0.05;
+    let blendedP = modelP;
+    if (radarOverride) {
+      blendedP = roundDec(rmm, 2);
+      basePrecip[idx] = blendedP;
+    }
+
+    if (wVals.length > 0) {
+      if (blendedP < 0.15) {
+        const dryCodes = wVals.filter((c) => c < 51);
+        if (dryCodes.length > 0) {
+          dryCodes.sort((a, b) => a - b);
+          baseWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
+        } else if (safeFloat(vecRefSafe(baseWmo, idx), 0.0) >= 51.0) {
+          baseWmo[idx] = 2;
+        }
+      } else {
+        const rainCodes = wVals.filter((c) => c >= 51);
+        const pool = rainCodes.length > 0 ? rainCodes : wVals;
+        pool.sort((a, b) => a - b);
+        baseWmo[idx] = pool[Math.floor(pool.length / 2)];
+      }
+    }
+
+    if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(baseWmo, idx), 0.0) < 51.0) {
+      baseWmo[idx] = blendedP >= 0.5 ? 61 : 51;
+    }
+  }
+
+  return modelsTbl;
+}
+
+// --- 8. Mud Index, Wind Advice & Ride Scores ---
+
+export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
+  const precip = hourly.precipitation || [];
+  const et0 = hourly.et0_fao_evapotranspiration || [];
+  const soil = hourly.soil_moisture_0_to_1cm || [];
+  const temps = hourly.temperature_2m || [];
+
+  const rain12h = sumRange(precip, idx - 11, idx + 1);
+  const rain12_24h = sumRange(precip, idx - 23, idx - 11);
+  const rain24_48h = sumRange(precip, idx - 47, idx - 23);
+  const rain48_72h = sumRange(precip, idx - 71, idx - 47);
+  const rain24h = rain12h + rain12_24h;
+  const rain48h = rain24h + rain24_48h;
+  const rain72h = rain48h + rain48_72h;
+  const et0_48h = sumRange(et0, idx - 47, idx + 1);
+  const soilNow = safeFloat(vecRefSafe(soil, idx), 0.25);
+  const tempNow = safeFloat(vecRefSafe(temps, idx), 10.0);
+
+  const tStart = Math.max(0, idx - 11);
+  const tEnd = Math.min(temps.length, idx + 1);
+  let minTemp12h = tempNow;
+  if (tEnd > tStart) {
+    minTemp12h = Infinity;
+    for (let i = tStart; i < tEnd; i++) {
+      minTemp12h = Math.min(minTemp12h, safeFloat(vecRefSafe(temps, i), 10.0));
+    }
+  }
+  const thawMud = minTemp12h <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
+
+  const weightedRain = rain12h * 1.0 + rain12_24h * 0.85 + rain24_48h * 0.6 + rain48_72h * 0.35;
+  const effectiveRain = Math.max(0.0, weightedRain - et0_48h * 0.75);
+  const rainScore = Math.min(48.0, (effectiveRain / 15.0) * 48.0);
+
+  const soilNorm = Math.max(0.0, Math.min(1.0, (soilNow - 0.18) / (0.46 - 0.18)));
+  const soilScore = soilNorm * 30.0;
+
+  const wetStart = Math.max(0, idx - 35);
+  const wetEnd = Math.min(precip.length, idx + 1);
+  let wetHours36h = 0;
+  for (let i = wetStart; i < wetEnd; i++) {
+    if (safeFloat(vecRefSafe(precip, i), 0.0) >= 0.1) wetHours36h++;
+  }
+  const drizzleScore = Math.min(12.0, wetHours36h * 0.85);
+
+  const rain3h = sumRange(precip, idx - 2, idx + 1);
+  const rain6h = sumRange(precip, idx - 5, idx + 1);
+  const freshBoost = Math.min(8.0, rain6h * 2.5);
+
+  const rawScore = (rainScore + soilScore + drizzleScore + freshBoost) * soilFactor + (thawMud ? 15.0 : 0.0);
+  const score = roundInt(Math.max(0.0, Math.min(100.0, rawScore)));
+  const frozen = tempNow <= 0.5;
+
+  let level, label, color, advice;
+  if (frozen && score >= 35) {
+    level = "frozen";
+    label = "Opgevroren / kans op ijzel";
+    color = "#38bdf8";
+    advice = "Natte ondergrond rond of onder het vriespunt: sporen kunnen keihard bevroren zijn, maar let op gladde bruggen en ijzel in schaduwzones.";
+  } else if (thawMud) {
+    level = score < 80 ? "muddy" : "soaked";
+    label = "Opdooi / plakkerige modder";
+    color = score < 80 ? "#fb923c" : "#f87171";
+    advice = `Opdooi na nachtvorst op ${soilType}: bovenlaag wordt snel glibberig en plakkerig. Kies beter voor verharde wegen of stevige gravel.`;
+  } else if (score < 20) {
+    level = "dry";
+    label = "Droog & snel";
+    color = "#4ade80";
+    advice = `Trage wegen (${soilType}) liggen er droog en snel bij. Ideaal gravel- en MTB-weer.`;
+  } else if (score < 40) {
+    level = "damp";
+    label = "Licht vochtig";
+    color = "#a3e635";
+    advice = `Goede grip op ${soilType} met hoogstens enkele vochtige plekken in het bos.`;
+  } else if (score < 60) {
+    level = "wet";
+    label = "Vochtig / plassen";
+    color = "#facc15";
+    advice = `Plassen in laaggelegen stukken en boswegen (${soilType}). Spatborden of profiel zijn handig.`;
+  } else if (score < 80) {
+    level = "muddy";
+    label = "Modderig";
+    color = "#fb923c";
+    advice = `Zware ${soilType} en modder op onverharde veldwegen. Kies liever voor stevige gravel of verharde wegen.`;
+  } else {
+    level = "soaked";
+    label = "Zeer drassig / zware modder";
+    color = "#f87171";
+    advice = `Trage wegen (${soilType}) zijn verzadigd. Blijf vandaag best op asfalt, jaagpaden of fietssnelwegen.`;
+  }
+
+  return {
+    score,
+    level,
+    label,
+    color,
+    advice,
+    frozen,
+    thaw_mud: thawMud,
+    soil_type: soilType,
+    rain_3h_mm: roundDec(rain3h, 2),
+    rain_6h_mm: roundDec(rain6h, 1),
+    rain_12h_mm: roundDec(rain12h, 1),
+    rain_24h_mm: roundDec(rain24h, 1),
+    rain_48h_mm: roundDec(rain48h, 1),
+    rain_72h_mm: roundDec(rain72h, 1),
+    et0_48h_mm: roundDec(et0_48h, 1),
+    soil_moisture: roundDec(soilNow, 3),
+  };
+}
+
+function computeWindAdvice(hourly, idx, rideHours = 2) {
+  const speeds = hourly.wind_speed_10m || [];
+  const gusts = hourly.wind_gusts_10m || [];
+  const dirs = hourly.wind_direction_10m || [];
+
+  const speedNow = safeFloat(vecRefSafe(speeds, idx), 0.0);
+  const gustNow = safeFloat(vecRefSafe(gusts, idx), 0.0);
+  const dirFromNow = fmod(safeFloat(vecRefSafe(dirs, idx), 0.0), 360.0);
+
+  const retIdx = Math.min(Math.max(0, speeds.length - 1), idx + rideHours);
+  const speedRet = safeFloat(vecRefSafe(speeds, retIdx), 0.0);
+  const gustRet = safeFloat(vecRefSafe(gusts, retIdx), 0.0);
+  const dirFromRet = fmod(safeFloat(vecRefSafe(dirs, retIdx), 0.0), 360.0);
+
+  const calmReturn = speedRet < 8.0 && speedNow >= 10.0;
+  const departDeg = calmReturn ? dirFromNow : dirFromRet;
+  const returnDeg = fmod(departDeg + 180.0, 360.0);
+
+  const fromCompass = degToCompass(dirFromNow);
+  const departCompass = degToCompass(departDeg);
+  const returnCompass = degToCompass(returnDeg);
+  const bftNow = kmhToBft(speedNow);
+  const bftRet = kmhToBft(speedRet);
+
+  const shift = Math.abs(fmod(dirFromRet - dirFromNow + 180.0, 360.0) - 180.0);
+  const windShiftNote =
+    shift >= 35.0
+      ? `Let op: wind draait van ${fromCompass} naar ${degToCompass(dirFromRet)} over ${rideHours} uur.`
+      : null;
+
+  let summary;
+  if (speedNow < 8.0 && speedRet < 10.0) {
+    summary = `Weinig wind (${bftNow} Bft · ${roundInt(speedNow)} km/u) — je kunt vandaag vrij in elke richting vertrekken.`;
+  } else if (calmReturn) {
+    summary = `Vertrek richting ${departCompass} tegen de huidige wind; op de terugweg wordt weinig wind verwacht.`;
+  } else {
+    summary = `Vertrek richting ${departCompass} met tegenwind, dan keer je richting ${returnCompass} met rugwind terug.`;
+  }
+
+  let gustWarning = false;
+  for (let i = idx; i <= retIdx; i++) {
+    if (safeFloat(vecRefSafe(gusts, i), 0.0) >= 45.0) {
+      gustWarning = true;
+      break;
+    }
+  }
+
+  return {
+    speed_kmh: roundDec(speedNow, 1),
+    gusts_kmh: roundDec(gustNow, 1),
+    bft: bftNow,
+    from_deg: roundInt(dirFromNow),
+    from_compass: fromCompass,
+    return_speed_kmh: roundDec(speedRet, 1),
+    return_gusts_kmh: roundDec(gustRet, 1),
+    return_bft: bftRet,
+    depart_deg: roundInt(departDeg),
+    depart_compass: departCompass,
+    return_deg: roundInt(returnDeg),
+    return_compass: returnCompass,
+    anchor: null,
+    summary,
+    wind_shift_note: windShiftNote,
+    gust_warning: gustWarning,
+  };
+}
+
+export function computeOffroadScore(mudScore, frozen, precipH, windSpeed, gustWarning, temp) {
+  let score = 100;
+  score -= roundInt(mudScore * 0.62);
+  if (mudScore >= 75) score -= 12;
+  else if (mudScore >= 60) score -= 8;
+  else if (mudScore >= 45) score -= 4;
+  if (frozen && mudScore >= 35) score -= 18;
+  score -= Math.min(30, roundInt(precipH * 12.0));
+  if (windSpeed > 22.0) score -= Math.min(18, roundInt((windSpeed - 22.0) * 0.7));
+  if (gustWarning) score -= 10;
+  if (temp < 2.0) score -= 10;
+  return Math.max(0, Math.min(100, score));
+}
+
+function countWetModels(pm) {
+  if (!pm || typeof pm !== "object") return 0;
+  let cnt = 0;
+  for (const [k, v] of Object.entries(pm)) {
+    if (k !== "radar" && typeof v === "number" && v >= 0.2) cnt++;
+  }
+  return cnt;
+}
+
+function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
+  const start = Math.max(0, idx - 1);
+  const end = Math.min(times.length, idx + 2);
+  let maxWetModels = 0;
+  for (let i = start; i < end; i++) {
+    const pm = precipModelsMap ? precipModelsMap.get(times[i]) : null;
+    maxWetModels = Math.max(maxWetModels, countWetModels(pm));
+  }
+  const rawPen = maxWetModels >= 2 ? 8 : maxWetModels === 1 ? 5 : 0;
+  return Math.max(0, rawPen - roundInt(precipH * 14.0));
+}
+
+export function computeOnroadScore(
+  precipH, rain3h, rain6h, rain12h, rain24h,
+  temp, hum, solar, windSpeed, gustWarning, visM,
+  uncertaintyPenalty, dayRainMm
+) {
+  const tempFactor = temp < 5.0 ? 0.25 : temp < 10.0 ? 0.45 : temp < 16.0 ? 0.75 : 1.0;
+  const humFactor = hum >= 90.0 ? 0.15 : hum >= 82.0 ? 0.4 : hum >= 72.0 ? 0.7 : 1.0;
+  const dryRate =
+    ((solar >= 220.0 ? 0.9 : solar >= 100.0 ? 0.45 : 0.0) +
+      (windSpeed >= 18.0 ? 0.5 : windSpeed >= 10.0 ? 0.25 : 0.0)) *
+    tempFactor *
+    humFactor;
+
+  const effR3 = Math.max(0.0, rain3h - dryRate * 0.5);
+  const effR6 = Math.max(0.0, rain6h - dryRate);
+  const fogPenalty = visM < 500.0 ? 12 : visM < 1000.0 ? 6 : 0;
+
+  let roadPenalty = 0;
+  if (temp <= 1.0 && (precipH > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
+    roadPenalty = 55;
+  } else if (precipH >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
+    roadPenalty = 28;
+  } else if (
+    precipH > 0.0 ||
+    effR3 >= 0.3 ||
+    effR6 >= 1.0 ||
+    (rain24h >= 5.0 && temp < 10.0 && hum >= 78.0) ||
+    (rain24h >= 3.0 && temp < 6.0 && hum >= 82.0)
+  ) {
+    roadPenalty = 20;
+  } else if (
+    effR6 >= 0.35 ||
+    (rain6h >= 0.4 && hum >= 82.0 && temp < 12.0) ||
+    (rain12h >= 0.8 && temp < 10.0 && hum >= 85.0)
+  ) {
+    roadPenalty = 14;
+  } else if (
+    effR3 >= 0.1 ||
+    effR6 >= 0.2 ||
+    (rain12h >= 0.4 && temp < 12.0 && hum >= 78.0) ||
+    (rain24h >= 0.8 && temp < 10.0 && hum >= 85.0) ||
+    (rain24h >= 1.5 && temp < 8.0 && hum >= 65.0) ||
+    (rain24h >= 2.0 && temp < 12.0 && hum >= 72.0) ||
+    (rain24h >= 4.0 && temp < 10.0)
+  ) {
+    roadPenalty = 10;
+  }
+
+  let score = 100 - roadPenalty - fogPenalty;
+  score -= Math.min(35, roundInt(precipH * 14.0));
+  score -= Math.max(0, uncertaintyPenalty);
+  if (windSpeed > 18.0) score -= Math.min(22, roundInt((windSpeed - 18.0) * 0.9));
+  if (gustWarning) score -= 12;
+  if (temp < 2.0) score -= 10;
+  if (dayRainMm >= 1.0) score = Math.min(score, 85);
+  else if (dayRainMm >= 0.5) score = Math.min(score, 90);
+  return Math.max(0, Math.min(100, score));
+}
+
+function slotAsphaltPenalty(slot) {
+  const pNow = safeFloat(slot.precip_mm, 0.0);
+  const mud = slot.mud || {};
+  const r3 = safeFloat(mud.rain_3h_mm, 0.0);
+  const r6 = safeFloat(mud.rain_6h_mm, 0.0);
+  const r12 = safeFloat(mud.rain_12h_mm ?? mud.rain_24h_mm, 0.0);
+  const r24 = safeFloat(mud.rain_24h_mm, 0.0);
+  const temp = safeFloat(slot.temp_c, 10.0);
+  const hum = safeFloat(slot.humidity_pct, 70.0);
+  const solar = safeFloat(slot.solar_wm2, 0.0);
+  const wind = safeFloat(slot.wind?.speed_kmh, 0.0);
+  const vis = safeFloat(slot.visibility_m, 10000.0);
+
+  const tempFactor = temp < 5.0 ? 0.25 : temp < 10.0 ? 0.45 : temp < 16.0 ? 0.75 : 1.0;
+  const humFactor = hum >= 90.0 ? 0.15 : hum >= 82.0 ? 0.4 : hum >= 72.0 ? 0.7 : 1.0;
+  const dryRate =
+    ((solar >= 220.0 ? 0.9 : solar >= 100.0 ? 0.45 : 0.0) +
+      (wind >= 18.0 ? 0.5 : wind >= 10.0 ? 0.25 : 0.0)) *
+    tempFactor *
+    humFactor;
+
+  const effR3 = Math.max(0.0, r3 - dryRate * 0.5);
+  const effR6 = Math.max(0.0, r6 - dryRate);
+  const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
+
+  let roadPen = 0;
+  if (temp <= 1.0 && (pNow > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
+    roadPen = 55;
+  } else if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
+    roadPen = 28;
+  } else if (
+    pNow > 0.0 ||
+    effR3 >= 0.3 ||
+    effR6 >= 1.0 ||
+    (r24 >= 5.0 && temp < 10.0 && hum >= 78.0) ||
+    (r24 >= 3.0 && temp < 6.0 && hum >= 82.0)
+  ) {
+    roadPen = 20;
+  } else if (
+    effR6 >= 0.35 ||
+    (r6 >= 0.4 && hum >= 82.0 && temp < 12.0) ||
+    (r12 >= 0.8 && temp < 10.0 && hum >= 85.0)
+  ) {
+    roadPen = 14;
+  } else if (
+    effR3 >= 0.1 ||
+    effR6 >= 0.2 ||
+    (r12 >= 0.4 && temp < 12.0 && hum >= 78.0) ||
+    (r24 >= 0.8 && temp < 10.0 && hum >= 85.0) ||
+    (r24 >= 1.5 && temp < 8.0 && hum >= 65.0) ||
+    (r24 >= 2.0 && temp < 12.0 && hum >= 72.0) ||
+    (r24 >= 4.0 && temp < 10.0)
+  ) {
+    roadPen = 10;
+  }
+
+  return roadPen + fogPen;
+}
+
+function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
+  if (startIdx < 0 || startIdx >= slots.length) return false;
+  const tStr = slots[startIdx].time || "";
+  if (tStr.length < 16) return false;
+  const dateStr = tStr.slice(0, 10);
+  const startMin = hmStrToMins(tStr.slice(11, 16));
+  if (startMin === null) return false;
+  const endMin = startMin + hours * 60;
+  const sun = dailySun[dateStr];
+  const srMin = hmStrToMins(sun?.sunrise || fallbackSr);
+  const ssMin = hmStrToMins(sun?.sunset || fallbackSs);
+  return (srMin !== null && startMin < srMin) || (ssMin !== null && endMin > ssMin);
+}
+
+function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
+  const endIdx = Math.min(slots.length, startIdx + hours);
+  if (startIdx >= endIdx) return 0;
+  let maxMud = 0;
+  let frozenWet = false;
+  let rainTot = 0.0;
+  let maxWind = 0.0;
+  let gust = false;
+  let minTemp = 100.0;
+
+  for (let i = startIdx; i < endIdx; i++) {
+    const s = slots[i];
+    const ms = roundInt(safeFloat(s.mud?.score, 0));
+    maxMud = Math.max(maxMud, ms);
+    if (s.mud?.frozen && ms >= 35) frozenWet = true;
+    rainTot += safeFloat(s.precip_mm, 0.0);
+    maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
+    if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
+  }
+
+  let score = 100 - roundInt(maxMud * 0.62);
+  if (maxMud >= 75) score -= 12;
+  else if (maxMud >= 60) score -= 8;
+  else if (maxMud >= 45) score -= 4;
+  if (frozenWet) score -= 18;
+  score -= Math.min(30, roundInt(rainTot * 12.0));
+  if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
+  if (gust) score -= 10;
+  if (minTemp < 2.0) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
+  return Math.max(0, Math.min(100, score));
+}
+
+function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, dayRainMap) {
+  const endIdx = Math.min(slots.length, startIdx + hours);
+  if (startIdx >= endIdx) return 0;
+
+  let maxWetModels = 0;
+  for (let i = Math.max(0, startIdx - 1); i < endIdx; i++) {
+    maxWetModels = Math.max(maxWetModels, countWetModels(slots[i].precip_models));
+  }
+
+  let worstPen = 0;
+  let rainTot = 0.0;
+  let maxWind = 0.0;
+  let gust = false;
+  let minTemp = 100.0;
+
+  for (let i = startIdx; i < endIdx; i++) {
+    const s = slots[i];
+    worstPen = Math.max(worstPen, slotAsphaltPenalty(s));
+    rainTot += safeFloat(s.precip_mm, 0.0);
+    maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
+    if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
+  }
+
+  const rawUnc = maxWetModels >= 2 ? 8 : maxWetModels === 1 ? 5 : 0;
+  const uncPen = Math.max(0, rawUnc - roundInt(rainTot * 14.0));
+  const d0 = (slots[startIdx].time || "").slice(0, 10);
+  const dayRain = safeFloat(dayRainMap.get(d0), 0.0);
+
+  let score = 100 - worstPen;
+  score -= Math.min(35, roundInt(rainTot * 14.0));
+  score -= uncPen;
+  if (maxWind > 18.0) score -= Math.min(22, roundInt((maxWind - 18.0) * 0.9));
+  if (gust) score -= 12;
+  if (minTemp < 2.0) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
+  if (dayRain >= 1.0) score = Math.min(score, 85);
+  else if (dayRain >= 0.5) score = Math.min(score, 90);
+  return Math.max(0, Math.min(100, score));
+}
+
+function pickDaytimeWeather(hourly, dayIndices) {
+  if (!dayIndices.length) return wmoInfo(2);
+  const precipArr = hourly.precipitation || [];
+  const wmoArr = hourly.weather_code || [];
+  let daytimeRain = 0.0;
+  let rainyHours = 0;
+  const codes = [];
+
+  for (const i of dayIndices) {
+    const p = safeFloat(vecRefSafe(precipArr, i), 0.0);
+    daytimeRain += p;
+    if (p >= 0.3) rainyHours++;
+    const w = vecRefSafe(wmoArr, i);
+    if (w !== null) codes.push(roundInt(safeFloat(w, 0.0)));
+  }
+
+  if (!codes.length) return wmoInfo(2);
+  const rainCodes = codes.filter((c) => c >= 51);
+  if ((daytimeRain >= 1.5 || rainyHours >= 3) && rainCodes.length > 0) {
+    const counts = new Map();
+    for (const c of rainCodes) counts.set(c, (counts.get(c) || 0) + 1);
+    const uniq = [...counts.keys()].sort((a, b) => {
+      const ca = counts.get(a);
+      const cb = counts.get(b);
+      return ca === cb ? b - a : cb - ca;
+    });
+    return wmoInfo(uniq[0]);
+  }
+
+  const skyCodes = codes.map((c) => (c < 51 ? c : 3));
+  const counts = new Map();
+  for (const c of skyCodes) counts.set(c, (counts.get(c) || 0) + 1);
+  const uniq = [...counts.keys()].sort((a, b) => {
+    const ca = counts.get(a);
+    const cb = counts.get(b);
+    return ca === cb ? a - b : cb - ca;
+  });
+  return wmoInfo(uniq[0]);
+}
+
+// --- 9. Build Location Payload ---
+
+function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap) {
+  const nowStr = nowParts.nowHourIso;
+  const todayDate = nowParts.dateStr;
+  const precipModelsMap = applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap);
+  const aqMap = buildAirQualityMap(aqRaw);
+
+  const hourly = raw.hourly || {};
+  const times = hourly.time || [];
+  const nTimes = times.length;
+
+  let currentIdx = 0;
+  for (let i = 0; i < nTimes; i++) {
+    if (times[i] === nowStr) {
+      currentIdx = i;
+      break;
+    }
+    if (times[i] <= nowStr) {
+      currentIdx = i;
+    }
+  }
+
+  const endIdx = Math.min(nTimes, currentIdx + 121);
+  const tempsArr = hourly.temperature_2m || [];
+  const appArr = hourly.apparent_temperature || [];
+  const humArr = hourly.relative_humidity_2m || [];
+  const precipArr = hourly.precipitation || [];
+  const uvArr = hourly.uv_index || [];
+  const solarArr = hourly.shortwave_radiation || [];
+  const visArr = hourly.visibility || [];
+  const wmoArr = hourly.weather_code || [];
+
+  const slots = [];
+  for (let idx = currentIdx; idx < endIdx; idx++) {
+    const tStr = times[idx];
+    const mud = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
+    const wind = computeWindAdvice(hourly, idx, 2);
+    const temp = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
+    const apparent = roundDec(safeFloat(vecRefSafe(appArr, idx), 0.0), 1);
+    const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
+    const precipH = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 2);
+    const uvVal = roundDec(safeFloat(vecRefSafe(uvArr, idx), 0.0), 1);
+    const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
+    const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
+    const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
+    const rideScore = computeOffroadScore(mud.score, false, precipH, wind.speed_kmh, wind.gust_warning, temp);
+
+    slots.push({
+      time: tStr,
+      temp_c: temp,
+      apparent_c: apparent,
+      humidity_pct: hum,
+      precip_mm: precipH,
+      precip_models: precipModelsMap.get(tStr) || null,
+      uv_index: uvVal,
+      solar_wm2: solarWm2,
+      visibility_m: visM,
+      weather: wmo,
+      mud,
+      wind,
+      air_quality: aqMap.get(tStr) || null,
+      ride_score: rideScore,
+    });
+  }
+
+  const rainHistory = [];
+  for (let step = 0; step < 8; step++) {
+    const bEnd = currentIdx - (7 - step) * 6 + 1;
+    const bStart = bEnd - 6;
+    const val = sumRange(precipArr, bStart, bEnd);
+    const labelIdx = Math.max(0, Math.min(nTimes - 1, bEnd - 1));
+    const lt = times[labelIdx] || nowStr;
+    rainHistory.push({
+      label: `${lt.slice(5, 10)} ${lt.slice(11, 16)}`,
+      short: `${lt.slice(11, 13)}u`,
+      mm: roundDec(val, 1),
+    });
+  }
+
+  const daily = raw.daily || {};
+  const dailyTimes = daily.time || [];
+  const dailySr = daily.sunrise || [];
+  const dailySs = daily.sunset || [];
+  const dailyTmin = daily.temperature_2m_min || [];
+  const dailyTmax = daily.temperature_2m_max || [];
+  const dailyWmax = daily.wind_speed_10m_max || [];
+
+  const dailySun = {};
+  const dailyForecast = [];
+
+  for (let i = 0; i < dailyTimes.length; i++) {
+    const dStr = dailyTimes[i];
+    const srRaw = vecRefSafe(dailySr, i);
+    const ssRaw = vecRefSafe(dailySs, i);
+    const sr = typeof srRaw === "string" && srRaw.length >= 16 ? srRaw.slice(11, 16) : null;
+    const ss = typeof ssRaw === "string" && ssRaw.length >= 16 ? ssRaw.slice(11, 16) : null;
+    dailySun[dStr] = { sunrise: sr, sunset: ss };
+
+    if (dStr >= todayDate && dailyForecast.length < 6) {
+      const srMin = hmStrToMins(sr) ?? 480;
+      const ssMin = hmStrToMins(ss) ?? 1020;
+      const minStart = Math.max(420, srMin - 30);
+
+      const filterDayHours = (minRideMins) => {
+        const res = [];
+        for (let idx = currentIdx; idx < nTimes; idx++) {
+          const t = times[idx];
+          if (t.startsWith(dStr)) {
+            const hh = Number(t.slice(11, 13));
+            if (Number.isFinite(hh) && hh * 60 >= minStart && hh * 60 + minRideMins <= ssMin + 15 && hh < 18) {
+              res.push(idx);
+            }
+          }
+        }
+        return res;
+      };
+
+      let dayIndices = filterDayHours(120);
+      if (!dayIndices.length) dayIndices = filterDayHours(60);
+      if (!dayIndices.length) {
+        for (let idx = currentIdx; idx < nTimes; idx++) {
+          if (times[idx].startsWith(dStr)) dayIndices.push(idx);
+        }
+      }
+
+      if (dayIndices.length > 0) {
+        let precipSum = 0.0;
+        for (let idx = 0; idx < nTimes; idx++) {
+          if (times[idx].startsWith(dStr)) {
+            precipSum += safeFloat(vecRefSafe(precipArr, idx), 0.0);
+          }
+        }
+        const blendedPrecipSum = roundDec(precipSum, 1);
+
+        let bestDay = null;
+        for (const idx of dayIndices) {
+          const hasH2 = idx + 1 < nTimes && times[idx + 1].startsWith(dStr);
+          const idx2 = hasH2 ? idx + 1 : idx;
+          const mud0 = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
+          const mud1 = hasH2 ? computeMudAtIndex(hourly, idx2, loc.soilFactor, loc.soilType) : mud0;
+          const wind0 = computeWindAdvice(hourly, idx, 2);
+          const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
+
+          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 0.0), 1);
+          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 0.0), 1) : t0;
+          const p0 = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 1);
+          const p1 = hasH2 ? roundDec(safeFloat(vecRefSafe(precipArr, idx2), 0.0), 1) : 0.0;
+          const pWin = roundDec(p0 + p1, 1);
+
+          const h0 = safeFloat(vecRefSafe(humArr, idx), 70.0);
+          const h1 = hasH2 ? safeFloat(vecRefSafe(humArr, idx2), 70.0) : h0;
+          const s0 = safeFloat(vecRefSafe(solarArr, idx), 0.0);
+          const s1 = hasH2 ? safeFloat(vecRefSafe(solarArr, idx2), 0.0) : s0;
+          const v0 = safeFloat(vecRefSafe(visArr, idx), 10000.0);
+          const v1 = hasH2 ? safeFloat(vecRefSafe(visArr, idx2), 10000.0) : v0;
+
+          const unc0 = computeModelUncertaintyPenalty(precipModelsMap, times, idx, p0);
+          const unc1 = hasH2 ? computeModelUncertaintyPenalty(precipModelsMap, times, idx2, p1) : 0;
+
+          const worstMudSc = Math.max(mud0.score, mud1.score);
+          const anyFrozen = Boolean(mud0.frozen || mud1.frozen);
+          const maxWs = Math.max(wind0.speed_kmh, wind1.speed_kmh);
+          const anyGust = Boolean(wind0.gust_warning || wind1.gust_warning);
+          const minT = Math.min(t0, t1);
+
+          const offSc = computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT);
+          const onSc0 = computeOnroadScore(
+            pWin, mud0.rain_3h_mm, mud0.rain_6h_mm, mud0.rain_12h_mm, mud0.rain_24h_mm,
+            minT, h0, s0, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), blendedPrecipSum
+          );
+          const onSc1 = hasH2
+            ? computeOnroadScore(
+                pWin, mud1.rain_3h_mm, mud1.rain_6h_mm, mud1.rain_12h_mm, mud1.rain_24h_mm,
+                minT, h1, s1, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), blendedPrecipSum
+              )
+            : onSc0;
+          const onSc = Math.min(onSc0, onSc1);
+          const combSc = Math.max(offSc, onSc);
+
+          if (!bestDay || combSc > bestDay.combSc) {
+            bestDay = { combSc, offSc, onSc, idx, mud0, wind0 };
+          }
+        }
+
+        const sunsetMins = hmStrToMins(ss) ?? 17 * 60;
+        let dryHours = 0;
+        for (let hOff = 0; hOff < 12; hOff++) {
+          const chkIdx = bestDay.idx + hOff;
+          if (chkIdx >= nTimes) break;
+          const chkT = times[chkIdx];
+          if (!chkT.startsWith(dStr)) break;
+          const chkH = Number(chkT.slice(11, 13));
+          if (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins) break;
+          if (safeFloat(vecRefSafe(precipArr, chkIdx), 0.0) >= 0.05) break;
+          dryHours++;
+        }
+
+        dailyForecast.push({
+          date: dStr,
+          sunrise: sr,
+          sunset: ss,
+          temp_min_c: roundDec(safeFloat(vecRefSafe(dailyTmin, i), 0.0), 1),
+          temp_max_c: roundDec(safeFloat(vecRefSafe(dailyTmax, i), 0.0), 1),
+          precip_sum_mm: blendedPrecipSum,
+          wind_max_kmh: roundDec(safeFloat(vecRefSafe(dailyWmax, i), 0.0), 1),
+          weather: pickDaytimeWeather(hourly, dayIndices),
+          best_time: times[bestDay.idx],
+          dry_hours: dryHours,
+          ride_score: bestDay.combSc,
+          offroad_score: bestDay.offSc,
+          onroad_score: bestDay.onSc,
+          mud_score: bestDay.mud0.score,
+          mud_label: bestDay.mud0.label,
+          mud_color: bestDay.mud0.color,
+          depart_compass: bestDay.wind0.depart_compass,
+          wind_speed_kmh: bestDay.wind0.speed_kmh,
+          wind_bft: bestDay.wind0.bft,
+        });
+      }
+    }
+  }
+
+  const todaySun = dailySun[todayDate] || {};
+  const sunrise = todaySun.sunrise ?? null;
+  const sunset = todaySun.sunset ?? null;
+
+  const dayRainMap = new Map();
+  for (const fc of dailyForecast) {
+    dayRainMap.set(fc.date, safeFloat(fc.precip_sum_mm, 0.0));
+  }
+
+  for (let i = 0; i < slots.length; i++) {
+    slots[i].offroad_scores = [1, 2, 3, 4].map((h) =>
+      computeWindowOffroadScore(slots, i, h, dailySun, sunrise, sunset)
+    );
+    slots[i].onroad_scores = [1, 2, 3, 4].map((h) =>
+      computeWindowOnroadScore(slots, i, h, dailySun, sunrise, sunset, dayRainMap)
+    );
+  }
+
+  const nFirst28 = Math.min(28, slots.length);
+  const daylightSlots = [];
+  for (let i = 0; i < nFirst28; i++) {
+    if (!slotWindowDark(slots, i, 1, dailySun, sunrise, sunset)) {
+      daylightSlots.push(slots[i]);
+    }
+  }
+  const pool = daylightSlots.length > 0 ? daylightSlots : slots;
+  let bestSlot = pool[0] || slots[0];
+  for (const s of pool) {
+    if (s.ride_score > bestSlot.ride_score) bestSlot = s;
+  }
+
+  return {
+    id: loc.id,
+    name: loc.name,
+    lat: loc.lat,
+    lon: loc.lon,
+    soil_type: loc.soilType,
+    direction_anchors: {},
+    sunrise,
+    sunset,
+    daily_sun: dailySun,
+    current: slots[0] || null,
+    best_slot: bestSlot
+      ? {
+          time: bestSlot.time,
+          ride_score: bestSlot.ride_score,
+          mud_label: bestSlot.mud?.label || "",
+          depart_compass: bestSlot.wind?.depart_compass || "N",
+          temp_c: bestSlot.temp_c,
+          precip_mm: bestSlot.precip_mm,
+        }
+      : null,
+    rain_history_48h: rainHistory,
+    daily_forecast: dailyForecast,
+    slots,
+  };
+}
+
+// --- Public API for index.html ---
+
+export async function geocodeLocations(query, lang = "nl", signal) {
+  const trimmed = String(query || "").trim().slice(0, 80);
+  if (trimmed.length < 2) return [];
+  const params = new URLSearchParams({
+    name: trimmed,
+    count: "6",
+    language: lang === "en" ? "en" : "nl",
+    format: "json",
+  });
+  const data = await fetchJsonWithTimeout(`${OPEN_METEO_GEOCODE_URL}?${params.toString()}`, 10000, signal);
+  const results = Array.isArray(data?.results) ? data.results : [];
+  return results
+    .filter((r) => r?.name && Number.isFinite(Number(r.latitude)) && Number.isFinite(Number(r.longitude)))
+    .map((r) => ({
+      name: r.name,
+      admin1: r.admin1 || "",
+      country: r.country || "",
+      country_code: r.country_code || "",
+      lat: roundDec(Number(r.latitude), 4),
+      lon: roundDec(Number(r.longitude), 4),
+    }));
+}
+
+export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
+  const signal = opts.signal;
+  const nearGrimbergen = geoDistKm(lat, lon, 50.934, 4.372) <= 4.0;
+  const cleanName = String(reqName || "").trim().slice(0, 64) || (nearGrimbergen ? "Grimbergen" : `${lat.toFixed(3)}, ${lon.toFixed(3)}`);
+  const locId = nearGrimbergen ? "grimbergen" : slugifyLocId(cleanName, lat, lon);
+  const loc = {
+    id: locId,
+    name: cleanName,
+    lat: roundDec(lat, 4),
+    lon: roundDec(lon, 4),
+    soilType: "zandleem",
+    soilFactor: nearGrimbergen ? 1.02 : 1.0,
+  };
+
+  const nowParts = getBrusselsNowParts();
+
+  const [raw, consensusRaw, aqRaw, radarMap] = await Promise.all([
+    fetchOpenMeteo(loc.lat, loc.lon, signal),
+    fetchMultiModelConsensus(loc.lat, loc.lon, signal),
+    fetchAirQuality(loc.lat, loc.lon, signal),
+    fetchLocationRadarNowcast(loc.lat, loc.lon, nowParts, signal),
+  ]);
+
+  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap);
+
+  return {
+    generated_at: nowParts.isoTimestamp,
+    default_location: locId,
+    location_order: [locId],
+    garmin_routes: [],
+    ai_briefing: null,
+    locations: {
+      [locId]: built,
+    },
+  };
+}
