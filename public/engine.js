@@ -1372,7 +1372,7 @@ export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
   const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels);
 
   return {
-    generated_at: nowParts.isoTimestamp,
+    generated_at: new Date().toISOString(),
     timezone: nowParts.timeZone,
     default_location: locId,
     location_order: [locId],
