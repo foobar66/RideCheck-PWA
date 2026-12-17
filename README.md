@@ -165,3 +165,6 @@ While the RideCheck source code is MIT-licensed, the live application fetches da
 
 ### Disclaimer
 RideCheck provides automated weather, mud, wind, and route estimates for **informational purposes only**. Weather and trail/road conditions can change rapidly and may differ from model predictions (including ice, flooding, storms, or fallen trees). Always use your own judgment and verify local conditions before riding. Provided "as is", without warranty of any kind, in accordance with the MIT License.
+
+### Acknowledgments
+Parts of the codebase and documentation were developed with AI assistance using the **Gemini Neon** model.
