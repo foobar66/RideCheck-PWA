@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v8";
+const CACHE_NAME = "ridecheck-public-v9";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -59,7 +59,15 @@ self.addEventListener("fetch", (event) => {
           }
           return resp;
         })
-        .catch(() => caches.match(event.request).then((c) => c || caches.match("/index.html")))
+        .catch(() =>
+          caches.match(event.request).then((c) => {
+            if (c) return c;
+            if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+              return caches.match("/index.html");
+            }
+            return new Response("Offline", { status: 503, statusText: "Offline" });
+          })
+        )
     );
     return;
   }
