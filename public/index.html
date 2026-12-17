@@ -2171,6 +2171,9 @@
        const solar = slot?.solar_wm2 || 0;
        const wind = slot?.wind?.speed_kmh || 0;
        const vis = slot?.visibility_m ?? 10000;
+       const wmo = Number(slot?.weather?.code ?? -1);
+       const heavyDrizzle = wmo === 53 || wmo === 55 || wmo === 56 || wmo === 57;
+       const lightDrizzle = wmo === 51;
 
        // Droogfactor op basis van zon, wind, temperatuur en luchtvochtigheid
        // (in koud/vochtig winterweer droogt asfalt veel trager dan in de zomer)
@@ -2188,7 +2191,7 @@
                                    ? tr(" 🌫️ Mistig (<1 km) — verlichting aangeraden.", " 🌫️ Foggy (<1 km) — lights recommended.")
                                    : "";
 
-       if (temp <= 1.0 && (pNow > 0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90)) {
+       if (temp <= 1.0 && (pNow > 0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
          return {
            level: "icy",
            penalty: 55 + fogPenalty,
@@ -2218,6 +2221,7 @@
          pNow > 0 ||
          effR3 >= 0.3 ||
          effR6 >= 1.0 ||
+         (heavyDrizzle && hum >= 85) ||
          (r24 >= 5.0 && temp < 10 && hum >= 78) ||
          (r24 >= 3.0 && temp < 6 && hum >= 82)
        ) {
@@ -2233,7 +2237,7 @@
            ) + fogSuffix
          };
        }
-       if (effR6 >= 0.35 || (r6 >= 0.4 && hum >= 82 && temp < 12) || (r12 >= 0.8 && temp < 10 && hum >= 85)) {
+       if (effR6 >= 0.35 || heavyDrizzle || (lightDrizzle && hum >= 88) || (r6 >= 0.4 && hum >= 82 && temp < 12) || (r12 >= 0.8 && temp < 10 && hum >= 85)) {
          return {
            level: "damp",
            penalty: 14 + fogPenalty,
@@ -2249,6 +2253,7 @@
        if (
          effR3 >= 0.1 ||
          effR6 >= 0.2 ||
+         lightDrizzle ||
          (r12 >= 0.4 && temp < 12 && hum >= 78) ||
          (r24 >= 0.8 && temp < 10 && hum >= 85) ||
          (r24 >= 1.5 && temp < 8 && hum >= 65) ||
@@ -2891,6 +2896,7 @@
                     <span>${tr("Rit", "Ride")}: <strong>${checks.rainTotal.toFixed(1)} mm</strong></span>
                     <button id="rainModelsBtn" type="button" style="color:var(--text-primary);background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.45rem;font-size:0.75rem;font-weight:600;cursor:pointer;">📊 ${tr("Modellen", "Models")}</button>
                     ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">📡 KMI</a>` : ""}
+                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" style="color:#a78bfa;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌦️ ${tr("Motregen", "Drizzle")}</a>` : ""}
                     <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌧️ Radar</a>
                   </span>
                 </h2>

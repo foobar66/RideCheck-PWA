@@ -12,7 +12,7 @@ To avoid false alarms or missed showers from a single weather model, RideCheck b
 - **Outside Europe (US, Canada & worldwide)**: `gfs_seamless` (NOAA GFS / HRRR), `icon_global` (DWD ICON Global), `ecmwf_ifs025` (ECMWF IFS), `gem_seamless` (Environment Canada GEM)
 
 How the hourly precipitation is combined:
-1. **Median**: For every future hour, RideCheck takes the **median** precipitation across the available models (filtering out single-model outliers).
+1. **Median**: For every future hour, RideCheck takes the **median** precipitation across the available models (filtering out single-model outliers). When precipitation is very light (`< 0.15 mm`) but at least 2 models explicitly report drizzle (WMO `51–57`), the drizzle weather code is preserved so persistent mist/drizzle is not hidden.
 2. **Live Radar Override (next 2–3h)**: When real-time radar detects active rain (`>= 0.05 mm` and higher than the model median), the radar value takes priority (`max(median, radar)`). In Belgium & the Netherlands this uses Buienradar's 5-minute radar (with automatic fallback to Open-Meteo `minutely_15`); worldwide it uses Open-Meteo `minutely_15`.
 3. **Model Uncertainty Penalty (`0–8 pts`)**: Used by the Onroad score when the median looks dry but individual models disagree across `[start - 1h, end)`:
    - `1` model predicts `>= 0.2 mm` → raw penalty **5 pts**
@@ -76,7 +76,7 @@ For each hour, RideCheck estimates an asphalt drying rate (`dry_rate`):
 - **Wind contribution**: `+0.5` (`>= 18 km/h`), `+0.25` (`>= 10 km/h`), else `0`
 - Multiplied by a **temperature factor** (`0.25` below `5°C`, `0.45` below `10°C`, `0.75` below `16°C`, `1.0` at `>= 16°C`) and a **humidity factor** (`0.15` at `>= 90%`, `0.40` at `>= 82%`, `0.70` at `>= 72%`, `1.0` below `72%`).
 
-This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estimate whether asphalt has dried or remains wet/damp.
+This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estimate whether asphalt has dried or remains wet/damp. Explicit drizzle weather codes (WMO `51` light drizzle, `53/55` moderate/dense drizzle, `56/57` freezing drizzle) also trigger damp/wet/icy asphalt penalties even when measured rainfall is near `0.0 mm`.
 
 ### Penalties (starting from `100`)
 | Factor | Penalty |

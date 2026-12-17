@@ -552,7 +552,11 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     }
 
     if (wVals.length > 0) {
-      if (blendedP < 0.15) {
+      const drizzleCodes = wVals.filter((c) => c >= 51 && c <= 57);
+      if (blendedP < 0.15 && drizzleCodes.length >= 2) {
+        drizzleCodes.sort((a, b) => a - b);
+        baseWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
+      } else if (blendedP < 0.15) {
         const dryCodes = wVals.filter((c) => c < 51);
         if (dryCodes.length > 0) {
           dryCodes.sort((a, b) => a - b);
@@ -860,6 +864,9 @@ function slotAsphaltPenalty(slot) {
   const solar = safeFloat(slot.solar_wm2, 0.0);
   const wind = safeFloat(slot.wind?.speed_kmh, 0.0);
   const vis = safeFloat(slot.visibility_m, 10000.0);
+  const wmo = roundInt(safeFloat(slot.weather?.code, -1));
+  const heavyDrizzle = wmo === 53 || wmo === 55 || wmo === 56 || wmo === 57;
+  const lightDrizzle = wmo === 51;
 
   const tempFactor = temp < 5.0 ? 0.25 : temp < 10.0 ? 0.45 : temp < 16.0 ? 0.75 : 1.0;
   const humFactor = hum >= 90.0 ? 0.15 : hum >= 82.0 ? 0.4 : hum >= 72.0 ? 0.7 : 1.0;
@@ -874,7 +881,7 @@ function slotAsphaltPenalty(slot) {
   const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
 
   let roadPen = 0;
-  if (temp <= 1.0 && (pNow > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
+  if (temp <= 1.0 && (pNow > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0 || lightDrizzle || heavyDrizzle)) {
     roadPen = 55;
   } else if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
     roadPen = 28;
@@ -882,12 +889,15 @@ function slotAsphaltPenalty(slot) {
     pNow > 0.0 ||
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
+    (heavyDrizzle && hum >= 85.0) ||
     (r24 >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (r24 >= 3.0 && temp < 6.0 && hum >= 82.0)
   ) {
     roadPen = 20;
   } else if (
     effR6 >= 0.35 ||
+    heavyDrizzle ||
+    (lightDrizzle && hum >= 88.0) ||
     (r6 >= 0.4 && hum >= 82.0 && temp < 12.0) ||
     (r12 >= 0.8 && temp < 10.0 && hum >= 85.0)
   ) {
@@ -895,6 +905,7 @@ function slotAsphaltPenalty(slot) {
   } else if (
     effR3 >= 0.1 ||
     effR6 >= 0.2 ||
+    lightDrizzle ||
     (r12 >= 0.4 && temp < 12.0 && hum >= 78.0) ||
     (r24 >= 0.8 && temp < 10.0 && hum >= 85.0) ||
     (r24 >= 1.5 && temp < 8.0 && hum >= 65.0) ||
