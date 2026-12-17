@@ -77,6 +77,7 @@
 - Click **🗺️ GPX Check** in the top bar and select a `.gpx` file from your device.
 - Choose your bike profile (**Gravel**, **MTB**, or **Road**) and start time.
 - RideCheck parses the GPX locally in your browser, queries OpenStreetMap/Valhalla for the road vs. offroad surface split, and computes headwind/crosswind/tailwind percentages for every quarter of your route.
+- Use the **🏆 Best departure times for this route** cards to compare the top 3 daylight departure windows over the next 72 hours (scored on rain, route-specific headwind, temperature, mud/asphalt, and daylight) — click any card to switch the entire GPX analysis to that departure time.
 
 ### 6. Installing as a PWA (App)
 - **Android (Chrome/Edge)**: Tap **⬇ Install** in the top bar, or open the browser menu → *Add to Home screen / Install app*.

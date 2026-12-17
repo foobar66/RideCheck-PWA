@@ -99,3 +99,13 @@ This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estim
 - RideCheck looks ahead to the wind direction at the **return leg** (`start + ride_hours`) and recommends departing **into that wind** (`depart_deg`), so you ride home with a **tailwind** (`depart_deg + 180°`).
 - If the return leg is predicted to be calm (`< 8 km/h`) while departure is breezy (`>= 10 km/h`), it aligns with the departure wind instead.
 - If the wind direction rotates by **`>= 35°`** during the ride, an explicit wind-shift note is displayed; gusts **`>= 45 km/h`** trigger a gust warning.
+
+---
+
+## 6. GPX Route Best Departure Times (Top 3)
+
+When a `.gpx` file is loaded, RideCheck scans all daylight-compatible departure hours over the next 72 hours for your estimated ride duration (`distance / bike_speed`):
+- Starts from the Offroad (Gravel/MTB) or Onroad (Road) ride score over the estimated duration.
+- Computes the exact **headwind vs. tailwind balance** along your GPX track segments (`computeGpxWindBreakdown`) and adjusts the route score when average wind is `>= 12 km/h`.
+- Applies a `-10` dusk penalty if the ride starts slightly before sunrise or ends slightly after sunset (up to 30 min buffer).
+- Selects the **Top 3** highest-scoring windows spaced at least 2 hours apart so you get distinct departure options.
