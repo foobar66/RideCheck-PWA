@@ -133,6 +133,20 @@ npm run deploy   # Deploy to Cloudflare Workers
 
 ---
 
+## 🤝 Contributing
+
+Contributions, bug reports, and feature ideas are very welcome! Whether you want to fix a bug, add a new language, introduce imperial units (`°F` / `mph`), or improve regional mud/weather models, feel free to jump in.
+
+### How to contribute
+1. **Open an Issue** on [GitHub Issues](https://github.com/foobar66/RideCheck-PWA/issues) to report a bug or discuss a larger feature before coding.
+2. **Fork** the repository and create a feature branch (`git checkout -b feat/my-feature`).
+3. **Make your changes** (see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for a quick tour of the codebase) and test locally with `npm run dev`.
+4. **Open a Pull Request** against `main` with a short description of what changed and why.
+
+*Note: All contributions are licensed under the repository's [MIT License](LICENSE).*
+
+---
+
 ## ⚖️ License, Third-Party Data & Legal Notice
 
 ### Source Code License
