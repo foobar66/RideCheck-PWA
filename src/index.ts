@@ -1,4 +1,9 @@
 type AssetsFetcher = { fetch(request: Request): Promise<Response> };
+type WorkerCtx = { waitUntil(promise: Promise<unknown>): void };
+
+declare const caches: {
+  default: Cache;
+};
 
 export interface Env {
   ASSETS: AssetsFetcher;
@@ -7,15 +12,57 @@ export interface Env {
 
 const USER_AGENT = "RideCheck-PWA/1.0 (https://github.com/foobar66/RideCheck-PWA)";
 
-function jsonResponse(data: unknown, status = 200, cacheControl = "no-store"): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": cacheControl,
-      "x-content-type-options": "nosniff",
-    },
+function jsonResponse(
+  data: unknown,
+  status = 200,
+  cacheControl = "no-store",
+  cacheStatus?: "HIT" | "MISS"
+): Response {
+  const headers: Record<string, string> = {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": cacheControl,
+    "x-content-type-options": "nosniff",
+  };
+  if (cacheStatus) headers["x-ridecheck-cache"] = cacheStatus;
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function withCacheHitHeader(resp: Response): Response {
+  const headers = new Headers(resp.headers);
+  headers.set("x-ridecheck-cache", "HIT");
+  return new Response(resp.body, {
+    status: resp.status,
+    statusText: resp.statusText,
+    headers,
   });
+}
+
+function getEdgeCache(): Cache | null {
+  try {
+    return caches?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function cachedJsonHandler(
+  cacheKeyUrl: string,
+  ctx: WorkerCtx,
+  compute: () => Promise<{ response: Response; cacheable: boolean }>
+): Promise<Response> {
+  const cache = getEdgeCache();
+  const cacheReq = new Request(cacheKeyUrl, { method: "GET" });
+
+  if (cache) {
+    const hit = await cache.match(cacheReq);
+    if (hit) return withCacheHitHeader(hit);
+  }
+
+  const { response, cacheable } = await compute();
+  if (cache && cacheable && response.status === 200) {
+    ctx.waitUntil(cache.put(cacheReq, response.clone()));
+  }
+  return response;
 }
 
 function parseCoord(raw: string | null, min: number, max: number): number | null {
@@ -47,7 +94,7 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   }
 }
 
-async function handleBuienradar(url: URL, env: Env): Promise<Response> {
+async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Response> {
   if (env.ENABLE_BUIENRADAR === "0") {
     return jsonResponse({ enabled: false, lines: [] }, 200, "public, max-age=300");
   }
@@ -60,72 +107,99 @@ async function handleBuienradar(url: URL, env: Env): Promise<Response> {
     return jsonResponse({ in_zone: false, lines: [] }, 200, "public, max-age=3600");
   }
 
-  const upstream = `https://gadgets.buienradar.nl/data/raintext/?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
-  try {
-    const resp = await fetchWithTimeout(upstream, 6000);
-    if (!resp.ok) {
-      return jsonResponse({ in_zone: true, lines: [], error: `Upstream HTTP ${resp.status}` }, 200, "no-store");
+  const latKey = lat.toFixed(2);
+  const lonKey = lon.toFixed(2);
+  const cacheKeyUrl = `${url.origin}/api/buienradar?lat=${latKey}&lon=${lonKey}`;
+
+  return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const upstream = `https://gadgets.buienradar.nl/data/raintext/?lat=${latKey}&lon=${lonKey}`;
+    try {
+      const resp = await fetchWithTimeout(upstream, 6000);
+      if (!resp.ok) {
+        return {
+          response: jsonResponse({ in_zone: true, lines: [], error: `Upstream HTTP ${resp.status}` }, 200, "no-store", "MISS"),
+          cacheable: false,
+        };
+      }
+      const text = await resp.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^\d{1,3}\|\d{2}:\d{2}$/.test(l))
+        .slice(0, 64);
+      return {
+        response: jsonResponse({ in_zone: true, lines }, 200, "public, max-age=300", "MISS"),
+        cacheable: lines.length > 0,
+      };
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "buienradar_error", lat: Number(latKey), lon: Number(lonKey), message: String(err) }));
+      return {
+        response: jsonResponse({ in_zone: true, lines: [], error: "Buienradar tijdelijk onbereikbaar" }, 200, "no-store", "MISS"),
+        cacheable: false,
+      };
     }
-    const text = await resp.text();
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => /^\d{1,3}\|\d{2}:\d{2}$/.test(l))
-      .slice(0, 64);
-    return jsonResponse({ in_zone: true, lines }, 200, "public, max-age=300");
-  } catch (err) {
-    console.warn(JSON.stringify({ event: "buienradar_error", lat: roundDec(lat, 2), lon: roundDec(lon, 2), message: String(err) }));
-    return jsonResponse({ in_zone: true, lines: [], error: "Buienradar tijdelijk onbereikbaar" }, 200, "no-store");
-  }
+  });
 }
 
-async function handleReverse(url: URL): Promise<Response> {
+async function handleReverse(url: URL, ctx: WorkerCtx): Promise<Response> {
   const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
   const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
   if (lat === null || lon === null) {
     return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
   }
 
+  const latKey = lat.toFixed(3);
+  const lonKey = lon.toFixed(3);
+  const cacheKeyUrl = `${url.origin}/api/reverse?lat=${latKey}&lon=${lonKey}`;
+
   const fallback = {
-    name: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
+    name: `${latKey}, ${lonKey}`,
     country_code: "",
     lat: roundDec(lat, 4),
     lon: roundDec(lon, 4),
   };
 
-  const upstream = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&zoom=12&addressdetails=1`;
-  try {
-    const resp = await fetchWithTimeout(upstream, 8000);
-    if (!resp.ok) return jsonResponse(fallback, 200, "no-store");
-    const data = (await resp.json()) as {
-      name?: string;
-      address?: Record<string, string | undefined>;
-    };
-    const addr = data?.address || {};
-    const name =
-      addr.municipality ||
-      addr.town ||
-      addr.city ||
-      addr.village ||
-      addr.suburb ||
-      addr.county ||
-      data?.name ||
-      fallback.name;
-    const cc = (addr.country_code || "").toUpperCase();
-    return jsonResponse(
-      {
-        name,
-        country_code: cc,
-        lat: roundDec(lat, 4),
-        lon: roundDec(lon, 4),
-      },
-      200,
-      "public, max-age=86400"
-    );
-  } catch (err) {
-    console.warn(JSON.stringify({ event: "reverse_error", message: String(err) }));
-    return jsonResponse(fallback, 200, "no-store");
-  }
+  return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const upstream = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&zoom=12&addressdetails=1`;
+    try {
+      const resp = await fetchWithTimeout(upstream, 8000);
+      if (!resp.ok) {
+        return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
+      }
+      const data = (await resp.json()) as {
+        name?: string;
+        address?: Record<string, string | undefined>;
+      };
+      const addr = data?.address || {};
+      const name =
+        addr.municipality ||
+        addr.town ||
+        addr.city ||
+        addr.village ||
+        addr.suburb ||
+        addr.county ||
+        data?.name ||
+        fallback.name;
+      const cc = (addr.country_code || "").toUpperCase();
+      return {
+        response: jsonResponse(
+          {
+            name,
+            country_code: cc,
+            lat: roundDec(lat, 4),
+            lon: roundDec(lon, 4),
+          },
+          200,
+          "public, max-age=86400",
+          "MISS"
+        ),
+        cacheable: true,
+      };
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "reverse_error", message: String(err) }));
+      return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
+    }
+  });
 }
 
 type CoordPair = { lat: number; lon: number };
@@ -167,75 +241,92 @@ function classifyValhallaSurface(surf: unknown): "onroad" | "offroad" | "unknown
   return "unknown";
 }
 
-async function handleSurface(url: URL): Promise<Response> {
+async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
   const segs = parseSurfaceSegments(url.searchParams.get("pts"));
   if (!segs) {
     return jsonResponse({ error: "Ongeldige pts-parameter (verwacht 1..12 segmenten van lat,lon paren)" }, 400);
   }
 
-  let onKm = 0;
-  let offKm = 0;
-  let unkKm = 0;
-  let nEdges = 0;
+  const canonicalPts = segs
+    .map((seg) => seg.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";"))
+    .join("|");
+  const cacheKeyUrl = `${url.origin}/api/surface?pts=${encodeURIComponent(canonicalPts)}`;
 
-  try {
-    for (const segPts of segs) {
-      const payload = {
-        shape: segPts,
-        costing: "bicycle",
-        shape_match: "map_snap",
-        filters: {
-          attributes: ["edge.length", "edge.surface"],
-          action: "include",
-        },
+  return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    let onKm = 0;
+    let offKm = 0;
+    let unkKm = 0;
+    let nEdges = 0;
+
+    try {
+      for (const segPts of segs) {
+        const payload = {
+          shape: segPts,
+          costing: "bicycle",
+          shape_match: "map_snap",
+          filters: {
+            attributes: ["edge.length", "edge.surface"],
+            action: "include",
+          },
+        };
+        const upstream = `https://valhalla1.openstreetmap.de/trace_attributes?json=${encodeURIComponent(JSON.stringify(payload))}`;
+        const resp = await fetchWithTimeout(upstream, 12000);
+        if (!resp.ok) {
+          throw new Error(`Valhalla HTTP ${resp.status}`);
+        }
+        const data = (await resp.json()) as { edges?: Array<{ surface?: string; length?: number }> };
+        const edges = Array.isArray(data?.edges) ? data.edges : [];
+        nEdges += edges.length;
+        for (const e of edges) {
+          const len = Number.isFinite(Number(e?.length)) ? Number(e.length) : 0;
+          const cls = classifyValhallaSurface(e?.surface);
+          if (cls === "onroad") onKm += len;
+          else if (cls === "offroad") offKm += len;
+          else unkKm += len;
+        }
+      }
+
+      const total = onKm + offKm + unkKm;
+      if (total <= 0) {
+        return {
+          response: jsonResponse({ onroad_pct: null, offroad_pct: null, unknown_pct: null, edges: nEdges }, 200, "public, max-age=3600", "MISS"),
+          cacheable: true,
+        };
+      }
+
+      const onPct = Math.round((100 * onKm) / total);
+      const unkPct = unkKm <= 0 ? 0 : Math.round((100 * unkKm) / total);
+      const offPct = Math.max(0, 100 - onPct - unkPct);
+
+      return {
+        response: jsonResponse(
+          {
+            onroad_pct: onPct,
+            offroad_pct: offPct,
+            unknown_pct: unkPct,
+            onroad_km: roundDec(onKm, 1),
+            offroad_km: roundDec(offKm, 1),
+            unknown_km: roundDec(unkKm, 1),
+            edges: nEdges,
+          },
+          200,
+          "public, max-age=86400",
+          "MISS"
+        ),
+        cacheable: true,
       };
-      const upstream = `https://valhalla1.openstreetmap.de/trace_attributes?json=${encodeURIComponent(JSON.stringify(payload))}`;
-      const resp = await fetchWithTimeout(upstream, 12000);
-      if (!resp.ok) {
-        throw new Error(`Valhalla HTTP ${resp.status}`);
-      }
-      const data = (await resp.json()) as { edges?: Array<{ surface?: string; length?: number }> };
-      const edges = Array.isArray(data?.edges) ? data.edges : [];
-      nEdges += edges.length;
-      for (const e of edges) {
-        const len = Number.isFinite(Number(e?.length)) ? Number(e.length) : 0;
-        const cls = classifyValhallaSurface(e?.surface);
-        if (cls === "onroad") onKm += len;
-        else if (cls === "offroad") offKm += len;
-        else unkKm += len;
-      }
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "surface_error", message: String(err) }));
+      return {
+        response: jsonResponse({ error: "Wegdekanalyse tijdelijk niet beschikbaar" }, 502, "no-store", "MISS"),
+        cacheable: false,
+      };
     }
-
-    const total = onKm + offKm + unkKm;
-    if (total <= 0) {
-      return jsonResponse({ onroad_pct: null, offroad_pct: null, unknown_pct: null, edges: nEdges }, 200, "public, max-age=3600");
-    }
-
-    const onPct = Math.round((100 * onKm) / total);
-    const unkPct = unkKm <= 0 ? 0 : Math.round((100 * unkKm) / total);
-    const offPct = Math.max(0, 100 - onPct - unkPct);
-
-    return jsonResponse(
-      {
-        onroad_pct: onPct,
-        offroad_pct: offPct,
-        unknown_pct: unkPct,
-        onroad_km: roundDec(onKm, 1),
-        offroad_km: roundDec(offKm, 1),
-        unknown_km: roundDec(unkKm, 1),
-        edges: nEdges,
-      },
-      200,
-      "public, max-age=86400"
-    );
-  } catch (err) {
-    console.warn(JSON.stringify({ event: "surface_error", message: String(err) }));
-    return jsonResponse({ error: "Wegdekanalyse tijdelijk niet beschikbaar" }, 502);
-  }
+  });
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: WorkerCtx): Promise<Response> {
     const url = new URL(request.url);
 
     if (!url.pathname.startsWith("/api/")) {
@@ -256,11 +347,11 @@ export default {
       case "/api/health":
         return jsonResponse({ status: "ok", mode: "cloudflare-hybrid" });
       case "/api/buienradar":
-        return handleBuienradar(url, env);
+        return handleBuienradar(url, env, ctx);
       case "/api/reverse":
-        return handleReverse(url);
+        return handleReverse(url, ctx);
       case "/api/surface":
-        return handleSurface(url);
+        return handleSurface(url, ctx);
       default:
         return jsonResponse({ error: "Not found" }, 404);
     }
