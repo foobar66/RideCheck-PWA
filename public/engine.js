@@ -6,27 +6,23 @@
  * weather, mud, wind, air-quality, and ride-score payload consumed by `public/index.html`.
  *
  * Pipeline overview:
- * 1. **Constants & Weather Models** — Open-Meteo endpoints, European vs. Global consensus models,
+ * 1. Constants & Weather Models** — Open-Meteo endpoints, European vs. Global consensus models,
  *    WMO weather code table, compass labels, and pollen severity metadata.
- * 2. **Math, Geo & Timezone Utilities** — Safe float/rounding helpers, Beaufort & compass
+ * 2. Math, Geo & Timezone Utilities** — Safe float/rounding helpers, Beaufort & compass
  *    conversions, Haversine distance, and IANA timezone date/time resolution.
- * 3. **Upstream Fetchers** — Open-Meteo hourly/daily forecast, multi-model consensus,
+ * 3. Upstream Fetchers** — Open-Meteo hourly/daily forecast, multi-model consensus,
  *    air quality & pollen, Benelux Buienradar 5-min radar (via `/api/buienradar`), and
  *    global Open-Meteo 15-min nowcast fallback.
- * 4. **Air Quality & Pollen** — European AQI classification and hourly allergen lookup map.
- * 5. **Multi-Model Consensus** — Blends 4 NWP models with short-range radar nowcasts without
+ * 4. Air Quality & Pollen** — European AQI classification and hourly allergen lookup map.
+ * 5. Multi-Model Consensus** — Blends 4 NWP models with short-range radar nowcasts without
  *    mutating historical precipitation used by the mud model.
- * 6. **Mud Index, Wind Advice & Ride Scores** — 72h weighted rain + ET0 + soil moisture +
+ * 6. Mud Index, Wind Advice & Ride Scores** — 72h weighted rain + ET0 + soil moisture +
  *    frost/thaw mud index, outbound-headwind/return-tailwind compass advice, asphalt drying
  *    model, and 1–4h window scoring for Offroad and Onroad.
- * 7. **Location Payload Builder** — Assembles hourly slots, 5-day summary, 48h rain history,
+ * 7. Location Payload Builder** — Assembles hourly slots, 5-day summary, 48h rain history,
  *    and best ride windows.
- * 8. **Public API** — `geocodeLocations()` and `buildRideCheckPayload()`.
+ * 8. Public API** — `geocodeLocations()` and `buildRideCheckPayload()`.
  */
-
-// ============================================================================
-// 1. Constants, Consensus Models & Lookup Tables
-// ============================================================================
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -57,17 +53,19 @@ const CONSENSUS_SHORT_NAMES = {
 };
 
 /**
- * Return `true` if `(lat, lon)` falls within the European high-resolution NWP domain
+ * `true` if `(lat, lon)` falls within the European high-resolution domain
  * (`35..72 N`, `-15..40 E`), selecting `EUROPE_CONSENSUS_MODELS` instead of global models.
  */
 function inEuropeConsensusZone(lat, lon) {
   return lat >= 34.0 && lat <= 72.0 && lon >= -15.0 && lon <= 35.0;
 }
 
-/** Select the 4-model Open-Meteo precipitation consensus set for a given coordinate. */
+/** Select 4-model Open-Meteo precipitation consensus set for a given coordinate. */
 function getConsensusModelsForLocation(lat, lon) {
   return inEuropeConsensusZone(lat, lon) ? EUROPE_CONSENSUS_MODELS : GLOBAL_CONSENSUS_MODELS;
 }
+
+/** windrichtingen */
 
 const COMPASS_16 = [
   "N", "NNO", "NO", "ONO",
@@ -114,10 +112,6 @@ const POLLEN_LEVEL_META = [
   ["high", "Hoog", "#fb923c"],
   ["very_high", "Zeer hoog", "#f87171"],
 ];
-
-// ============================================================================
-// 2. Math, Conversion, Geo & Timezone Utilities
-// ============================================================================
 
 /** Convert `val` to a finite floating-point number, or return `fallback` if null/NaN. */
 function safeFloat(val, fallback = 0.0) {
