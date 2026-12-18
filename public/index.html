@@ -4725,8 +4725,8 @@
            const wi = windInfo || gpxLastWind;
            if (wi && Number.isFinite(wi.fromDeg)) {
              const blowDeg = (wi.fromDeg + 180) % 360;
-             const arrowCol = gpxMapStyle === "osm" ? "rgba(15,23,42,0.48)" : "rgba(186,230,253,0.48)";
-             const arrowHalo = gpxMapStyle === "osm" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)";
+             const arrowCol = gpxMapStyle === "osm" ? "rgba(3,105,161,0.84)" : "rgba(125,211,252,0.85)";
+             const arrowHalo = gpxMapStyle === "osm" ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.75)";
              const cols = Math.max(4, Math.min(6, Math.round(W / 185)));
              const rows = Math.max(3, Math.min(4, Math.round(H / 120)));
              for (let r = 0; r < rows; r++) {
@@ -4737,8 +4737,8 @@
                  if (gx < 62 && gy < 110) continue;
                  if (gx > W - 165 && gy < 54) continue;
                  windArrowsSvg += `<g transform="translate(${gx.toFixed(1)},${gy.toFixed(1)}) rotate(${blowDeg.toFixed(1)})">
-                   <path d="M0 10 L0 -8 M-4.5 -3.5 L0 -9 L4.5 -3.5" fill="none" stroke="${arrowHalo}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-                   <path d="M0 10 L0 -8 M-4.5 -3.5 L0 -9 L4.5 -3.5" fill="none" stroke="${arrowCol}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                   <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowHalo}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+                   <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowCol}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                  </g>`;
                }
              }
