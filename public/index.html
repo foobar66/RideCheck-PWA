@@ -1495,7 +1495,7 @@
      let selectedLoc = safeGetStorage(STORAGE_KEY) || "grimbergen";
      let selectedSlotIdx = 0;
      let rideHours = Number(safeGetStorage(DURATION_KEY)) || 2;
-     if (![1, 2, 3, 4].includes(rideHours)) rideHours = 2;
+     if (![1, 2, 3, 4, 5, 6, 7, 8].includes(rideHours)) rideHours = 2;
 
      function degToCompass16(deg) {
        return COMPASS_16[Math.floor((((deg % 360) + 360) % 360 + 11.25) / 22.5) % 16];
@@ -2474,9 +2474,15 @@
        } else if (hours === 3) {
          nutrition.push(warm ? tr("💧 2 grote bidons (1,5 L) + bijvulstop", "💧 2 large bottles (1.5 L) + refill stop") : tr("💧 2 volle bidons (1,2–1,5 L + elektrolyten)", "💧 2 full bottles (1.2–1.5 L + electrolytes)"));
          nutrition.push(tr("🍌 2–3 repen/gels of banaan + koek (~120g KH)", "🍌 2–3 bars/gels or banana + snack (~120g carbs)"));
-       } else {
+       } else if (hours === 4) {
          nutrition.push(tr("💧 2 grote bidons (1,5 L) + bijvulstop onderweg", "💧 2 large bottles (1.5 L) + refill stop"));
          nutrition.push(tr("🥪 3–4 repen/gels + broodje/banaan (~200g KH)", "🥪 3–4 bars/gels + sandwich/banana (~200g carbs)"));
+       } else if (hours <= 6) {
+         nutrition.push(tr("💧 2 grote bidons (1,5 L) + 1–2 bijvulstops + elektrolyten", "💧 2 large bottles (1.5 L) + 1–2 refill stops + electrolytes"));
+         nutrition.push(tr("🥪 4–6 repen/gels + lunch/koffiestop (~300g KH)", "🥪 4–6 bars/gels + lunch/coffee stop (~300g carbs)"));
+       } else {
+         nutrition.push(tr("💧 2 grote bidons (1,5 L) + 2–3 bijvulstops + elektrolyten", "💧 2 large bottles (1.5 L) + 2–3 refill stops + electrolytes"));
+         nutrition.push(tr("🥪 6+ repen/gels + stevige eetstop onderweg (~400g+ KH)", "🥪 6+ bars/gels + proper meal stop (~400g+ carbs)"));
        }
 
        return { clothing, equipment, nutrition };
@@ -2702,7 +2708,7 @@
 
        // Bouw neerslag-forecast vooruit vanaf start rit (komende 6 uur, per uur)
        const rainAhead = [];
-       const rainAheadCount = Math.min(6, loc.slots.length - selectedSlotIdx);
+       const rainAheadCount = Math.min(Math.max(6, rideHours), loc.slots.length - selectedSlotIdx);
        for (let offset = 0; offset < rainAheadCount; offset++) {
          const s = loc.slots[selectedSlotIdx + offset];
          rainAhead.push({
@@ -2816,7 +2822,7 @@
             </span>
             <span class="dur-group">
               <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</span>
-              ${[1, 2, 3, 4].map(h => `
+              ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `
        <button type="button" class="dur-btn ${rideHours === h ? "active" : ""}" data-dur="${h}">${h}${hUnit}</button>
        `).join("")}
               <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(offroadScore)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🌲 ${offroadScore}</span>
@@ -3211,7 +3217,7 @@
              const dur = Number(btn.dataset.dayDur);
              if (idx >= 0) {
                selectedSlotIdx = idx;
-               if ([1, 2, 3, 4].includes(dur) && dur !== rideHours) {
+               if ([1, 2, 3, 4, 5, 6, 7, 8].includes(dur) && dur !== rideHours) {
                  rideHours = dur;
                  safeSetStorage(DURATION_KEY, String(rideHours));
                }
@@ -3227,7 +3233,7 @@
              const dur = Number(btn.dataset.bestDur);
              if (Number.isInteger(idx) && idx >= 0) {
                selectedSlotIdx = idx;
-               if ([1, 2, 3, 4].includes(dur) && dur !== rideHours) {
+               if ([1, 2, 3, 4, 5, 6, 7, 8].includes(dur) && dur !== rideHours) {
                  rideHours = dur;
                  safeSetStorage(DURATION_KEY, String(rideHours));
                }
@@ -3949,7 +3955,7 @@
         <div class="planner-group">
           <div class="loc-section-lbl">${tr("Ritduur", "Duration")}</div>
           <div class="planner-pills">
-            ${[1, 2, 3, 4].map(h => `<button type="button" class="planner-pill ${plannerDur === h ? "active" : ""}" data-pdur="${h}">${h}${hUnit}</button>`).join("")}
+            ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<button type="button" class="planner-pill ${plannerDur === h ? "active" : ""}" data-pdur="${h}">${h}${hUnit}</button>`).join("")}
           </div>
         </div>
         <div class="planner-group" style="margin-bottom:0.2rem;">

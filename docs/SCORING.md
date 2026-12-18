@@ -1,6 +1,6 @@
 # Scoring & Weather Methodology
 
-RideCheck computes all scores transparently in [`public/engine.js`](../public/engine.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty**, and **tailwind return routing** across your chosen ride duration (`1h`, `2h`, `3h`, or `4h`).
+RideCheck computes all scores transparently in [`public/engine.js`](../public/engine.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty**, and **tailwind return routing** across your chosen ride duration (`1h` to `8h`).
 
 ---
 

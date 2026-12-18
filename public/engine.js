@@ -1486,10 +1486,10 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   }
 
   for (let i = 0; i < slots.length; i++) {
-    slots[i].offroad_scores = [1, 2, 3, 4].map((h) =>
+    slots[i].offroad_scores = [1, 2, 3, 4, 5, 6, 7, 8].map((h) =>
       computeWindowOffroadScore(slots, i, h, dailySun, sunrise, sunset)
     );
-    slots[i].onroad_scores = [1, 2, 3, 4].map((h) =>
+    slots[i].onroad_scores = [1, 2, 3, 4, 5, 6, 7, 8].map((h) =>
       computeWindowOnroadScore(slots, i, h, dailySun, sunrise, sunset, dayRainMap)
     );
   }
