@@ -98,6 +98,7 @@ FILE: ./public/i18n/fr.json
     "At start": "Au départ",
     "Average speed": "Vitesse moyenne",
     "Best options (click to open)": "Meilleures options (cliquez pour ouvrir)",
+    "Best departure times for this route": "Meilleures heures de départ pour ce parcours",
     "Best ride day": "Meilleur jour vélo",
     "Best ride window today": "Meilleur créneau aujourd'hui",
     "Best ride window tomorrow": "Meilleur créneau demain",
@@ -123,6 +124,8 @@ FILE: ./public/i18n/fr.json
     "Damp": "Humide",
     "Day": "Jour",
     "Day after tomorrow": "Après-demain",
+    "Daylight": "Jour",
+    "Dusk": "Crépuscule",
     "Default & recent": "Par défaut & récents",
     "Depart": "Départ",
     "Departure time": "Heure de départ",
@@ -170,6 +173,7 @@ FILE: ./public/i18n/fr.json
     "Invalid GPX/XML file.": "Fichier GPX/XML invalide.",
     "Less ideal (< 75/100)": "Moins idéal (< 75/100)",
     "Loading GPX route...": "Chargement de la trace GPX...",
+    "Loading mud profile along route...": "Chargement du profil boue le long du parcours...",
     "Loam": "Limon",
     "Loam/woods": "Limon/forêt",
     "Loop": "Boucle",
@@ -180,6 +184,8 @@ FILE: ./public/i18n/fr.json
     "Mud": "Boue",
     "Mud & Wind": "Boue & Vent",
     "Mud index": "Indice boue",
+    "Mud profile along your route": "Profil boue le long de votre parcours",
+    "Muddiest section": "Tronçon le plus boueux",
     "Mud trend": "Tendance boue",
     "Mud trend chart": "Graphique tendance boue",
     "Mugw.": "Arm.",
@@ -303,6 +309,7 @@ FILE: ./public/i18n/fr.json
     "partial": "partiel",
     "ridden": "roulé",
     "ride": "sortie",
+    "segments": "segments",
     "road ride": "sortie route",
     "significantly hillier": "nettement plus vallonné",
     "similar in elevation": "dénivelé similaire",
@@ -317,6 +324,7 @@ FILE: ./public/i18n/fr.json
     "⚠️ Radar detects rain (models dry)": "⚠️ Le radar détecte la pluie (modèles secs)",
     "⚡ Fast tyres — dry trails": "⚡ Pneus rapides — chemins secs",
     "✓ Updated": "✓ Mis à jour",
+    "✓ Active": "✓ Actif",
     "✨ Best choice": "✨ Meilleur choix",
     "⬇ Install": "⬇ Installer",
     "🌦️ Packable rain/wind shell": "🌦️ Coupe-vent / pluie compact",
@@ -531,6 +539,7 @@ FILE: ./public/i18n/de.json
     "At start": "Beim Start",
     "Average speed": "Durchschnittstempo",
     "Best options (click to open)": "Beste Optionen (zum Öffnen klicken)",
+    "Best departure times for this route": "Beste Startzeiten für diese Route",
     "Best ride day": "Bester Radtag",
     "Best ride window today": "Bestes Zeitfenster heute",
     "Best ride window tomorrow": "Bestes Zeitfenster morgen",
@@ -556,6 +565,8 @@ FILE: ./public/i18n/de.json
     "Damp": "Feucht",
     "Day": "Tag",
     "Day after tomorrow": "Übermorgen",
+    "Daylight": "Tageslicht",
+    "Dusk": "Dämmerung",
     "Default & recent": "Standard & zuletzt",
     "Depart": "Start",
     "Departure time": "Startzeit",
@@ -603,6 +614,7 @@ FILE: ./public/i18n/de.json
     "Invalid GPX/XML file.": "Ungültige GPX/XML-Datei.",
     "Less ideal (< 75/100)": "Weniger ideal (< 75/100)",
     "Loading GPX route...": "GPX-Route wird geladen...",
+    "Loading mud profile along route...": "Matschprofil entlang der Route wird geladen...",
     "Loam": "Lehm",
     "Loam/woods": "Lehm/Wald",
     "Loop": "Rundkurs",
@@ -613,6 +625,8 @@ FILE: ./public/i18n/de.json
     "Mud": "Matsch",
     "Mud & Wind": "Matsch & Wind",
     "Mud index": "Matsch-Index",
+    "Mud profile along your route": "Matschprofil entlang deiner Route",
+    "Muddiest section": "Matschigster Abschnitt",
     "Mud trend": "Matsch-Trend",
     "Mud trend chart": "Matsch-Trenddiagramm",
     "Mugw.": "Beif.",
@@ -736,6 +750,7 @@ FILE: ./public/i18n/de.json
     "partial": "teilweise",
     "ridden": "gefahren",
     "ride": "Tour",
+    "segments": "Segmente",
     "road ride": "Rennradtour",
     "significantly hillier": "deutlich hügeliger",
     "similar in elevation": "ähnliche Höhenmeter",
@@ -750,6 +765,7 @@ FILE: ./public/i18n/de.json
     "⚠️ Radar detects rain (models dry)": "⚠️ Radar erkennt Regen (Modelle trocken)",
     "⚡ Fast tyres — dry trails": "⚡ Schnelle Reifen — trockene Wege",
     "✓ Updated": "✓ Aktualisiert",
+    "✓ Active": "✓ Aktiv",
     "✨ Best choice": "✨ Beste Wahl",
     "⬇ Install": "⬇ Installieren",
     "🌦️ Packable rain/wind shell": "🌦️ Leichte Regen-/Windjacke",
@@ -964,6 +980,7 @@ FILE: ./public/i18n/es.json
     "At start": "Al salir",
     "Average speed": "Velocidad media",
     "Best options (click to open)": "Mejores opciones (clic para abrir)",
+    "Best departure times for this route": "Mejores horas de salida para esta ruta",
     "Best ride day": "Mejor día",
     "Best ride window today": "Mejor momento hoy",
     "Best ride window tomorrow": "Mejor momento mañana",
@@ -989,6 +1006,8 @@ FILE: ./public/i18n/es.json
     "Damp": "Húmedo",
     "Day": "Día",
     "Day after tomorrow": "Pasado mañana",
+    "Daylight": "Luz diurna",
+    "Dusk": "Atardecer",
     "Default & recent": "Por defecto y recientes",
     "Depart": "Salida",
     "Departure time": "Hora de salida",
@@ -1036,6 +1055,7 @@ FILE: ./public/i18n/es.json
     "Invalid GPX/XML file.": "Archivo GPX/XML no válido.",
     "Less ideal (< 75/100)": "Menos ideal (< 75/100)",
     "Loading GPX route...": "Cargando ruta GPX...",
+    "Loading mud profile along route...": "Cargando perfil de barro a lo largo de la ruta...",
     "Loam": "Franco",
     "Loam/woods": "Franco/bosque",
     "Loop": "Circular",
@@ -1046,6 +1066,8 @@ FILE: ./public/i18n/es.json
     "Mud": "Barro",
     "Mud & Wind": "Barro y Viento",
     "Mud index": "Índice de barro",
+    "Mud profile along your route": "Perfil de barro en tu ruta",
+    "Muddiest section": "Tramo más embarrado",
     "Mud trend": "Tendencia barro",
     "Mud trend chart": "Gráfico tendencia barro",
     "Mugw.": "Art.",
@@ -1169,6 +1191,7 @@ FILE: ./public/i18n/es.json
     "partial": "parcial",
     "ridden": "rodado",
     "ride": "ruta",
+    "segments": "segmentos",
     "road ride": "ruta de carretera",
     "significantly hillier": "mucho más montañoso",
     "similar in elevation": "desnivel similar",
@@ -1183,6 +1206,7 @@ FILE: ./public/i18n/es.json
     "⚠️ Radar detects rain (models dry)": "⚠️ El radar detecta lluvia (modelos secos)",
     "⚡ Fast tyres — dry trails": "⚡ Cubiertas rápidas — caminos secos",
     "✓ Updated": "✓ Actualizado",
+    "✓ Active": "✓ Activo",
     "✨ Best choice": "✨ Mejor opción",
     "⬇ Install": "⬇ Instalar",
     "🌦️ Packable rain/wind shell": "🌦️ Chubasquero/cortavientos ligero",
@@ -1402,7 +1426,7 @@ FILE: ./public/index.html
      select, button, .btn-link {
        background: var(--bg-subtle);
        color: var(--text-primary);
-       border: 1px solid #444;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        border-radius: 8px;
        padding: 0.4rem 0.65rem;
        font-size: 0.88rem;
@@ -1411,9 +1435,11 @@ FILE: ./public/index.html
        display: inline-flex;
        align-items: center;
        gap: 0.35rem;
+       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
      }
      select:hover, button:hover, .btn-link:hover {
-       background: #363636;
+       background: #223044;
+       border-color: #60a5fa;
      }
      main {
        width: 100%;
@@ -1538,30 +1564,54 @@ FILE: ./public/index.html
        gap: 0.3rem;
        flex-wrap: wrap;
      }
-     .dur-btn {
-       padding: 0.22rem 0.55rem;
-       font-size: 0.8rem;
-       border-radius: 999px;
-       background: var(--bg-subtle);
-       border: 1px solid #444;
-       color: var(--text-secondary);
-     }
-     .dur-btn.active {
+     .dur-select {
+       appearance: auto;
        background: #1d2d44;
-       border-color: var(--accent);
        color: var(--text-primary);
+       border: 1px solid #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.28);
+       border-radius: 8px;
+       padding: 0.22rem 0.5rem;
+       font-size: 0.82rem;
        font-weight: 700;
+       cursor: pointer;
+       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+     }
+     .dur-select:hover, .dur-select:focus {
+       border-color: #93c5fd;
+       background: #233856;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45), 0 0 10px rgba(96, 165, 250, 0.25);
+       outline: none;
+     }
+     .action-chip-btn {
+       display: inline-flex;
+       align-items: center;
+       gap: 0.2rem;
+       background: var(--bg-subtle);
+       border: 1px solid rgba(96, 165, 250, 0.55);
+       border-radius: 7px;
+       padding: 0.14rem 0.48rem;
+       font-size: 0.75rem;
+       font-weight: 600;
+       text-decoration: none;
+       cursor: pointer;
+       transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+     }
+     .action-chip-btn:hover {
+       background: #223044;
+       border-color: #60a5fa;
      }
      .check-pill {
        display: inline-flex;
        align-items: center;
-       gap: 0.35rem;
-       padding: 0.3rem 0.65rem;
-       border-radius: 8px;
-       font-size: 0.82rem;
-       background: var(--bg-subtle);
-       border: 1px solid #3a3a3a;
+       gap: 0.3rem;
+       padding: 0.16rem 0.5rem;
+       border-radius: 6px;
+       font-size: 0.78rem;
+       background: rgba(255, 255, 255, 0.05);
+       border: none;
        color: var(--text-secondary);
+       cursor: default;
      }
      .check-pill.ok {
        background: rgba(74, 222, 128, 0.1);
@@ -1639,6 +1689,69 @@ FILE: ./public/index.html
        border-radius: 8px;
        padding: 0.45rem 0.65rem;
      }
+     .shared-stats .stat-box {
+       background: transparent;
+       border-radius: 0;
+       padding: 0.25rem 0.35rem;
+     }
+     .aq-details {
+       margin-top: 0.45rem;
+       padding-top: 0.45rem;
+       border-top: 1px solid rgba(255, 255, 255, 0.08);
+     }
+     .aq-summary {
+       display: flex;
+       flex-wrap: wrap;
+       align-items: center;
+       justify-content: space-between;
+       gap: 0.35rem 0.75rem;
+       list-style: none;
+       cursor: pointer;
+       font-size: 0.82rem;
+       color: var(--text-secondary);
+       padding: 0.3rem 0.55rem;
+       border-radius: 8px;
+       border: 1px solid rgba(96, 165, 250, 0.45);
+       background: var(--bg-subtle);
+       transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+     }
+     .aq-summary::-webkit-details-marker {
+       display: none;
+     }
+     .aq-summary:hover {
+       background: #223044;
+       border-color: #60a5fa;
+     }
+     .aq-details[open] .aq-summary {
+       background: #1d2d44;
+       border-color: #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35), 0 0 10px rgba(96, 165, 250, 0.2);
+     }
+     .aq-summary-toggle {
+       font-size: 0.75rem;
+       color: var(--accent);
+       font-weight: 600;
+       margin-left: auto;
+     }
+     .aq-details[open] .aq-summary-toggle::after {
+       content: " ▴";
+     }
+     .aq-details:not([open]) .aq-summary-toggle::after {
+       content: " ▾";
+     }
+     .aq-body {
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 0.5rem 1rem;
+       padding: 0.45rem 0.35rem 0.15rem;
+       font-size: 0.78rem;
+       color: var(--text-muted);
+     }
+     @media (max-width: 640px) {
+       .aq-body {
+         grid-template-columns: 1fr;
+       }
+     }
      .stat-box-split {
        display: flex;
        flex-wrap: wrap;
@@ -1661,15 +1774,15 @@ FILE: ./public/index.html
      .stat-chip {
        display: inline-flex;
        align-items: center;
-       gap: 0.32rem;
-       padding: 0.16rem 0.48rem;
-       border-radius: 999px;
-       background: rgba(255, 255, 255, 0.045);
-       border: 1px solid #3a3a3a;
-       font-size: 0.72rem;
+       gap: 0.3rem;
+       padding: 0.05rem 0;
+       border-radius: 0;
+       background: transparent;
+       border: none;
+       font-size: 0.76rem;
        color: var(--text-muted);
        white-space: nowrap;
-       line-height: 1.3;
+       line-height: 1.4;
      }
      .stat-chip.is-zero {
        opacity: 0.65;
@@ -1748,7 +1861,7 @@ FILE: ./public/index.html
        padding: 0.4rem 0.4rem;
        border-radius: 9px;
        background: var(--bg-subtle);
-       border: 1px solid #3a3a3a;
+       border: 1px solid rgba(96, 165, 250, 0.48);
        color: var(--text-secondary);
        display: flex;
        flex-direction: column;
@@ -1757,9 +1870,10 @@ FILE: ./public/index.html
        font-size: 0.78rem;
      }
      .slot-btn.active {
-       border-color: var(--accent);
+       border-color: #60a5fa;
        background: #1d2d44;
        color: var(--text-primary);
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .slot-btn.slot-partial {
        border-style: dashed;
@@ -1837,21 +1951,41 @@ FILE: ./public/index.html
        color: var(--text-muted);
        margin-bottom: 0.35rem;
      }
-     .gear-chips {
+     .gear-list {
+       list-style: none;
+       margin: 0;
+       padding: 0;
        display: flex;
-       flex-wrap: wrap;
-       gap: 0.4rem;
+       flex-direction: column;
+       gap: 0.42rem;
      }
-     .gear-chip {
-       display: inline-flex;
-       align-items: center;
-       gap: 0.3rem;
-       padding: 0.25rem 0.55rem;
-       border-radius: 8px;
-       background: var(--bg-subtle);
-       border: 1px solid #3c3c3c;
-       font-size: 0.8rem;
-       color: var(--text-primary);
+     .gear-item {
+       font-size: 0.94rem;
+       color: var(--text-secondary);
+       line-height: 1.42;
+     }
+     .gear-group {
+       padding: 0.7rem 0;
+       border-top: 1px solid rgba(255, 255, 255, 0.07);
+     }
+     .gear-group:first-of-type {
+       padding-top: 0.15rem;
+       border-top: none;
+     }
+     .gear-group:last-of-type {
+       padding-bottom: 0;
+     }
+     .gear-group-head {
+       display: flex;
+       align-items: baseline;
+       justify-content: space-between;
+       gap: 0.5rem;
+       margin-bottom: 0.42rem;
+       font-size: 0.86rem;
+       font-weight: 700;
+       text-transform: uppercase;
+       letter-spacing: 0.04em;
+       color: var(--text-muted);
      }
      .forecast-grid {
        display: grid;
@@ -1865,25 +1999,39 @@ FILE: ./public/index.html
        padding: 0.6rem 0.7rem;
        display: flex;
        flex-direction: column;
+       align-items: stretch;
        gap: 0.25rem;
        font-size: 0.82rem;
        text-align: left;
        color: var(--text-secondary);
        cursor: default;
      }
+     .day-card:not(.clickable) {
+       border-color: #3a3a3a;
+     }
      .day-card:not(.clickable):hover {
        background: var(--bg-subtle);
+       border-color: #3a3a3a;
      }
      .day-card.clickable {
        cursor: pointer;
+       border-color: rgba(96, 165, 250, 0.5);
      }
      .day-card.clickable:hover {
-       border-color: var(--accent);
+       background: #223044;
+       border-color: #60a5fa;
+     }
+     .day-card.clickable.active {
+       background: #1d2d44;
+       border-color: #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .day-top {
        display: flex;
        align-items: center;
        justify-content: space-between;
+       gap: 0.55rem;
+       width: 100%;
        font-weight: 700;
        color: var(--text-primary);
      }
@@ -1907,7 +2055,8 @@ FILE: ./public/index.html
      }
      .rain-bars {
        display: grid;
-       grid-template-columns: repeat(6, minmax(0, 1fr));
+       grid-auto-flow: column;
+       grid-auto-columns: minmax(0, 1fr);
        gap: 0.25rem;
        align-items: end;
        height: 62px;
@@ -2125,7 +2274,7 @@ FILE: ./public/index.html
      .planner-pill {
        padding: 0.34rem 0.68rem;
        border-radius: 9px;
-       border: 1px solid #3f3f46;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        background: var(--bg-subtle);
        color: var(--text-primary);
        font-size: 0.82rem;
@@ -2133,9 +2282,10 @@ FILE: ./public/index.html
        cursor: pointer;
      }
      .planner-pill.active {
-       background: rgba(74, 222, 128, 0.16);
-       border-color: var(--ok);
-       color: #dcfce7;
+       background: #1d2d44;
+       border-color: #60a5fa;
+       color: var(--text-primary);
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .planner-result {
        display: flex;
@@ -2143,7 +2293,7 @@ FILE: ./public/index.html
        gap: 0.45rem;
        padding: 0.72rem 0.8rem;
        border-radius: 12px;
-       border: 1px solid #3f3f46;
+       border: 1px solid rgba(96, 165, 250, 0.5);
        background: var(--bg-subtle);
        margin-bottom: 0.55rem;
        cursor: pointer;
@@ -2217,9 +2367,26 @@ FILE: ./public/index.html
        margin-bottom: 0.7rem;
      }
      #gpxModal .modal-box {
-       max-width: 1070px;
+       max-width: 1380px;
        max-height: 93vh;
        padding: 1.15rem 1.35rem;
+     }
+     .gpx-bottom-grid {
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 0.75rem;
+       align-items: stretch;
+     }
+     .gpx-bottom-grid > .gpx-section {
+       margin-bottom: 0;
+       min-width: 0;
+       display: flex;
+       flex-direction: column;
+     }
+     @media (max-width: 960px) {
+       .gpx-bottom-grid {
+         grid-template-columns: 1fr;
+       }
      }
      #gpxModal .modal-title {
        font-size: 1.15rem;
@@ -2231,7 +2398,7 @@ FILE: ./public/index.html
      .gpx-slot-select {
        background: var(--bg-subtle);
        color: var(--text-primary);
-       border: 1px solid #444;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        border-radius: 9px;
        padding: 0.38rem 0.68rem;
        font-size: 0.9rem;
@@ -2452,7 +2619,7 @@ FILE: ./public/index.html
       <div id="headerMeta" class="header-meta"></div>
       <div class="controls">
         <button id="installBtn" type="button" style="display:none;background:#1d2d44;border-color:#60a5fa;">⬇ Installeer</button>
-        <button id="plannerBtn" type="button" title="Slimme ritplanner" style="border-color:rgba(74,222,128,0.55);">🎯 Plan rit</button>
+        <button id="plannerBtn" type="button" title="Slimme ritplanner">🎯 Plan rit</button>
         <button id="gpxCheckBtn" type="button" title="Check GPX-route tegenover RideCheck-data" style="border-color:rgba(56,189,248,0.55);">🗺️ GPX Check</button>
         <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" />
         <select id="locationSelect" aria-label="Kies startregio"></select>
@@ -2778,7 +2945,7 @@ FILE: ./public/index.html
      let selectedLoc = safeGetStorage(STORAGE_KEY) || "grimbergen";
      let selectedSlotIdx = 0;
      let rideHours = Number(safeGetStorage(DURATION_KEY)) || 2;
-     if (![1, 2, 3, 4].includes(rideHours)) rideHours = 2;
+     if (![1, 2, 3, 4, 5, 6, 7, 8].includes(rideHours)) rideHours = 2;
 
      function degToCompass16(deg) {
        return COMPASS_16[Math.floor((((deg % 360) + 360) % 360 + 11.25) / 22.5) % 16];
@@ -3757,9 +3924,15 @@ FILE: ./public/index.html
        } else if (hours === 3) {
          nutrition.push(warm ? tr("💧 2 grote bidons (1,5 L) + bijvulstop", "💧 2 large bottles (1.5 L) + refill stop") : tr("💧 2 volle bidons (1,2–1,5 L + elektrolyten)", "💧 2 full bottles (1.2–1.5 L + electrolytes)"));
          nutrition.push(tr("🍌 2–3 repen/gels of banaan + koek (~120g KH)", "🍌 2–3 bars/gels or banana + snack (~120g carbs)"));
-       } else {
+       } else if (hours === 4) {
          nutrition.push(tr("💧 2 grote bidons (1,5 L) + bijvulstop onderweg", "💧 2 large bottles (1.5 L) + refill stop"));
          nutrition.push(tr("🥪 3–4 repen/gels + broodje/banaan (~200g KH)", "🥪 3–4 bars/gels + sandwich/banana (~200g carbs)"));
+       } else if (hours <= 6) {
+         nutrition.push(tr("💧 2 grote bidons (1,5 L) + 1–2 bijvulstops + elektrolyten", "💧 2 large bottles (1.5 L) + 1–2 refill stops + electrolytes"));
+         nutrition.push(tr("🥪 4–6 repen/gels + lunch/koffiestop (~300g KH)", "🥪 4–6 bars/gels + lunch/coffee stop (~300g carbs)"));
+       } else {
+         nutrition.push(tr("💧 2 grote bidons (1,5 L) + 2–3 bijvulstops + elektrolyten", "💧 2 large bottles (1.5 L) + 2–3 refill stops + electrolytes"));
+         nutrition.push(tr("🥪 6+ repen/gels + stevige eetstop onderweg (~400g+ KH)", "🥪 6+ bars/gels + proper meal stop (~400g+ carbs)"));
        }
 
        return { clothing, equipment, nutrition };
@@ -3985,7 +4158,7 @@ FILE: ./public/index.html
 
        // Bouw neerslag-forecast vooruit vanaf start rit (komende 6 uur, per uur)
        const rainAhead = [];
-       const rainAheadCount = Math.min(6, loc.slots.length - selectedSlotIdx);
+       const rainAheadCount = Math.min(Math.max(6, rideHours), loc.slots.length - selectedSlotIdx);
        for (let offset = 0; offset < rainAheadCount; offset++) {
          const s = loc.slots[selectedSlotIdx + offset];
          rainAhead.push({
@@ -4098,10 +4271,10 @@ FILE: ./public/index.html
               <span style="font-size:0.76rem;color:var(--text-muted);">${tr("Scores onder elk uur: links 🌲 Offroad · rechts 🛣️ Onroad", "Scores under each hour: left 🌲 Offroad · right 🛣️ Onroad")}</span>
             </span>
             <span class="dur-group">
-              <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</span>
-              ${[1, 2, 3, 4].map(h => `
-       <button type="button" class="dur-btn ${rideHours === h ? "active" : ""}" data-dur="${h}">${h}${hUnit}</button>
-       `).join("")}
+              <label for="durSelect" style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</label>
+              <select id="durSelect" class="dur-select" aria-label="${tr("Ritduur", "Ride duration")}">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<option value="${h}" ${rideHours === h ? "selected" : ""}>${h}${hUnit}</option>`).join("")}
+              </select>
               <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(offroadScore)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🌲 ${offroadScore}</span>
               <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(onroadScore)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🛣️ ${onroadScore}</span>
               ${isPartialSelected ? `<span class="slot-partial-tag" style="font-size:0.72rem;" title="${tr("Er zijn minder voorspellingsuren over dan de gekozen ritduur.", "Fewer forecast hours remain than the selected ride duration.")}">(${durLabel})</span>` : ""}
@@ -4181,36 +4354,29 @@ FILE: ./public/index.html
                 </div>
               </div>
               ${checks.rideAq ? `
-       <div class="stats-grid" style="margin-top:0.45rem;">
-       <div class="stat-box stat-box-split" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³ · PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³ · ${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³">
-       <div>
-       <div class="stat-label">🌬️ ${tr("Luchtkwaliteit (rit)", "Air quality (ride)")}</div>
-       <div class="stat-value" style="color:${escapeHtml(checks.rideAq.eaqi_color)}">EAQI ${checks.rideAq.eaqi ?? "—"} · ${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</div>
-       </div>
-       <div class="stat-chips">
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")} <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")} <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")} <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
-       </div>
-       </div>
-       <div class="stat-box stat-box-split">
-       <div>
-       <div class="stat-label">🌿 ${tr("Pollen (rit · /m³)", "Pollen (ride · /m³)")}</div>
-       <div class="stat-value" style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</div>
-       </div>
-       <div class="stat-chips">
-       ${[
-         [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
-         [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
-         [tr("Els", "Alder"), checks.rideAq.pollen.alder],
-         [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
-         [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
-       ].map(([lbl, val]) => `
-                      <span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl} <strong>${val ?? "—"}</strong></span>
-       `).join("")}
-       </div>
-       </div>
-       </div>
+       <details class="aq-details">
+         <summary class="aq-summary">
+           <span>🌬️ ${tr("Luchtkwaliteit", "Air quality")}: <strong style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</strong> <span style="color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></span>
+           <span>🌿 ${tr("Pollen", "Pollen")}: <strong style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</strong></span>
+           <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
+         </summary>
+         <div class="aq-body">
+           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
+           </div>
+           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+             ${[
+               [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
+               [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
+               [tr("Els", "Alder"), checks.rideAq.pollen.alder],
+               [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
+               [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
+             ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
+           </div>
+         </div>
+       </details>
        ` : ""}
             </section>
 
@@ -4221,10 +4387,10 @@ FILE: ./public/index.html
                   <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})</span>
                   <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
                     <span>${tr("Rit", "Ride")}: <strong>${checks.rainTotal.toFixed(1)} mm</strong></span>
-                    <button id="rainModelsBtn" type="button" style="color:var(--text-primary);background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.45rem;font-size:0.75rem;font-weight:600;cursor:pointer;">📊 ${tr("Modellen", "Models")}</button>
-                    ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">📡 KMI</a>` : ""}
-                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" style="color:#a78bfa;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌦️ ${tr("Motregen", "Drizzle")}</a>` : ""}
-                    <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌧️ Radar</a>
+                    <button id="rainModelsBtn" type="button" class="action-chip-btn" style="color:var(--text-primary);">📊 ${tr("Modellen", "Models")}</button>
+                    ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
+                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
+                    <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
                   </span>
                 </h2>
                 <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
@@ -4389,35 +4555,35 @@ FILE: ./public/index.html
          ` : ""}
           </section>
 
-          <!-- KLEDING, UITRUSTING & VOEDING (3 APARTE BOXES ONDER ELKAAR) -->
-          <div class="gear-stack">
-            <section class="card">
-              <h2>
+          <!-- KLEDING, UITRUSTING & VOEDING (1 RUSTIGE KAART MET PLATTE LIJSTEN) -->
+          <section class="card">
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>👕 ${tr("Kleding", "Clothing")}</span>
-                <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">${checks.minApparent.toFixed(1)}°C ${tr("gevoel", "feels like")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.clothing.map(item => `<span class="gear-chip">${item}</span>`).join("")}
+                <span style="font-weight:400;text-transform:none;">${checks.minApparent.toFixed(1)}°C ${tr("gevoel", "feels like")}</span>
               </div>
-            </section>
-            <section class="card">
-              <h2>
+              <ul class="gear-list">
+                ${gearSections.clothing.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>🚲 ${tr("Uitrusting", "Gear")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.equipment.map(item => `<span class="gear-chip">${item}</span>`).join("")}
               </div>
-            </section>
-            <section class="card">
-              <h2>
+              <ul class="gear-list">
+                ${gearSections.equipment.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>🍌 ${tr("Eten &amp; drinken", "Food &amp; drink")}</span>
-                <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">${rideHours}${hUnit} ${tr("rit", "ride")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.nutrition.map(item => `<span class="gear-chip">${item}</span>`).join("")}
+                <span style="font-weight:400;text-transform:none;">${rideHours}${hUnit} ${tr("rit", "ride")}</span>
               </div>
-            </section>
-          </div>
+              <ul class="gear-list">
+                ${gearSections.nutrition.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+          </section>
         </div>
 
         <!-- 5-DAAGSE WEEKOVERZICHT -->
@@ -4439,7 +4605,7 @@ FILE: ./public/index.html
            const bftStr = d.wind_bft != null ? `${d.wind_bft} Bft${wKmh}` : "—";
            const mudCol = escapeHtml(d.mud_color || "#9ca3af");
            return `
-                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
+                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""} ${d.date === (slot?.time || "").slice(0, 10) ? "active" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
                   <div class="day-top">
                     <span>${formatDayName(d.date)}</span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
@@ -4480,13 +4646,14 @@ FILE: ./public/index.html
            });
          });
 
-         document.querySelectorAll(".dur-btn").forEach(btn => {
-           btn.addEventListener("click", () => {
-             rideHours = Number(btn.dataset.dur);
+         const durSelect = document.getElementById("durSelect");
+         if (durSelect) {
+           durSelect.addEventListener("change", () => {
+             rideHours = Number(durSelect.value);
              safeSetStorage(DURATION_KEY, String(rideHours));
              render();
            });
-         });
+         }
 
          document.querySelectorAll(".day-card.clickable").forEach(btn => {
            btn.addEventListener("click", () => {
@@ -4494,7 +4661,7 @@ FILE: ./public/index.html
              const dur = Number(btn.dataset.dayDur);
              if (idx >= 0) {
                selectedSlotIdx = idx;
-               if ([1, 2, 3, 4].includes(dur) && dur !== rideHours) {
+               if ([1, 2, 3, 4, 5, 6, 7, 8].includes(dur) && dur !== rideHours) {
                  rideHours = dur;
                  safeSetStorage(DURATION_KEY, String(rideHours));
                }
@@ -4510,7 +4677,7 @@ FILE: ./public/index.html
              const dur = Number(btn.dataset.bestDur);
              if (Number.isInteger(idx) && idx >= 0) {
                selectedSlotIdx = idx;
-               if ([1, 2, 3, 4].includes(dur) && dur !== rideHours) {
+               if ([1, 2, 3, 4, 5, 6, 7, 8].includes(dur) && dur !== rideHours) {
                  rideHours = dur;
                  safeSetStorage(DURATION_KEY, String(rideHours));
                }
@@ -5188,10 +5355,9 @@ FILE: ./public/index.html
              quality = tr(`Matige omstandigheden voor een ${modeName} — houd rekening met weer of ondergrond.`, `Fair conditions for a ${modeName} — mind the weather or surface.`);
            }
            const dir = trCompass(opt.wind.depart_compass);
-           const anchor = opt.wind.anchor ? tr(` (bv. richting ${opt.wind.anchor})`, ` (e.g. towards ${opt.wind.anchor})`) : "";
            const windPart = opt.wind.speed_kmh < 8
                                                ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
-                                               : tr(` Vertrek richting ${dir}${anchor} voor rugwind op de terugweg.`, ` Depart towards ${dir}${anchor} for a tailwind home.`);
+                                               : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`);
            return quality + windPart;
          }
 
@@ -5232,7 +5398,7 @@ FILE: ./public/index.html
         <div class="planner-group">
           <div class="loc-section-lbl">${tr("Ritduur", "Duration")}</div>
           <div class="planner-pills">
-            ${[1, 2, 3, 4].map(h => `<button type="button" class="planner-pill ${plannerDur === h ? "active" : ""}" data-pdur="${h}">${h}${hUnit}</button>`).join("")}
+            ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<button type="button" class="planner-pill ${plannerDur === h ? "active" : ""}" data-pdur="${h}">${h}${hUnit}</button>`).join("")}
           </div>
         </div>
         <div class="planner-group" style="margin-bottom:0.2rem;">
@@ -5360,10 +5526,13 @@ FILE: ./public/index.html
          let gpxData = null;
          let gpxError = null;
          let gpxBike = "gravel";
+         let gpxBikeUserChosen = false;
+         let gpxAutoRoadNote = false;
          let gpxSlotIdx = null;
          let gpxMapStyle = "dark";
          let gpxMapView = { zoom: null, cx: null, cy: null, fitZoom: null, fitLat: null, fitLon: null, centerLat: null, centerLon: null };
          let gpxLastWb = null;
+         let gpxLastWind = null;
          let gpxSurfaceState = { key: null, loading: false, data: null };
          let gpxLoadSeq = 0;
 
@@ -5491,7 +5660,8 @@ FILE: ./public/index.html
                if (dtSec > 0) {
                  elapsedSec += dtSec;
                  elapsedDistM += d;
-                 if (dtSec <= 120 && (d / dtSec) >= 0.6) {
+                 const speedMs = d / dtSec;
+                 if ((dtSec <= 120 && speedMs >= 0.6) || (dtSec > 120 && dtSec <= 1800 && speedMs >= 1.5)) {
                    movingSec += dtSec;
                    movingDistM += d;
                  }
@@ -5780,10 +5950,11 @@ FILE: ./public/index.html
            return { lat: gpxMercYToLat(mercY), lon };
          }
 
-         function renderGpxMap(gpx, wb) {
+         function renderGpxMap(gpx, wb, windInfo = gpxLastWind) {
            const box = document.getElementById("gpxMapWrap");
            if (!box || !gpx || !gpx.mapPts || gpx.mapPts.length < 2) return;
            gpxLastWb = wb;
+           if (windInfo) gpxLastWind = windInfo;
            const W = box.clientWidth || 960;
            const H = box.clientHeight || 385;
            const pad = 24;
@@ -5874,15 +6045,46 @@ FILE: ./public/index.html
            const trackColor = gpxMapStyle === "osm" ? "#0284c7" : "#38bdf8";
            const attrText = "© OpenStreetMap";
 
+           // Subtiel windrichting-pijltjesveld over de kaart (pijlen wijzen in de blaasrichting)
+           let windArrowsSvg = "";
+           let windBadgeHtml = "";
+           const wi = windInfo || gpxLastWind;
+           if (wi && Number.isFinite(wi.fromDeg)) {
+             const blowDeg = (wi.fromDeg + 180) % 360;
+             const arrowCol = gpxMapStyle === "osm" ? "rgba(3,105,161,0.84)" : "rgba(125,211,252,0.85)";
+             const arrowHalo = gpxMapStyle === "osm" ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0.75)";
+             const cols = Math.max(4, Math.min(6, Math.round(W / 185)));
+             const rows = Math.max(3, Math.min(4, Math.round(H / 120)));
+             for (let r = 0; r < rows; r++) {
+               for (let c = 0; c < cols; c++) {
+                 const gx = ((c + 0.5) / cols) * W;
+                 const gy = ((r + 0.5) / rows) * H;
+                 // Laat hoeken voor zoom-controls (linksboven) en windbadge (rechtsboven) vrij
+                 if (gx < 62 && gy < 110) continue;
+                 if (gx > W - 165 && gy < 54) continue;
+                 windArrowsSvg += `<g transform="translate(${gx.toFixed(1)},${gy.toFixed(1)}) rotate(${blowDeg.toFixed(1)})">
+                   <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowHalo}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+                   <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowCol}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                 </g>`;
+               }
+             }
+             windBadgeHtml = `<div style="position:absolute;top:8px;right:8px;z-index:4;display:inline-flex;align-items:center;gap:0.35rem;background:rgba(15,23,42,0.86);border:1px solid rgba(96,165,250,0.45);border-radius:8px;padding:0.22rem 0.55rem;font-size:0.75rem;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);">
+               <svg width="14" height="14" viewBox="-12 -12 24 24" aria-hidden="true" style="flex-shrink:0;"><g transform="rotate(${blowDeg.toFixed(1)})"><path d="M0 9 L0 -7 M-4.5 -2.5 L0 -8 L4.5 -2.5" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+               <span><strong>${escapeHtml(trCompass(wi.comp || ""))}</strong> · ${Math.round(wi.spd || 0)} ${tr("km/u", "km/h")} (${wi.bft ?? 0} Bft)</span>
+             </div>`;
+           }
+
            box.innerHTML = `
              <div class="gpx-map-tiles ${gpxMapStyle === "dark" ? "is-dark" : ""}">${tilesHtml}</div>
              <svg class="gpx-map-svg" viewBox="0 0 ${W} ${H}">
+               ${windArrowsSvg}
                ${polyGroups.map(g => `<polyline points="${g.pts.join(" ")}" fill="none" stroke="rgba(0,0,0,0.65)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
                ${polyGroups.map(g => `<polyline points="${g.pts.join(" ")}" fill="none" stroke="${trackColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
                <circle cx="${startP.x.toFixed(1)}" cy="${startP.y.toFixed(1)}" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>
                ${!gpx.isLoop ? `<circle cx="${endP.x.toFixed(1)}" cy="${endP.y.toFixed(1)}" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="2"/>` : ""}
                ${qMarkers}
              </svg>
+             ${windBadgeHtml}
              <div class="gpx-map-controls">
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="in" title="${tr("Inzoomen", "Zoom in")}">+</button>
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="out" title="${tr("Uitzoomen", "Zoom out")}">−</button>
@@ -6049,8 +6251,190 @@ FILE: ./public/index.html
              if (gpxSurfaceState.key !== key) return;
              gpxSurfaceState = { key, loading: false, data: null, error: true };
            }
+           const d = gpxSurfaceState.data;
+           const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 90;
+           if (isAlmostAllRoad && !gpxBikeUserChosen && gpxBike !== "road") {
+             gpxBike = "road";
+             gpxAutoRoadNote = true;
+             renderGpxModal();
+             return;
+           }
+           if (isAlmostAllRoad && gpxBike !== "road") {
+             renderGpxModal();
+             return;
+           }
            const target = document.getElementById("gpxSurfaceChips");
            if (target) target.innerHTML = renderGpxSurfaceChipsHtml();
+         }
+
+         let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
+
+         function buildGpxMudAnchors(gpx) {
+           if (!gpx || !Array.isArray(gpx.segs) || !gpx.segs.length || !gpx.totalDistKm) return [];
+           const nSegs = Math.max(3, Math.min(6, Math.round(gpx.totalDistKm / 15) + 1));
+           const anchors = [];
+           for (let k = 0; k < nSegs; k++) {
+             const kmStart = (k / nSegs) * gpx.totalDistKm;
+             const kmEnd = ((k + 1) / nSegs) * gpx.totalDistKm;
+             const targetM = ((kmStart + kmEnd) / 2) * 1000;
+             let pick = gpx.segs[gpx.segs.length - 1];
+             for (const seg of gpx.segs) {
+               if (seg.cum >= targetM) { pick = seg; break; }
+             }
+             let soilType = "zandleem", soilFactor = 1.0, muniName = null;
+             let bestD = Infinity;
+             for (const m of VB_SOIL_MUNIS) {
+               const dm = gpxHaversine(pick.lat, pick.lon, m[1], m[2]);
+               if (dm < bestD) {
+                 bestD = dm;
+                 if (dm <= 12000) {
+                   muniName = m[0];
+                   soilType = m[3];
+                   soilFactor = m[4];
+                 }
+               }
+             }
+             anchors.push({
+               kmStart, kmEnd,
+               lat: Math.round(pick.lat * 10000) / 10000,
+               lon: Math.round(pick.lon * 10000) / 10000,
+               soilType, soilFactor, muniName
+             });
+           }
+           return anchors;
+         }
+
+         function computeLocalMudScoreAtIdx(h, idx, soilFactor) {
+           const precip = h.precipitation || [];
+           const et0 = h.et0_fao_evapotranspiration || [];
+           const soil = h.soil_moisture_0_to_1cm || [];
+           const soil1_3 = h.soil_moisture_1_to_3cm || [];
+           const soil3_9 = h.soil_moisture_3_to_9cm || [];
+           const temps = h.temperature_2m || [];
+           const sumR = (arr, s, e) => {
+             let a = 0;
+             for (let i = Math.max(0, s); i < Math.min(arr.length, e); i++) a += Number(arr[i]) || 0;
+             return a;
+           };
+           const r12 = sumR(precip, idx - 11, idx + 1);
+           const r12_24 = sumR(precip, idx - 23, idx - 11);
+           const r24_48 = sumR(precip, idx - 47, idx - 23);
+           const r48_72 = sumR(precip, idx - 71, idx - 47);
+           const r72_120 = sumR(precip, idx - 119, idx - 71);
+           const r120_168 = sumR(precip, idx - 167, idx - 119);
+           const rain72h = r12 + r12_24 + r24_48 + r48_72;
+           const et0_48 = sumR(et0, idx - 47, idx + 1);
+           const et0_72 = sumR(et0, idx - 71, idx + 1);
+           const toNum = (v, fb) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : fb);
+           const soil0 = toNum(soil[idx], 0.25);
+           const soil1 = toNum(soil1_3[idx], soil0);
+           const soil3 = toNum(soil3_9[idx], soil1);
+           const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
+           const tempNow = toNum(temps[idx], 10.0);
+           let minT12 = tempNow;
+           for (let i = Math.max(0, idx - 11); i < Math.min(temps.length, idx + 1); i++) {
+             const tv = toNum(temps[i], null);
+             if (tv !== null) minT12 = Math.min(minT12, tv);
+           }
+           const thawMud = minT12 <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
+           const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72 - 2.0) / 8.0));
+           const wRain = r12 * 1.0 + r12_24 * 0.85 + r24_48 * 0.6 + r48_72 * 0.35 + r72_120 * (0.28 * coldFactor) + r120_168 * (0.16 * coldFactor);
+           const effRain = Math.max(0, wRain - et0_48 * 0.75);
+           const rainSc = Math.min(48, (effRain / 15) * 48);
+           const soilSc = Math.max(0, Math.min(1, (soilNow - 0.18) / (0.46 - 0.18))) * 30;
+           let wetH = 0;
+           for (let i = Math.max(0, idx - 35); i < Math.min(precip.length, idx + 1); i++) {
+             if ((Number(precip[i]) || 0) >= 0.1) wetH++;
+           }
+           const drizzleSc = Math.min(12, wetH * 0.85);
+           const rain6h = sumR(precip, idx - 5, idx + 1);
+           const freshBoost = Math.min(8, rain6h * 2.5);
+           const score = Math.round(Math.max(0, Math.min(100, (rainSc + soilSc + drizzleSc + freshBoost) * soilFactor + (thawMud ? 15 : 0))));
+           const frozen = tempNow <= 0.5 && score >= 35;
+           const color = frozen ? "#38bdf8" : score < 20 ? "#4ade80" : score < 40 ? "#a3e635" : score < 60 ? "#facc15" : score < 80 ? "#fb923c" : "#f87171";
+           return { score, color, rain72h, frozen, thawMud };
+         }
+
+         function renderGpxMudProfileHtml(startTimeIso, estHours) {
+           if (gpxMudState.loading) {
+             return `<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--text-muted);">⏳ ${tr("Modderprofiel langs route laden...", "Loading mud profile along route...")}</div>`;
+           }
+           if (gpxMudState.error || !gpxMudState.anchors || !gpxMudState.hourlyList) {
+             return "";
+           }
+           const anchors = gpxMudState.anchors;
+           const list = gpxMudState.hourlyList;
+           const n = Math.min(anchors.length, list.length);
+           if (n < 2) return "";
+
+           const segResults = [];
+           for (let k = 0; k < n; k++) {
+             const a = anchors[k];
+             const h = list[k]?.hourly;
+             const times = h?.time || [];
+             if (!times.length) continue;
+             let baseIdx = times.indexOf(startTimeIso);
+             if (baseIdx < 0) {
+               baseIdx = times.findIndex(t => t >= startTimeIso);
+               if (baseIdx < 0) baseIdx = times.length - 1;
+             }
+             const hourOffset = Math.round(((k + 0.5) / n) * Math.max(1, estHours || 2));
+             const passIdx = Math.min(times.length - 1, baseIdx + hourOffset);
+             const res = computeLocalMudScoreAtIdx(h, passIdx, a.soilFactor);
+             segResults.push({ ...a, ...res });
+           }
+           if (!segResults.length) return "";
+
+           const worstSeg = segResults.reduce((w, s) => (s.score > w.score ? s : w), segResults[0]);
+           const minSc = Math.min(...segResults.map(s => s.score));
+           const showPeakNote = worstSeg.score >= 55 || (worstSeg.score - minSc >= 12);
+
+           return `
+             <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
+               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
+                 <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">🗺️ ${tr("Modderprofiel langs je route", "Mud profile along your route")}</span>
+                 <span style="font-size:0.76rem;color:var(--text-muted);">${segResults.length} ${tr("segmenten", "segments")}</span>
+               </div>
+               <div style="display:flex;gap:3px;height:20px;border-radius:7px;overflow:hidden;margin-bottom:0.45rem;">
+                 ${segResults.map(s => `<div style="flex:1;background:${s.color};color:#0b1220;font-size:0.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;" title="${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${s.muniName})` : ""}: ${s.score}/100 (${tr("72u regen", "72h rain")}: ${s.rain72h.toFixed(1)} mm)">${s.score}</div>`).join("")}
+               </div>
+               <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
+                 ${segResults.map(s => `<span><strong style="color:${s.color};">●</strong> ${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${escapeHtml(s.muniName)})` : ""}: <strong style="color:var(--text-primary);">${s.score}</strong> <span style="opacity:0.8;">(${s.rain72h.toFixed(1)} mm)</span></span>`).join("")}
+               </div>
+               ${showPeakNote ? `<p class="gpx-note" style="margin-top:0.4rem;">⚠️ ${tr("Modderigste stuk", "Muddiest section")}: <strong>${worstSeg.kmStart.toFixed(0)}–${worstSeg.kmEnd.toFixed(0)} km</strong>${worstSeg.muniName ? ` (${escapeHtml(worstSeg.muniName)})` : ""} — <strong style="color:${worstSeg.color};">${worstSeg.score}/100</strong> (${tr("72u regen", "72h rain")}: ${worstSeg.rain72h.toFixed(1)} mm).</p>` : ""}
+             </div>
+           `;
+         }
+
+         async function ensureGpxMudProfile(gpx, startTimeIso, estHours) {
+           if (!gpx || !gpx.surfacePts) return;
+           const key = gpx.surfacePts;
+           const box = document.getElementById("gpxMudProfileBox");
+           if (gpxMudState.key === key && gpxMudState.hourlyList) {
+             if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+             return;
+           }
+           if (gpxMudState.key === key && gpxMudState.loading) return;
+           const anchors = buildGpxMudAnchors(gpx);
+           if (anchors.length < 2) return;
+           gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false };
+           if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+           try {
+             const lats = anchors.map(a => a.lat).join(",");
+             const lons = anchors.map(a => a.lon).join(",");
+             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,temperature_2m&past_days=7&forecast_days=6&timezone=auto`;
+             const resp = await fetch(url, { cache: "no-store" });
+             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+             const json = await resp.json();
+             if (gpxMudState.key !== key) return;
+             const hourlyList = Array.isArray(json) ? json : [json];
+             gpxMudState = { key, loading: false, anchors, hourlyList, error: false };
+           } catch (_) {
+             if (gpxMudState.key !== key) return;
+             gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true };
+           }
+           const target = document.getElementById("gpxMudProfileBox");
+           if (target) target.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
          }
 
          function renderGpxModal() {
@@ -6188,11 +6572,16 @@ FILE: ./public/index.html
            }
 
            // Ondergrond & bodemadvies
+           const surfData = gpxSurfaceState.key === gpxData.surfacePts ? gpxSurfaceState.data : null;
+           const surfOnroadPct = (surfData && typeof surfData.onroad_pct === "number") ? surfData.onroad_pct : null;
+           const surfOffroadPct = (surfData && typeof surfData.offroad_pct === "number") ? surfData.offroad_pct : null;
+           const isPavedRoute = surfOnroadPct !== null && surfOnroadPct >= 90;
+           const showMudProfile = isOffroad && !isPavedRoute;
            const mudSc = worstMud?.score ?? 0;
            const mudLbl = trMudLabel(mudSc, worstMud?.label || "");
            const locIsLoam = (loc.soil_type || "").toLowerCase() === "leem";
            let surfaceHtml = "";
-           if (isOffroad) {
+           if (showMudProfile) {
              const loamWarn = gpxData.soilCoverage >= 0.4 && gpxData.loamPct >= 45 && !locIsLoam
                ? tr(
                    `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${m.name} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${loc.name} op ${loc.soil_type} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
@@ -6228,10 +6617,22 @@ FILE: ./public/index.html
                    <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${rainTotal.toFixed(1)} mm</strong></span>
                  </div>
                  ${muniSummary}
+                 <div id="gpxMudProfileBox">${renderGpxMudProfileHtml(startSlot.time, estHours)}</div>
                  ${loamWarn ? `<p class="gpx-note">${loamWarn}</p>` : ""}
                  <p class="gpx-note">🛞 ${escapeHtml(tireTip)}</p>
                </div>`;
            } else {
+             const pavedBikeNote = isOffroad && isPavedRoute
+               ? `<p class="gpx-note">ℹ️ ${tr(
+                   `Deze route is <strong>${surfOnroadPct}% verhard</strong> — modderprofiel is niet van toepassing; op asfalt telt vooral nat wegdek en opspattend water.`,
+                   `This route is <strong>${surfOnroadPct}% paved</strong> — mud profile does not apply; wet tarmac and road spray are the main factors.`
+                 )}</p>`
+               : (gpxAutoRoadNote && surfOnroadPct !== null
+                   ? `<p class="gpx-note">✨ ${tr(
+                       `Automatisch op <strong>Weg</strong> gezet (${surfOnroadPct}% verhard).`,
+                       `Automatically switched to <strong>Road</strong> (${surfOnroadPct}% paved).`
+                     )}</p>`
+                   : "");
              surfaceHtml = `
                <div class="gpx-section">
                  <div class="gpx-section-title">🛣️ ${tr("Wegdek & Omstandigheden", "Road Surface & Conditions")}</div>
@@ -6243,6 +6644,7 @@ FILE: ./public/index.html
                    <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
                  </div>
                  <p class="gpx-note">${escapeHtml(worstAsphalt.note || "")}</p>
+                 ${pavedBikeNote}
                </div>`;
            }
 
@@ -6269,6 +6671,81 @@ FILE: ./public/index.html
                `⚠️ Forecast covers ${winSlots.length} of ${windowHours} estimated hours`
              ));
            }
+
+           // Beste 3 vertrekuren voor deze specifieke GPX-route (komende 72u, daglicht + route-wind)
+           function findBestGpxDepartures() {
+             const nowBr = brusselsNow();
+             const maxScan = Math.min(loc.slots.length - windowHours, 72);
+             const cands = [];
+             for (let idx = 0; idx <= maxScan; idx++) {
+               const s = loc.slots[idx];
+               if (!s || !isVisibleTimelineSlot(s, nowBr)) continue;
+               const dateStr = s.time.slice(0, 10);
+               const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
+               const srMin = hmToMinutes(dSun.sunrise) ?? 480;
+               const ssMin = hmToMinutes(dSun.sunset) ?? 1020;
+               const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
+               const arrMin = depMin + Math.round(estHours * 60);
+               if (depMin < srMin - 30 || arrMin > ssMin + 30) continue;
+
+               const cWin = loc.slots.slice(idx, idx + windowHours);
+               if (cWin.length < windowHours) continue;
+               let contiguous = true;
+               for (let k = 1; k < cWin.length; k++) {
+                 const tPrev = Date.parse(`${cWin[k - 1].time}Z`);
+                 const tCur = Date.parse(`${cWin[k].time}Z`);
+                 if (!Number.isFinite(tPrev) || !Number.isFinite(tCur) || (tCur - tPrev) !== 3600000) {
+                   contiguous = false;
+                   break;
+                 }
+               }
+               if (!contiguous) continue;
+               const baseSc = isOffroad
+                 ? computeOffroadRideScore(loc, idx, Math.min(8, windowHours))
+                 : computeOnroadRideScore(loc, idx, Math.min(8, windowHours));
+               const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
+               const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
+               const headBias = avgWind >= 12 ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
+               const lightOk = depMin >= srMin && arrMin <= ssMin;
+               const lightPen = lightOk ? 0 : 10;
+               const routeSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
+               const rainMm = cWin.reduce((acc, sl) => acc + (sl.precip_mm || 0), 0);
+               const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
+               const minT = temps.length ? Math.min(...temps) : null;
+               const maxT = temps.length ? Math.max(...temps) : null;
+               cands.push({
+                 idx,
+                 dayLbl: formatTimeLabel(s.time).dayLbl,
+                 depHm: s.time.slice(11, 16),
+                 arrHm: formatHmMinutes(arrMin),
+                 routeSc,
+                 rainMm,
+                 headPct: cWb.headPct,
+                 bft: kmhToBft(avgWind),
+                 minT,
+                 maxT,
+                 lightOk
+               });
+             }
+             cands.sort((a, b) => (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || (a.headPct - b.headPct) || (a.idx - b.idx));
+             const picked = [];
+             for (const c of cands) {
+               if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
+                 picked.push(c);
+                 if (picked.length === 3) break;
+               }
+             }
+             if (picked.length < 3) {
+               for (const c of cands) {
+                 if (!picked.some(p => p.idx === c.idx)) {
+                   picked.push(c);
+                   if (picked.length === 3) break;
+                 }
+               }
+             }
+             return picked;
+           }
+           const bestGpxDeps = findBestGpxDepartures();
 
            // Beste dagen vergelijking
            const days = (loc.daily_forecast || []).slice(0, 5);
@@ -6347,6 +6824,32 @@ FILE: ./public/index.html
                </div>
              </div>
 
+             ${bestGpxDeps.length ? `
+             <div class="gpx-section" style="padding:0.75rem 0.85rem;">
+               <div class="gpx-section-title" style="margin-bottom:0.5rem;">🏆 ${tr("Beste vertrekuren voor deze route", "Best departure times for this route")}</div>
+               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.5rem;">
+                 ${bestGpxDeps.map((c, i) => {
+                   const isSel = c.idx === gpxSlotIdx;
+                   const tempTxt = c.minT !== null ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : "—";
+                   return `<button type="button" data-gpx-dep-idx="${c.idx}" style="text-align:left;background:${isSel ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.03)"};border:${isSel ? "2px solid #38bdf8" : "1px solid var(--border)"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.2)" : "none"};border-radius:10px;padding:0.55rem 0.7rem;cursor:pointer;color:var(--text-primary);display:flex;flex-direction:column;gap:0.25rem;">
+                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+                       <span style="font-weight:700;font-size:0.9rem;">#${i + 1} ${escapeHtml(c.dayLbl)} ${c.depHm} → ${c.arrHm}</span>
+                       <span style="display:inline-flex;align-items:center;gap:0.35rem;">
+                         ${isSel ? `<span style="background:#38bdf8;color:#0b1220;font-weight:700;font-size:0.72rem;padding:0.1rem 0.42rem;border-radius:999px;">${tr("✓ Actief", "✓ Active")}</span>` : ""}
+                         <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
+                       </span>
+                     </div>
+                     <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
+                       <span>🌧️ ${c.rainMm.toFixed(1)} mm</span>
+                       <span>💨 ${c.headPct}% ${tr("tegenwind", "headwind")} (${c.bft} Bft)</span>
+                       <span>🌡️ ${tempTxt}</span>
+                       <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
+                     </div>
+                   </button>`;
+                 }).join("")}
+               </div>
+             </div>` : ""}
+
              <div class="gpx-section">
                <div class="gpx-map-head">
                  <div class="gpx-section-title" style="margin-bottom:0;">🗺️ ${tr("Kaart & GPX-track", "Map & GPX track")}</div>
@@ -6370,93 +6873,96 @@ FILE: ./public/index.html
                ${climbsHtml}
              </div>
 
-             ${surfaceHtml}
+             <div class="gpx-bottom-grid">
+               ${surfaceHtml}
 
-             <div class="gpx-section">
-               <div class="gpx-section-title">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
-               <div class="gpx-wind-bar">
-                 <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
-                 <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
-                 <div style="width:${wb.tailPct}%;background:#4ade80;" title="${tr("Rugwind", "Tailwind")} ${wb.tailPct}%"></div>
+               <div class="gpx-section">
+                 <div class="gpx-section-title">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
+                 <div class="gpx-wind-bar">
+                   <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
+                   <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
+                   <div style="width:${wb.tailPct}%;background:#4ade80;" title="${tr("Rugwind", "Tailwind")} ${wb.tailPct}%"></div>
+                 </div>
+                 <div class="gpx-wind-legend">
+                   <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
+                   <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
+                   <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
+                 </div>
+                 <div style="overflow-x:auto;">
+                   <table class="gpx-table">
+                     <thead>
+                       <tr>
+                         <th>${tr("Segment", "Segment")}</th>
+                         <th>${tr("Tegen", "Head")}</th>
+                         <th>${tr("Zij", "Cross")}</th>
+                         <th>${tr("Rug", "Tail")}</th>
+                         <th>${tr("Hm", "Elev")}</th>
+                         <th>${tr("Gevoel", "Feel")}</th>
+                       </tr>
+                     </thead>
+                     <tbody>${quarterRows}</tbody>
+                   </table>
+                 </div>
                </div>
-               <div class="gpx-wind-legend">
-                 <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
-                 <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
-                 <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
+
+               <div class="gpx-section">
+                 <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
+                 <div class="gpx-chips" style="margin-top:0;">
+                   <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
+                   <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
+                   <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
+                 </div>
+                 <div class="gpx-chips">
+                   ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
+                 </div>
                </div>
-               <div style="overflow-x:auto;">
-                 <table class="gpx-table">
-                   <thead>
-                     <tr>
-                       <th>${tr("Segment", "Segment")}</th>
-                       <th>${tr("Tegen", "Head")}</th>
-                       <th>${tr("Zij", "Cross")}</th>
-                       <th>${tr("Rug", "Tail")}</th>
-                       <th>${tr("Hm", "Elev")}</th>
-                       <th>${tr("Gevoel", "Feel")}</th>
-                     </tr>
-                   </thead>
-                   <tbody>${quarterRows}</tbody>
-                 </table>
-               </div>
+
+               ${days.length ? `
+               <div class="gpx-section">
+                 <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
+                 <div style="overflow-x:auto;">
+                   <table class="gpx-table">
+                     <thead>
+                       <tr>
+                         <th>${tr("Dag", "Day")}</th>
+                         <th>${tr("Weer", "Weather")}</th>
+                         <th>${tr("Regen", "Rain")}</th>
+                         <th>${tr("Wind", "Wind")}</th>
+                         <th>${tr("Modder", "Mud")}</th>
+                         <th>${tr("Score", "Score")}</th>
+                         <th style="text-align:center;">${tr("Advies", "Verdict")}</th>
+                       </tr>
+                     </thead>
+                     <tbody>
+                       ${days.map(d => {
+                         const sc = isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0);
+                         const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
+                         const isBest = sc === bestDayScore;
+                         const thumb = sc >= 75 ? "👍" : "👎";
+                         const thumbTitle = sc >= 75
+                           ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
+                           : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
+                         return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
+                           <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
+                           <td>${escapeHtml(d.weather?.icon || "")} ${(d.temp_min_c ?? 0).toFixed(0)}–${(d.temp_max_c ?? 0).toFixed(0)}°C</td>
+                           <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
+                           <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
+                           <td>${d.mud_score ?? 0}</td>
+                           <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
+                           <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
+                         </tr>`;
+                       }).join("")}
+                     </tbody>
+                   </table>
+                 </div>
+               </div>` : ""}
              </div>
-
-             <div class="gpx-section">
-               <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
-               <div class="gpx-chips" style="margin-top:0;">
-                 <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
-                 <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
-                 <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
-               </div>
-               <div class="gpx-chips">
-                 ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
-               </div>
-             </div>
-
-             ${days.length ? `
-             <div class="gpx-section" style="margin-bottom:0;">
-               <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
-               <div style="overflow-x:auto;">
-                 <table class="gpx-table">
-                   <thead>
-                     <tr>
-                       <th>${tr("Dag", "Day")}</th>
-                       <th>${tr("Weer", "Weather")}</th>
-                       <th>${tr("Regen", "Rain")}</th>
-                       <th>${tr("Wind", "Wind")}</th>
-                       <th>${tr("Modder", "Mud")}</th>
-                       <th>${tr("Score", "Score")}</th>
-                       <th style="text-align:center;">${tr("Advies", "Verdict")}</th>
-                     </tr>
-                   </thead>
-                   <tbody>
-                     ${days.map(d => {
-                       const sc = isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0);
-                       const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
-                       const isBest = sc === bestDayScore;
-                       const thumb = sc >= 75 ? "👍" : "👎";
-                       const thumbTitle = sc >= 75
-                         ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
-                         : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
-                       return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
-                         <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
-                         <td>${escapeHtml(d.weather?.icon || "")} ${(d.temp_min_c ?? 0).toFixed(0)}–${(d.temp_max_c ?? 0).toFixed(0)}°C</td>
-                         <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
-                         <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
-                         <td>${d.mud_score ?? 0}</td>
-                         <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
-                         <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
-                       </tr>`;
-                     }).join("")}
-                   </tbody>
-                 </table>
-               </div>
-             </div>` : ""}
            `;
 
            bindGpxModalEvents();
-           requestAnimationFrame(() => renderGpxMap(gpxData, wb));
+           requestAnimationFrame(() => renderGpxMap(gpxData, wb, { fromDeg: avgWindDeg, comp: avgWindComp, spd: avgWindSpd, bft: avgBft }));
            ensureGpxSurface(gpxData);
+           if (showMudProfile) ensureGpxMudProfile(gpxData, startSlot.time, estHours);
          }
 
          function handleGpxFile(file) {
@@ -6468,6 +6974,8 @@ FILE: ./public/index.html
              if (mySeq !== gpxLoadSeq) return;
              try {
                gpxData = parseGpxText(String(reader.result || ""), file.name);
+               gpxBikeUserChosen = false;
+               gpxAutoRoadNote = false;
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
@@ -6493,7 +7001,18 @@ FILE: ./public/index.html
            bodyEl.querySelectorAll("[data-gbike]").forEach(btn => {
              btn.addEventListener("click", () => {
                gpxBike = btn.dataset.gbike;
+               gpxBikeUserChosen = true;
+               gpxAutoRoadNote = false;
                renderGpxModal();
+             });
+           });
+           bodyEl.querySelectorAll("[data-gpx-dep-idx]").forEach(btn => {
+             btn.addEventListener("click", () => {
+               const idx = Number(btn.dataset.gpxDepIdx);
+               if (Number.isFinite(idx) && idx >= 0) {
+                 gpxSlotIdx = idx;
+                 renderGpxModal();
+               }
              });
            });
            const dz = document.getElementById("gpxDropzone");
@@ -6574,6 +7093,8 @@ FILE: ./public/index.html
              const xmlText = await resp.text();
              if (mySeq !== gpxLoadSeq) return;
              gpxData = parseGpxText(xmlText, `${cleanId}.gpx`);
+             gpxBikeUserChosen = false;
+             gpxAutoRoadNote = false;
              gpxResetMapView();
              if (cleanName) gpxData.routeName = cleanName;
              gpxSlotIdx = selectedSlotIdx || 0;
@@ -6617,8 +7138,31 @@ FILE: ./public/index.html
 
 
 FILE: ./public/engine.js
-// RideCheck Client-Side Weather & Scoring Engine
-// Ported 1-to-1 from ride_check.scm for the hybrid Cloudflare Workers + PWA architecture.
+/**
+ * @fileoverview RideCheck Client-Side Weather & Scoring Engine.
+ *
+ * Ported 1-to-1 from `ride_check.scm` for the hybrid Cloudflare Workers + PWA architecture.
+ * Runs directly in the browser as an ES module (`public/engine.js`) and builds the complete
+ * weather, mud, wind, air-quality, and ride-score payload consumed by `public/index.html`.
+ *
+ * Pipeline overview:
+ * 1. Constants & Weather Models** — Open-Meteo endpoints, European vs. Global consensus models,
+ *    WMO weather code table, compass labels, and pollen severity metadata.
+ * 2. Math, Geo & Timezone Utilities** — Safe float/rounding helpers, Beaufort & compass
+ *    conversions, Haversine distance, and IANA timezone date/time resolution.
+ * 3. Upstream Fetchers** — Open-Meteo hourly/daily forecast, multi-model consensus,
+ *    air quality & pollen, Benelux Buienradar 5-min radar (via `/api/buienradar`), and
+ *    global Open-Meteo 15-min nowcast fallback.
+ * 4. Air Quality & Pollen** — European AQI classification and hourly allergen lookup map.
+ * 5. Multi-Model Consensus** — Blends 4 NWP models with short-range radar nowcasts without
+ *    mutating historical precipitation used by the mud model.
+ * 6. Mud Index, Wind Advice & Ride Scores** — 72h weighted rain + ET0 + soil moisture +
+ *    frost/thaw mud index, outbound-headwind/return-tailwind compass advice, asphalt drying
+ *    model, and 1–4h window scoring for Offroad and Onroad.
+ * 7. Location Payload Builder** — Assembles hourly slots, 5-day summary, 48h rain history,
+ *    and best ride windows.
+ * 8. Public API** — `geocodeLocations()` and `buildRideCheckPayload()`.
+ */
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -6648,13 +7192,20 @@ const CONSENSUS_SHORT_NAMES = {
   gem_seamless: "gem",
 };
 
+/**
+ * `true` if `(lat, lon)` falls within the European high-resolution domain
+ * (`35..72 N`, `-15..40 E`), selecting `EUROPE_CONSENSUS_MODELS` instead of global models.
+ */
 function inEuropeConsensusZone(lat, lon) {
   return lat >= 34.0 && lat <= 72.0 && lon >= -15.0 && lon <= 35.0;
 }
 
+/** Select 4-model Open-Meteo precipitation consensus set for a given coordinate. */
 function getConsensusModelsForLocation(lat, lon) {
   return inEuropeConsensusZone(lat, lon) ? EUROPE_CONSENSUS_MODELS : GLOBAL_CONSENSUS_MODELS;
 }
+
+/** windrichtingen */
 
 const COMPASS_16 = [
   "N", "NNO", "NO", "ONO",
@@ -6702,6 +7253,7 @@ const POLLEN_LEVEL_META = [
   ["very_high", "Zeer hoog", "#f87171"],
 ];
 
+/** Convert `val` to a finite floating-point number, or return `fallback` if null/NaN. */
 function safeFloat(val, fallback = 0.0) {
   if (val === null || val === undefined || val === "") return fallback;
   const n = Number(val);
@@ -6727,11 +7279,25 @@ function fmod(a, b) {
   return ((a % b) + b) % b;
 }
 
+/**
+ * Convert a wind/bearing angle in degrees (`0..360`) to a 16-point Dutch compass label
+ * (e.g. `N`, `NNO`, `ZW`).
+ *
+ * @param {number} deg - Direction in degrees.
+ * @returns {string} 16-point compass label.
+ */
 export function degToCompass(deg) {
   const idx = Math.round(fmod(safeFloat(deg, 0), 360) / 22.5) % 16;
   return COMPASS_16[idx];
 }
 
+/**
+ * Convert wind speed in km/h to the Beaufort scale (`0..12`).
+ * Shared by both `engine.js` and `index.html` to keep wind/gust labels consistent.
+ *
+ * @param {number} kmh - Wind speed in km/h.
+ * @returns {number} Beaufort force (`0..12`).
+ */
 export function kmhToBft(kmh) {
   const v = safeFloat(kmh, 0);
   if (v < 1) return 0;
@@ -6749,6 +7315,12 @@ export function kmhToBft(kmh) {
   return 12;
 }
 
+/**
+ * Look up a WMO weather interpretation code (`0..99`) and return `{ code, text, icon }`.
+ *
+ * @param {number|null|undefined} code - WMO weather code.
+ * @returns {{ code: number, text: string, icon: string }}
+ */
 export function wmoInfo(code) {
   const c = code === null || code === undefined ? -1 : Math.round(safeFloat(code, -1));
   const hit = WMO_TABLE[c];
@@ -6782,10 +7354,12 @@ function hmStrToMins(s) {
   return h * 60 + m;
 }
 
+/** Check whether `(lat, lon)` is inside the Benelux Buienradar coverage bounding box. */
 function inBeneluxRadarZone(lat, lon) {
   return lat >= 49.4 && lat <= 53.6 && lon >= 2.5 && lon <= 7.3;
 }
 
+/** Great-circle distance in kilometres between two WGS84 coordinates (Haversine). */
 function geoDistKm(lat1, lon1, lat2, lon2) {
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -6804,6 +7378,13 @@ function slugifyLocId(name, lat, lon) {
   return clean || `loc-${lat.toFixed(2)}-${lon.toFixed(2)}`;
 }
 
+/**
+ * Extract localized calendar & clock components (`YYYY-MM-DD`, hour, minute, ISO timestamps,
+ * plus yesterday/today/tomorrow date strings) for an IANA timezone using `Intl.DateTimeFormat`.
+ *
+ * @param {string} [timeZone="Europe/Brussels"] - IANA timezone name (e.g. `"America/New_York"`).
+ * @param {Date} [date=new Date()] - Reference instant.
+ */
 function getNowPartsForTimeZone(timeZone = "Europe/Brussels", date = new Date()) {
   let tz = timeZone || "Europe/Brussels";
   let parts;
@@ -6854,12 +7435,27 @@ function addDaysIso(dateStr, deltaDays) {
   return `${yy}-${mm}-${dd}`;
 }
 
+/**
+ * Resolve the calendar date (`YYYY-MM-DD`) for a bare `HH:MM` radar timestamp around midnight
+ * (e.g. `00:15` when current hour is `23` maps to tomorrow).
+ */
 function resolveRadarDate(hh, nowH, yesterdayStr, todayStr, tomorrowStr) {
   if (nowH >= 21 && hh < 4) return tomorrowStr;
   if (nowH <= 2 && hh >= 21) return yesterdayStr;
   return todayStr;
 }
 
+// ============================================================================
+// 3. Upstream Weather, Air Quality & Radar Fetchers
+// ============================================================================
+
+/**
+ * Fetch and parse JSON with a combined timeout + optional external `AbortSignal`.
+ *
+ * @param {string} url - Target URL.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @param {AbortSignal} [externalSignal] - Optional caller abort signal.
+ */
 async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -6881,6 +7477,10 @@ async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
   }
 }
 
+/**
+ * Fetch primary hourly (7 past days + 6 forecast days) and daily Open-Meteo data
+ * using `timezone=auto` so timestamps always match the location's local clock.
+ */
 async function fetchOpenMeteo(lat, lon, signal) {
   const params = new URLSearchParams({
     latitude: String(lat),
@@ -6900,15 +7500,21 @@ async function fetchOpenMeteo(lat, lon, signal) {
       "visibility",
       "et0_fao_evapotranspiration",
       "soil_moisture_0_to_1cm",
+      "soil_moisture_1_to_3cm",
+      "soil_moisture_3_to_9cm",
     ].join(","),
     daily: "sunrise,sunset,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code",
-    past_days: "3",
+    past_days: "7",
     forecast_days: "6",
     timezone: "auto",
   });
   return fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 15000, signal);
 }
 
+/**
+ * Fetch hourly precipitation from the 4 selected NWP models (1 past day + 6 forecast days)
+ * to compute multi-model consensus and forecast-confidence metrics.
+ */
 async function fetchMultiModelConsensus(lat, lon, models, signal) {
   try {
     const params = new URLSearchParams({
@@ -6927,6 +7533,10 @@ async function fetchMultiModelConsensus(lat, lon, models, signal) {
   }
 }
 
+/**
+ * Fetch hourly European AQI, PM2.5/PM10, ozone, and 6 pollen species from Open-Meteo.
+ * Returns `null` on failure so air quality never blocks the core weather payload.
+ */
 async function fetchAirQuality(lat, lon, signal) {
   try {
     const params = new URLSearchParams({
@@ -6953,6 +7563,10 @@ async function fetchAirQuality(lat, lon, signal) {
   }
 }
 
+/**
+ * Fetch 15-minute high-resolution precipitation nowcast (next 3 hours) from Open-Meteo
+ * for locations outside the Benelux Buienradar zone, aggregated to hourly mm totals.
+ */
 async function fetchOpenMeteoMinutely15(lat, lon, signal) {
   try {
     const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=auto`;
@@ -6977,6 +7591,11 @@ async function fetchOpenMeteoMinutely15(lat, lon, signal) {
   }
 }
 
+/**
+ * Fetch 5-minute Benelux radar raintext via the Worker proxy (`/api/buienradar`), convert
+ * radar intensity values (`10^((v - 109) / 32)` mm/h) into 5-minute accumulations, and
+ * sum them into an hourly `Map<isoHour, mm>`.
+ */
 async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   try {
     const url = `/api/buienradar?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
@@ -7006,6 +7625,10 @@ async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   }
 }
 
+/**
+ * Dispatch short-range radar/nowcast fetching: Buienradar inside Benelux, falling back
+ * to Open-Meteo 15-minute precipitation outside Benelux (or if Buienradar is unavailable).
+ */
 async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
   if (inBeneluxRadarZone(lat, lon)) {
     const br = await fetchBuienradarRadarNowcast(lat, lon, nowParts, signal);
@@ -7016,6 +7639,7 @@ async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
 
 // --- 6. Air Quality & Pollen ---
 
+/** Classify a numeric European AQI value into `{ level, label, color }`. */
 function classifyEaqi(eaqi) {
   if (eaqi < 20) return ["Goed", "#4ade80"];
   if (eaqi < 40) return ["Redelijk", "#a3e635"];
@@ -7024,6 +7648,10 @@ function classifyEaqi(eaqi) {
   return ["Zeer slecht", "#f87171"];
 }
 
+/**
+ * Index raw Open-Meteo air-quality & pollen arrays into a `Map<isoHour, aqEntry>`
+ * with per-species severity levels and dominant pollen summary.
+ */
 function buildAirQualityMap(aqRaw) {
   const tbl = new Map();
   const h = aqRaw?.hourly;
@@ -7100,12 +7728,24 @@ function buildAirQualityMap(aqRaw) {
 
 // --- 7. Multi-Model Consensus ---
 
+/**
+ * Compute per-hour multi-model precipitation consensus (`precip_models`) and blend future
+ * forecast precipitation with short-range radar nowcasts without mutating `raw.hourly`.
+ *
+ * Historical hours (`t < nowStr`) remain untouched; only future hours (`t >= nowStr`) are
+ * updated in the returned `forecastPrecip` and `forecastWmo` arrays.
+ *
+ * @returns {{ modelsTbl: Map<string, object>, forecastPrecip: Array<number|null>, forecastWmo: Array<number|null> }}
+ */
 function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
   const modelsTbl = new Map();
+  const baseH = raw.hourly || {};
+  const baseTimes = baseH.time || [];
+  const forecastPrecip = [...(baseH.precipitation || [])];
+  const forecastWmo = [...(baseH.weather_code || [])];
   const hasCons = Boolean(consensusRaw?.hourly?.time);
-  if (!hasCons && !radarMap) return modelsTbl;
+  if (!hasCons && !radarMap) return { modelsTbl, forecastPrecip, forecastWmo };
 
-  const baseH = raw.hourly;
   const consH = hasCons ? consensusRaw.hourly : null;
   const consTimeMap = new Map();
   if (consH && Array.isArray(consH.time)) {
@@ -7113,10 +7753,6 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
       consTimeMap.set(consH.time[i], i);
     }
   }
-
-  const baseTimes = baseH.time || [];
-  const basePrecip = baseH.precipitation || [];
-  const baseWmo = baseH.weather_code || [];
 
   for (let idx = 0; idx < baseTimes.length; idx++) {
     const t = baseTimes[idx];
@@ -7158,64 +7794,92 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     let modelP;
     if (pVals.length > 0) {
       modelP = roundDec(medianFloat(pVals), 2);
-      basePrecip[idx] = modelP;
+      forecastPrecip[idx] = modelP;
     } else {
-      modelP = safeFloat(vecRefSafe(basePrecip, idx), 0.0);
+      modelP = safeFloat(vecRefSafe(forecastPrecip, idx), 0.0);
     }
 
     const radarOverride = rmm !== null && rmm > modelP && rmm >= 0.05;
     let blendedP = modelP;
     if (radarOverride) {
       blendedP = roundDec(rmm, 2);
-      basePrecip[idx] = blendedP;
+      forecastPrecip[idx] = blendedP;
     }
 
     if (wVals.length > 0) {
       const drizzleCodes = wVals.filter((c) => c >= 51 && c <= 57);
       if (blendedP < 0.15 && drizzleCodes.length >= 2) {
         drizzleCodes.sort((a, b) => a - b);
-        baseWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
+        forecastWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
       } else if (blendedP < 0.15) {
         const dryCodes = wVals.filter((c) => c < 51);
         if (dryCodes.length > 0) {
           dryCodes.sort((a, b) => a - b);
-          baseWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
-        } else if (safeFloat(vecRefSafe(baseWmo, idx), 0.0) >= 51.0) {
-          baseWmo[idx] = 2;
+          forecastWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
+        } else if (safeFloat(vecRefSafe(forecastWmo, idx), 0.0) >= 51.0) {
+          forecastWmo[idx] = 2;
         }
       } else {
         const rainCodes = wVals.filter((c) => c >= 51);
         const pool = rainCodes.length > 0 ? rainCodes : wVals;
         pool.sort((a, b) => a - b);
-        baseWmo[idx] = pool[Math.floor(pool.length / 2)];
+        forecastWmo[idx] = pool[Math.floor(pool.length / 2)];
       }
     }
 
-    if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(baseWmo, idx), 0.0) < 51.0) {
-      baseWmo[idx] = blendedP >= 0.5 ? 61 : 51;
+    if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(forecastWmo, idx), 0.0) < 51.0) {
+      forecastWmo[idx] = blendedP >= 0.5 ? 61 : 51;
     }
   }
 
-  return modelsTbl;
+  return { modelsTbl, forecastPrecip, forecastWmo };
 }
 
 // --- 8. Mud Index, Wind Advice & Ride Scores ---
 
+/**
+ * Compute the Offroad Mud Index (`0..100`) at hourly index `idx`.
+ *
+ * Combines four physical components scaled by `soilFactor`:
+ * - **Weighted 7-day rain minus 48h ET0 evaporation** (max 48 pts), where days 4–7
+ *   (`72–168h`) carry an ET0-dependent cold-persistence weight so multi-day winter rain
+ *   lingers on slow-drying loam while drying quickly in warm/sunny weather.
+ * - **Multi-layer soil moisture (`0–1 / 1–3 / 3–9 cm`)** weighted `45% / 35% / 20%` and
+ *   normalized over `0.18..0.46 m³/m³` (max 30 pts) so subsurface saturation persists even
+ *   when the top 1 cm crusts over.
+ * - **Persistence / drizzle wet hours** in the last 36h (max 12 pts)
+ * - **Fresh rain boost** over the last 6h (max 8 pts)
+ * - Plus a **+15 pt thaw-mud penalty** when overnight frost (`<= 0°C`) thaws (`>= 1.5°C`) on wet soil.
+ *
+ * @param {object} hourly - Open-Meteo `hourly` object (with unmutated historical precipitation).
+ * @param {number} idx - Target hour index.
+ * @param {number} soilFactor - Soil drainage multiplier (e.g. `1.0` sandy loam, `1.2` heavy loam).
+ * @param {string} soilType - Human-readable soil label (e.g. `"zandleem"`).
+ */
 export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const precip = hourly.precipitation || [];
   const et0 = hourly.et0_fao_evapotranspiration || [];
   const soil = hourly.soil_moisture_0_to_1cm || [];
+  const soil1_3 = hourly.soil_moisture_1_to_3cm || [];
+  const soil3_9 = hourly.soil_moisture_3_to_9cm || [];
   const temps = hourly.temperature_2m || [];
 
   const rain12h = sumRange(precip, idx - 11, idx + 1);
   const rain12_24h = sumRange(precip, idx - 23, idx - 11);
   const rain24_48h = sumRange(precip, idx - 47, idx - 23);
   const rain48_72h = sumRange(precip, idx - 71, idx - 47);
+  const rain72_120h = sumRange(precip, idx - 119, idx - 71);
+  const rain120_168h = sumRange(precip, idx - 167, idx - 119);
   const rain24h = rain12h + rain12_24h;
   const rain48h = rain24h + rain24_48h;
   const rain72h = rain48h + rain48_72h;
+  const rain7d = rain72h + rain72_120h + rain120_168h;
   const et0_48h = sumRange(et0, idx - 47, idx + 1);
-  const soilNow = safeFloat(vecRefSafe(soil, idx), 0.25);
+  const et0_72h = sumRange(et0, idx - 71, idx + 1);
+  const soil0 = safeFloat(vecRefSafe(soil, idx), 0.25);
+  const soil1 = safeFloat(vecRefSafe(soil1_3, idx), soil0);
+  const soil3 = safeFloat(vecRefSafe(soil3_9, idx), soil1);
+  const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
   const tempNow = safeFloat(vecRefSafe(temps, idx), 10.0);
 
   const tStart = Math.max(0, idx - 11);
@@ -7229,7 +7893,15 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   }
   const thawMud = minTemp12h <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
 
-  const weightedRain = rain12h * 1.0 + rain12_24h * 0.85 + rain24_48h * 0.6 + rain48_72h * 0.35;
+  // Days 4-7 rain lingers strongly in cold/low-ET0 weather (coldFactor=1.0) and fades in warm/sunny weather (0.25).
+  const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72h - 2.0) / 8.0));
+  const weightedRain =
+    rain12h * 1.0 +
+    rain12_24h * 0.85 +
+    rain24_48h * 0.6 +
+    rain48_72h * 0.35 +
+    rain72_120h * (0.28 * coldFactor) +
+    rain120_168h * (0.16 * coldFactor);
   const effectiveRain = Math.max(0.0, weightedRain - et0_48h * 0.75);
   const rainScore = Math.min(48.0, (effectiveRain / 15.0) * 48.0);
 
@@ -7305,11 +7977,17 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
     rain_24h_mm: roundDec(rain24h, 1),
     rain_48h_mm: roundDec(rain48h, 1),
     rain_72h_mm: roundDec(rain72h, 1),
+    rain_7d_mm: roundDec(rain7d, 1),
     et0_48h_mm: roundDec(et0_48h, 1),
     soil_moisture: roundDec(soilNow, 3),
   };
 }
 
+/**
+ * Compute wind metrics and recommended outbound/return compass directions for a ride
+ * starting at `idx` (`rideHours` later for return wind). Prefers departing into a headwind
+ * so the rider enjoys a tailwind on the return leg.
+ */
 function computeWindAdvice(hourly, idx, rideHours = 2) {
   const speeds = hourly.wind_speed_10m || [];
   const gusts = hourly.wind_gusts_10m || [];
@@ -7400,6 +8078,10 @@ function countWetModels(pm) {
   return cnt;
 }
 
+/**
+ * Penalize ride scores (0–8 pts) when neighbouring NWP models disagree about rain around `idx`,
+ * tapered down once rain is already reflected in `precipH`.
+ */
 function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
   const start = Math.max(0, idx - 1);
   const end = Math.min(times.length, idx + 2);
@@ -7412,6 +8094,11 @@ function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
   return Math.max(0, rawPen - roundInt(precipH * 14.0));
 }
 
+/**
+ * Compute the single-hour Onroad / Road-cycling score (`0..100`) from active precipitation,
+ * recent rain (`3h/6h/12h/24h`) adjusted by solar + wind + temperature + humidity drying rate,
+ * ice risk (`<= 1°C` with moisture), fog visibility, wind/gusts, and model uncertainty.
+ */
 export function computeOnroadScore(
   precipH, rain3h, rain6h, rain12h, rain24h,
   temp, hum, solar, windSpeed, gustWarning, visM,
@@ -7471,6 +8158,10 @@ export function computeOnroadScore(
   return Math.max(0, Math.min(100, score));
 }
 
+/**
+ * Estimate the asphalt wetness, black-ice, drizzle (WMO `51–57`), and fog penalty
+ * for a single hourly slot, used when scoring multi-hour Onroad ride windows.
+ */
 function slotAsphaltPenalty(slot) {
   const pNow = safeFloat(slot.precip_mm, 0.0);
   const mud = slot.mud || {};
@@ -7551,6 +8242,11 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
   return (srMin !== null && startMin < srMin) || (ssMin !== null && endMin > ssMin);
 }
 
+/**
+ * Compute the Offroad / Gravel score (`0..100`) over a contiguous `hours`-long ride window
+ * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
+ * and model uncertainty. Returns `null` if temperature data is missing across the window.
+ */
 function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
   const endIdx = Math.min(slots.length, startIdx + hours);
   if (startIdx >= endIdx) return 0;
@@ -7560,6 +8256,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   let maxWind = 0.0;
   let gust = false;
   let minTemp = 100.0;
+  let missingTemp = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
@@ -7569,6 +8266,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     rainTot += safeFloat(s.precip_mm, 0.0);
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
   }
 
@@ -7581,10 +8279,16 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
   if (gust) score -= 10;
   if (minTemp < 2.0) score -= 10;
+  if (missingTemp) score -= 25;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   return Math.max(0, Math.min(100, score));
 }
 
+/**
+ * Compute the Onroad / Road score (`0..100`) over a contiguous `hours`-long ride window
+ * starting at `startIdx`, combining worst asphalt/drizzle/fog penalty, window rain,
+ * wind/gusts, cold, darkness, and model uncertainty. Returns `null` if temperature is missing.
+ */
 function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, dayRainMap) {
   const endIdx = Math.min(slots.length, startIdx + hours);
   if (startIdx >= endIdx) return 0;
@@ -7599,6 +8303,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let maxWind = 0.0;
   let gust = false;
   let minTemp = 100.0;
+  let missingTemp = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
@@ -7606,6 +8311,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     rainTot += safeFloat(s.precip_mm, 0.0);
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
+    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
   }
 
@@ -7620,6 +8326,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (maxWind > 18.0) score -= Math.min(22, roundInt((maxWind - 18.0) * 0.9));
   if (gust) score -= 12;
   if (minTemp < 2.0) score -= 10;
+  if (missingTemp) score -= 25;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
@@ -7668,13 +8375,30 @@ function pickDaytimeWeather(hourly, dayIndices) {
 
 // --- 9. Build Location Payload ---
 
+/**
+ * Assemble the complete per-location RideCheck payload:
+ * - Current conditions & daily sunrise/sunset map
+ * - Hourly forecast `slots` with mud, wind, air quality, WMO info, and `1..4h` offroad/onroad scores
+ * - 48-hour historical rain timeline (`rain_history_48h`)
+ * - 5-day aggregated `daily_forecast` and overall `best_slot`
+ */
 function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
-  const precipModelsMap = applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels);
+  const { modelsTbl: precipModelsMap, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
+    raw,
+    consensusRaw,
+    nowStr,
+    radarMap,
+    consensusModels
+  );
   const aqMap = buildAirQualityMap(aqRaw);
 
-  const hourly = raw.hourly || {};
+  const hourly = {
+    ...(raw.hourly || {}),
+    precipitation: forecastPrecip,
+    weather_code: forecastWmo,
+  };
   const times = hourly.time || [];
   const nTimes = times.length;
 
@@ -7714,7 +8438,11 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
-    const rideScore = computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0);
+    const rideScore = Math.max(
+      0,
+      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
+        (temp === null ? 25 : 0)
+    );
 
     slots.push({
       time: tStr,
@@ -7901,10 +8629,10 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   }
 
   for (let i = 0; i < slots.length; i++) {
-    slots[i].offroad_scores = [1, 2, 3, 4].map((h) =>
+    slots[i].offroad_scores = [1, 2, 3, 4, 5, 6, 7, 8].map((h) =>
       computeWindowOffroadScore(slots, i, h, dailySun, sunrise, sunset)
     );
-    slots[i].onroad_scores = [1, 2, 3, 4].map((h) =>
+    slots[i].onroad_scores = [1, 2, 3, 4, 5, 6, 7, 8].map((h) =>
       computeWindowOnroadScore(slots, i, h, dailySun, sunrise, sunset, dayRainMap)
     );
   }
@@ -7952,6 +8680,13 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
 // --- Public API for index.html ---
 
+/**
+ * Search worldwide locations via the Open-Meteo Geocoding API (up to 6 results).
+ *
+ * @param {string} query - City or locality search query (min 2 chars).
+ * @param {string} [lang="nl"] - Preferred result language (`en`, `nl`, `fr`, `de`, `es`).
+ * @param {AbortSignal} [signal] - Optional abort signal.
+ */
 export async function geocodeLocations(query, lang = "nl", signal) {
   const trimmed = String(query || "").trim().slice(0, 80);
   if (trimmed.length < 2) return [];
@@ -7976,6 +8711,15 @@ export async function geocodeLocations(query, lang = "nl", signal) {
     }));
 }
 
+/**
+ * Main entrypoint called by `public/index.html` to fetch all weather, consensus, air quality,
+ * and radar sources in parallel and return a complete RideCheck JSON payload for `(lat, lon)`.
+ *
+ * @param {number} lat - Latitude in decimal degrees.
+ * @param {number} lon - Longitude in decimal degrees.
+ * @param {string} [reqName] - Optional display name for the location.
+ * @param {{ signal?: AbortSignal }} [opts] - Optional fetch options.
+ */
 export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
   const signal = opts.signal;
   const nearGrimbergen = geoDistKm(lat, lon, 50.934, 4.372) <= 4.0;
@@ -8049,7 +8793,7 @@ FILE: ./public/manifest.json
 
 
 FILE: ./public/sw.js
-const CACHE_NAME = "ridecheck-public-v12";
+const CACHE_NAME = "ridecheck-public-v31";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
