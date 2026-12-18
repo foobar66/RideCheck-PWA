@@ -238,30 +238,52 @@
        gap: 0.3rem;
        flex-wrap: wrap;
      }
-     .dur-btn {
-       padding: 0.22rem 0.55rem;
-       font-size: 0.8rem;
-       border-radius: 999px;
-       background: var(--bg-subtle);
-       border: 1px solid #444;
-       color: var(--text-secondary);
-     }
-     .dur-btn.active {
+     .dur-select {
+       appearance: auto;
        background: #1d2d44;
-       border-color: var(--accent);
        color: var(--text-primary);
+       border: 1px solid rgba(56, 189, 248, 0.55);
+       border-radius: 8px;
+       padding: 0.22rem 0.5rem;
+       font-size: 0.82rem;
        font-weight: 700;
+       cursor: pointer;
+       transition: border-color 0.15s, background 0.15s;
+     }
+     .dur-select:hover, .dur-select:focus {
+       border-color: var(--accent);
+       background: #233856;
+       outline: none;
+     }
+     .action-chip-btn {
+       display: inline-flex;
+       align-items: center;
+       gap: 0.2rem;
+       background: rgba(56, 189, 248, 0.08);
+       border: 1px solid rgba(56, 189, 248, 0.32);
+       border-radius: 7px;
+       padding: 0.14rem 0.48rem;
+       font-size: 0.75rem;
+       font-weight: 600;
+       text-decoration: none;
+       cursor: pointer;
+       transition: background 0.15s, border-color 0.15s;
+     }
+     .action-chip-btn:hover {
+       background: rgba(56, 189, 248, 0.18);
+       border-color: var(--accent);
      }
      .check-pill {
        display: inline-flex;
        align-items: center;
-       gap: 0.35rem;
-       padding: 0.3rem 0.65rem;
-       border-radius: 8px;
-       font-size: 0.82rem;
-       background: var(--bg-subtle);
-       border: 1px solid #3a3a3a;
+       gap: 0.3rem;
+       padding: 0.16rem 0.5rem;
+       border-radius: 6px;
+       font-size: 0.78rem;
+       background: rgba(255, 255, 255, 0.05);
+       border: none;
        color: var(--text-secondary);
+       cursor: default;
      }
      .check-pill.ok {
        background: rgba(74, 222, 128, 0.1);
@@ -339,6 +361,61 @@
        border-radius: 8px;
        padding: 0.45rem 0.65rem;
      }
+     .shared-stats .stat-box {
+       background: transparent;
+       border-radius: 0;
+       padding: 0.25rem 0.35rem;
+     }
+     .aq-details {
+       margin-top: 0.45rem;
+       padding-top: 0.45rem;
+       border-top: 1px solid rgba(255, 255, 255, 0.08);
+     }
+     .aq-summary {
+       display: flex;
+       flex-wrap: wrap;
+       align-items: center;
+       justify-content: space-between;
+       gap: 0.35rem 0.75rem;
+       list-style: none;
+       cursor: pointer;
+       font-size: 0.82rem;
+       color: var(--text-secondary);
+       padding: 0.2rem 0.35rem;
+       border-radius: 6px;
+       transition: background 0.15s;
+     }
+     .aq-summary::-webkit-details-marker {
+       display: none;
+     }
+     .aq-summary:hover {
+       background: rgba(255, 255, 255, 0.05);
+     }
+     .aq-summary-toggle {
+       font-size: 0.75rem;
+       color: var(--accent);
+       font-weight: 600;
+       margin-left: auto;
+     }
+     .aq-details[open] .aq-summary-toggle::after {
+       content: " ▴";
+     }
+     .aq-details:not([open]) .aq-summary-toggle::after {
+       content: " ▾";
+     }
+     .aq-body {
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 0.5rem 1rem;
+       padding: 0.45rem 0.35rem 0.15rem;
+       font-size: 0.78rem;
+       color: var(--text-muted);
+     }
+     @media (max-width: 640px) {
+       .aq-body {
+         grid-template-columns: 1fr;
+       }
+     }
      .stat-box-split {
        display: flex;
        flex-wrap: wrap;
@@ -361,15 +438,15 @@
      .stat-chip {
        display: inline-flex;
        align-items: center;
-       gap: 0.32rem;
-       padding: 0.16rem 0.48rem;
-       border-radius: 999px;
-       background: rgba(255, 255, 255, 0.045);
-       border: 1px solid #3a3a3a;
-       font-size: 0.72rem;
+       gap: 0.3rem;
+       padding: 0.05rem 0;
+       border-radius: 0;
+       background: transparent;
+       border: none;
+       font-size: 0.76rem;
        color: var(--text-muted);
        white-space: nowrap;
-       line-height: 1.3;
+       line-height: 1.4;
      }
      .stat-chip.is-zero {
        opacity: 0.65;
@@ -537,21 +614,41 @@
        color: var(--text-muted);
        margin-bottom: 0.35rem;
      }
-     .gear-chips {
+     .gear-list {
+       list-style: none;
+       margin: 0;
+       padding: 0;
        display: flex;
-       flex-wrap: wrap;
-       gap: 0.4rem;
+       flex-direction: column;
+       gap: 0.32rem;
      }
-     .gear-chip {
-       display: inline-flex;
-       align-items: center;
-       gap: 0.3rem;
-       padding: 0.25rem 0.55rem;
-       border-radius: 8px;
-       background: var(--bg-subtle);
-       border: 1px solid #3c3c3c;
-       font-size: 0.8rem;
-       color: var(--text-primary);
+     .gear-item {
+       font-size: 0.84rem;
+       color: var(--text-secondary);
+       line-height: 1.35;
+     }
+     .gear-group {
+       padding: 0.65rem 0;
+       border-top: 1px solid rgba(255, 255, 255, 0.07);
+     }
+     .gear-group:first-of-type {
+       padding-top: 0.15rem;
+       border-top: none;
+     }
+     .gear-group:last-of-type {
+       padding-bottom: 0;
+     }
+     .gear-group-head {
+       display: flex;
+       align-items: baseline;
+       justify-content: space-between;
+       gap: 0.5rem;
+       margin-bottom: 0.35rem;
+       font-size: 0.78rem;
+       font-weight: 700;
+       text-transform: uppercase;
+       letter-spacing: 0.04em;
+       color: var(--text-muted);
      }
      .forecast-grid {
        display: grid;
@@ -607,7 +704,8 @@
      }
      .rain-bars {
        display: grid;
-       grid-template-columns: repeat(6, minmax(0, 1fr));
+       grid-auto-flow: column;
+       grid-auto-columns: minmax(0, 1fr);
        gap: 0.25rem;
        align-items: end;
        height: 62px;
@@ -2821,10 +2919,10 @@
               <span style="font-size:0.76rem;color:var(--text-muted);">${tr("Scores onder elk uur: links 🌲 Offroad · rechts 🛣️ Onroad", "Scores under each hour: left 🌲 Offroad · right 🛣️ Onroad")}</span>
             </span>
             <span class="dur-group">
-              <span style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</span>
-              ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `
-       <button type="button" class="dur-btn ${rideHours === h ? "active" : ""}" data-dur="${h}">${h}${hUnit}</button>
-       `).join("")}
+              <label for="durSelect" style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</label>
+              <select id="durSelect" class="dur-select" aria-label="${tr("Ritduur", "Ride duration")}">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<option value="${h}" ${rideHours === h ? "selected" : ""}>${h}${hUnit}</option>`).join("")}
+              </select>
               <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(offroadScore)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🌲 ${offroadScore}</span>
               <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(onroadScore)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🛣️ ${onroadScore}</span>
               ${isPartialSelected ? `<span class="slot-partial-tag" style="font-size:0.72rem;" title="${tr("Er zijn minder voorspellingsuren over dan de gekozen ritduur.", "Fewer forecast hours remain than the selected ride duration.")}">(${durLabel})</span>` : ""}
@@ -2904,36 +3002,29 @@
                 </div>
               </div>
               ${checks.rideAq ? `
-       <div class="stats-grid" style="margin-top:0.45rem;">
-       <div class="stat-box stat-box-split" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³ · PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³ · ${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³">
-       <div>
-       <div class="stat-label">🌬️ ${tr("Luchtkwaliteit (rit)", "Air quality (ride)")}</div>
-       <div class="stat-value" style="color:${escapeHtml(checks.rideAq.eaqi_color)}">EAQI ${checks.rideAq.eaqi ?? "—"} · ${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</div>
-       </div>
-       <div class="stat-chips">
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")} <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")} <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")} <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
-       </div>
-       </div>
-       <div class="stat-box stat-box-split">
-       <div>
-       <div class="stat-label">🌿 ${tr("Pollen (rit · /m³)", "Pollen (ride · /m³)")}</div>
-       <div class="stat-value" style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</div>
-       </div>
-       <div class="stat-chips">
-       ${[
-         [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
-         [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
-         [tr("Els", "Alder"), checks.rideAq.pollen.alder],
-         [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
-         [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
-       ].map(([lbl, val]) => `
-                      <span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl} <strong>${val ?? "—"}</strong></span>
-       `).join("")}
-       </div>
-       </div>
-       </div>
+       <details class="aq-details">
+         <summary class="aq-summary">
+           <span>🌬️ ${tr("Luchtkwaliteit", "Air quality")}: <strong style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</strong> <span style="color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></span>
+           <span>🌿 ${tr("Pollen", "Pollen")}: <strong style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</strong></span>
+           <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
+         </summary>
+         <div class="aq-body">
+           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
+             <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
+           </div>
+           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+             ${[
+               [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
+               [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
+               [tr("Els", "Alder"), checks.rideAq.pollen.alder],
+               [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
+               [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
+             ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
+           </div>
+         </div>
+       </details>
        ` : ""}
             </section>
 
@@ -2944,10 +3035,10 @@
                   <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})</span>
                   <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
                     <span>${tr("Rit", "Ride")}: <strong>${checks.rainTotal.toFixed(1)} mm</strong></span>
-                    <button id="rainModelsBtn" type="button" style="color:var(--text-primary);background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.45rem;font-size:0.75rem;font-weight:600;cursor:pointer;">📊 ${tr("Modellen", "Models")}</button>
-                    ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">📡 KMI</a>` : ""}
-                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" style="color:#a78bfa;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌦️ ${tr("Motregen", "Drizzle")}</a>` : ""}
-                    <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" style="color:#38bdf8;text-decoration:none;background:var(--bg-subtle);border:1px solid #444;border-radius:7px;padding:0.12rem 0.4rem;font-weight:600;">🌧️ Radar</a>
+                    <button id="rainModelsBtn" type="button" class="action-chip-btn" style="color:var(--text-primary);">📊 ${tr("Modellen", "Models")}</button>
+                    ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
+                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
+                    <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
                   </span>
                 </h2>
                 <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
@@ -3112,35 +3203,35 @@
          ` : ""}
           </section>
 
-          <!-- KLEDING, UITRUSTING & VOEDING (3 APARTE BOXES ONDER ELKAAR) -->
-          <div class="gear-stack">
-            <section class="card">
-              <h2>
+          <!-- KLEDING, UITRUSTING & VOEDING (1 RUSTIGE KAART MET PLATTE LIJSTEN) -->
+          <section class="card">
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>👕 ${tr("Kleding", "Clothing")}</span>
-                <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">${checks.minApparent.toFixed(1)}°C ${tr("gevoel", "feels like")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.clothing.map(item => `<span class="gear-chip">${item}</span>`).join("")}
+                <span style="font-weight:400;text-transform:none;">${checks.minApparent.toFixed(1)}°C ${tr("gevoel", "feels like")}</span>
               </div>
-            </section>
-            <section class="card">
-              <h2>
+              <ul class="gear-list">
+                ${gearSections.clothing.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>🚲 ${tr("Uitrusting", "Gear")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.equipment.map(item => `<span class="gear-chip">${item}</span>`).join("")}
               </div>
-            </section>
-            <section class="card">
-              <h2>
+              <ul class="gear-list">
+                ${gearSections.equipment.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="gear-group">
+              <div class="gear-group-head">
                 <span>🍌 ${tr("Eten &amp; drinken", "Food &amp; drink")}</span>
-                <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">${rideHours}${hUnit} ${tr("rit", "ride")}</span>
-              </h2>
-              <div class="gear-chips">
-                ${gearSections.nutrition.map(item => `<span class="gear-chip">${item}</span>`).join("")}
+                <span style="font-weight:400;text-transform:none;">${rideHours}${hUnit} ${tr("rit", "ride")}</span>
               </div>
-            </section>
-          </div>
+              <ul class="gear-list">
+                ${gearSections.nutrition.map(item => `<li class="gear-item">${item}</li>`).join("")}
+              </ul>
+            </div>
+          </section>
         </div>
 
         <!-- 5-DAAGSE WEEKOVERZICHT -->
@@ -3203,13 +3294,14 @@
            });
          });
 
-         document.querySelectorAll(".dur-btn").forEach(btn => {
-           btn.addEventListener("click", () => {
-             rideHours = Number(btn.dataset.dur);
+         const durSelect = document.getElementById("durSelect");
+         if (durSelect) {
+           durSelect.addEventListener("change", () => {
+             rideHours = Number(durSelect.value);
              safeSetStorage(DURATION_KEY, String(rideHours));
              render();
            });
-         });
+         }
 
          document.querySelectorAll(".day-card.clickable").forEach(btn => {
            btn.addEventListener("click", () => {
