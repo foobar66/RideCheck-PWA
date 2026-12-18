@@ -4206,6 +4206,7 @@
          let gpxMapStyle = "dark";
          let gpxMapView = { zoom: null, cx: null, cy: null, fitZoom: null, fitLat: null, fitLon: null, centerLat: null, centerLon: null };
          let gpxLastWb = null;
+         let gpxLastWind = null;
          let gpxSurfaceState = { key: null, loading: false, data: null };
          let gpxLoadSeq = 0;
 
@@ -4623,10 +4624,11 @@
            return { lat: gpxMercYToLat(mercY), lon };
          }
 
-         function renderGpxMap(gpx, wb) {
+         function renderGpxMap(gpx, wb, windInfo = gpxLastWind) {
            const box = document.getElementById("gpxMapWrap");
            if (!box || !gpx || !gpx.mapPts || gpx.mapPts.length < 2) return;
            gpxLastWb = wb;
+           if (windInfo) gpxLastWind = windInfo;
            const W = box.clientWidth || 960;
            const H = box.clientHeight || 385;
            const pad = 24;
@@ -4717,15 +4719,46 @@
            const trackColor = gpxMapStyle === "osm" ? "#0284c7" : "#38bdf8";
            const attrText = "© OpenStreetMap";
 
+           // Subtiel windrichting-pijltjesveld over de kaart (pijlen wijzen in de blaasrichting)
+           let windArrowsSvg = "";
+           let windBadgeHtml = "";
+           const wi = windInfo || gpxLastWind;
+           if (wi && Number.isFinite(wi.fromDeg)) {
+             const blowDeg = (wi.fromDeg + 180) % 360;
+             const arrowCol = gpxMapStyle === "osm" ? "rgba(15,23,42,0.48)" : "rgba(186,230,253,0.48)";
+             const arrowHalo = gpxMapStyle === "osm" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)";
+             const cols = Math.max(4, Math.min(6, Math.round(W / 185)));
+             const rows = Math.max(3, Math.min(4, Math.round(H / 120)));
+             for (let r = 0; r < rows; r++) {
+               for (let c = 0; c < cols; c++) {
+                 const gx = ((c + 0.5) / cols) * W;
+                 const gy = ((r + 0.5) / rows) * H;
+                 // Laat hoeken voor zoom-controls (linksboven) en windbadge (rechtsboven) vrij
+                 if (gx < 62 && gy < 110) continue;
+                 if (gx > W - 165 && gy < 54) continue;
+                 windArrowsSvg += `<g transform="translate(${gx.toFixed(1)},${gy.toFixed(1)}) rotate(${blowDeg.toFixed(1)})">
+                   <path d="M0 10 L0 -8 M-4.5 -3.5 L0 -9 L4.5 -3.5" fill="none" stroke="${arrowHalo}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                   <path d="M0 10 L0 -8 M-4.5 -3.5 L0 -9 L4.5 -3.5" fill="none" stroke="${arrowCol}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                 </g>`;
+               }
+             }
+             windBadgeHtml = `<div style="position:absolute;top:8px;right:8px;z-index:4;display:inline-flex;align-items:center;gap:0.35rem;background:rgba(15,23,42,0.86);border:1px solid rgba(96,165,250,0.45);border-radius:8px;padding:0.22rem 0.55rem;font-size:0.75rem;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);">
+               <svg width="14" height="14" viewBox="-12 -12 24 24" aria-hidden="true" style="flex-shrink:0;"><g transform="rotate(${blowDeg.toFixed(1)})"><path d="M0 9 L0 -7 M-4.5 -2.5 L0 -8 L4.5 -2.5" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+               <span><strong>${escapeHtml(trCompass(wi.comp || ""))}</strong> · ${Math.round(wi.spd || 0)} ${tr("km/u", "km/h")} (${wi.bft ?? 0} Bft)</span>
+             </div>`;
+           }
+
            box.innerHTML = `
              <div class="gpx-map-tiles ${gpxMapStyle === "dark" ? "is-dark" : ""}">${tilesHtml}</div>
              <svg class="gpx-map-svg" viewBox="0 0 ${W} ${H}">
+               ${windArrowsSvg}
                ${polyGroups.map(g => `<polyline points="${g.pts.join(" ")}" fill="none" stroke="rgba(0,0,0,0.65)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
                ${polyGroups.map(g => `<polyline points="${g.pts.join(" ")}" fill="none" stroke="${trackColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
                <circle cx="${startP.x.toFixed(1)}" cy="${startP.y.toFixed(1)}" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>
                ${!gpx.isLoop ? `<circle cx="${endP.x.toFixed(1)}" cy="${endP.y.toFixed(1)}" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="2"/>` : ""}
                ${qMarkers}
              </svg>
+             ${windBadgeHtml}
              <div class="gpx-map-controls">
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="in" title="${tr("Inzoomen", "Zoom in")}">+</button>
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="out" title="${tr("Uitzoomen", "Zoom out")}">−</button>
@@ -5589,7 +5622,7 @@
            `;
 
            bindGpxModalEvents();
-           requestAnimationFrame(() => renderGpxMap(gpxData, wb));
+           requestAnimationFrame(() => renderGpxMap(gpxData, wb, { fromDeg: avgWindDeg, comp: avgWindComp, spd: avgWindSpd, bft: avgBft }));
            ensureGpxSurface(gpxData);
            if (showMudProfile) ensureGpxMudProfile(gpxData, startSlot.time, estHours);
          }
