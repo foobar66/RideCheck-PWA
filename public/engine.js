@@ -344,7 +344,7 @@ async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
 }
 
 /**
- * Fetch primary hourly (3 past days + 6 forecast days) and daily Open-Meteo data
+ * Fetch primary hourly (7 past days + 6 forecast days) and daily Open-Meteo data
  * using `timezone=auto` so timestamps always match the location's local clock.
  */
 async function fetchOpenMeteo(lat, lon, signal) {
@@ -366,9 +366,11 @@ async function fetchOpenMeteo(lat, lon, signal) {
       "visibility",
       "et0_fao_evapotranspiration",
       "soil_moisture_0_to_1cm",
+      "soil_moisture_1_to_3cm",
+      "soil_moisture_3_to_9cm",
     ].join(","),
     daily: "sunrise,sunset,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code",
-    past_days: "3",
+    past_days: "7",
     forecast_days: "6",
     timezone: "auto",
   });
@@ -706,8 +708,12 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
  * Compute the Offroad Mud Index (`0..100`) at hourly index `idx`.
  *
  * Combines four physical components scaled by `soilFactor`:
- * - **Weighted 72h rain minus 48h ET0 evaporation** (max 48 pts)
- * - **Topsoil moisture `0–1 cm`** normalized over `0.18..0.46 m³/m³` (max 30 pts)
+ * - **Weighted 7-day rain minus 48h ET0 evaporation** (max 48 pts), where days 4–7
+ *   (`72–168h`) carry an ET0-dependent cold-persistence weight so multi-day winter rain
+ *   lingers on slow-drying loam while drying quickly in warm/sunny weather.
+ * - **Multi-layer soil moisture (`0–1 / 1–3 / 3–9 cm`)** weighted `45% / 35% / 20%` and
+ *   normalized over `0.18..0.46 m³/m³` (max 30 pts) so subsurface saturation persists even
+ *   when the top 1 cm crusts over.
  * - **Persistence / drizzle wet hours** in the last 36h (max 12 pts)
  * - **Fresh rain boost** over the last 6h (max 8 pts)
  * - Plus a **+15 pt thaw-mud penalty** when overnight frost (`<= 0°C`) thaws (`>= 1.5°C`) on wet soil.
@@ -721,17 +727,26 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const precip = hourly.precipitation || [];
   const et0 = hourly.et0_fao_evapotranspiration || [];
   const soil = hourly.soil_moisture_0_to_1cm || [];
+  const soil1_3 = hourly.soil_moisture_1_to_3cm || [];
+  const soil3_9 = hourly.soil_moisture_3_to_9cm || [];
   const temps = hourly.temperature_2m || [];
 
   const rain12h = sumRange(precip, idx - 11, idx + 1);
   const rain12_24h = sumRange(precip, idx - 23, idx - 11);
   const rain24_48h = sumRange(precip, idx - 47, idx - 23);
   const rain48_72h = sumRange(precip, idx - 71, idx - 47);
+  const rain72_120h = sumRange(precip, idx - 119, idx - 71);
+  const rain120_168h = sumRange(precip, idx - 167, idx - 119);
   const rain24h = rain12h + rain12_24h;
   const rain48h = rain24h + rain24_48h;
   const rain72h = rain48h + rain48_72h;
+  const rain7d = rain72h + rain72_120h + rain120_168h;
   const et0_48h = sumRange(et0, idx - 47, idx + 1);
-  const soilNow = safeFloat(vecRefSafe(soil, idx), 0.25);
+  const et0_72h = sumRange(et0, idx - 71, idx + 1);
+  const soil0 = safeFloat(vecRefSafe(soil, idx), 0.25);
+  const soil1 = safeFloat(vecRefSafe(soil1_3, idx), soil0);
+  const soil3 = safeFloat(vecRefSafe(soil3_9, idx), soil1);
+  const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
   const tempNow = safeFloat(vecRefSafe(temps, idx), 10.0);
 
   const tStart = Math.max(0, idx - 11);
@@ -745,7 +760,15 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   }
   const thawMud = minTemp12h <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
 
-  const weightedRain = rain12h * 1.0 + rain12_24h * 0.85 + rain24_48h * 0.6 + rain48_72h * 0.35;
+  // Days 4-7 rain lingers strongly in cold/low-ET0 weather (coldFactor=1.0) and fades in warm/sunny weather (0.25).
+  const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72h - 2.0) / 8.0));
+  const weightedRain =
+    rain12h * 1.0 +
+    rain12_24h * 0.85 +
+    rain24_48h * 0.6 +
+    rain48_72h * 0.35 +
+    rain72_120h * (0.28 * coldFactor) +
+    rain120_168h * (0.16 * coldFactor);
   const effectiveRain = Math.max(0.0, weightedRain - et0_48h * 0.75);
   const rainScore = Math.min(48.0, (effectiveRain / 15.0) * 48.0);
 
@@ -821,6 +844,7 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
     rain_24h_mm: roundDec(rain24h, 1),
     rain_48h_mm: roundDec(rain48h, 1),
     rain_72h_mm: roundDec(rain72h, 1),
+    rain_7d_mm: roundDec(rain7d, 1),
     et0_48h_mm: roundDec(et0_48h, 1),
     soil_moisture: roundDec(soilNow, 3),
   };

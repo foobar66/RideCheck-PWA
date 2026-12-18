@@ -27,8 +27,8 @@ The mud index estimates how wet or muddy unpaved trails and gravel roads will be
 
 | Component | Weight | Formula / Physical Basis |
 | --- | --- | --- |
-| **1. Weighted Effective Rain** | `0–48 pts` | Non-overlapping past rain windows (`0–12h × 1.0`, `12–24h × 0.85`, `24–48h × 0.60`, `48–72h × 0.35`) minus `75%` of 48h FAO evapotranspiration (`ET₀`). Reaches `48 pts` at `15 mm` effective rain. |
-| **2. Surface Soil Moisture (`0–1 cm`)** | `0–30 pts` | Linearly normalized from `0.18 m³/m³` (dry) to `0.46 m³/m³` (saturated). |
+| **1. Weighted 7-Day Effective Rain** | `0–48 pts` | Non-overlapping past rain windows (`0–12h × 1.0`, `12–24h × 0.85`, `24–48h × 0.60`, `48–72h × 0.35`, plus `72–120h × 0.28 × coldFactor` and `120–168h × 0.16 × coldFactor`, where `coldFactor` scales from `1.0` in cold/low-ET₀ winter weather down to `0.25` in warm/sunny weather) minus `75%` of 48h FAO evapotranspiration (`ET₀`). Reaches `48 pts` at `15 mm` effective rain. |
+| **2. Multi-Layer Soil Moisture (`0–9 cm`)** | `0–30 pts` | Weighted blend of `0–1 cm` (`45%`), `1–3 cm` (`35%`), and `3–9 cm` (`20%`) linearly normalized from `0.18 m³/m³` (dry) to `0.46 m³/m³` (saturated), capturing subsurface wetness on slow-draining loam even when the top 1 cm crusts over. |
 | **3. Sustained Drizzle / Wet Hours** | `0–12 pts` | `0.85 pts` per hour with `>= 0.1 mm` rain over the last 36 hours (capped at `12 pts`). |
 | **4. Fresh Rain Boost** | `0–8 pts` | `2.5 pts` per mm fallen in the last 6 hours (capped at `8 pts`). |
 

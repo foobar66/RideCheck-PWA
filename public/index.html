@@ -4826,6 +4826,8 @@
            const precip = h.precipitation || [];
            const et0 = h.et0_fao_evapotranspiration || [];
            const soil = h.soil_moisture_0_to_1cm || [];
+           const soil1_3 = h.soil_moisture_1_to_3cm || [];
+           const soil3_9 = h.soil_moisture_3_to_9cm || [];
            const temps = h.temperature_2m || [];
            const sumR = (arr, s, e) => {
              let a = 0;
@@ -4836,16 +4838,23 @@
            const r12_24 = sumR(precip, idx - 23, idx - 11);
            const r24_48 = sumR(precip, idx - 47, idx - 23);
            const r48_72 = sumR(precip, idx - 71, idx - 47);
+           const r72_120 = sumR(precip, idx - 119, idx - 71);
+           const r120_168 = sumR(precip, idx - 167, idx - 119);
            const rain72h = r12 + r12_24 + r24_48 + r48_72;
            const et0_48 = sumR(et0, idx - 47, idx + 1);
-           const soilNow = Number.isFinite(Number(soil[idx])) ? Number(soil[idx]) : 0.25;
+           const et0_72 = sumR(et0, idx - 71, idx + 1);
+           const soil0 = Number.isFinite(Number(soil[idx])) ? Number(soil[idx]) : 0.25;
+           const soil1 = Number.isFinite(Number(soil1_3[idx])) ? Number(soil1_3[idx]) : soil0;
+           const soil3 = Number.isFinite(Number(soil3_9[idx])) ? Number(soil3_9[idx]) : soil1;
+           const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
            const tempNow = Number.isFinite(Number(temps[idx])) ? Number(temps[idx]) : 10.0;
            let minT12 = tempNow;
            for (let i = Math.max(0, idx - 11); i < Math.min(temps.length, idx + 1); i++) {
              if (Number.isFinite(Number(temps[i]))) minT12 = Math.min(minT12, Number(temps[i]));
            }
            const thawMud = minT12 <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
-           const wRain = r12 * 1.0 + r12_24 * 0.85 + r24_48 * 0.6 + r48_72 * 0.35;
+           const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72 - 2.0) / 8.0));
+           const wRain = r12 * 1.0 + r12_24 * 0.85 + r24_48 * 0.6 + r48_72 * 0.35 + r72_120 * (0.28 * coldFactor) + r120_168 * (0.16 * coldFactor);
            const effRain = Math.max(0, wRain - et0_48 * 0.75);
            const rainSc = Math.min(48, (effRain / 15) * 48);
            const soilSc = Math.max(0, Math.min(1, (soilNow - 0.18) / (0.46 - 0.18))) * 30;
@@ -4929,7 +4938,7 @@
            try {
              const lats = anchors.map(a => a.lat).join(",");
              const lons = anchors.map(a => a.lon).join(",");
-             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,temperature_2m&past_days=3&forecast_days=6&timezone=auto`;
+             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,temperature_2m&past_days=7&forecast_days=6&timezone=auto`;
              const resp = await fetch(url, { cache: "no-store" });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
