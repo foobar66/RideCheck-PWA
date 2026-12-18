@@ -1,5 +1,32 @@
-// RideCheck Client-Side Weather & Scoring Engine
-// Ported 1-to-1 from ride_check.scm for the hybrid Cloudflare Workers + PWA architecture.
+/**
+ * @fileoverview RideCheck Client-Side Weather & Scoring Engine.
+ *
+ * Ported 1-to-1 from `ride_check.scm` for the hybrid Cloudflare Workers + PWA architecture.
+ * Runs directly in the browser as an ES module (`public/engine.js`) and builds the complete
+ * weather, mud, wind, air-quality, and ride-score payload consumed by `public/index.html`.
+ *
+ * Pipeline overview:
+ * 1. **Constants & Weather Models** — Open-Meteo endpoints, European vs. Global consensus models,
+ *    WMO weather code table, compass labels, and pollen severity metadata.
+ * 2. **Math, Geo & Timezone Utilities** — Safe float/rounding helpers, Beaufort & compass
+ *    conversions, Haversine distance, and IANA timezone date/time resolution.
+ * 3. **Upstream Fetchers** — Open-Meteo hourly/daily forecast, multi-model consensus,
+ *    air quality & pollen, Benelux Buienradar 5-min radar (via `/api/buienradar`), and
+ *    global Open-Meteo 15-min nowcast fallback.
+ * 4. **Air Quality & Pollen** — European AQI classification and hourly allergen lookup map.
+ * 5. **Multi-Model Consensus** — Blends 4 NWP models with short-range radar nowcasts without
+ *    mutating historical precipitation used by the mud model.
+ * 6. **Mud Index, Wind Advice & Ride Scores** — 72h weighted rain + ET0 + soil moisture +
+ *    frost/thaw mud index, outbound-headwind/return-tailwind compass advice, asphalt drying
+ *    model, and 1–4h window scoring for Offroad and Onroad.
+ * 7. **Location Payload Builder** — Assembles hourly slots, 5-day summary, 48h rain history,
+ *    and best ride windows.
+ * 8. **Public API** — `geocodeLocations()` and `buildRideCheckPayload()`.
+ */
+
+// ============================================================================
+// 1. Constants, Consensus Models & Lookup Tables
+// ============================================================================
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -29,10 +56,15 @@ const CONSENSUS_SHORT_NAMES = {
   gem_seamless: "gem",
 };
 
+/**
+ * Return `true` if `(lat, lon)` falls within the European high-resolution NWP domain
+ * (`35..72 N`, `-15..40 E`), selecting `EUROPE_CONSENSUS_MODELS` instead of global models.
+ */
 function inEuropeConsensusZone(lat, lon) {
   return lat >= 34.0 && lat <= 72.0 && lon >= -15.0 && lon <= 35.0;
 }
 
+/** Select the 4-model Open-Meteo precipitation consensus set for a given coordinate. */
 function getConsensusModelsForLocation(lat, lon) {
   return inEuropeConsensusZone(lat, lon) ? EUROPE_CONSENSUS_MODELS : GLOBAL_CONSENSUS_MODELS;
 }
@@ -83,6 +115,11 @@ const POLLEN_LEVEL_META = [
   ["very_high", "Zeer hoog", "#f87171"],
 ];
 
+// ============================================================================
+// 2. Math, Conversion, Geo & Timezone Utilities
+// ============================================================================
+
+/** Convert `val` to a finite floating-point number, or return `fallback` if null/NaN. */
 function safeFloat(val, fallback = 0.0) {
   if (val === null || val === undefined || val === "") return fallback;
   const n = Number(val);
@@ -108,11 +145,25 @@ function fmod(a, b) {
   return ((a % b) + b) % b;
 }
 
+/**
+ * Convert a wind/bearing angle in degrees (`0..360`) to a 16-point Dutch compass label
+ * (e.g. `N`, `NNO`, `ZW`).
+ *
+ * @param {number} deg - Direction in degrees.
+ * @returns {string} 16-point compass label.
+ */
 export function degToCompass(deg) {
   const idx = Math.round(fmod(safeFloat(deg, 0), 360) / 22.5) % 16;
   return COMPASS_16[idx];
 }
 
+/**
+ * Convert wind speed in km/h to the Beaufort scale (`0..12`).
+ * Shared by both `engine.js` and `index.html` to keep wind/gust labels consistent.
+ *
+ * @param {number} kmh - Wind speed in km/h.
+ * @returns {number} Beaufort force (`0..12`).
+ */
 export function kmhToBft(kmh) {
   const v = safeFloat(kmh, 0);
   if (v < 1) return 0;
@@ -130,6 +181,12 @@ export function kmhToBft(kmh) {
   return 12;
 }
 
+/**
+ * Look up a WMO weather interpretation code (`0..99`) and return `{ code, text, icon }`.
+ *
+ * @param {number|null|undefined} code - WMO weather code.
+ * @returns {{ code: number, text: string, icon: string }}
+ */
 export function wmoInfo(code) {
   const c = code === null || code === undefined ? -1 : Math.round(safeFloat(code, -1));
   const hit = WMO_TABLE[c];
@@ -163,10 +220,12 @@ function hmStrToMins(s) {
   return h * 60 + m;
 }
 
+/** Check whether `(lat, lon)` is inside the Benelux Buienradar coverage bounding box. */
 function inBeneluxRadarZone(lat, lon) {
   return lat >= 49.4 && lat <= 53.6 && lon >= 2.5 && lon <= 7.3;
 }
 
+/** Great-circle distance in kilometres between two WGS84 coordinates (Haversine). */
 function geoDistKm(lat1, lon1, lat2, lon2) {
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -185,6 +244,13 @@ function slugifyLocId(name, lat, lon) {
   return clean || `loc-${lat.toFixed(2)}-${lon.toFixed(2)}`;
 }
 
+/**
+ * Extract localized calendar & clock components (`YYYY-MM-DD`, hour, minute, ISO timestamps,
+ * plus yesterday/today/tomorrow date strings) for an IANA timezone using `Intl.DateTimeFormat`.
+ *
+ * @param {string} [timeZone="Europe/Brussels"] - IANA timezone name (e.g. `"America/New_York"`).
+ * @param {Date} [date=new Date()] - Reference instant.
+ */
 function getNowPartsForTimeZone(timeZone = "Europe/Brussels", date = new Date()) {
   let tz = timeZone || "Europe/Brussels";
   let parts;
@@ -235,12 +301,27 @@ function addDaysIso(dateStr, deltaDays) {
   return `${yy}-${mm}-${dd}`;
 }
 
+/**
+ * Resolve the calendar date (`YYYY-MM-DD`) for a bare `HH:MM` radar timestamp around midnight
+ * (e.g. `00:15` when current hour is `23` maps to tomorrow).
+ */
 function resolveRadarDate(hh, nowH, yesterdayStr, todayStr, tomorrowStr) {
   if (nowH >= 21 && hh < 4) return tomorrowStr;
   if (nowH <= 2 && hh >= 21) return yesterdayStr;
   return todayStr;
 }
 
+// ============================================================================
+// 3. Upstream Weather, Air Quality & Radar Fetchers
+// ============================================================================
+
+/**
+ * Fetch and parse JSON with a combined timeout + optional external `AbortSignal`.
+ *
+ * @param {string} url - Target URL.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @param {AbortSignal} [externalSignal] - Optional caller abort signal.
+ */
 async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -262,6 +343,10 @@ async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
   }
 }
 
+/**
+ * Fetch primary hourly (3 past days + 6 forecast days) and daily Open-Meteo data
+ * using `timezone=auto` so timestamps always match the location's local clock.
+ */
 async function fetchOpenMeteo(lat, lon, signal) {
   const params = new URLSearchParams({
     latitude: String(lat),
@@ -290,6 +375,10 @@ async function fetchOpenMeteo(lat, lon, signal) {
   return fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 15000, signal);
 }
 
+/**
+ * Fetch hourly precipitation from the 4 selected NWP models (1 past day + 6 forecast days)
+ * to compute multi-model consensus and forecast-confidence metrics.
+ */
 async function fetchMultiModelConsensus(lat, lon, models, signal) {
   try {
     const params = new URLSearchParams({
@@ -308,6 +397,10 @@ async function fetchMultiModelConsensus(lat, lon, models, signal) {
   }
 }
 
+/**
+ * Fetch hourly European AQI, PM2.5/PM10, ozone, and 6 pollen species from Open-Meteo.
+ * Returns `null` on failure so air quality never blocks the core weather payload.
+ */
 async function fetchAirQuality(lat, lon, signal) {
   try {
     const params = new URLSearchParams({
@@ -334,6 +427,10 @@ async function fetchAirQuality(lat, lon, signal) {
   }
 }
 
+/**
+ * Fetch 15-minute high-resolution precipitation nowcast (next 3 hours) from Open-Meteo
+ * for locations outside the Benelux Buienradar zone, aggregated to hourly mm totals.
+ */
 async function fetchOpenMeteoMinutely15(lat, lon, signal) {
   try {
     const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=auto`;
@@ -358,6 +455,11 @@ async function fetchOpenMeteoMinutely15(lat, lon, signal) {
   }
 }
 
+/**
+ * Fetch 5-minute Benelux radar raintext via the Worker proxy (`/api/buienradar`), convert
+ * radar intensity values (`10^((v - 109) / 32)` mm/h) into 5-minute accumulations, and
+ * sum them into an hourly `Map<isoHour, mm>`.
+ */
 async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   try {
     const url = `/api/buienradar?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
@@ -387,6 +489,10 @@ async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   }
 }
 
+/**
+ * Dispatch short-range radar/nowcast fetching: Buienradar inside Benelux, falling back
+ * to Open-Meteo 15-minute precipitation outside Benelux (or if Buienradar is unavailable).
+ */
 async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
   if (inBeneluxRadarZone(lat, lon)) {
     const br = await fetchBuienradarRadarNowcast(lat, lon, nowParts, signal);
@@ -397,6 +503,7 @@ async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
 
 // --- 6. Air Quality & Pollen ---
 
+/** Classify a numeric European AQI value into `{ level, label, color }`. */
 function classifyEaqi(eaqi) {
   if (eaqi < 20) return ["Goed", "#4ade80"];
   if (eaqi < 40) return ["Redelijk", "#a3e635"];
@@ -405,6 +512,10 @@ function classifyEaqi(eaqi) {
   return ["Zeer slecht", "#f87171"];
 }
 
+/**
+ * Index raw Open-Meteo air-quality & pollen arrays into a `Map<isoHour, aqEntry>`
+ * with per-species severity levels and dominant pollen summary.
+ */
 function buildAirQualityMap(aqRaw) {
   const tbl = new Map();
   const h = aqRaw?.hourly;
@@ -481,6 +592,15 @@ function buildAirQualityMap(aqRaw) {
 
 // --- 7. Multi-Model Consensus ---
 
+/**
+ * Compute per-hour multi-model precipitation consensus (`precip_models`) and blend future
+ * forecast precipitation with short-range radar nowcasts.
+ *
+ * Important: returns `{ modelsTbl, forecastPrecip }` without mutating `raw.hourly.precipitation`
+ * so historical precipitation for the mud index stays purely observational/base-model.
+ *
+ * @returns {{ modelsTbl: Map<string, object>, forecastPrecip: Array<number|null> }}
+ */
 function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
   const modelsTbl = new Map();
   const hasCons = Boolean(consensusRaw?.hourly?.time);
@@ -582,6 +702,21 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
 
 // --- 8. Mud Index, Wind Advice & Ride Scores ---
 
+/**
+ * Compute the Offroad Mud Index (`0..100`) at hourly index `idx`.
+ *
+ * Combines four physical components scaled by `soilFactor`:
+ * - **Weighted 72h rain minus 48h ET0 evaporation** (max 48 pts)
+ * - **Topsoil moisture `0–1 cm`** normalized over `0.18..0.46 m³/m³` (max 30 pts)
+ * - **Persistence / drizzle wet hours** in the last 36h (max 12 pts)
+ * - **Fresh rain boost** over the last 6h (max 8 pts)
+ * - Plus a **+15 pt thaw-mud penalty** when overnight frost (`<= 0°C`) thaws (`>= 1.5°C`) on wet soil.
+ *
+ * @param {object} hourly - Open-Meteo `hourly` object (with unmutated historical precipitation).
+ * @param {number} idx - Target hour index.
+ * @param {number} soilFactor - Soil drainage multiplier (e.g. `1.0` sandy loam, `1.2` heavy loam).
+ * @param {string} soilType - Human-readable soil label (e.g. `"zandleem"`).
+ */
 export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const precip = hourly.precipitation || [];
   const et0 = hourly.et0_fao_evapotranspiration || [];
@@ -691,6 +826,11 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   };
 }
 
+/**
+ * Compute wind metrics and recommended outbound/return compass directions for a ride
+ * starting at `idx` (`rideHours` later for return wind). Prefers departing into a headwind
+ * so the rider enjoys a tailwind on the return leg.
+ */
 function computeWindAdvice(hourly, idx, rideHours = 2) {
   const speeds = hourly.wind_speed_10m || [];
   const gusts = hourly.wind_gusts_10m || [];
@@ -781,6 +921,10 @@ function countWetModels(pm) {
   return cnt;
 }
 
+/**
+ * Penalize ride scores (0–8 pts) when neighbouring NWP models disagree about rain around `idx`,
+ * tapered down once rain is already reflected in `precipH`.
+ */
 function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
   const start = Math.max(0, idx - 1);
   const end = Math.min(times.length, idx + 2);
@@ -793,6 +937,11 @@ function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
   return Math.max(0, rawPen - roundInt(precipH * 14.0));
 }
 
+/**
+ * Compute the single-hour Onroad / Road-cycling score (`0..100`) from active precipitation,
+ * recent rain (`3h/6h/12h/24h`) adjusted by solar + wind + temperature + humidity drying rate,
+ * ice risk (`<= 1°C` with moisture), fog visibility, wind/gusts, and model uncertainty.
+ */
 export function computeOnroadScore(
   precipH, rain3h, rain6h, rain12h, rain24h,
   temp, hum, solar, windSpeed, gustWarning, visM,
@@ -852,6 +1001,10 @@ export function computeOnroadScore(
   return Math.max(0, Math.min(100, score));
 }
 
+/**
+ * Estimate the asphalt wetness, black-ice, drizzle (WMO `51–57`), and fog penalty
+ * for a single hourly slot, used when scoring multi-hour Onroad ride windows.
+ */
 function slotAsphaltPenalty(slot) {
   const pNow = safeFloat(slot.precip_mm, 0.0);
   const mud = slot.mud || {};
@@ -932,6 +1085,11 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
   return (srMin !== null && startMin < srMin) || (ssMin !== null && endMin > ssMin);
 }
 
+/**
+ * Compute the Offroad / Gravel score (`0..100`) over a contiguous `hours`-long ride window
+ * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
+ * and model uncertainty. Returns `null` if temperature data is missing across the window.
+ */
 function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
   const endIdx = Math.min(slots.length, startIdx + hours);
   if (startIdx >= endIdx) return 0;
@@ -969,6 +1127,11 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   return Math.max(0, Math.min(100, score));
 }
 
+/**
+ * Compute the Onroad / Road score (`0..100`) over a contiguous `hours`-long ride window
+ * starting at `startIdx`, combining worst asphalt/drizzle/fog penalty, window rain,
+ * wind/gusts, cold, darkness, and model uncertainty. Returns `null` if temperature is missing.
+ */
 function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, dayRainMap) {
   const endIdx = Math.min(slots.length, startIdx + hours);
   if (startIdx >= endIdx) return 0;
@@ -1055,6 +1218,13 @@ function pickDaytimeWeather(hourly, dayIndices) {
 
 // --- 9. Build Location Payload ---
 
+/**
+ * Assemble the complete per-location RideCheck payload:
+ * - Current conditions & daily sunrise/sunset map
+ * - Hourly forecast `slots` with mud, wind, air quality, WMO info, and `1..4h` offroad/onroad scores
+ * - 48-hour historical rain timeline (`rain_history_48h`)
+ * - 5-day aggregated `daily_forecast` and overall `best_slot`
+ */
 function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
@@ -1343,6 +1513,13 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
 // --- Public API for index.html ---
 
+/**
+ * Search worldwide locations via the Open-Meteo Geocoding API (up to 6 results).
+ *
+ * @param {string} query - City or locality search query (min 2 chars).
+ * @param {string} [lang="nl"] - Preferred result language (`en`, `nl`, `fr`, `de`, `es`).
+ * @param {AbortSignal} [signal] - Optional abort signal.
+ */
 export async function geocodeLocations(query, lang = "nl", signal) {
   const trimmed = String(query || "").trim().slice(0, 80);
   if (trimmed.length < 2) return [];
@@ -1367,6 +1544,15 @@ export async function geocodeLocations(query, lang = "nl", signal) {
     }));
 }
 
+/**
+ * Main entrypoint called by `public/index.html` to fetch all weather, consensus, air quality,
+ * and radar sources in parallel and return a complete RideCheck JSON payload for `(lat, lon)`.
+ *
+ * @param {number} lat - Latitude in decimal degrees.
+ * @param {number} lon - Longitude in decimal degrees.
+ * @param {string} [reqName] - Optional display name for the location.
+ * @param {{ signal?: AbortSignal }} [opts] - Optional fetch options.
+ */
 export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
   const signal = opts.signal;
   const nearGrimbergen = geoDistKm(lat, lon, 50.934, 4.372) <= 4.0;

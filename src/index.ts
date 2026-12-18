@@ -1,3 +1,23 @@
+/**
+ * @fileoverview RideCheck PWA — Cloudflare Worker API Proxy & Static Asset Server.
+ *
+ * Architecture (Hybrid Cloudflare Workers + Static Assets):
+ * - Static PWA assets (`public/*`) are served directly via the `env.ASSETS` binding.
+ * - Most weather data (Open-Meteo forecast, multi-model consensus, air quality, geocoding)
+ *   is fetched directly from the browser in `public/engine.js`.
+ * - This Worker exposes a minimal set of same-origin GET `/api/*` endpoints for upstreams
+ *   that lack CORS headers, require a custom User-Agent, or benefit from shared Edge caching:
+ *   - `GET /api/health`     — Health & deployment mode check.
+ *   - `GET /api/buienradar` — Benelux 2-hour 5-min radar raintext proxy (5 min Edge cache).
+ *   - `GET /api/reverse`    — OpenStreetMap Nominatim reverse geocoder (24 h Edge cache).
+ *   - `GET /api/surface`    — OpenStreetMap Valhalla `trace_attributes` paved/offroad breakdown (24 h Edge cache).
+ *
+ * Caching & Security:
+ * - Responses are cached per Cloudflare PoP via `caches.default` using rounded/canonical keys
+ *   and tagged with `X-RideCheck-Cache: HIT | MISS`.
+ * - Only `GET` requests are allowed on `/api/*`; cross-origin `Origin` headers are rejected with HTTP 403.
+ */
+
 type AssetsFetcher = { fetch(request: Request): Promise<Response> };
 type WorkerCtx = { waitUntil(promise: Promise<unknown>): void };
 
@@ -5,13 +25,29 @@ declare const caches: {
   default: Cache;
 };
 
+/** Cloudflare Worker environment bindings configured in `wrangler.jsonc`. */
 export interface Env {
+  /** Static Assets binding serving `public/` (HTML, JS, icons, i18n JSON). */
   ASSETS: AssetsFetcher;
+  /** Set to `"0"` to disable the Buienradar radar proxy; enabled by default. */
   ENABLE_BUIENRADAR?: string;
 }
 
+/** Identifying User-Agent sent to Nominatim, Valhalla, and Buienradar upstreams. */
 const USER_AGENT = "RideCheck-PWA/1.0 (https://github.com/foobar66/RideCheck-PWA)";
 
+// ============================================================================
+// HTTP Response & Cloudflare Edge Cache Helpers
+// ============================================================================
+
+/**
+ * Build a JSON `Response` with standard security and caching headers.
+ *
+ * @param data - Serializable response payload.
+ * @param status - HTTP status code (default `200`).
+ * @param cacheControl - `Cache-Control` header value (default `"no-store"`).
+ * @param cacheStatus - Optional diagnostic cache status (`"HIT"` or `"MISS"`).
+ */
 function jsonResponse(
   data: unknown,
   status = 200,
@@ -27,6 +63,11 @@ function jsonResponse(
   return new Response(JSON.stringify(data), { status, headers });
 }
 
+/**
+ * Clone a cached `Response` and stamp `X-RideCheck-Cache: HIT` on its headers.
+ *
+ * @param resp - Cached response retrieved from `caches.default`.
+ */
 function withCacheHitHeader(resp: Response): Response {
   const headers = new Headers(resp.headers);
   headers.set("x-ridecheck-cache", "HIT");
@@ -37,6 +78,10 @@ function withCacheHitHeader(resp: Response): Response {
   });
 }
 
+/**
+ * Safely access Cloudflare's default Edge Cache (`caches.default`), returning
+ * `null` in runtimes where the Cache API is unavailable.
+ */
 function getEdgeCache(): Cache | null {
   try {
     return caches?.default ?? null;
@@ -45,6 +90,17 @@ function getEdgeCache(): Cache | null {
   }
 }
 
+/**
+ * Execute an API handler with Cloudflare Edge caching (`caches.default`).
+ *
+ * On a cache hit, returns immediately with `X-RideCheck-Cache: HIT`.
+ * On a cache miss, invokes `compute()` and asynchronously stores successful
+ * (`HTTP 200`) cacheable responses via `ctx.waitUntil`.
+ *
+ * @param cacheKeyUrl - Canonical GET URL used as the cache key.
+ * @param ctx - Worker execution context for background cache writes.
+ * @param compute - Upstream computation returning `{ response, cacheable }`.
+ */
 async function cachedJsonHandler(
   cacheKeyUrl: string,
   ctx: WorkerCtx,
@@ -65,6 +121,18 @@ async function cachedJsonHandler(
   return response;
 }
 
+// ============================================================================
+// Coordinate, Geo & Upstream Fetch Utilities
+// ============================================================================
+
+/**
+ * Parse and validate a numeric coordinate query parameter within `[min, max]`.
+ *
+ * @param raw - Raw query string value.
+ * @param min - Minimum inclusive bound (e.g. `-90` for latitude).
+ * @param max - Maximum inclusive bound (e.g. `90` for latitude).
+ * @returns Finite number if valid, otherwise `null`.
+ */
 function parseCoord(raw: string | null, min: number, max: number): number | null {
   if (!raw || raw.length > 32) return null;
   const n = Number(raw.trim());
@@ -72,15 +140,32 @@ function parseCoord(raw: string | null, min: number, max: number): number | null
   return n;
 }
 
+/**
+ * Round a floating-point value to a fixed number of decimal places.
+ *
+ * @param val - Input number.
+ * @param decimals - Number of fractional digits.
+ */
 function roundDec(val: number, decimals: number): number {
   const f = 10 ** decimals;
   return Math.round(val * f) / f;
 }
 
+/**
+ * Check whether `(lat, lon)` falls inside the Benelux Buienradar coverage box
+ * (`49.4..53.6 N`, `2.5..7.3 E`).
+ */
 function inBeneluxRadarZone(lat: number, lon: number): boolean {
   return lat >= 49.4 && lat <= 53.6 && lon >= 2.5 && lon <= 7.3;
 }
 
+/**
+ * Perform an upstream `fetch` with an `AbortController` timeout and the
+ * RideCheck `User-Agent` header.
+ *
+ * @param url - Upstream endpoint URL.
+ * @param timeoutMs - Request timeout in milliseconds.
+ */
 async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -94,6 +179,18 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   }
 }
 
+// ============================================================================
+// API Route Handlers
+// ============================================================================
+
+/**
+ * `GET /api/buienradar?lat=<lat>&lon=<lon>`
+ *
+ * Proxies Buienradar's 5-minute precipitation raintext feed for locations inside
+ * the Benelux radar zone. Coordinates are rounded to 2 decimals (~1 km grid) for
+ * high Edge cache hit rates (TTL: 5 minutes). Out-of-zone requests return
+ * `{ in_zone: false, lines: [] }` without hitting the upstream.
+ */
 async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Response> {
   if (env.ENABLE_BUIENRADAR === "0") {
     return jsonResponse({ enabled: false, lines: [] }, 200, "public, max-age=300");
@@ -141,6 +238,14 @@ async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Res
   });
 }
 
+/**
+ * `GET /api/reverse?lat=<lat>&lon=<lon>`
+ *
+ * Reverse-geocodes GPS coordinates via OpenStreetMap Nominatim (`zoom=12`) to resolve
+ * a human-readable locality name and ISO country code. Coordinates are rounded to
+ * 3 decimals (~110 m) for the 24-hour Edge cache. Falls back gracefully to formatted
+ * coordinates when Nominatim is unreachable.
+ */
 async function handleReverse(url: URL, ctx: WorkerCtx): Promise<Response> {
   const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
   const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
@@ -204,6 +309,17 @@ async function handleReverse(url: URL, ctx: WorkerCtx): Promise<Response> {
 
 type CoordPair = { lat: number; lon: number };
 
+/**
+ * Parse and validate the `pts` query parameter for `/api/surface`.
+ *
+ * Expected format: `lat,lon;lat,lon|lat,lon;lat,lon`
+ * - Segments are delimited by `|` (1 to 12 segments).
+ * - Points within a segment are delimited by `;` (at least 2 points per segment).
+ * - Total points across all segments must be between 2 and 80.
+ *
+ * @param ptsStr - Raw `pts` query string.
+ * @returns Array of coordinate segments rounded to 4 decimals, or `null` if invalid.
+ */
 function parseSurfaceSegments(ptsStr: string | null): CoordPair[][] | null {
   if (!ptsStr || ptsStr.length > 3600) return null;
   const rawSegs = ptsStr.split("|");
@@ -234,6 +350,13 @@ function parseSurfaceSegments(ptsStr: string | null): CoordPair[][] | null {
   return segs;
 }
 
+/**
+ * Map a Valhalla `edge.surface` string into one of RideCheck's three surface buckets.
+ *
+ * - `onroad`: `paved_smooth`, `paved`, `paved_rough`
+ * - `offroad`: `compacted`, `dirt`, `gravel`, `path`, `impassable`
+ * - `unknown`: any other or missing surface value
+ */
 function classifyValhallaSurface(surf: unknown): "onroad" | "offroad" | "unknown" {
   const s = String(surf ?? "").trim().toLowerCase();
   if (s === "paved_smooth" || s === "paved" || s === "paved_rough") return "onroad";
@@ -241,6 +364,14 @@ function classifyValhallaSurface(surf: unknown): "onroad" | "offroad" | "unknown
   return "unknown";
 }
 
+/**
+ * `GET /api/surface?pts=<seg1|seg2|...>`
+ *
+ * Map-matches sampled GPX track segments against OpenStreetMap Valhalla's
+ * `trace_attributes` API (`costing: "bicycle"`) and aggregates edge lengths into
+ * `onroad_pct`, `offroad_pct`, and `unknown_pct` (plus distances in km).
+ * Cached at the Edge for 24 hours using a canonicalized coordinate key.
+ */
 async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
   const segs = parseSurfaceSegments(url.searchParams.get("pts"));
   if (!segs) {
@@ -325,7 +456,18 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
   });
 }
 
+// ============================================================================
+// Worker Entrypoint
+// ============================================================================
+
 export default {
+  /**
+   * Main Cloudflare Worker fetch handler.
+   *
+   * - Non-`/api/*` requests are forwarded directly to the static assets binding (`env.ASSETS`).
+   * - `/api/*` requests are restricted to same-origin `GET` calls and dispatched to the
+   *   corresponding proxy handler.
+   */
   async fetch(request: Request, env: Env, ctx: WorkerCtx): Promise<Response> {
     const url = new URL(request.url);
 
@@ -337,7 +479,7 @@ export default {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    // Voorkom misbruik van de proxy vanaf vreemde websites
+    // Prevent abuse of the proxy endpoints from third-party origins.
     const origin = request.headers.get("origin");
     if (origin && origin !== url.origin) {
       return jsonResponse({ error: "Cross-origin requests not allowed" }, 403);
