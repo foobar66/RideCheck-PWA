@@ -3278,7 +3278,7 @@
            const bftStr = d.wind_bft != null ? `${d.wind_bft} Bft${wKmh}` : "—";
            const mudCol = escapeHtml(d.mud_color || "#9ca3af");
            return `
-                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""} ${d.date === slotDate ? "active" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
+                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""} ${d.date === (slot?.time || "").slice(0, 10) ? "active" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
                   <div class="day-top">
                     <span>${formatDayName(d.date)}</span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
