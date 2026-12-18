@@ -4031,10 +4031,9 @@
              quality = tr(`Matige omstandigheden voor een ${modeName} — houd rekening met weer of ondergrond.`, `Fair conditions for a ${modeName} — mind the weather or surface.`);
            }
            const dir = trCompass(opt.wind.depart_compass);
-           const anchor = opt.wind.anchor ? tr(` (bv. richting ${opt.wind.anchor})`, ` (e.g. towards ${opt.wind.anchor})`) : "";
            const windPart = opt.wind.speed_kmh < 8
                                                ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
-                                               : tr(` Vertrek richting ${dir}${anchor} voor rugwind op de terugweg.`, ` Depart towards ${dir}${anchor} for a tailwind home.`);
+                                               : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`);
            return quality + windPart;
          }
 
@@ -5002,14 +5001,16 @@
            const rain72h = r12 + r12_24 + r24_48 + r48_72;
            const et0_48 = sumR(et0, idx - 47, idx + 1);
            const et0_72 = sumR(et0, idx - 71, idx + 1);
-           const soil0 = Number.isFinite(Number(soil[idx])) ? Number(soil[idx]) : 0.25;
-           const soil1 = Number.isFinite(Number(soil1_3[idx])) ? Number(soil1_3[idx]) : soil0;
-           const soil3 = Number.isFinite(Number(soil3_9[idx])) ? Number(soil3_9[idx]) : soil1;
+           const toNum = (v, fb) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : fb);
+           const soil0 = toNum(soil[idx], 0.25);
+           const soil1 = toNum(soil1_3[idx], soil0);
+           const soil3 = toNum(soil3_9[idx], soil1);
            const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
-           const tempNow = Number.isFinite(Number(temps[idx])) ? Number(temps[idx]) : 10.0;
+           const tempNow = toNum(temps[idx], 10.0);
            let minT12 = tempNow;
            for (let i = Math.max(0, idx - 11); i < Math.min(temps.length, idx + 1); i++) {
-             if (Number.isFinite(Number(temps[i]))) minT12 = Math.min(minT12, Number(temps[i]));
+             const tv = toNum(temps[i], null);
+             if (tv !== null) minT12 = Math.min(minT12, tv);
            }
            const thawMud = minT12 <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
            const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72 - 2.0) / 8.0));

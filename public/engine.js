@@ -590,19 +590,22 @@ function buildAirQualityMap(aqRaw) {
 
 /**
  * Compute per-hour multi-model precipitation consensus (`precip_models`) and blend future
- * forecast precipitation with short-range radar nowcasts.
+ * forecast precipitation with short-range radar nowcasts without mutating `raw.hourly`.
  *
- * Important: returns `{ modelsTbl, forecastPrecip }` without mutating `raw.hourly.precipitation`
- * so historical precipitation for the mud index stays purely observational/base-model.
+ * Historical hours (`t < nowStr`) remain untouched; only future hours (`t >= nowStr`) are
+ * updated in the returned `forecastPrecip` and `forecastWmo` arrays.
  *
- * @returns {{ modelsTbl: Map<string, object>, forecastPrecip: Array<number|null> }}
+ * @returns {{ modelsTbl: Map<string, object>, forecastPrecip: Array<number|null>, forecastWmo: Array<number|null> }}
  */
 function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
   const modelsTbl = new Map();
+  const baseH = raw.hourly || {};
+  const baseTimes = baseH.time || [];
+  const forecastPrecip = [...(baseH.precipitation || [])];
+  const forecastWmo = [...(baseH.weather_code || [])];
   const hasCons = Boolean(consensusRaw?.hourly?.time);
-  if (!hasCons && !radarMap) return modelsTbl;
+  if (!hasCons && !radarMap) return { modelsTbl, forecastPrecip, forecastWmo };
 
-  const baseH = raw.hourly;
   const consH = hasCons ? consensusRaw.hourly : null;
   const consTimeMap = new Map();
   if (consH && Array.isArray(consH.time)) {
@@ -610,10 +613,6 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
       consTimeMap.set(consH.time[i], i);
     }
   }
-
-  const baseTimes = baseH.time || [];
-  const basePrecip = baseH.precipitation || [];
-  const baseWmo = baseH.weather_code || [];
 
   for (let idx = 0; idx < baseTimes.length; idx++) {
     const t = baseTimes[idx];
@@ -655,45 +654,45 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     let modelP;
     if (pVals.length > 0) {
       modelP = roundDec(medianFloat(pVals), 2);
-      basePrecip[idx] = modelP;
+      forecastPrecip[idx] = modelP;
     } else {
-      modelP = safeFloat(vecRefSafe(basePrecip, idx), 0.0);
+      modelP = safeFloat(vecRefSafe(forecastPrecip, idx), 0.0);
     }
 
     const radarOverride = rmm !== null && rmm > modelP && rmm >= 0.05;
     let blendedP = modelP;
     if (radarOverride) {
       blendedP = roundDec(rmm, 2);
-      basePrecip[idx] = blendedP;
+      forecastPrecip[idx] = blendedP;
     }
 
     if (wVals.length > 0) {
       const drizzleCodes = wVals.filter((c) => c >= 51 && c <= 57);
       if (blendedP < 0.15 && drizzleCodes.length >= 2) {
         drizzleCodes.sort((a, b) => a - b);
-        baseWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
+        forecastWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
       } else if (blendedP < 0.15) {
         const dryCodes = wVals.filter((c) => c < 51);
         if (dryCodes.length > 0) {
           dryCodes.sort((a, b) => a - b);
-          baseWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
-        } else if (safeFloat(vecRefSafe(baseWmo, idx), 0.0) >= 51.0) {
-          baseWmo[idx] = 2;
+          forecastWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
+        } else if (safeFloat(vecRefSafe(forecastWmo, idx), 0.0) >= 51.0) {
+          forecastWmo[idx] = 2;
         }
       } else {
         const rainCodes = wVals.filter((c) => c >= 51);
         const pool = rainCodes.length > 0 ? rainCodes : wVals;
         pool.sort((a, b) => a - b);
-        baseWmo[idx] = pool[Math.floor(pool.length / 2)];
+        forecastWmo[idx] = pool[Math.floor(pool.length / 2)];
       }
     }
 
-    if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(baseWmo, idx), 0.0) < 51.0) {
-      baseWmo[idx] = blendedP >= 0.5 ? 61 : 51;
+    if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(forecastWmo, idx), 0.0) < 51.0) {
+      forecastWmo[idx] = blendedP >= 0.5 ? 61 : 51;
     }
   }
 
-  return modelsTbl;
+  return { modelsTbl, forecastPrecip, forecastWmo };
 }
 
 // --- 8. Mud Index, Wind Advice & Ride Scores ---
@@ -1246,10 +1245,20 @@ function pickDaytimeWeather(hourly, dayIndices) {
 function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
-  const precipModelsMap = applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels);
+  const { modelsTbl: precipModelsMap, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
+    raw,
+    consensusRaw,
+    nowStr,
+    radarMap,
+    consensusModels
+  );
   const aqMap = buildAirQualityMap(aqRaw);
 
-  const hourly = raw.hourly || {};
+  const hourly = {
+    ...(raw.hourly || {}),
+    precipitation: forecastPrecip,
+    weather_code: forecastWmo,
+  };
   const times = hourly.time || [];
   const nTimes = times.length;
 
