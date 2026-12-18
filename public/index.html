@@ -102,7 +102,7 @@
      select, button, .btn-link {
        background: var(--bg-subtle);
        color: var(--text-primary);
-       border: 1px solid #444;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        border-radius: 8px;
        padding: 0.4rem 0.65rem;
        font-size: 0.88rem;
@@ -111,9 +111,11 @@
        display: inline-flex;
        align-items: center;
        gap: 0.35rem;
+       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
      }
      select:hover, button:hover, .btn-link:hover {
-       background: #363636;
+       background: #223044;
+       border-color: #60a5fa;
      }
      main {
        width: 100%;
@@ -242,36 +244,38 @@
        appearance: auto;
        background: #1d2d44;
        color: var(--text-primary);
-       border: 1px solid rgba(56, 189, 248, 0.55);
+       border: 1px solid #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.28);
        border-radius: 8px;
        padding: 0.22rem 0.5rem;
        font-size: 0.82rem;
        font-weight: 700;
        cursor: pointer;
-       transition: border-color 0.15s, background 0.15s;
+       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
      }
      .dur-select:hover, .dur-select:focus {
-       border-color: var(--accent);
+       border-color: #93c5fd;
        background: #233856;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45), 0 0 10px rgba(96, 165, 250, 0.25);
        outline: none;
      }
      .action-chip-btn {
        display: inline-flex;
        align-items: center;
        gap: 0.2rem;
-       background: rgba(56, 189, 248, 0.08);
-       border: 1px solid rgba(56, 189, 248, 0.32);
+       background: var(--bg-subtle);
+       border: 1px solid rgba(96, 165, 250, 0.55);
        border-radius: 7px;
        padding: 0.14rem 0.48rem;
        font-size: 0.75rem;
        font-weight: 600;
        text-decoration: none;
        cursor: pointer;
-       transition: background 0.15s, border-color 0.15s;
+       transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
      }
      .action-chip-btn:hover {
-       background: rgba(56, 189, 248, 0.18);
-       border-color: var(--accent);
+       background: #223044;
+       border-color: #60a5fa;
      }
      .check-pill {
        display: inline-flex;
@@ -381,15 +385,23 @@
        cursor: pointer;
        font-size: 0.82rem;
        color: var(--text-secondary);
-       padding: 0.2rem 0.35rem;
-       border-radius: 6px;
-       transition: background 0.15s;
+       padding: 0.3rem 0.55rem;
+       border-radius: 8px;
+       border: 1px solid rgba(96, 165, 250, 0.45);
+       background: var(--bg-subtle);
+       transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
      }
      .aq-summary::-webkit-details-marker {
        display: none;
      }
      .aq-summary:hover {
-       background: rgba(255, 255, 255, 0.05);
+       background: #223044;
+       border-color: #60a5fa;
+     }
+     .aq-details[open] .aq-summary {
+       background: #1d2d44;
+       border-color: #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35), 0 0 10px rgba(96, 165, 250, 0.2);
      }
      .aq-summary-toggle {
        font-size: 0.75rem;
@@ -525,7 +537,7 @@
        padding: 0.4rem 0.4rem;
        border-radius: 9px;
        background: var(--bg-subtle);
-       border: 1px solid #3a3a3a;
+       border: 1px solid rgba(96, 165, 250, 0.48);
        color: var(--text-secondary);
        display: flex;
        flex-direction: column;
@@ -534,9 +546,10 @@
        font-size: 0.78rem;
      }
      .slot-btn.active {
-       border-color: var(--accent);
+       border-color: #60a5fa;
        background: #1d2d44;
        color: var(--text-primary);
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .slot-btn.slot-partial {
        border-style: dashed;
@@ -668,14 +681,25 @@
        color: var(--text-secondary);
        cursor: default;
      }
+     .day-card:not(.clickable) {
+       border-color: #3a3a3a;
+     }
      .day-card:not(.clickable):hover {
        background: var(--bg-subtle);
+       border-color: #3a3a3a;
      }
      .day-card.clickable {
        cursor: pointer;
+       border-color: rgba(96, 165, 250, 0.5);
      }
      .day-card.clickable:hover {
-       border-color: var(--accent);
+       background: #223044;
+       border-color: #60a5fa;
+     }
+     .day-card.clickable.active {
+       background: #1d2d44;
+       border-color: #60a5fa;
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .day-top {
        display: flex;
@@ -923,7 +947,7 @@
      .planner-pill {
        padding: 0.34rem 0.68rem;
        border-radius: 9px;
-       border: 1px solid #3f3f46;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        background: var(--bg-subtle);
        color: var(--text-primary);
        font-size: 0.82rem;
@@ -931,9 +955,10 @@
        cursor: pointer;
      }
      .planner-pill.active {
-       background: rgba(74, 222, 128, 0.16);
-       border-color: var(--ok);
-       color: #dcfce7;
+       background: #1d2d44;
+       border-color: #60a5fa;
+       color: var(--text-primary);
+       box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4), 0 0 12px rgba(96, 165, 250, 0.24);
      }
      .planner-result {
        display: flex;
@@ -941,7 +966,7 @@
        gap: 0.45rem;
        padding: 0.72rem 0.8rem;
        border-radius: 12px;
-       border: 1px solid #3f3f46;
+       border: 1px solid rgba(96, 165, 250, 0.5);
        background: var(--bg-subtle);
        margin-bottom: 0.55rem;
        cursor: pointer;
@@ -1046,7 +1071,7 @@
      .gpx-slot-select {
        background: var(--bg-subtle);
        color: var(--text-primary);
-       border: 1px solid #444;
+       border: 1px solid rgba(96, 165, 250, 0.55);
        border-radius: 9px;
        padding: 0.38rem 0.68rem;
        font-size: 0.9rem;
@@ -1267,7 +1292,7 @@
       <div id="headerMeta" class="header-meta"></div>
       <div class="controls">
         <button id="installBtn" type="button" style="display:none;background:#1d2d44;border-color:#60a5fa;">⬇ Installeer</button>
-        <button id="plannerBtn" type="button" title="Slimme ritplanner" style="border-color:rgba(74,222,128,0.55);">🎯 Plan rit</button>
+        <button id="plannerBtn" type="button" title="Slimme ritplanner">🎯 Plan rit</button>
         <button id="gpxCheckBtn" type="button" title="Check GPX-route tegenover RideCheck-data" style="border-color:rgba(56,189,248,0.55);">🗺️ GPX Check</button>
         <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" />
         <select id="locationSelect" aria-label="Kies startregio"></select>
@@ -3253,7 +3278,7 @@
            const bftStr = d.wind_bft != null ? `${d.wind_bft} Bft${wKmh}` : "—";
            const mudCol = escapeHtml(d.mud_color || "#9ca3af");
            return `
-                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
+                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""} ${d.date === slotDate ? "active" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
                   <div class="day-top">
                     <span>${formatDayName(d.date)}</span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
