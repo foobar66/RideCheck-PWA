@@ -5366,9 +5366,19 @@
 
                const cWin = loc.slots.slice(idx, idx + windowHours);
                if (cWin.length < windowHours) continue;
+               let contiguous = true;
+               for (let k = 1; k < cWin.length; k++) {
+                 const tPrev = Date.parse(`${cWin[k - 1].time}Z`);
+                 const tCur = Date.parse(`${cWin[k].time}Z`);
+                 if (!Number.isFinite(tPrev) || !Number.isFinite(tCur) || (tCur - tPrev) !== 3600000) {
+                   contiguous = false;
+                   break;
+                 }
+               }
+               if (!contiguous) continue;
                const baseSc = isOffroad
-                 ? computeOffroadRideScore(loc, idx, Math.min(4, windowHours))
-                 : computeOnroadRideScore(loc, idx, Math.min(4, windowHours));
+                 ? computeOffroadRideScore(loc, idx, Math.min(8, windowHours))
+                 : computeOnroadRideScore(loc, idx, Math.min(8, windowHours));
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = avgWind >= 12 ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
