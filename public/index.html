@@ -4219,6 +4219,7 @@
          let gpxMapView = { zoom: null, cx: null, cy: null, fitZoom: null, fitLat: null, fitLon: null, centerLat: null, centerLon: null };
          let gpxLastWb = null;
          let gpxLastWind = null;
+         let gpxSegStepKm = 10;
          let gpxSurfaceState = { key: null, loading: false, data: null };
          let gpxLoadSeq = 0;
          let gpxLoadingRemote = false;
@@ -4568,7 +4569,7 @@
          function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
-           const nSegs = Math.max(4, Math.min(20, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / 10)));
+           const nSegs = Math.max(4, Math.min(30, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / (gpxSegStepKm || 10))));
            const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0 }));
            const qLen = gpx.totalDistM / nSegs || 1;
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
@@ -4867,7 +4868,7 @@
 
            // Segment-scheidingslijnen & km-aslabels (~1 per 10 km, min. 4 segmenten)
            const nSegs = (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) ? wb.quarters.length : 4;
-           const lblStep = nSegs > 10 ? 2 : 1;
+           const lblStep = nSegs > 16 ? 3 : nSegs > 10 ? 2 : 1;
            let gridHtml = "";
            for (let qi = 0; qi <= nSegs; qi++) {
              const frac = qi / nSegs;
@@ -4899,7 +4900,7 @@
                  <g>
                    <title>${escapeHtml(tip)}</title>
                    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${feel.color}" stroke="#121212" stroke-width="1.5"/>
-                   <text x="${x.toFixed(1)}" y="${iconY.toFixed(1)}" font-size="14" text-anchor="middle">${feel.icon}</text>
+                   <text x="${x.toFixed(1)}" y="${iconY.toFixed(1)}" font-size="${nSegs > 14 ? 11 : 14}" text-anchor="middle">${feel.icon}</text>
                  </g>`;
              }
            }
@@ -5646,7 +5647,12 @@
                ${surfaceHtml}
 
                <div class="gpx-section">
-                 <div class="gpx-section-title">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
+                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.6rem;margin-bottom:0.55rem;">
+                   <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
+                   <div style="display:inline-flex;align-items:center;gap:0.28rem;" aria-label="${tr("Segmentlengte", "Segment length")}">
+                     ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
+                   </div>
+                 </div>
                  <div class="gpx-wind-bar">
                    <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
                    <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
@@ -5780,6 +5786,15 @@
                const idx = Number(btn.dataset.gpxDepIdx);
                if (Number.isFinite(idx) && idx >= 0) {
                  gpxSlotIdx = idx;
+                 renderGpxModal();
+               }
+             });
+           });
+           bodyEl.querySelectorAll("[data-gpx-segstep]").forEach(btn => {
+             btn.addEventListener("click", () => {
+               const step = Number(btn.dataset.gpxSegstep);
+               if ([5, 10, 20].includes(step) && step !== gpxSegStepKm) {
+                 gpxSegStepKm = step;
                  renderGpxModal();
                }
              });
