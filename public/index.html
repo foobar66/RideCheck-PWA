@@ -5331,9 +5331,9 @@
            }
 
            const bikeOpts = [
-             ["gravel", tr("🪨 Gravel (21 km/u)", "🪨 Gravel (21 km/h)")],
-             ["mtb", tr("🚵 MTB (17 km/u)", "🚵 MTB (17 km/h)")],
-             ["road", tr("🛣️ Weg (25 km/u)", "🛣️ Road (25 km/h)")]
+             ["gravel", tr("🪨 Gravel", "🪨 Gravel")],
+             ["mtb", tr("🚵 MTB", "🚵 MTB")],
+             ["road", tr("🛣️ Weg", "🛣️ Road")]
            ];
 
            // Geen GPX geladen: toon fietstype + upload-zone
@@ -5677,8 +5677,11 @@
              </div>
 
              <div class="gpx-controls-row">
-               <div class="planner-pills">
-                 ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
+               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem 0.75rem;">
+                 <div class="planner-pills">
+                   ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
+                 </div>
+                 ${gpxData.avgSpeedKmh === null ? `<span style="font-size:0.82rem;color:var(--text-muted);">${tr(`GPX bevat geen tijdsinformatie, ik ga uit van een gemiddelde snelheid van ${Math.round(speedKmh)} km/u`, `GPX has no timestamps, assuming an average speed of ${Math.round(speedKmh)} km/h`)}</span>` : ""}
                </div>
                <select id="gpxSlotSelect" class="gpx-slot-select" aria-label="${tr("Vertrektijd", "Departure time")}">${slotOptsHtml}</select>
              </div>
