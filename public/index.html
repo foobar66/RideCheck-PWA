@@ -3903,7 +3903,7 @@
          }, 30 * 1000);
 
          setInterval(() => {
-           if (!document.hidden) {
+           if (!document.hidden && !isLoading) {
              loadData({ silent: true, force: true });
              if (swReg) swReg.update().catch(() => {});
            }
@@ -3912,7 +3912,7 @@
          document.addEventListener("visibilitychange", () => {
            if (!document.hidden) {
              checkHourRollover();
-             if (Date.now() - lastLoadedAt > 10 * 60 * 1000) {
+             if (!isLoading && Date.now() - lastLoadedAt > 10 * 60 * 1000) {
                loadData({ silent: true, force: true });
              }
              if (swReg) swReg.update().catch(() => {});
@@ -5638,7 +5638,7 @@
              const hNum = parseInt(hm.slice(0, 2), 10);
              if (idx !== gpxSlotIdx && (idx >= 60 || hNum < 7 || hNum > 19)) return "";
              const { dayLbl } = formatTimeLabel(s.time);
-             return `<option value="${idx}" ${idx === gpxSlotIdx ? "selected" : ""}>${escapeHtml(dayLbl)} ${hm} (${(s.temp_c ?? 0).toFixed(0)}°C, ${Math.round(s.wind?.speed_kmh || 0)} ${isEn() ? "km/h" : "km/u"} ${trCompass(s.wind?.from_compass || "")})</option>`;
+             return `<option value="${idx}" ${idx === gpxSlotIdx ? "selected" : ""}>${escapeHtml(dayLbl)} ${hm} (${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${s.temp_c.toFixed(0)}°C` : "—"}, ${Math.round(s.wind?.speed_kmh || 0)} ${isEn() ? "km/h" : "km/u"} ${trCompass(s.wind?.from_compass || "")})</option>`;
            }).join("");
 
            const kmhU = isEn() ? "km/h" : "km/u";
@@ -5875,7 +5875,7 @@
                            : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
                          return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
                            <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
-                           <td>${escapeHtml(d.weather?.icon || "")} ${(d.temp_min_c ?? 0).toFixed(0)}–${(d.temp_max_c ?? 0).toFixed(0)}°C</td>
+                           <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
                            <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
                            <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
                            <td>${d.mud_score ?? 0}</td>
