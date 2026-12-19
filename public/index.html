@@ -4221,7 +4221,6 @@
          let gpxData = null;
          let gpxError = null;
          let gpxBike = "gravel";
-         let gpxCustomSpeedKmh = null;
          let gpxBikeUserChosen = false;
          let gpxAutoRoadNote = false;
          let gpxSlotIdx = null;
@@ -5332,9 +5331,9 @@
            }
 
            const bikeOpts = [
-             ["gravel", tr("🪨 Gravel", "🪨 Gravel")],
-             ["mtb", tr("🚵 MTB", "🚵 MTB")],
-             ["road", tr("🛣️ Weg", "🛣️ Road")]
+             ["gravel", tr("🪨 Gravel (21 km/u)", "🪨 Gravel (21 km/h)")],
+             ["mtb", tr("🚵 MTB (17 km/u)", "🚵 MTB (17 km/h)")],
+             ["road", tr("🛣️ Weg (25 km/u)", "🛣️ Road (25 km/h)")]
            ];
 
            // Geen GPX geladen: toon fietstype + upload-zone
@@ -5362,7 +5361,7 @@
              gpxSlotIdx = Math.max(0, Math.min(selectedSlotIdx || 0, loc.slots.length - 1));
            }
            const startSlot = loc.slots[gpxSlotIdx];
-           const speedKmh = (Number.isFinite(gpxCustomSpeedKmh) && gpxCustomSpeedKmh >= 8 && gpxCustomSpeedKmh <= 45) ? gpxCustomSpeedKmh : (GPX_BIKE_SPEEDS[gpxBike] || 21);
+           const speedKmh = (gpxData.avgSpeedKmh !== null && gpxData.avgSpeedKmh >= 8 && gpxData.avgSpeedKmh <= 45) ? gpxData.avgSpeedKmh : (GPX_BIKE_SPEEDS[gpxBike] || 21);
            const estHours = gpxData.totalDistKm / speedKmh;
            const windowHours = Math.max(1, Math.ceil(estHours));
            const endIdx = Math.min(loc.slots.length, gpxSlotIdx + windowHours);
@@ -5678,15 +5677,8 @@
              </div>
 
              <div class="gpx-controls-row">
-               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem;">
-                 <div class="planner-pills">
-                   ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
-                 </div>
-                 <div style="display:inline-flex;align-items:center;gap:0.22rem;background:var(--bg-subtle);border:1px solid rgba(96,165,250,0.55);border-radius:9px;padding:0.18rem 0.35rem;" title="${tr("Kruissnelheid aanpassen (8–45 km/u)", "Adjust cruising speed (8–45 km/h)")}">
-                   <button type="button" id="gpxSpeedDown" aria-label="${tr("Snelheid verlagen", "Decrease speed")}" style="padding:0.14rem 0.42rem;font-size:0.78rem;border-radius:6px;line-height:1;">▼</button>
-                   <span style="min-width:4.4rem;text-align:center;font-size:0.86rem;font-weight:700;color:var(--text-primary);">${speedKmh} ${kmhU}</span>
-                   <button type="button" id="gpxSpeedUp" aria-label="${tr("Snelheid verhogen", "Increase speed")}" style="padding:0.14rem 0.42rem;font-size:0.78rem;border-radius:6px;line-height:1;">▲</button>
-                 </div>
+               <div class="planner-pills">
+                 ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
                </div>
                <select id="gpxSlotSelect" class="gpx-slot-select" aria-label="${tr("Vertrektijd", "Departure time")}">${slotOptsHtml}</select>
              </div>
@@ -5912,7 +5904,6 @@
                gpxData = parseGpxText(String(reader.result || ""), file.name);
                gpxBikeUserChosen = false;
                gpxAutoRoadNote = false;
-               gpxCustomSpeedKmh = null;
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
@@ -5938,20 +5929,10 @@
            bodyEl.querySelectorAll("[data-gbike]").forEach(btn => {
              btn.addEventListener("click", () => {
                gpxBike = btn.dataset.gbike;
-               gpxCustomSpeedKmh = null;
                gpxBikeUserChosen = true;
                gpxAutoRoadNote = false;
                renderGpxModal();
              });
-           });
-           const curSpd = () => (Number.isFinite(gpxCustomSpeedKmh) ? gpxCustomSpeedKmh : (GPX_BIKE_SPEEDS[gpxBike] || 21));
-           document.getElementById("gpxSpeedDown")?.addEventListener("click", () => {
-             gpxCustomSpeedKmh = Math.max(8, curSpd() - 1);
-             renderGpxModal();
-           });
-           document.getElementById("gpxSpeedUp")?.addEventListener("click", () => {
-             gpxCustomSpeedKmh = Math.min(45, curSpd() + 1);
-             renderGpxModal();
            });
            bodyEl.querySelectorAll("[data-gpx-dep-idx]").forEach(btn => {
              btn.addEventListener("click", () => {
