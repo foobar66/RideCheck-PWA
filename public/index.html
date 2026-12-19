@@ -3448,7 +3448,7 @@
                    <thead>
                      <tr>
                        <th>${tr("Uur", "Hour")}</th>
-                       ${cols.map(c => `<th>${c.label}</th>`).join("")}
+                       ${cols.map(c => `<th>${escapeHtml(c.label)}</th>`).join("")}
                   <th style="border-left:1px solid #3a3a3a;color:var(--text-primary);">${tr("Consensus", "Consensus")}</th>
                 </tr>
               </thead>
@@ -5321,7 +5321,7 @@
                  <span style="font-size:0.76rem;color:var(--text-muted);">${segResults.length} ${tr("segmenten", "segments")}</span>
                </div>
                <div style="display:flex;gap:3px;height:20px;border-radius:7px;overflow:hidden;margin-bottom:0.45rem;">
-                 ${segResults.map(s => `<div style="flex:1;background:${s.color};color:#0b1220;font-size:0.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;" title="${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${s.muniName})` : ""}: ${s.score}/100 (${tr("72u regen", "72h rain")}: ${s.rain72h.toFixed(1)} mm)">${s.score}</div>`).join("")}
+                 ${segResults.map(s => `<div style="flex:1;background:${s.color};color:#0b1220;font-size:0.74rem;font-weight:700;display:flex;align-items:center;justify-content:center;" title="${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${escapeHtml(s.muniName)})` : ""}: ${s.score}/100 (${tr("72u regen", "72h rain")}: ${s.rain72h.toFixed(1)} mm)">${s.score}</div>`).join("")}
                </div>
                <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
                  ${segResults.map(s => `<span><strong style="color:${s.color};">●</strong> ${s.kmStart.toFixed(0)}–${s.kmEnd.toFixed(0)} km${s.muniName ? ` (${escapeHtml(s.muniName)})` : ""}: <strong style="color:var(--text-primary);">${s.score}</strong> <span style="opacity:0.8;">(${s.rain72h.toFixed(1)} mm)</span></span>`).join("")}
@@ -5525,8 +5525,8 @@
            if (showMudProfile) {
              const loamWarn = gpxData.soilCoverage >= 0.4 && gpxData.loamPct >= 45 && !locIsLoam
                ? tr(
-                   `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${m.name} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${loc.name} op ${loc.soil_type} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
-                   `⚠️ <strong>${gpxData.loamPct}%</strong> of your route crosses heavier <strong>loam soil</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${m.name} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), whereas ${loc.name} is ${loc.soil_type}. Shaded forest tracks and sunken lanes stay slicker longer.`
+                   `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${escapeHtml(loc.name)} op ${escapeHtml(loc.soil_type)} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
+                   `⚠️ <strong>${gpxData.loamPct}%</strong> of your route crosses heavier <strong>loam soil</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), whereas ${escapeHtml(loc.name)} is ${escapeHtml(loc.soil_type)}. Shaded forest tracks and sunken lanes stay slicker longer.`
                  )
                : "";
              let tireTip = "";
