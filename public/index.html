@@ -5346,11 +5346,13 @@
            const requestSeq = ++gpxMudRequestSeq;
            gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false, fetchedAt: 0 };
            if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
+           const mudCtrl = new AbortController();
+           const mudTimer = setTimeout(() => mudCtrl.abort(), 12000);
            try {
              const lats = anchors.map(a => a.lat).join(",");
              const lons = anchors.map(a => a.lon).join(",");
              const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,temperature_2m,wind_speed_10m,wind_direction_10m&past_days=7&forecast_days=6&timezone=auto`;
-             const resp = await fetch(url, { cache: "no-store" });
+             const resp = await fetch(url, { cache: "no-store", signal: mudCtrl.signal });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
              if (requestSeq !== gpxMudRequestSeq || gpxMudState.key !== key) return;
@@ -5359,6 +5361,8 @@
            } catch (_) {
              if (requestSeq !== gpxMudRequestSeq || gpxMudState.key !== key) return;
              gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true, fetchedAt: 0 };
+           } finally {
+             clearTimeout(mudTimer);
            }
            if (gpxMudState.hourlyList && document.getElementById("gpxModal")?.classList.contains("open")) {
              renderGpxModal();
