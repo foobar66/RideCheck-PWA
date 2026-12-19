@@ -277,31 +277,70 @@
        background: #223044;
        border-color: #60a5fa;
      }
+     button.subtle-link-btn {
+       display: inline-flex;
+       align-items: center;
+       gap: 0.25rem;
+       background: transparent;
+       border: none;
+       border-radius: 6px;
+       padding: 0.14rem 0.42rem;
+       font-size: 0.76rem;
+       font-weight: 600;
+       color: var(--accent);
+       cursor: pointer;
+       transition: background 0.15s, color 0.15s;
+     }
+     button.subtle-link-btn:hover {
+       background: rgba(96, 165, 250, 0.12);
+       border: none;
+       color: #93c5fd;
+       text-decoration: underline;
+     }
+     .modal-radar-links {
+       margin-top: 0.75rem;
+       padding-top: 0.65rem;
+       border-top: 1px solid var(--border);
+       display: flex;
+       flex-wrap: wrap;
+       align-items: center;
+       gap: 0.45rem;
+     }
+     .modal-radar-label {
+       font-size: 0.76rem;
+       color: var(--text-muted);
+       margin-right: 0.15rem;
+     }
      .check-pill {
        display: inline-flex;
        align-items: center;
        gap: 0.3rem;
-       padding: 0.16rem 0.5rem;
-       border-radius: 6px;
+       padding: 0;
+       border-radius: 0;
        font-size: 0.78rem;
-       background: rgba(255, 255, 255, 0.05);
+       background: transparent;
        border: none;
-       color: var(--text-secondary);
+       color: var(--text-muted);
        cursor: default;
      }
      .check-pill.ok {
-       background: rgba(74, 222, 128, 0.1);
-       border-color: rgba(74, 222, 128, 0.35);
-       color: #bbf7d0;
+       background: transparent;
+       border: none;
+       padding: 0;
+       color: var(--text-muted);
      }
      .check-pill.warn {
+       padding: 0.14rem 0.5rem;
+       border-radius: 6px;
        background: rgba(250, 204, 21, 0.12);
-       border-color: rgba(250, 204, 21, 0.35);
+       border: none;
        color: #fde68a;
      }
      .check-pill.err {
+       padding: 0.14rem 0.5rem;
+       border-radius: 6px;
        background: rgba(248, 113, 113, 0.12);
-       border-color: rgba(248, 113, 113, 0.35);
+       border: none;
        color: #fecaca;
      }
      .big-score {
@@ -2971,11 +3010,11 @@
         <section class="card">
           <h2>
             <span>${tr("Vertrekuur &amp; ritduur", "Start time &amp; duration")}</span>
-            <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:0.4rem;font-weight:400;margin-right:auto;">
-              <span class="check-pill ${checks.lightCheck.cls}" style="padding:0.16rem 0.55rem;font-size:0.78rem;">${checks.lightCheck.text}</span>
-              ${checks.confidenceCheck ? `<span class="check-pill ${checks.confidenceCheck.cls}" style="padding:0.16rem 0.55rem;font-size:0.78rem;" title="${escapeHtml(checks.confidenceCheck.title)}">${checks.confidenceCheck.text}</span>` : ""}
-              ${checks.airCheck ? `<span class="check-pill ${checks.airCheck.cls}" style="padding:0.16rem 0.55rem;font-size:0.78rem;">${checks.airCheck.text}</span>` : ""}
-              ${checks.pollenCheck ? `<span class="check-pill ${checks.pollenCheck.cls}" style="padding:0.16rem 0.55rem;font-size:0.78rem;">${checks.pollenCheck.text}</span>` : ""}
+            <span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.75rem;font-weight:400;margin-right:auto;">
+              <span class="check-pill ${checks.lightCheck.cls}">${checks.lightCheck.text}</span>
+              ${checks.confidenceCheck ? `<span class="check-pill ${checks.confidenceCheck.cls}" title="${escapeHtml(checks.confidenceCheck.title)}">${checks.confidenceCheck.text}</span>` : ""}
+              ${checks.airCheck ? `<span class="check-pill ${checks.airCheck.cls}">${checks.airCheck.text}</span>` : ""}
+              ${checks.pollenCheck ? `<span class="check-pill ${checks.pollenCheck.cls}">${checks.pollenCheck.text}</span>` : ""}
               <span style="font-size:0.76rem;color:var(--text-muted);">${tr("Scores onder elk uur: links 🌲 Offroad · rechts 🛣️ Onroad", "Scores under each hour: left 🌲 Offroad · right 🛣️ Onroad")}</span>
             </span>
             <span class="dur-group">
@@ -3093,12 +3132,9 @@
               <section class="card" style="padding:0.6rem 0.9rem;">
                 <h2 style="margin-bottom:0.25rem;">
                   <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
-                  <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
+                  <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
                     <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
-                    <button id="rainModelsBtn" type="button" class="action-chip-btn" style="color:var(--text-primary);">📊 ${tr("Modellen", "Models")}</button>
-                    ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
-                    ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
-                    <a href="https://www.rainviewer.com/map.html?loc=${loc.lat},${loc.lon},10&oC=1&oF=1&c=3&o=83&layer=radar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
+                    <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
                   </span>
                 </h2>
                 <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
@@ -3439,9 +3475,18 @@
              return `<td class="${cls}">${txt}</td>`;
            };
 
-           titleEl.textContent = `📊 ${tr("Neerslag per weermodel", "Rain by weather model")} · ${loc.name}`;
+           titleEl.textContent = `📊 ${tr("Neerslagmodellen & radar", "Rain models & radar")} · ${loc.name}`;
+           const hasCoords = typeof loc.lat === "number" && Number.isFinite(loc.lat) && typeof loc.lon === "number" && Number.isFinite(loc.lon);
+           const radarLinksHtml = `
+             <div class="modal-radar-links">
+               <span class="modal-radar-label">${tr("Externe neerslagradars:", "External rain radars:")}</span>
+               ${(hasCoords && loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
+               ${(hasCoords && loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
+               <a href="https://www.rainviewer.com/map.html${hasCoords ? `?loc=${encodeURIComponent(String(loc.lat))},${encodeURIComponent(String(loc.lon))},10&oC=1&oF=1&c=3&o=83&layer=radar` : ""}" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
+             </div>
+           `;
            if (!rows.some(s => s.precip_models)) {
-             bodyEl.innerHTML = `<p class="modal-note">${tr("Geen per-model regenwaarden beschikbaar in de huidige dataset. Vernieuw na de volgende backend-update.", "No per-model rain data available in the current dataset yet. Refresh after the next backend update.")}</p>`;
+             bodyEl.innerHTML = `<p class="modal-note">${tr("Geen per-model regenwaarden beschikbaar in de huidige dataset. Vernieuw na de volgende backend-update.", "No per-model rain data available in the current dataset yet. Refresh after the next backend update.")}</p>${radarLinksHtml}`;
            } else {
              bodyEl.innerHTML = `
                <div class="models-table-wrap">
@@ -3477,6 +3522,7 @@
               "Values in mm/h. Consensus = median of available models (filters single-model outliers). During active rain, the live 2h radar takes precedence. Highlighted rows fall within your selected ride duration."
             )}
           </p>
+          ${radarLinksHtml}
              `;
            }
            modal.classList.add("open");
