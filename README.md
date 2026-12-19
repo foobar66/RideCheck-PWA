@@ -36,7 +36,7 @@
 ### Smart Ride Planner
 *Rank the best upcoming ride windows by ride type (Offroad/Gravel, Onroad, or Best choice), duration (1h–8h), and timeframe.*
 
-![Smart Ride Planner](docs/screenshots/ride-planner.jpg)
+![Smart Ride Planner](docs/screenshots/ride-planner.png)
 
 ### GPX Route Check — Map & Elevation Profile
 *Interactive OpenStreetMap track view with wind direction arrows, elevation profile, and climb/headwind/tailwind segment markers.*
@@ -63,11 +63,11 @@
 
 ### 3. Reading the Timeline & Scores
 - Select your **ride duration (`1h` to `8h`)** using the dropdown on the right of the timeline bar.
-- **Visual cue**: all clickable buttons, dropdowns, and selectable tiles have a **blue border**, while the currently active/selected item has a **blue glow**. Purely informational lists (clothing, gear, nutrition, forecast values) are rendered flat without button borders.
+- **Visual cue**: primary actions (**Plan ride**, **GPX Check**) and the currently active hour or day are highlighted in **blue**, while secondary header controls, unselected timeline/day tiles, and expandable detail bars stay subtle until hovered. Purely informational lists (clothing, gear, nutrition, forecast values) are rendered flat without button borders.
 - Each hourly tile shows two scores at the bottom:
   - **Left (🌲)**: Offroad / Gravel score (`0–100`)
   - **Right (🛣️)**: Onroad / Road bike score (`0–100`)
-- Click any hour (or click **Pick this slot** on the top *Best ride window* banners) to inspect the detailed forecast, mud index, wind compass, and clothing/gear/nutrition advice for that exact ride window.
+- Click any hour (or click **Pick this slot** on the top *Best ride window* banner) to inspect the detailed forecast, mud index, wind compass, and clothing/gear/nutrition advice for that exact ride window.
 - Click the **Air quality & Pollen** summary bar under the ride forecast to expand full PM2.5/PM10/O₃ and pollen details.
 
 ### 4. Using the Smart Ride Planner
