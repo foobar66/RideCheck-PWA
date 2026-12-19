@@ -1458,8 +1458,14 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           date: dStr,
           sunrise: sr,
           sunset: ss,
-          temp_min_c: roundDec(safeFloat(vecRefSafe(dailyTmin, i), 0.0), 1),
-          temp_max_c: roundDec(safeFloat(vecRefSafe(dailyTmax, i), 0.0), 1),
+          temp_min_c: (() => {
+            const v = vecRefSafe(dailyTmin, i);
+            return v !== null && Number.isFinite(Number(v)) ? roundDec(Number(v), 1) : null;
+          })(),
+          temp_max_c: (() => {
+            const v = vecRefSafe(dailyTmax, i);
+            return v !== null && Number.isFinite(Number(v)) ? roundDec(Number(v), 1) : null;
+          })(),
           precip_sum_mm: blendedPrecipSum,
           wind_max_kmh: roundDec(safeFloat(vecRefSafe(dailyWmax, i), 0.0), 1),
           weather: pickDaytimeWeather(hourly, dayIndices),
