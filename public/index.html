@@ -2324,7 +2324,8 @@
 
        const mudScore = Math.max(...windowSlots.map(s => s.mud?.score ?? 0));
        const frozenWet = windowSlots.some(s => Boolean(s.mud?.frozen) && (s.mud?.score ?? 0) >= 35);
-       const rainTotal = windowSlots.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
+       const missingPrecip = windowSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
+       const rainTotal = windowSlots.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
@@ -2345,6 +2346,7 @@
        if (minTemp < 2) score -= 10;
        if (isWindowDark(loc, startIdx, hours)) score -= 10;
        if (missingTemp) score -= 25;
+       if (missingPrecip) score -= 15;
        return Math.max(0, Math.min(100, score));
      }
 
@@ -2521,7 +2523,8 @@
 
        const worstRoad = computeWorstAsphaltStatus(loc, startIdx, hours);
 
-       const rainTotal = windowSlots.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
+       const missingPrecip = windowSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
+       const rainTotal = windowSlots.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
@@ -2539,6 +2542,7 @@
        if (minTemp < 2) score -= 10;
        if (isWindowDark(loc, startIdx, hours)) score -= 10;
        if (missingTemp) score -= 25;
+       if (missingPrecip) score -= 15;
        const dateStr = (windowSlots[0]?.time || "").slice(0, 10);
        const dayRain = getDayPrecipSum(loc, dateStr);
        if (dayRain >= 1.0) score = Math.min(score, 85);
@@ -2779,11 +2783,12 @@
                }
              }
            }
-           const rainTotal = w.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
+           const rainComplete = w.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
+           const rainTotal = w.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
            const inDaylight = (sMin + dur * 60) <= dSsMin + 15;
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
-           return { startIdx, dur, hasFullWindow, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: Math.max(off, on), title };
+           return { startIdx, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: Math.max(off, on), title };
          }
 
          const tryDurs = [];
@@ -2794,7 +2799,7 @@
            let bestForDur = null;
            for (const i of dIndices) {
              const cand = evalCand(i, dur);
-             if (cand.hasFullWindow && cand.inDaylight && cand.rainTotal < 0.2) {
+             if (cand.hasFullWindow && cand.inDaylight && cand.rainComplete && cand.rainTotal < 0.2) {
                if (!bestForDur || cand.score > bestForDur.score) bestForDur = cand;
              }
            }
@@ -2833,6 +2838,7 @@
            dur: raw.dur,
            startHm: bestStartHm,
            endHm: bestEndHm,
+           rainComplete: raw.rainComplete,
            rainTotal: raw.rainTotal,
            offroad_score: raw.offroadScore,
            onroad_score: raw.onroadScore,
@@ -2946,7 +2952,7 @@
        <div class="best-banner">
        <div>
        <strong>${entry.data.title}:</strong> ${entry.data.startHm} – ${entry.data.endHm}
-       (<strong>${entry.data.dur}${hUnit}</strong>${entry.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${entry.data.rainTotal.toFixed(1)} mm`})
+       (<strong>${entry.data.dur}${hUnit}</strong>${entry.data.rainComplete ? (entry.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${entry.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
        · 🌲 Offroad ${entry.data.offroad_score} · 🛣️ Onroad ${entry.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(entry.data.depart_compass)} · ${(typeof entry.data.temp_c === "number" && Number.isFinite(entry.data.temp_c)) ? `${entry.data.temp_c}°C` : "—"}
        </div>
        <button type="button" class="jump-best-btn" data-best-idx="${entry.data.idx}" data-best-dur="${entry.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
@@ -3319,7 +3325,7 @@
            `}
                     </span>
                   </div>
-                  <div>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${Math.round(d.temp_min_c)}° / <strong>${Math.round(d.temp_max_c)}°C</strong>` : "—"} · 💧 ${d.precip_sum_mm} mm</div>
+                  <div>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${Math.round(d.temp_min_c)}° / <strong>${Math.round(d.temp_max_c)}°C</strong>` : "—"} · 💧 ${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm} mm*` : `${d.precip_sum_mm} mm`) : "—"}</div>
                   <div style="font-size:0.78rem;color:var(--text-muted)">${tr("Modder", "Mud")}: <strong style="color:${mudCol}">${d.mud_score}</strong> (${escapeHtml(trMudLabel(d.mud_score, d.mud_label || ""))})</div>
                   <div class="day-mud-bar"><div class="day-mud-fill" style="width:${d.mud_score}%;background:${mudCol}"></div></div>
                   <div style="font-size:0.76rem;color:var(--text-muted)">${d._noWindow ? tr("Geen geschikt daglicht-venster", "No suitable daylight window") : `Best: ${bestHmStr} · ${tr("Vertrek", "Depart")} ${compassStr} (${bftStr})${d.dry_hours > 0 ? ` · <strong style="color:#4ade80">${d.dry_hours}${hUnit} ${tr("droog", "dry")}</strong>` : ""}`}</div>
@@ -4007,7 +4013,8 @@
                const on = computeOnroadRideScore(loc, i, durHours);
                const effMode = rideType === "best" ? (off >= on ? "offroad" : "onroad") : rideType;
                const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
-               const rainTotal = w.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
+               const rainComplete = w.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
+               const rainTotal = w.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
                const wind = computeDynamicWind(loc, i, durHours);
                const weather = computeRideWeather(loc, i, durHours);
                const temps = w.map(s => s.temp_c).filter(Number.isFinite);
@@ -4022,7 +4029,7 @@
 
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
-                 off, on, effMode, primaryScore, rainTotal, isDry: rainTotal < 0.2,
+                 off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && rainTotal < 0.2,
                  wind, weather, minT, maxT, worstMud, asphalt, routeMatch
                });
              }
@@ -4157,7 +4164,7 @@
              </div>
              <div class="planner-res-stats">
              <span>${escapeHtml(opt.weather.icon)} <strong>${tempStr}</strong></span>
-             <span>🌧️ <strong>${opt.rainTotal.toFixed(1)} mm</strong></span>
+             <span title="${opt.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ <strong>${opt.rainComplete ? `${opt.rainTotal.toFixed(1)} mm` : `~${opt.rainTotal.toFixed(1)} mm*`}</strong></span>
              <span>💨 <strong>${Math.round(opt.wind.speed_kmh)} ${kmhUnit}</strong> (${tr("vertrek", "depart")} ${trCompass(opt.wind.depart_compass)})</span>
              ${opt.effMode === "offroad"
              ? `<span>🟤 ${tr("Modder", "Mud")}: <strong>${opt.worstMud?.score ?? 0}/100</strong></span>`
@@ -5935,7 +5942,7 @@
                          return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
                            <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
                            <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
-                           <td>${(d.precip_sum_mm ?? 0).toFixed(1)} mm</td>
+                           <td>${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm.toFixed(1)} mm*` : `${d.precip_sum_mm.toFixed(1)} mm`) : "—"}</td>
                            <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
                            <td>${d.mud_score ?? 0}</td>
                            <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>

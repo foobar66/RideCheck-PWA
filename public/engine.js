@@ -1117,13 +1117,15 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   let gust = false;
   let minTemp = 100.0;
   let missingTemp = false;
+  let missingPrecip = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
     const ms = roundInt(safeFloat(s.mud?.score, 0));
     maxMud = Math.max(maxMud, ms);
     if (s.mud?.frozen && ms >= 35) frozenWet = true;
-    rainTot += safeFloat(s.precip_mm, 0.0);
+    if (typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm)) missingPrecip = true;
+    else rainTot += s.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
     if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
@@ -1140,6 +1142,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (gust) score -= 10;
   if (minTemp < 2.0) score -= 10;
   if (missingTemp) score -= 25;
+  if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   return Math.max(0, Math.min(100, score));
 }
@@ -1164,11 +1167,13 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let gust = false;
   let minTemp = 100.0;
   let missingTemp = false;
+  let missingPrecip = false;
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
     worstPen = Math.max(worstPen, slotAsphaltPenalty(s));
-    rainTot += safeFloat(s.precip_mm, 0.0);
+    if (typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm)) missingPrecip = true;
+    else rainTot += s.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
     if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
@@ -1187,6 +1192,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (gust) score -= 12;
   if (minTemp < 2.0) score -= 10;
   if (missingTemp) score -= 25;
+  if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
@@ -1293,15 +1299,20 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const appRaw = vecRefSafe(appArr, idx);
     const apparent = appRaw !== null ? roundDec(safeFloat(appRaw, temp ?? 10.0), 1) : temp;
     const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
-    const precipH = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 2);
+    const precipRaw = vecRefSafe(precipArr, idx);
+    const precipH =
+      typeof precipRaw === "number" && Number.isFinite(precipRaw)
+        ? roundDec(precipRaw, 2)
+        : null;
     const uvVal = roundDec(safeFloat(vecRefSafe(uvArr, idx), 0.0), 1);
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
     const rideScore = Math.max(
       0,
-      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
-        (temp === null ? 25 : 0)
+      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH ?? 0.0, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
+        (temp === null ? 25 : 0) -
+        (precipH === null ? 15 : 0)
     );
 
     slots.push({
@@ -1384,12 +1395,20 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
       if (dayIndices.length > 0) {
         let precipSum = 0.0;
+        let precipDayComplete = true;
+        let precipDayCount = 0;
         for (let idx = 0; idx < nTimes; idx++) {
           if (times[idx].startsWith(dStr)) {
-            precipSum += safeFloat(vecRefSafe(precipArr, idx), 0.0);
+            const pr = vecRefSafe(precipArr, idx);
+            if (typeof pr === "number" && Number.isFinite(pr)) {
+              precipSum += pr;
+              precipDayCount++;
+            } else {
+              precipDayComplete = false;
+            }
           }
         }
-        const blendedPrecipSum = roundDec(precipSum, 1);
+        const blendedPrecipSum = precipDayCount > 0 ? roundDec(precipSum, 1) : null;
 
         let bestDay = null;
         for (const idx of dayIndices) {
@@ -1402,8 +1421,13 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
           const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 10.0), 1);
           const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 10.0), 1) : t0;
-          const p0 = roundDec(safeFloat(vecRefSafe(precipArr, idx), 0.0), 1);
-          const p1 = hasH2 ? roundDec(safeFloat(vecRefSafe(precipArr, idx2), 0.0), 1) : 0.0;
+          const p0Raw = vecRefSafe(precipArr, idx);
+          const p1Raw = hasH2 ? vecRefSafe(precipArr, idx2) : 0.0;
+          const p0Valid = typeof p0Raw === "number" && Number.isFinite(p0Raw);
+          const p1Valid = !hasH2 || (typeof p1Raw === "number" && Number.isFinite(p1Raw));
+          const missingP = !p0Valid || !p1Valid;
+          const p0 = p0Valid ? roundDec(p0Raw, 1) : 0.0;
+          const p1 = hasH2 && p1Valid ? roundDec(p1Raw, 1) : 0.0;
           const pWin = roundDec(p0 + p1, 1);
 
           const h0 = safeFloat(vecRefSafe(humArr, idx), 70.0);
@@ -1422,16 +1446,17 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const anyGust = Boolean(wind0.gust_warning || wind1.gust_warning);
           const minT = Math.min(t0, t1);
 
-          const offSc = computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT);
-          const onSc0 = computeOnroadScore(
+          const dayRainNum = blendedPrecipSum ?? 0.0;
+          const offSc = Math.max(0, computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT) - (missingP ? 15 : 0));
+          const onSc0 = Math.max(0, computeOnroadScore(
             pWin, mud0.rain_3h_mm, mud0.rain_6h_mm, mud0.rain_12h_mm, mud0.rain_24h_mm,
-            minT, h0, s0, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), blendedPrecipSum
-          );
+            minT, h0, s0, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
+          ) - (missingP ? 15 : 0));
           const onSc1 = hasH2
-            ? computeOnroadScore(
+            ? Math.max(0, computeOnroadScore(
                 pWin, mud1.rain_3h_mm, mud1.rain_6h_mm, mud1.rain_12h_mm, mud1.rain_24h_mm,
-                minT, h1, s1, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), blendedPrecipSum
-              )
+                minT, h1, s1, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
+              ) - (missingP ? 15 : 0))
             : onSc0;
           const onSc = Math.min(onSc0, onSc1);
           const combSc = Math.max(offSc, onSc);
@@ -1450,7 +1475,8 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           if (!chkT.startsWith(dStr)) break;
           const chkH = Number(chkT.slice(11, 13));
           if (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins) break;
-          if (safeFloat(vecRefSafe(precipArr, chkIdx), 0.0) >= 0.05) break;
+          const chkP = vecRefSafe(precipArr, chkIdx);
+          if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
           dryHours++;
         }
 
@@ -1467,6 +1493,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
             return v !== null && Number.isFinite(Number(v)) ? roundDec(Number(v), 1) : null;
           })(),
           precip_sum_mm: blendedPrecipSum,
+          precip_complete: precipDayComplete,
           wind_max_kmh: roundDec(safeFloat(vecRefSafe(dailyWmax, i), 0.0), 1),
           weather: pickDaytimeWeather(hourly, dayIndices),
           best_time: times[bestDay.idx],
