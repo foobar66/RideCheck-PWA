@@ -2981,7 +2981,7 @@
        <button type="button" class="slot-btn ${idx === selectedSlotIdx ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}">
        <span class="slot-day">${t.dayLbl}</span>
        <span class="slot-time">${t.hm}</span>
-       <span>${escapeHtml(s.weather.icon)} ${Math.round(s.temp_c)}°</span>
+       <span>${escapeHtml(s.weather.icon)} ${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${Math.round(s.temp_c)}°` : "—"}</span>
        <span style="font-size:0.72rem;color:var(--text-muted)">${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft</span>
        <span class="slot-scores">
        <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOff)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${slotDurLbl}): ${sOff}/100${partialNote}">${sOff}</span>
@@ -3904,7 +3904,7 @@
 
          setInterval(() => {
            if (!document.hidden) {
-             loadData({ silent: true });
+             loadData({ silent: true, force: true });
              if (swReg) swReg.update().catch(() => {});
            }
          }, 15 * 60 * 1000);
@@ -3913,7 +3913,7 @@
            if (!document.hidden) {
              checkHourRollover();
              if (Date.now() - lastLoadedAt > 10 * 60 * 1000) {
-               loadData({ silent: true });
+               loadData({ silent: true, force: true });
              }
              if (swReg) swReg.update().catch(() => {});
            }
