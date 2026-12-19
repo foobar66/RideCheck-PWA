@@ -571,18 +571,22 @@
      }
      .slot-btn {
        flex: 0 0 auto;
-       min-width: 68px;
+       min-width: 62px;
        text-align: center;
-       padding: 0.4rem 0.4rem;
+       padding: 0.36rem 0.38rem;
        border-radius: 9px;
-       background: var(--bg-subtle);
-       border: 1px solid rgba(96, 165, 250, 0.48);
+       background: rgba(255, 255, 255, 0.03);
+       border: 1px solid rgba(255, 255, 255, 0.08);
        color: var(--text-secondary);
        display: flex;
        flex-direction: column;
        align-items: center;
-       gap: 0.12rem;
+       gap: 0.14rem;
        font-size: 0.78rem;
+     }
+     .slot-btn:hover {
+       background: #223044;
+       border-color: rgba(96, 165, 250, 0.55);
      }
      .slot-btn.active {
        border-color: #60a5fa;
@@ -605,22 +609,22 @@
        letter-spacing: 0.01em;
        line-height: 1.1;
      }
-     .slot-day-gap {
-       flex: 0 0 14px;
+     .slot-day-sep {
+       flex: 0 0 auto;
        display: flex;
        align-items: center;
-       justify-content: center;
-     }
-     .slot-day-gap::after {
-       content: "";
-       width: 1px;
-       height: 60%;
-       background: var(--border);
-       opacity: 0.7;
-     }
-     .slot-day {
-       font-size: 0.68rem;
+       padding: 0 0.2rem 0 0.05rem;
+       font-size: 0.7rem;
+       font-weight: 700;
        color: var(--text-muted);
+       text-transform: uppercase;
+       letter-spacing: 0.03em;
+       user-select: none;
+     }
+     .slot-day-sep.with-line {
+       margin-left: 0.25rem;
+       padding-left: 0.55rem;
+       border-left: 1px solid var(--border);
      }
      .slot-time {
        font-weight: 700;
@@ -3032,12 +3036,12 @@
               const partialNote = isPartialSlot
                 ? tr(` — onvolledig venster (${slotDurLbl})`, ` — incomplete window (${slotDurLbl})`)
                 : "";
-              return `${isNewDay ? `<div class="slot-day-gap" aria-hidden="true"></div>` : ""}
-       <button type="button" class="slot-btn ${idx === selectedSlotIdx ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}">
-       <span class="slot-day">${t.dayLbl}</span>
+              const windTip = `${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft`;
+              const showDaySep = arrIdx === 0 || isNewDay;
+              return `${showDaySep ? `<div class="slot-day-sep ${isNewDay ? "with-line" : ""}" aria-hidden="true">${escapeHtml(t.dayLbl)}</div>` : ""}
+       <button type="button" class="slot-btn ${idx === selectedSlotIdx ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}" title="${escapeHtml(`${t.dayLbl} ${t.hm} · ${windTip}`)}">
        <span class="slot-time">${t.hm}</span>
        <span>${escapeHtml(s.weather.icon)} ${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${Math.round(s.temp_c)}°` : "—"}</span>
-       <span style="font-size:0.72rem;color:var(--text-muted)">${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft</span>
        <span class="slot-scores">
        <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOff)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${slotDurLbl}): ${sOff}/100${partialNote}">${sOff}</span>
        <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOn)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${slotDurLbl}): ${sOn}/100${partialNote}">${sOn}</span>
