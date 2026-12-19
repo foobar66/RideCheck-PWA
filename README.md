@@ -8,7 +8,8 @@
 
 👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English, Dutch, French, German & Spanish — auto-detected from your browser)*
 
-> **Why RideCheck?** Most cycling weather apps that analyze GPX routes and wind in depth (such as *Epic Ride Weather* or *MyWindsock*) sit behind a paid subscription — and virtually none combine a **physical mud index** (soil moisture, evaporation, 7-day weighted rainfall & soil type), **4-model weather consensus**, **OSM road-surface breakdown**, and **tailwind & clothing advice** completely free, open-source, and with no account required.
+> **Why RideCheck?** Most cycling weather apps that analyze GPX routes and wind in depth (such as *Epic Ride Weather* or *MyWindsock*) sit behind a paid subscription — and virtually none combine a **physical mud index** (soil moisture, evaporation, 7-day weighted rainfall & soil type), **4-model weather consensus**, **OSM road-surface breakdown**, and **tailwind & clothing advice** in one place.  
+> RideCheck is completely free — both as in *"free beer"* and as in *"freedom"* (MIT-licensed, no account, no tracking, no paywall).
 
 ---
 
