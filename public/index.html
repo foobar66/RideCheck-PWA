@@ -5372,6 +5372,10 @@
            const windowHours = Math.max(1, Math.ceil(estHours));
            const endIdx = Math.min(loc.slots.length, gpxSlotIdx + windowHours);
            const winSlots = loc.slots.slice(gpxSlotIdx, endIdx);
+           if (!winSlots.length) {
+             bodyEl.innerHTML = `<p class="modal-note">${tr("Geen voorspellingsuren beschikbaar voor dit vertrekmoment.", "No forecast hours available for this departure time.")}</p>`;
+             return;
+           }
            const forecastIncomplete = winSlots.length < windowHours;
 
            const isOffroad = gpxBike !== "road";
@@ -5588,8 +5592,8 @@
                }
                if (!contiguous) continue;
                const baseSc = isOffroad
-                 ? computeOffroadRideScore(loc, idx, Math.min(8, windowHours))
-                 : computeOnroadRideScore(loc, idx, Math.min(8, windowHours));
+                 ? computeOffroadRideScore(loc, idx, windowHours)
+                 : computeOnroadRideScore(loc, idx, windowHours);
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = avgWind >= 12 ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
