@@ -5,11 +5,11 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-F38020?style=flat-square)](https://workers.cloudflare.com/)
 
 **RideCheck** is an open-source Progressive Web App (PWA) for gravel, MTB, and road cyclists. It combines multi-model weather forecasts, a physical mud index, tailwind-optimized departure advice, air quality & pollen levels, clothing/gear recommendations, and an interactive **GPX Route Check** — running directly in your browser with a lightweight Cloudflare Worker proxy.
-
+, no
 👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English, Dutch, French, German & Spanish — auto-detected from your browser)*
 
 > **Why RideCheck?** Most cycling weather apps that analyze GPX routes and wind in depth (such as *Epic Ride Weather* or *MyWindsock*) sit behind a paid subscription — and virtually none combine a **physical mud index** (soil moisture, evaporation, 7-day weighted rainfall & soil type), **4-model weather consensus**, **OSM road-surface breakdown**, and **tailwind & clothing advice** in one place.  
-> RideCheck is completely free — both as in *"free beer"* and as in *"freedom"* (MIT-licensed, no account, no tracking, no paywall).
+> RideCheck is completely free — both as in *"free beer"* and as in *"freedom"* (MIT-licensed, no account, no tracking, no paywall, no ads, and does not store or share your data).
 
 ---
 
