@@ -4927,6 +4927,55 @@
                 + truncChip;
          }
 
+         function renderGpxSurfaceBreakdownHtml() {
+           if (gpxSurfaceState.loading) {
+             return `<div class="gpx-section" style="padding:0.7rem 0.9rem;">
+               <div class="gpx-section-title" style="margin-bottom:0.2rem;">🛣️ ${tr("Wegdektypes (OSM)", "Road surface types (OSM)")}</div>
+               <div style="font-size:0.82rem;color:var(--text-muted);">⏳ ${tr("Wegdekverdeling langs route laden...", "Loading surface breakdown along route...")}</div>
+             </div>`;
+           }
+           const d = gpxSurfaceState.data;
+           const list = Array.isArray(d?.surfaces) ? d.surfaces : [];
+           if (!d || !list.length) return "";
+           const meta = {
+             paved_smooth: { lbl: tr("Asfalt / glad", "Asphalt / smooth"), col: "#60a5fa" },
+             paved:        { lbl: tr("Verhard / beton", "Paved / concrete"), col: "#3b82f6" },
+             paved_rough:  { lbl: tr("Kasseien / ruw verhard", "Cobbles / rough paved"), col: "#818cf8" },
+             compacted:    { lbl: tr("Dolomiet / verhard grind", "Compacted / fine gravel"), col: "#facc15" },
+             gravel:       { lbl: tr("Gravel / steenslag", "Gravel"), col: "#fb923c" },
+             dirt:         { lbl: tr("Aarde / veldweg", "Dirt / track"), col: "#d97706" },
+             path:         { lbl: tr("Bospad / singletrack", "Forest path / singletrack"), col: "#4ade80" },
+             impassable:   { lbl: tr("Zeer ruw / onbegaanbaar", "Very rough / impassable"), col: "#f87171" },
+             unknown:      { lbl: tr("Onbekend", "Unknown"), col: "#6b7280" },
+           };
+           const totalKm = list.reduce((acc, s) => acc + (Number(s.km) || 0), 0) || 1;
+           const barSegs = list.map(s => {
+             const m = meta[s.type] || { lbl: s.type, col: "#6b7280" };
+             const wPct = Math.max(0.5, ((Number(s.km) || 0) / totalKm) * 100);
+             return `<div style="width:${wPct.toFixed(2)}%;background:${m.col};" title="${escapeHtml(m.lbl)}: ${Number(s.km).toFixed(1)} km (${s.pct}%)"></div>`;
+           }).join("");
+           const items = list.map(s => {
+             const m = meta[s.type] || { lbl: s.type, col: "#6b7280" };
+             return `<span style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.84rem;color:var(--text-secondary);">
+               <span style="width:9px;height:9px;border-radius:50%;background:${m.col};flex-shrink:0;"></span>
+               <span>${escapeHtml(m.lbl)}:</span>
+               <strong style="color:var(--text-primary);">${Number(s.km).toFixed(1)} km</strong>
+               <span style="color:var(--text-muted);">(${s.pct}%)</span>
+             </span>`;
+           }).join("");
+           const summary = (typeof d.onroad_pct === "number" && typeof d.offroad_pct === "number")
+             ? `<span style="font-size:0.8rem;font-weight:400;color:var(--text-muted);">🛣️ Onroad <strong style="color:var(--text-primary);">${d.onroad_pct}%</strong> (${d.onroad_km ?? "—"} km) · 🌲 Offroad <strong style="color:var(--text-primary);">${d.offroad_pct}%</strong> (${d.offroad_km ?? "—"} km)</span>`
+             : "";
+           return `<div class="gpx-section">
+             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.75rem;margin-bottom:0.45rem;">
+               <div class="gpx-section-title" style="margin-bottom:0;">🛣️ ${tr("Wegdektypes (OSM)", "Road surface types (OSM)")}</div>
+               ${summary}
+             </div>
+             <div class="gpx-wind-bar" style="margin-bottom:0.55rem;">${barSegs}</div>
+             <div style="display:flex;flex-wrap:wrap;gap:0.4rem 1.05rem;">${items}</div>
+           </div>`;
+         }
+
          async function ensureGpxSurface(gpx) {
            if (!gpx || !gpx.surfacePts) return;
            const key = gpx.surfacePts;
@@ -4934,6 +4983,8 @@
            gpxSurfaceState = { key, loading: true, data: null, error: false };
            const el = document.getElementById("gpxSurfaceChips");
            if (el) el.innerHTML = renderGpxSurfaceChipsHtml();
+           const bdLoad = document.getElementById("gpxSurfaceBreakdownBox");
+           if (bdLoad) bdLoad.innerHTML = renderGpxSurfaceBreakdownHtml();
            try {
              const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store" });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -4958,6 +5009,8 @@
            }
            const target = document.getElementById("gpxSurfaceChips");
            if (target) target.innerHTML = renderGpxSurfaceChipsHtml();
+           const bd = document.getElementById("gpxSurfaceBreakdownBox");
+           if (bd) bd.innerHTML = renderGpxSurfaceBreakdownHtml();
          }
 
          let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
@@ -5565,6 +5618,8 @@
                ${histNote ? `<p class="gpx-note">📊 ${escapeHtml(histNote)}</p>` : ""}
                ${climbsHtml}
              </div>
+
+             <div id="gpxSurfaceBreakdownBox">${renderGpxSurfaceBreakdownHtml()}</div>
 
              <div class="gpx-bottom-grid">
                ${surfaceHtml}

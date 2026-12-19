@@ -403,8 +403,8 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
   }
 
   const cacheKeyUrl = polySegs
-    ? `${url.origin}/api/surface?poly=${encodeURIComponent(polySegs.join(","))}`
-    : `${url.origin}/api/surface?pts=${encodeURIComponent(
+    ? `${url.origin}/api/surface?v=2&poly=${encodeURIComponent(polySegs.join(","))}`
+    : `${url.origin}/api/surface?v=2&pts=${encodeURIComponent(
         ptSegs!.map((seg) => seg.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";")).join("|")
       )}`;
 
@@ -413,6 +413,7 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
     let offKm = 0;
     let unkKm = 0;
     let nEdges = 0;
+    const bySurface = new Map<string, number>();
 
     try {
       const requests: Array<Record<string, unknown>> = polySegs
@@ -442,7 +443,10 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
         nEdges += edges.length;
         for (const e of edges) {
           const len = Number.isFinite(Number(e?.length)) ? Number(e.length) : 0;
-          const cls = classifyValhallaSurface(e?.surface);
+          const rawSurf = String(e?.surface ?? "").trim().toLowerCase();
+          const cls = classifyValhallaSurface(rawSurf);
+          const bucket = cls === "unknown" ? "unknown" : rawSurf;
+          if (len > 0) bySurface.set(bucket, (bySurface.get(bucket) || 0) + len);
           if (cls === "onroad") onKm += len;
           else if (cls === "offroad") offKm += len;
           else unkKm += len;
@@ -452,7 +456,7 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
       const total = onKm + offKm + unkKm;
       if (total <= 0) {
         return {
-          response: jsonResponse({ onroad_pct: null, offroad_pct: null, unknown_pct: null, edges: nEdges }, 200, "public, max-age=3600", "MISS"),
+          response: jsonResponse({ onroad_pct: null, offroad_pct: null, unknown_pct: null, surfaces: [], edges: nEdges }, 200, "public, max-age=3600", "MISS"),
           cacheable: true,
         };
       }
@@ -460,6 +464,14 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
       const onPct = Math.round((100 * onKm) / total);
       const unkPct = unkKm <= 0 ? 0 : Math.round((100 * unkKm) / total);
       const offPct = Math.max(0, 100 - onPct - unkPct);
+      const surfaces = Array.from(bySurface.entries())
+        .map(([type, km]) => ({
+          type,
+          km: roundDec(km, 1),
+          pct: Math.round((100 * km) / total),
+        }))
+        .filter((s) => s.km > 0)
+        .sort((a, b) => b.km - a.km);
 
       return {
         response: jsonResponse(
@@ -470,6 +482,7 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
             onroad_km: roundDec(onKm, 1),
             offroad_km: roundDec(offKm, 1),
             unknown_km: roundDec(unkKm, 1),
+            surfaces,
             edges: nEdges,
           },
           200,
