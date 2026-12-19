@@ -3580,6 +3580,7 @@
              }
              appData = candidate;
              lastLoadedAt = Date.now();
+             gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
 
              const sel = document.getElementById("locationSelect");
              sel.innerHTML = "";
@@ -6043,8 +6044,8 @@
                const wbCur = gpxLastWb;
                let extra = "";
                if (wbCur && Array.isArray(wbCur.quarters) && wbCur.quarters.length) {
-                 const qi = Math.min(wbCur.quarters.length - 1, Math.floor(f * wbCur.quarters.length));
-                 const q = wbCur.quarters[qi];
+                 const distM = pt.km * 1000;
+                 const q = wbCur.quarters.find(seg => distM <= seg.endM + 1e-3) || wbCur.quarters[wbCur.quarters.length - 1];
                  const wStr = q.windComp ? `${trCompass(q.windComp)} ${q.windBft ?? 0} Bft` : "";
                  const tStr = q.tempC !== null && q.tempC !== undefined ? `${Math.round(q.tempC)}°C` : "";
                  const rStr = q.rainMmH >= 0.1 ? `🌧️ ${q.rainMmH.toFixed(1)} mm/u` : "";
