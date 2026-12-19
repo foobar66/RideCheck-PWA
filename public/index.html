@@ -3589,7 +3589,13 @@
              render();
              updateStaticHeader();
              if (document.getElementById("plannerModal")?.classList.contains("open")) renderPlannerModal();
-             if (document.getElementById("gpxModal")?.classList.contains("open")) renderGpxModal();
+             if (pendingGpxAction) {
+               const act = pendingGpxAction;
+               pendingGpxAction = null;
+               act();
+             } else if (document.getElementById("gpxModal")?.classList.contains("open") && !gpxLoadingRemote) {
+               renderGpxModal();
+             }
              if (refBtn && showButtonFeedback) {
                refBtn.textContent = tr("✓ Bijgewerkt", "✓ Updated");
                refreshFeedbackTimer = setTimeout(() => {
@@ -3857,6 +3863,10 @@
            let swReloaded = false;
            navigator.serviceWorker.addEventListener("controllerchange", () => {
              if (hadController && !swReloaded) {
+               if (document.getElementById("gpxModal")?.classList.contains("open")) {
+                 pendingSwReload = true;
+                 return;
+               }
                swReloaded = true;
                window.location.reload();
              }
@@ -4211,6 +4221,9 @@
          let gpxLastWind = null;
          let gpxSurfaceState = { key: null, loading: false, data: null };
          let gpxLoadSeq = 0;
+         let gpxLoadingRemote = false;
+         let pendingGpxAction = null;
+         let pendingSwReload = false;
 
          function gpxHaversine(lat1, lon1, lat2, lon2) {
            const R = 6371000;
@@ -5806,12 +5819,22 @@
 
          function openGpxModal() {
            const modal = document.getElementById("gpxModal");
-           if (!modal || !appData) return;
+           if (!modal) return;
            modal.classList.add("open");
+           if (!appData) {
+             const bodyEl = document.getElementById("gpxModalBody");
+             if (bodyEl) bodyEl.innerHTML = `<p class="modal-note">⏳ ${tr("Weergegevens laden...", "Loading weather data...")}</p>`;
+             pendingGpxAction = () => renderGpxModal();
+             return;
+           }
            renderGpxModal();
          }
          function closeGpxModal() {
            document.getElementById("gpxModal")?.classList.remove("open");
+           if (pendingSwReload) {
+             pendingSwReload = false;
+             window.location.reload();
+           }
          }
          document.getElementById("gpxCheckBtn")?.addEventListener("click", openGpxModal);
          document.getElementById("gpxModalClose")?.addEventListener("click", closeGpxModal);
@@ -5825,8 +5848,19 @@
 
          async function openGpxById(gpxId, bikeType, routeName) {
            const cleanId = String(gpxId || "").trim();
-           if (!/^\d{1,20}$/.test(cleanId) || !appData) return;
+           if (!/^\d{1,20}$/.test(cleanId)) return;
+           if (!appData) {
+             const modal = document.getElementById("gpxModal");
+             const bodyEl = document.getElementById("gpxModalBody");
+             if (modal && bodyEl) {
+               bodyEl.innerHTML = `<p class="modal-note">⏳ ${tr("GPX-route laden...", "Loading GPX route...")}</p>`;
+               modal.classList.add("open");
+             }
+             pendingGpxAction = () => openGpxById(cleanId, bikeType, routeName);
+             return;
+           }
            const mySeq = ++gpxLoadSeq;
+           gpxLoadingRemote = true;
 
            const bike = String(bikeType || "").trim().toLowerCase();
            if (bike === "gravel" || bike === "mtb" || bike === "road") {
@@ -5855,9 +5889,11 @@
              if (cleanName) gpxData.routeName = cleanName;
              gpxSlotIdx = selectedSlotIdx || 0;
              gpxError = null;
+             gpxLoadingRemote = false;
              renderGpxModal();
            } catch (err) {
              if (mySeq !== gpxLoadSeq) return;
+             gpxLoadingRemote = false;
              gpxData = null;
              gpxError = err?.message || tr("Kon GPX-route niet laden.", "Could not load GPX route.");
              renderGpxModal();

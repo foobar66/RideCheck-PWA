@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v35";
+const CACHE_NAME = "ridecheck-public-v36";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
