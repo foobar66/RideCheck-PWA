@@ -14,13 +14,13 @@
 
 - **Multi-Model Weather Consensus (Worldwide)**: Automatically selects the best 4-model ensemble for your region via Open-Meteo — **KNMI HARMONIE, Météo-France AROME, DWD ICON-EU & ECMWF IFS** in Europe, and **NOAA GFS, DWD ICON Global, ECMWF IFS & GEM** outside Europe (US, Canada & worldwide) — plus live 5-minute radar nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast worldwide) and automatic local timezone detection.
 - **Separate Offroad & Onroad Ride Scores (0–100)**:
-  - **Offroad / Gravel**: Physical mud index based on 72h weighted rainfall, surface soil moisture (`0–1 cm`), FAO ET₀ evaporation, sustained drizzle hours, frost, and thaw-mud detection.
-  - **Onroad / Road Bike**: Asphalt drying model factoring in solar radiation, wind, temperature, humidity, recent 3h/6h/12h/24h rain, fog visibility, and model uncertainty.
+  - **Offroad / Gravel**: Physical mud index based on **7-day weighted rainfall** (with cold/low-ET₀ winter persistence for days 4–7), **multi-layer soil moisture (`0–1 / 1–3 / 3–9 cm`)**, FAO ET₀ evaporation, sustained drizzle hours, frost, and thaw-mud detection.
+  - **Onroad / Road Bike**: Asphalt drying model factoring in solar radiation, wind, temperature, humidity, recent 3h/6h/12h/24h rain, explicit drizzle codes (WMO `51–57`), fog visibility, and model uncertainty.
 - **Wind & Tailwind Advisor**: Calculates the optimal departure compass direction so you ride out into a headwind and return with a tailwind, including wind-shift and gust warnings.
-- **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (1h–4h).
-- **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, surface split (% onroad vs. % offroad via OpenStreetMap/Valhalla), quarter-by-quarter headwind/crosswind/tailwind breakdown, **Top 3 best departure times** ranked for your exact route, and multi-day suitability.
-- **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration.
-- **Air Quality (EAQI) & Pollen**: Real-time Air Quality Index (PM2.5, PM10, O₃) worldwide, plus pollen load (grass, birch, alder, mugwort, ragweed) in Europe.
+- **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (**1h–8h**).
+- **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, **250-point OSM/Valhalla surface breakdown** (dedicated grayscale **Road Surface Types** card with km & % per surface type, plus auto-switch to Road at `≥ 90%` paved), **wind direction arrows** on the OpenStreetMap view, configurable **5 km / 10 km / 20 km** wind & climb segments, **route-dependent mud profile**, **Top 3 best departure times** ranked for your exact route, and multi-day suitability.
+- **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration (including long 5h–8h day rides).
+- **Air Quality (EAQI) & Pollen**: Compact 1-line summary on the dashboard (expandable for PM2.5, PM10, O₃ worldwide and 5 pollen species in Europe).
 - **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
 - **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
 
@@ -34,17 +34,17 @@
 ![RideCheck Dashboard](docs/screenshots/dashboard.jpg)
 
 ### Smart Ride Planner
-*Rank the best upcoming ride windows by ride type (Offroad/Gravel, Onroad, or Best choice), duration (1h–4h), and timeframe.*
+*Rank the best upcoming ride windows by ride type (Offroad/Gravel, Onroad, or Best choice), duration (1h–8h), and timeframe.*
 
 ![Smart Ride Planner](docs/screenshots/ride-planner.jpg)
 
 ### GPX Route Check — Map & Elevation Profile
-*Interactive OpenStreetMap track view with elevation profile and climb/headwind/tailwind segment markers.*
+*Interactive OpenStreetMap track view with wind direction arrows, elevation profile, and climb/headwind/tailwind segment markers.*
 
 ![GPX Route Check Map and Elevation](docs/screenshots/gpx-map-elevation.jpg)
 
 ### GPX Route Check — Surface, Wind & Multi-Day Analysis
-*Road vs. offroad breakdown, mud score, quarter-by-quarter wind analysis, timing/clothing tips, and 5-day route suitability.*
+*Road surface types breakdown, route mud profile, configurable 5/10/20 km wind analysis, timing/clothing tips, and 5-day route suitability.*
 
 ![GPX Route Check Analysis](docs/screenshots/gpx-analysis.jpg)
 
@@ -62,23 +62,29 @@
 - You can switch languages at any time using the language selector in the top bar.
 
 ### 3. Reading the Timeline & Scores
-- Select your **ride duration (`1h`, `2h`, `3h`, `4h`)** on the right of the timeline bar.
+- Select your **ride duration (`1h` to `8h`)** using the dropdown on the right of the timeline bar.
+- **Visual cue**: all clickable buttons, dropdowns, and selectable tiles have a **blue border**, while the currently active/selected item has a **blue glow**. Purely informational lists (clothing, gear, nutrition, forecast values) are rendered flat without button borders.
 - Each hourly tile shows two scores at the bottom:
   - **Left (🌲)**: Offroad / Gravel score (`0–100`)
   - **Right (🛣️)**: Onroad / Road bike score (`0–100`)
-- Click any hour (or click **Pick this slot** on the top *Best ride window* banners) to inspect the detailed forecast, mud index, wind compass, and clothing advice for that exact ride window.
+- Click any hour (or click **Pick this slot** on the top *Best ride window* banners) to inspect the detailed forecast, mud index, wind compass, and clothing/gear/nutrition advice for that exact ride window.
+- Click the **Air quality & Pollen** summary bar under the ride forecast to expand full PM2.5/PM10/O₃ and pollen details.
 
 ### 4. Using the Smart Ride Planner
 - Click **🎯 Plan ride** in the top bar.
-- Choose **Offroad / Gravel**, **Onroad / Road**, or **Best choice**, pick your duration (`1h–4h`) and timeframe (*Today, Tomorrow, Day after tomorrow, Weekend, 5 days*).
+- Choose **Offroad / Gravel**, **Onroad / Road**, or **Best choice**, pick your duration (`1h–8h`) and timeframe (*Today, Tomorrow, Day after tomorrow, Weekend, 5 days*).
 - Click any ranked option to jump straight to that time slot on the dashboard.
 
 ### 5. Checking a GPX Route
-- Click **🗺️ GPX Check** in the top bar and select a `.gpx` file from your device.
+- Click **🗺️ GPX Check** in the top bar and select (or drag & drop) a `.gpx` file from your device.
 - Choose your bike profile (**Gravel**, **MTB**, or **Road**) and start time.
-- RideCheck parses the GPX locally in your browser, queries OpenStreetMap/Valhalla for the road vs. offroad surface split, and computes headwind/crosswind/tailwind percentages for every quarter of your route.
-- Use the **🏆 Best departure times for this route** cards to compare the top 3 daylight departure windows over the next 72 hours (scored on rain, route-specific headwind, temperature, mud/asphalt, and daylight) — click any card to switch the entire GPX analysis to that departure time.
-- For Gravel & MTB routes, RideCheck also fetches a **route-dependent mud profile** across 3–6 segments along your GPX track (72h rainfall, ET₀, and surface soil moisture per segment) to highlight the muddiest section.
+- RideCheck parses the GPX locally in your browser and sends ~250 polyline-encoded track points to `/api/surface` (OpenStreetMap/Valhalla `Cross` profile):
+  - Under the **Elevation Profile**, the **🛣️ Road surface types (OSM)** card shows a grayscale bar and exact distance (`km` & `%`) per surface type (*asphalt, paved, cobbles, compacted, gravel, dirt, forest path*).
+  - If a route is **`≥ 90%` paved**, RideCheck automatically switches to **Road** (unless you already chose a bike manually) and suppresses the offroad mud profile — showing wet-asphalt & road-spray guidance instead even if you switch back to MTB/Gravel.
+- The **OpenStreetMap view** overlays **wind direction arrows** (pointing in the wind's blowing direction) plus a live wind badge that rotate automatically when you change departure time.
+- In the **💨 Wind Analysis** card, switch between **`5 km`**, **`10 km`** *(default)*, and **`20 km`** segments (minimum 4 segments) — the table, elevation profile markers, and map markers all update together.
+- Use the **🏆 Best departure times for this route** cards to compare the top 3 daylight departure windows over the next 72 hours (scored on rain, route-specific headwind, temperature, mud/asphalt, and daylight) — click any card to switch the entire GPX analysis (indicated by a **✓ Active** badge).
+- For offroad Gravel & MTB routes (`< 90%` paved), RideCheck also fetches a **route-dependent mud profile** across 3–6 segments along your GPX track (7-day weighted rainfall, ET₀, and `0–9 cm` soil moisture per segment) to highlight the muddiest section.
 
 ### 6. Installing as a PWA (App)
 - **Android (Chrome/Edge)**: Tap **⬇ Install** in the top bar, or open the browser menu → *Add to Home screen / Install app*.
