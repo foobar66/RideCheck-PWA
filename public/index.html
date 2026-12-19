@@ -158,9 +158,25 @@
      .road-group {
        grid-column: span 2;
        display: grid;
-       grid-template-rows: auto auto 1fr;
+       grid-template-rows: auto 1fr;
        gap: 0.85rem;
        min-width: 0;
+     }
+     .card-subpair {
+       margin-top: 0.85rem;
+       padding-top: 0.85rem;
+       border-top: 1px solid rgba(255, 255, 255, 0.07);
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 1.15rem;
+       min-width: 0;
+     }
+     .card-subpanel {
+       min-width: 0;
+     }
+     .card-subpanel + .card-subpanel {
+       padding-left: 1.15rem;
+       border-left: 1px solid rgba(255, 255, 255, 0.07);
      }
      .gear-stack {
        display: grid;
@@ -203,6 +219,16 @@
        }
        .road-pair {
          grid-template-columns: minmax(0, 1fr);
+       }
+       .card-subpair {
+         grid-template-columns: minmax(0, 1fr);
+         gap: 0.85rem;
+       }
+       .card-subpanel + .card-subpanel {
+         padding-left: 0;
+         padding-top: 0.85rem;
+         border-left: none;
+         border-top: 1px solid rgba(255, 255, 255, 0.07);
        }
      }
      .card {
@@ -3112,52 +3138,51 @@
          </div>
        </details>
        ` : ""}
-            </section>
 
-            <!-- COMPACTE NEERSLAG & MODDERTREND NAAST ELKAAR (50/50) -->
-            <div class="road-pair">
-              <section class="card">
-                <h2 style="margin-bottom:0.25rem;">
-                  <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
-                  <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
-                    <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
-                    <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
-                  </span>
-                </h2>
-                <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
-                  ${rainAhead.map(b => {
-                    const pct = b.mm === null ? 5 : Math.max(5, Math.round((b.mm / maxRain) * 100));
-                    const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "#3a3a3a";
-                    const shortLbl = isEn() ? b.short.replace("u", "h") : b.short;
-                    const mmTitle = b.mm === null ? tr("onbekend", "unknown") : `${b.mm} mm`;
-                    const mmVal = b.mm === null ? "—" : (b.mm > 0 ? b.mm : "0");
-                    return `
+              <!-- NEERSLAG & MODDERTREND GEÏNTEGREERD IN DEZELFDE KAART -->
+              <div class="card-subpair">
+                <div class="card-subpanel">
+                  <h2 style="margin-bottom:0.25rem;">
+                    <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
+                    <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
+                      <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
+                      <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
+                    </span>
+                  </h2>
+                  <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
+                    ${rainAhead.map(b => {
+                      const pct = b.mm === null ? 5 : Math.max(5, Math.round((b.mm / maxRain) * 100));
+                      const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "#3a3a3a";
+                      const shortLbl = isEn() ? b.short.replace("u", "h") : b.short;
+                      const mmTitle = b.mm === null ? tr("onbekend", "unknown") : `${b.mm} mm`;
+                      const mmVal = b.mm === null ? "—" : (b.mm > 0 ? b.mm : "0");
+                      return `
        <div class="rain-col ${b.inRide ? "in-ride" : ""}" title="${b.inRide ? tr("Tijdens rit · ", "During ride · ") : ""}${b.label}: ${mmTitle}">
        <div class="rain-val">${mmVal}</div>
        <div class="rain-bar" style="height:${pct}%;background:${col}"></div>
        <div class="rain-lbl">${shortLbl}</div>
        </div>
        `;
-                  }).join("")}
+                    }).join("")}
+                  </div>
                 </div>
-              </section>
 
-              ${(() => {
-                const mt = computeMudTrend(loc, mudView.score);
-                if (!mt.days.length) return "";
-                const n = mt.days.length;
-                const w = 320, h = 72, padX = 24, yTop = 10, yBot = 50;
-                const xAt = (i) => n === 1 ? w / 2 : padX + (i / (n - 1)) * (w - 2 * padX);
-                const yAt = (sc) => yBot - (Math.max(0, Math.min(100, sc)) / 100) * (yBot - yTop);
-                const pts = mt.days.map((d, i) => ({ ...d, x: xAt(i), y: yAt(d.score), col: mudColor(d.score) }));
-                const polyPts = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-                const areaPts = `${pts[0].x.toFixed(1)},${yBot} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${yBot}`;
-                const gradStops = pts.map((p, i) => {
-                  const pct = n === 1 ? 0 : Math.round((i / (n - 1)) * 100);
-                  return `<stop offset="${pct}%" stop-color="${p.col}"/>`;
-                }).join("");
-                return `
-       <section class="card">
+                ${(() => {
+                  const mt = computeMudTrend(loc, mudView.score);
+                  if (!mt.days.length) return "";
+                  const n = mt.days.length;
+                  const w = 320, h = 72, padX = 24, yTop = 10, yBot = 50;
+                  const xAt = (i) => n === 1 ? w / 2 : padX + (i / (n - 1)) * (w - 2 * padX);
+                  const yAt = (sc) => yBot - (Math.max(0, Math.min(100, sc)) / 100) * (yBot - yTop);
+                  const pts = mt.days.map((d, i) => ({ ...d, x: xAt(i), y: yAt(d.score), col: mudColor(d.score) }));
+                  const polyPts = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+                  const areaPts = `${pts[0].x.toFixed(1)},${yBot} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${yBot}`;
+                  const gradStops = pts.map((p, i) => {
+                    const pct = n === 1 ? 0 : Math.round((i / (n - 1)) * 100);
+                    return `<stop offset="${pct}%" stop-color="${p.col}"/>`;
+                  }).join("");
+                  return `
+       <div class="card-subpanel">
        <h2 style="margin-bottom:0.25rem;">
        <span>${mt.trendIcon} ${tr("Moddertrend", "Mud trend")}</span>
        <span style="font-size:0.75rem;font-weight:500;color:var(--text-muted)">${escapeHtml(mt.trendText)}${mt.tonightRain >= 0.2 ? ` · 🌧️ ${tr("Vannacht", "Tonight")}: ${mt.tonightRain} mm` : ""}</span>
@@ -3193,9 +3218,10 @@
        `).join("")}
        </div>
        ${mt.advice ? `<p class="advice-text" style="margin:0.35rem 0 0;font-size:0.78rem;">${escapeHtml(mt.advice)}</p>` : ""}
-       </section>`;
-              })()}
-            </div>
+       </div>`;
+                })()}
+              </div>
+            </section>
 
             <!-- COMPACTE OFFROAD & ONROAD KAARTEN NAAST ELKAAR -->
             <div class="road-pair">
