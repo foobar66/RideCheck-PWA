@@ -4982,6 +4982,21 @@
                 + truncChip;
          }
 
+         function renderGpxOffroadKpiHtml() {
+           const lbl = `<div class="gpx-kpi-lbl">${tr("Offroad", "Offroad")}</div>`;
+           if (gpxSurfaceState.loading) {
+             return `${lbl}<div class="gpx-kpi-val" style="color:var(--text-muted);">⏳</div><div class="gpx-kpi-sub">${tr("wegdek laden...", "loading surface...")}</div>`;
+           }
+           const d = gpxSurfaceState.data;
+           if (!d || typeof d.offroad_pct !== "number") {
+             return `${lbl}<div class="gpx-kpi-val">—</div><div class="gpx-kpi-sub">${gpxSurfaceState.error ? tr("n.b.", "N/A") : tr("OSM wegdek", "OSM surface")}</div>`;
+           }
+           const sub = (typeof d.offroad_km === "number" && typeof d.onroad_pct === "number")
+             ? `${d.offroad_km.toFixed(1)} km · ${d.onroad_pct}% onroad`
+             : `${d.onroad_pct ?? "—"}% onroad`;
+           return `${lbl}<div class="gpx-kpi-val">${d.offroad_pct}%</div><div class="gpx-kpi-sub">${sub}</div>`;
+         }
+
          function renderGpxSurfaceBreakdownHtml() {
            if (gpxSurfaceState.loading) {
              return `<div class="gpx-section" style="padding:0.7rem 0.9rem;">
@@ -5041,6 +5056,8 @@
            if (el) el.innerHTML = renderGpxSurfaceChipsHtml();
            const bdLoad = document.getElementById("gpxSurfaceBreakdownBox");
            if (bdLoad) bdLoad.innerHTML = renderGpxSurfaceBreakdownHtml();
+           const kpiLoad = document.getElementById("gpxOffroadKpi");
+           if (kpiLoad) kpiLoad.innerHTML = renderGpxOffroadKpiHtml();
            try {
              const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store" });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -5067,6 +5084,8 @@
            if (target) target.innerHTML = renderGpxSurfaceChipsHtml();
            const bd = document.getElementById("gpxSurfaceBreakdownBox");
            if (bd) bd.innerHTML = renderGpxSurfaceBreakdownHtml();
+           const kpi = document.getElementById("gpxOffroadKpi");
+           if (kpi) kpi.innerHTML = renderGpxOffroadKpiHtml();
          }
 
          let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
@@ -5625,6 +5644,7 @@
                  <div class="gpx-kpi-val">${gpxData.avgSpeedKmh !== null ? `${gpxData.avgSpeedKmh.toFixed(1)} ${kmhU}` : "—"}</div>
                  <div class="gpx-kpi-sub">${gpxData.avgSpeedKmh !== null ? `${tr("gereden", "ridden")} · ${formatDurationHm(gpxData.movingHours)}` : tr("geen tijdstempels", "no timestamps")}</div>
                </div>
+               <div id="gpxOffroadKpi" class="gpx-kpi">${renderGpxOffroadKpiHtml()}</div>
                <div class="gpx-kpi">
                  <div class="gpx-kpi-lbl">${isOffroad ? tr("Offroad-score", "Offroad score") : tr("Onroad-score", "Onroad score")}${forecastIncomplete ? ` (${tr("deels", "partial")})` : ""}</div>
                  <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore}/100${forecastIncomplete ? "*" : ""}</div>
