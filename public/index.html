@@ -1370,7 +1370,8 @@
      const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v1";
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
-     const enginePromise = import("/engine.js");
+     let engineMod = null;
+     const enginePromise = import("/engine.js").then(m => { engineMod = m; return m; });
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
      const COMPASS_16 = ["N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW"];
@@ -5227,55 +5228,10 @@
            return anchors;
          }
 
-         function computeLocalMudScoreAtIdx(h, idx, soilFactor) {
-           const precip = h.precipitation || [];
-           const et0 = h.et0_fao_evapotranspiration || [];
-           const soil = h.soil_moisture_0_to_1cm || [];
-           const soil1_3 = h.soil_moisture_1_to_3cm || [];
-           const soil3_9 = h.soil_moisture_3_to_9cm || [];
-           const temps = h.temperature_2m || [];
-           const sumR = (arr, s, e) => {
-             let a = 0;
-             for (let i = Math.max(0, s); i < Math.min(arr.length, e); i++) a += Number(arr[i]) || 0;
-             return a;
-           };
-           const r12 = sumR(precip, idx - 11, idx + 1);
-           const r12_24 = sumR(precip, idx - 23, idx - 11);
-           const r24_48 = sumR(precip, idx - 47, idx - 23);
-           const r48_72 = sumR(precip, idx - 71, idx - 47);
-           const r72_120 = sumR(precip, idx - 119, idx - 71);
-           const r120_168 = sumR(precip, idx - 167, idx - 119);
-           const rain72h = r12 + r12_24 + r24_48 + r48_72;
-           const et0_48 = sumR(et0, idx - 47, idx + 1);
-           const et0_72 = sumR(et0, idx - 71, idx + 1);
-           const toNum = (v, fb) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : fb);
-           const soil0 = toNum(soil[idx], 0.25);
-           const soil1 = toNum(soil1_3[idx], soil0);
-           const soil3 = toNum(soil3_9[idx], soil1);
-           const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
-           const tempNow = toNum(temps[idx], 10.0);
-           let minT12 = tempNow;
-           for (let i = Math.max(0, idx - 11); i < Math.min(temps.length, idx + 1); i++) {
-             const tv = toNum(temps[i], null);
-             if (tv !== null) minT12 = Math.min(minT12, tv);
-           }
-           const thawMud = minT12 <= 0.0 && tempNow >= 1.5 && soilNow >= 0.3;
-           const coldFactor = Math.max(0.25, Math.min(1.0, 1.0 - (et0_72 - 2.0) / 8.0));
-           const wRain = r12 * 1.0 + r12_24 * 0.85 + r24_48 * 0.6 + r48_72 * 0.35 + r72_120 * (0.28 * coldFactor) + r120_168 * (0.16 * coldFactor);
-           const effRain = Math.max(0, wRain - et0_48 * 0.75);
-           const rainSc = Math.min(48, (effRain / 15) * 48);
-           const soilSc = Math.max(0, Math.min(1, (soilNow - 0.18) / (0.46 - 0.18))) * 30;
-           let wetH = 0;
-           for (let i = Math.max(0, idx - 35); i < Math.min(precip.length, idx + 1); i++) {
-             if ((Number(precip[i]) || 0) >= 0.1) wetH++;
-           }
-           const drizzleSc = Math.min(12, wetH * 0.85);
-           const rain6h = sumR(precip, idx - 5, idx + 1);
-           const freshBoost = Math.min(8, rain6h * 2.5);
-           const score = Math.round(Math.max(0, Math.min(100, (rainSc + soilSc + drizzleSc + freshBoost) * soilFactor + (thawMud ? 15 : 0))));
-           const frozen = tempNow <= 0.5 && score >= 35;
-           const color = frozen ? "#38bdf8" : score < 20 ? "#4ade80" : score < 40 ? "#a3e635" : score < 60 ? "#facc15" : score < 80 ? "#fb923c" : "#f87171";
-           return { score, color, rain72h, frozen, thawMud };
+         function computeLocalMudScoreAtIdx(h, idx, soilFactor, soilType = "zandleem") {
+           if (!engineMod?.computeMudAtIndex) return null;
+           const m = engineMod.computeMudAtIndex(h, idx, soilFactor, soilType);
+           return { score: m.score, color: m.color, rain72h: m.rain_72h_mm, frozen: Boolean(m.frozen && m.score >= 35), thawMud: Boolean(m.thaw_mud) };
          }
 
          function renderGpxMudProfileHtml(startTimeIso, estHours) {
@@ -5305,8 +5261,8 @@
              const hourOffset = Math.round(((k + 0.5) / n) * Math.max(1, estHours || 2));
              const passIdx = baseIdx + hourOffset;
              if (passIdx < 0 || passIdx >= times.length) continue;
-             const res = computeLocalMudScoreAtIdx(h, passIdx, a.soilFactor);
-             segResults.push({ ...a, ...res });
+             const res = computeLocalMudScoreAtIdx(h, passIdx, a.soilFactor, a.soilType || "zandleem");
+             if (res) segResults.push({ ...a, ...res });
            }
            if (!segResults.length) return "";
 
@@ -5336,6 +5292,9 @@
            const key = gpx.surfacePts;
            const box = document.getElementById("gpxMudProfileBox");
            const cacheValid = gpxMudState.key === key && Array.isArray(gpxMudState.hourlyList) && (Date.now() - (gpxMudState.fetchedAt || 0) < GPX_MUD_CACHE_TTL_MS);
+           if (!engineMod) {
+             try { await enginePromise; } catch (_) {}
+           }
            if (cacheValid) {
              if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
              return;
