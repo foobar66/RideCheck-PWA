@@ -4398,16 +4398,19 @@
                const targetD = (s / steps) * totalDistM;
                while (ptr < cumDists.length - 1 && cumDists[ptr] < targetD) ptr++;
                let e = pts[ptr].ele;
+               let pLat = pts[ptr].lat, pLon = pts[ptr].lon;
                if (ptr > 0 && !pts[ptr].newSeg) {
                  const prevD = cumDists[ptr - 1];
                  const nextD = cumDists[ptr];
                  const prevE = pts[ptr - 1].ele;
-                 if (prevE !== null && e !== null && nextD > prevD) {
+                 if (nextD > prevD) {
                    const frac = Math.max(0, Math.min(1, (targetD - prevD) / (nextD - prevD)));
-                   e = prevE + (e - prevE) * frac;
+                   pLat = pts[ptr - 1].lat + (pts[ptr].lat - pts[ptr - 1].lat) * frac;
+                   pLon = pts[ptr - 1].lon + (pts[ptr].lon - pts[ptr - 1].lon) * frac;
+                   if (prevE !== null && e !== null) e = prevE + (e - prevE) * frac;
                  }
                }
-               if (e !== null) profile.push({ km: targetD / 1000, ele: e });
+               if (e !== null) profile.push({ km: targetD / 1000, ele: e, lat: pLat, lon: pLon });
              }
            }
 
@@ -4570,7 +4573,7 @@
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
            const nSegs = Math.max(4, Math.min(30, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / (gpxSegStepKm || 10))));
-           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0 }));
+           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0 }));
            const qLen = gpx.totalDistM / nSegs || 1;
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
@@ -4591,16 +4594,23 @@
              const slotIdx = hasSlots ? Math.min(winSlots.length - 1, hourOff) : 0;
              let segSpd = hasSlots ? (winSlots[slotIdx]?.wind?.speed_kmh ?? 0) : 0;
              let segFromDeg = hasSlots ? (winSlots[slotIdx]?.wind?.from_deg ?? windFromDeg) : windFromDeg;
+             let segTemp = hasSlots && typeof winSlots[slotIdx]?.temp_c === "number" ? winSlots[slotIdx].temp_c : null;
+             let segRain = hasSlots ? (Number(winSlots[slotIdx]?.precip_mm) || 0) : 0;
              if (routeHourly) {
                const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
                const hObj = routeHourly[aIdx]?.hourly;
                const bi = routeBaseIdxs[aIdx];
-               if (hObj && bi >= 0 && Array.isArray(hObj.wind_direction_10m)) {
-                 const pIdx = Math.min(hObj.wind_direction_10m.length - 1, bi + hourOff);
-                 const lDir = hObj.wind_direction_10m[pIdx];
+               if (hObj && bi >= 0) {
+                 const tLen = (hObj.time || []).length;
+                 const pIdx = Math.min(Math.max(0, tLen - 1), bi + hourOff);
+                 const lDir = hObj.wind_direction_10m?.[pIdx];
                  const lSpd = hObj.wind_speed_10m?.[pIdx];
+                 const lTmp = hObj.temperature_2m?.[pIdx];
+                 const lPrc = hObj.precipitation?.[pIdx];
                  if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
                  if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
+                 if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
+                 if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = Math.max(segRain, Number(lPrc));
                }
              }
              const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
@@ -4625,6 +4635,8 @@
                quarters[qi].sinW += wSin * part;
                quarters[qi].cosW += wCos * part;
                quarters[qi].spdW += segSpd * part;
+               if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
+               if (segRain > quarters[qi].rainMax) quarters[qi].rainMax = segRain;
                pos += part;
                rem -= part;
                if (part <= 0) break;
@@ -4638,6 +4650,8 @@
              q.windComp = gpxDegToCompass(avgDeg);
              q.windSpd = Math.round(avgSpd);
              q.windBft = kmhToBft(avgSpd);
+             q.tempC = q.tempD > 0 ? (q.tempW / q.tempD) : null;
+             q.rainMmH = Math.round(q.rainMax * 10) / 10;
            }
            const tot = gpx.totalDistM || 1;
            return {
@@ -4731,6 +4745,7 @@
            const centerPx = gpxProject(gpxMapView.centerLat, gpxMapView.centerLon, zoom);
            const originX = centerPx.x - W / 2;
            const originY = centerPx.y - H / 2;
+           gpxMapView.lastProj = { zoom, originX, originY, W, H };
            const maxTile = Math.pow(2, zoom) - 1;
 
            const txMin = Math.floor(originX / 256);
@@ -4827,6 +4842,10 @@
                <circle cx="${startP.x.toFixed(1)}" cy="${startP.y.toFixed(1)}" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>
                ${!gpx.isLoop ? `<circle cx="${endP.x.toFixed(1)}" cy="${endP.y.toFixed(1)}" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="2"/>` : ""}
                ${qMarkers}
+               <g id="gpxHoverMapDot" style="display:none;pointer-events:none;">
+                 <circle r="11" fill="rgba(250,204,21,0.28)" stroke="#facc15" stroke-width="2"/>
+                 <circle r="4.5" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+               </g>
              </svg>
              ${windBadgeHtml}
              <div class="gpx-map-controls">
@@ -4940,13 +4959,14 @@
              }
            }
 
+           const defaultElevReadout = `0 km → ${gpx.totalDistKm.toFixed(1)} km`;
            return `
              <div class="gpx-elev-wrap">
-               <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);margin-bottom:0.2rem;">
+               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.25rem 0.6rem;font-size:0.8rem;color:var(--text-muted);margin-bottom:0.2rem;">
                  <span>${tr("Hoogteprofiel & segmenten", "Elevation profile & segments")} (${minE}–${gpx.maxEle} m)</span>
-                 <span>0 km → ${gpx.totalDistKm.toFixed(1)} km</span>
+                 <span id="gpxElevReadout" data-default="${escapeHtml(defaultElevReadout)}">${defaultElevReadout}</span>
                </div>
-               <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;">
+               <svg id="gpxElevSvg" viewBox="0 0 ${w} ${h}" data-w="${w}" data-h="${h}" data-padx="${padX}" data-plotw="${plotW}" data-padtop="${padTop}" data-basey="${baseY}" data-mine="${minE}" data-spane="${spanE}" style="width:100%;height:auto;display:block;cursor:crosshair;touch-action:pan-y;">
                  <defs>
                    <linearGradient id="gpxElevGrad" x1="0" y1="0" x2="0" y2="1">
                      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
@@ -4957,6 +4977,8 @@
                  <polygon points="${area}" fill="url(#gpxElevGrad)"/>
                  <polyline points="${coords.join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2"/>
                  ${markersHtml}
+                 <line id="gpxElevCrosshair" x1="0" y1="${padTop - 4}" x2="0" y2="${baseY}" stroke="rgba(250,204,21,0.75)" stroke-dasharray="3,2" stroke-width="1.5" style="display:none;pointer-events:none;"/>
+                 <circle id="gpxElevDot" cx="0" cy="0" r="5" fill="#facc15" stroke="#0f172a" stroke-width="1.8" style="display:none;pointer-events:none;"/>
                </svg>
              </div>`;
          }
@@ -5592,9 +5614,12 @@
              const km0 = (qi * gpxData.totalDistKm / nWindSegs).toFixed(0);
              const km1 = ((qi + 1) * gpxData.totalDistKm / nWindSegs).toFixed(0);
              const feel = getGpxQuarterFeel(q).text;
-             return `<tr>
+             const segTempTxt = q.tempC !== null ? `${Math.round(q.tempC)}°C` : "—";
+             const segRainTxt = q.rainMmH >= 0.1 ? ` · <span style="color:#38bdf8;">🌧️ ${q.rainMmH.toFixed(1)}</span>` : "";
+             return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
                <td><strong>S${qi + 1}</strong> (${km0}–${km1} km)</td>
                <td title="${q.windSpd ?? Math.round(avgWindSpd)} ${kmhU}" style="white-space:nowrap;">${trCompass(q.windComp || avgWindComp)} ${q.windBft ?? avgBft} Bft</td>
+               <td style="white-space:nowrap;">${segTempTxt}${segRainTxt}</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
                <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
                <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
@@ -5729,6 +5754,7 @@
                        <tr>
                          <th>${tr("Segment", "Segment")}</th>
                          <th>${tr("Wind", "Wind")}</th>
+                         <th>${tr("Weer", "Weather")}</th>
                          <th>${tr("Tegen", "Head")}</th>
                          <th>${tr("Zij", "Cross")}</th>
                          <th>${tr("Rug", "Tail")}</th>
@@ -5748,6 +5774,37 @@
                    <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
                    <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
                  </div>
+                 ${(() => {
+                   const routeAlerts = [];
+                   const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => x.q.rainMmH >= 0.2);
+                   if (wetSegs.length) {
+                     const firstKm = Math.round((wetSegs[0].qi / nWindSegs) * gpxData.totalDistKm);
+                     const lastKm = Math.round(((wetSegs[wetSegs.length - 1].qi + 1) / nWindSegs) * gpxData.totalDistKm);
+                     const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
+                     const t0Min = startMin + Math.round((wetSegs[0].qi / nWindSegs) * estHours * 60);
+                     const t1Min = startMin + Math.round(((wetSegs[wetSegs.length - 1].qi + 1) / nWindSegs) * estHours * 60);
+                     routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
+                       `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
+                       `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
+                     )}</span>`);
+                   }
+                   const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
+                   if (segTemps.length >= 2) {
+                     const tStart = segTemps[0], tEnd = segTemps[segTemps.length - 1];
+                     if (tStart - tEnd >= 3.0) {
+                       routeAlerts.push(`<span class="gpx-chip warn">🌡️ ${tr(
+                         `Koelt onderweg af: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — neem extra laagje mee`,
+                         `Cools down en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — bring an extra layer`
+                       )}</span>`);
+                     } else if (tEnd - tStart >= 4.0) {
+                       routeAlerts.push(`<span class="gpx-chip ok">☀️ ${tr(
+                         `Warmt onderweg op: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`,
+                         `Warms up en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`
+                       )}</span>`);
+                     }
+                   }
+                   return routeAlerts.length ? `<div class="gpx-chips">${routeAlerts.join("")}</div>` : "";
+                 })()}
                  <div class="gpx-chips">
                    ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
                  </div>
@@ -5891,6 +5948,89 @@
                renderGpxModal();
              });
            }
+
+           // Interactieve koppeling: Hoogteprofiel & Windanalyse-rijen <-> OpenStreetMap-kaart
+           const elevSvg = document.getElementById("gpxElevSvg");
+           const elevCross = document.getElementById("gpxElevCrosshair");
+           const elevDot = document.getElementById("gpxElevDot");
+           const elevReadout = document.getElementById("gpxElevReadout");
+           const showGpxHoverAtFrac = (frac) => {
+             if (!gpxData || !Array.isArray(gpxData.profile) || gpxData.profile.length < 2) return;
+             const f = Math.max(0, Math.min(1, frac));
+             const prof = gpxData.profile;
+             const pIdx = Math.min(prof.length - 1, Math.round(f * (prof.length - 1)));
+             const pt = prof[pIdx];
+             const prevPt = prof[Math.max(0, pIdx - 1)];
+             const nextPt = prof[Math.min(prof.length - 1, pIdx + 1)];
+             const dKm = nextPt.km - prevPt.km;
+             const grad = dKm > 0.01 ? ((nextPt.ele - prevPt.ele) / (dKm * 1000)) * 100 : 0;
+
+             if (elevSvg && elevCross && elevDot) {
+               const padX = Number(elevSvg.dataset.padx), plotW = Number(elevSvg.dataset.plotw);
+               const padTop = Number(elevSvg.dataset.padtop), baseY = Number(elevSvg.dataset.basey);
+               const minE = Number(elevSvg.dataset.mine), spanE = Number(elevSvg.dataset.spane) || 1;
+               const px = padX + (pIdx / (prof.length - 1)) * plotW;
+               const py = padTop + (1 - (pt.ele - minE) / spanE) * (baseY - padTop);
+               elevCross.setAttribute("x1", px.toFixed(1));
+               elevCross.setAttribute("x2", px.toFixed(1));
+               elevCross.style.display = "";
+               elevDot.setAttribute("cx", px.toFixed(1));
+               elevDot.setAttribute("cy", py.toFixed(1));
+               elevDot.style.display = "";
+             }
+
+             const mapDot = document.getElementById("gpxHoverMapDot");
+             if (mapDot && gpxMapView.lastProj && Number.isFinite(pt.lat) && Number.isFinite(pt.lon)) {
+               const { zoom, originX, originY } = gpxMapView.lastProj;
+               const mp = gpxProject(pt.lat, pt.lon, zoom);
+               mapDot.setAttribute("transform", `translate(${(mp.x - originX).toFixed(1)},${(mp.y - originY).toFixed(1)})`);
+               mapDot.style.display = "";
+             }
+
+             if (elevReadout) {
+               const wbCur = gpxLastWb;
+               let extra = "";
+               if (wbCur && Array.isArray(wbCur.quarters) && wbCur.quarters.length) {
+                 const qi = Math.min(wbCur.quarters.length - 1, Math.floor(f * wbCur.quarters.length));
+                 const q = wbCur.quarters[qi];
+                 const wStr = q.windComp ? `${trCompass(q.windComp)} ${q.windBft ?? 0} Bft` : "";
+                 const tStr = q.tempC !== null && q.tempC !== undefined ? `${Math.round(q.tempC)}°C` : "";
+                 const rStr = q.rainMmH >= 0.1 ? `🌧️ ${q.rainMmH.toFixed(1)} mm/u` : "";
+                 extra = [wStr, tStr, rStr].filter(Boolean).join(" · ");
+               }
+               const gradStr = `${grad >= 0 ? "+" : ""}${grad.toFixed(1)}%`;
+               elevReadout.innerHTML = `<strong style="color:#facc15;">km ${pt.km.toFixed(1)}</strong> · ${Math.round(pt.ele)} m (${gradStr})${extra ? ` · ${extra}` : ""}`;
+             }
+           };
+           const clearGpxHover = () => {
+             if (elevCross) elevCross.style.display = "none";
+             if (elevDot) elevDot.style.display = "none";
+             const mapDot = document.getElementById("gpxHoverMapDot");
+             if (mapDot) mapDot.style.display = "none";
+             if (elevReadout && elevReadout.dataset.default) elevReadout.textContent = elevReadout.dataset.default;
+           };
+           if (elevSvg) {
+             const onElevMove = (e) => {
+               const rect = elevSvg.getBoundingClientRect();
+               if (!rect.width) return;
+               const w = Number(elevSvg.dataset.w) || 640;
+               const padX = Number(elevSvg.dataset.padx) || 12;
+               const plotW = Number(elevSvg.dataset.plotw) || (w - 24);
+               const svgX = ((e.clientX - rect.left) / rect.width) * w;
+               showGpxHoverAtFrac((svgX - padX) / plotW);
+             };
+             elevSvg.addEventListener("pointermove", onElevMove);
+             elevSvg.addEventListener("pointerdown", onElevMove);
+             elevSvg.addEventListener("pointerleave", clearGpxHover);
+           }
+           bodyEl.querySelectorAll("tr[data-gpx-seg-idx]").forEach(trEl => {
+             trEl.addEventListener("mouseenter", () => {
+               const qi = Number(trEl.dataset.gpxSegIdx);
+               const nS = gpxLastWb?.quarters?.length || 4;
+               if (Number.isFinite(qi)) showGpxHoverAtFrac((qi + 0.5) / nS);
+             });
+             trEl.addEventListener("mouseleave", clearGpxHover);
+           });
          }
 
          function openGpxModal() {
