@@ -4573,7 +4573,7 @@
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
            const nSegs = Math.max(4, Math.min(30, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / (gpxSegStepKm || 10))));
-           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0 }));
+           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0, icon: null }));
            const qLen = gpx.totalDistM / nSegs || 1;
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
@@ -4596,6 +4596,7 @@
              let segFromDeg = hasSlots ? (winSlots[slotIdx]?.wind?.from_deg ?? windFromDeg) : windFromDeg;
              let segTemp = hasSlots && typeof winSlots[slotIdx]?.temp_c === "number" ? winSlots[slotIdx].temp_c : null;
              let segRain = hasSlots ? (Number(winSlots[slotIdx]?.precip_mm) || 0) : 0;
+             const segIcon = hasSlots ? (winSlots[slotIdx]?.weather?.icon || null) : null;
              if (routeHourly) {
                const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
                const hObj = routeHourly[aIdx]?.hourly;
@@ -4637,6 +4638,7 @@
                quarters[qi].spdW += segSpd * part;
                if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
                if (segRain > quarters[qi].rainMax) quarters[qi].rainMax = segRain;
+               if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
                pos += part;
                rem -= part;
                if (part <= 0) break;
@@ -5615,11 +5617,12 @@
              const km1 = ((qi + 1) * gpxData.totalDistKm / nWindSegs).toFixed(0);
              const feel = getGpxQuarterFeel(q).text;
              const segTempTxt = q.tempC !== null ? `${Math.round(q.tempC)}°C` : "—";
-             const segRainTxt = q.rainMmH >= 0.1 ? ` · <span style="color:#38bdf8;">🌧️ ${q.rainMmH.toFixed(1)}</span>` : "";
+             const segWIcon = q.rainMmH >= 0.5 ? "🌧️" : q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
+             const segRainTxt = q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
              return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
                <td><strong>S${qi + 1}</strong> (${km0}–${km1} km)</td>
                <td title="${q.windSpd ?? Math.round(avgWindSpd)} ${kmhU}" style="white-space:nowrap;">${trCompass(q.windComp || avgWindComp)} ${q.windBft ?? avgBft} Bft</td>
-               <td style="white-space:nowrap;">${segTempTxt}${segRainTxt}</td>
+               <td style="white-space:nowrap;">${segWIcon} ${segTempTxt}${segRainTxt}</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
                <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
                <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
