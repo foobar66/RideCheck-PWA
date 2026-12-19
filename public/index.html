@@ -2178,7 +2178,7 @@
          }
        }
 
-       return { rainTotal, rainCheck, lightCheck, chillCheck, airCheck, pollenCheck, confidenceCheck, rideAq, minApparent, maxWind, maxUv, endHm };
+       return { rainTotal, rainComplete, rainCheck, lightCheck, chillCheck, airCheck, pollenCheck, confidenceCheck, rideAq, minApparent, maxWind, maxUv, endHm };
      }
 
      function uvLabel(uv) {
@@ -2860,16 +2860,18 @@
        const rainAheadCount = Math.min(Math.max(6, rideHours), loc.slots.length - selectedSlotIdx);
        for (let offset = 0; offset < rainAheadCount; offset++) {
          const s = loc.slots[selectedSlotIdx + offset];
+         const hasRain = typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm);
          rainAhead.push({
            label: s.time.slice(5, 10) + " " + s.time.slice(11, 16),
            short: s.time.slice(11, 13) + "u",
-           rawMm: s.precip_mm || 0,
-           mm: Math.round((s.precip_mm || 0) * 10) / 10,
+           rawMm: hasRain ? s.precip_mm : null,
+           mm: hasRain ? Math.round(s.precip_mm * 10) / 10 : null,
            inRide: offset < rideHours
          });
        }
-       const rainAheadTotal = Math.round(rainAhead.reduce((a, b) => a + b.rawMm, 0) * 10) / 10;
-       const maxRain = Math.max(1.5, ...rainAhead.map(b => b.mm));
+       const rainAheadTotal = Math.round(rainAhead.reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
+       const rainAheadComplete = rainAhead.every(b => b.rawMm !== null);
+       const maxRain = Math.max(1.5, ...rainAhead.map(b => b.mm).filter(Number.isFinite));
        const generatedMs = appData.generated_at ? Date.parse(appData.generated_at) : NaN;
        const updatedStr = formatBrusselsDateTime(generatedMs, appData.generated_at);
        const isStaleData = Number.isFinite(generatedMs) && (Date.now() - generatedMs > 2 * 60 * 60 * 1000);
@@ -3033,7 +3035,7 @@
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Regen rit", "Ride rain")} (${durLabel})</div>
-                  <div class="stat-value">${checks.rainTotal.toFixed(1)} mm</div>
+                  <div class="stat-value" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("UV-index (max)", "UV index (max)")}</div>
@@ -3083,9 +3085,9 @@
             <div class="road-pair">
               <section class="card" style="padding:0.6rem 0.9rem;">
                 <h2 style="margin-bottom:0.25rem;">
-                  <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})</span>
+                  <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
                   <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
-                    <span>${tr("Rit", "Ride")}: <strong>${checks.rainTotal.toFixed(1)} mm</strong></span>
+                    <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
                     <button id="rainModelsBtn" type="button" class="action-chip-btn" style="color:var(--text-primary);">📊 ${tr("Modellen", "Models")}</button>
                     ${(loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
                     ${(loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
@@ -3094,12 +3096,14 @@
                 </h2>
                 <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
                   ${rainAhead.map(b => {
-                    const pct = Math.max(5, Math.round((b.mm / maxRain) * 100));
-                    const col = b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "#3a3a3a";
+                    const pct = b.mm === null ? 5 : Math.max(5, Math.round((b.mm / maxRain) * 100));
+                    const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "#3a3a3a";
                     const shortLbl = isEn() ? b.short.replace("u", "h") : b.short;
+                    const mmTitle = b.mm === null ? tr("onbekend", "unknown") : `${b.mm} mm`;
+                    const mmVal = b.mm === null ? "—" : (b.mm > 0 ? b.mm : "0");
                     return `
-       <div class="rain-col ${b.inRide ? "in-ride" : ""}" title="${b.inRide ? tr("Tijdens rit · ", "During ride · ") : ""}${b.label}: ${b.mm} mm">
-       <div class="rain-val">${b.mm > 0 ? b.mm : "0"}</div>
+       <div class="rain-col ${b.inRide ? "in-ride" : ""}" title="${b.inRide ? tr("Tijdens rit · ", "During ride · ") : ""}${b.label}: ${mmTitle}">
+       <div class="rain-val">${mmVal}</div>
        <div class="rain-bar" style="height:${pct}%;background:${col}"></div>
        <div class="rain-lbl">${shortLbl}</div>
        </div>
@@ -5637,7 +5641,8 @@
                const lightOk = depMin >= srMin && arrMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
                const routeSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
-               const rainMm = cWin.reduce((acc, sl) => acc + (sl.precip_mm || 0), 0);
+               const rainComplete = cWin.every(sl => typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm));
+               const rainMm = cWin.reduce((acc, sl) => acc + (typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm) ? sl.precip_mm : 0), 0);
                const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
                const minT = temps.length ? Math.min(...temps) : null;
                const maxT = temps.length ? Math.max(...temps) : null;
@@ -5647,6 +5652,7 @@
                  depHm: s.time.slice(11, 16),
                  arrHm: formatHmMinutes(arrMin),
                  routeSc,
+                 rainComplete,
                  rainMm,
                  headPct: cWb.headPct,
                  bft: kmhToBft(avgWind),
@@ -5655,7 +5661,7 @@
                  lightOk
                });
              }
-             cands.sort((a, b) => (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || ((a.headPct ?? 100) - (b.headPct ?? 100)) || (a.idx - b.idx));
+             cands.sort((a, b) => (Number(b.rainComplete) - Number(a.rainComplete)) || (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || ((a.headPct ?? 100) - (b.headPct ?? 100)) || (a.idx - b.idx));
              const picked = [];
              for (const c of cands) {
                if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
@@ -5779,7 +5785,7 @@
                        </span>
                      </div>
                      <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
-                       <span>🌧️ ${c.rainMm.toFixed(1)} mm</span>
+                       <span title="${c.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ ${c.rainComplete ? `${c.rainMm.toFixed(1)} mm` : `~${c.rainMm.toFixed(1)} mm*`}</span>
                        <span>💨 ${c.headPct !== null ? `${c.headPct}% ${tr("tegenwind", "headwind")}` : tr("wind onbekend", "wind N/A")} (${c.bft} Bft)</span>
                        <span>🌡️ ${tempTxt}</span>
                        <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
