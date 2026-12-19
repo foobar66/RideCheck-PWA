@@ -2005,7 +2005,10 @@
          lightCheck = { cls: "ok", text: tr(`☀️ Volledig bij daglicht (zon onder ${sun.sunset || "--:--"})`, `☀️ Full daylight (sunset ${sun.sunset || "--:--"})`) };
        }
 
-       const minApparent = Math.min(...windowSlots.map(s => s.apparent_c ?? s.temp_c ?? 10));
+       const apparentValues = windowSlots
+         .map(s => (typeof s.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : ((typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? s.temp_c : null))
+         .filter(v => v !== null);
+       const minApparent = apparentValues.length ? Math.min(...apparentValues) : null;
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const maxUv = Math.max(...windowSlots.map(s => s.uv_index ?? 0));
 
@@ -2546,24 +2549,26 @@
        const nutrition = [];
 
        // 1) Kleding op basis van gevoelstemperatuur + regen
-       if (minApparent < 2) {
-         clothing.push(tr("🧥 Winterjas + thermisch ondershirt", "🧥 Winter jacket + thermal base layer"));
-         clothing.push(tr("👖 Gevoerde lange broek", "👖 Thermal bib tights"));
-         clothing.push(tr("🧤 Winterhandschoenen + overschoenen", "🧤 Winter gloves + overshoes"));
-       } else if (minApparent < 8) {
-         clothing.push(tr("🧥 Thermische jas / warm jack", "🧥 Thermal jacket"));
-         clothing.push(tr("👖 Lange fietsbroek", "👖 Long cycling tights"));
-         clothing.push(tr("🧤 Lange handschoenen + buff", "🧤 Full-finger gloves + neck warmer"));
-       } else if (minApparent < 13) {
-         clothing.push(tr("👕 Lange mouwen + windvest", "👕 Long-sleeve jersey + gilet"));
-         clothing.push(tr("🦵 Beenstukken of 3/4 broek", "🦵 Leg warmers or 3/4 bibs"));
-         clothing.push(tr("🧤 Dunne handschoenen", "🧤 Light gloves"));
-       } else if (minApparent < 18) {
-         clothing.push(tr("👕 Kort shirt + armstukken", "👕 Short-sleeve jersey + arm warmers"));
-         clothing.push(tr("🩳 Korte broek", "🩳 Bib shorts"));
-         if (maxWind >= 20) clothing.push(tr("🦺 Licht windvest", "🦺 Light wind gilet"));
-       } else {
-         clothing.push(tr("👕 Kort-kort (luchtig)", "👕 Short-sleeve & shorts (breathable)"));
+       if (minApparent !== null) {
+         if (minApparent < 2) {
+           clothing.push(tr("🧥 Winterjas + thermisch ondershirt", "🧥 Winter jacket + thermal base layer"));
+           clothing.push(tr("👖 Gevoerde lange broek", "👖 Thermal bib tights"));
+           clothing.push(tr("🧤 Winterhandschoenen + overschoenen", "🧤 Winter gloves + overshoes"));
+         } else if (minApparent < 8) {
+           clothing.push(tr("🧥 Thermische jas / warm jack", "🧥 Thermal jacket"));
+           clothing.push(tr("👖 Lange fietsbroek", "👖 Long cycling tights"));
+           clothing.push(tr("🧤 Lange handschoenen + buff", "🧤 Full-finger gloves + neck warmer"));
+         } else if (minApparent < 13) {
+           clothing.push(tr("👕 Lange mouwen + windvest", "👕 Long-sleeve jersey + gilet"));
+           clothing.push(tr("🦵 Beenstukken of 3/4 broek", "🦵 Leg warmers or 3/4 bibs"));
+           clothing.push(tr("🧤 Dunne handschoenen", "🧤 Light gloves"));
+         } else if (minApparent < 18) {
+           clothing.push(tr("👕 Kort shirt + armstukken", "👕 Short-sleeve jersey + arm warmers"));
+           clothing.push(tr("🩳 Korte broek", "🩳 Bib shorts"));
+           if (maxWind >= 20) clothing.push(tr("🦺 Licht windvest", "🦺 Light wind gilet"));
+         } else {
+           clothing.push(tr("👕 Kort-kort (luchtig)", "👕 Short-sleeve & shorts (breathable)"));
+         }
        }
        if (rainTotal >= 1.5) {
          clothing.push(tr("🌧️ Waterdichte regenjas", "🌧️ Waterproof rain jacket"));
@@ -2605,7 +2610,7 @@
        }
 
        // 3) Eten & drinken op basis van ritduur & temperatuur
-       const warm = minApparent >= 20;
+       const warm = minApparent !== null && minApparent >= 20;
        if (hours === 1) {
          nutrition.push(warm ? tr("💧 1 bidon (750 ml water)", "💧 1 bottle (750 ml water)") : tr("💧 1 bidon (500 ml water)", "💧 1 bottle (500 ml water)"));
          nutrition.push(tr("🍫 Optioneel: 1 nood-reep of gel", "🍫 Optional: 1 emergency bar or gel"));
@@ -3021,7 +3026,7 @@
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Gevoelstemp.", "Feels like")}</div>
-                  <div class="stat-value">${checks.minApparent.toFixed(1)}°C</div>
+                  <div class="stat-value">${checks.minApparent !== null ? `${checks.minApparent.toFixed(1)}°C` : "—"}</div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Regen rit", "Ride rain")} (${durLabel})</div>
@@ -3251,7 +3256,7 @@
             <div class="gear-group">
               <div class="gear-group-head">
                 <span>👕 ${tr("Kleding", "Clothing")}</span>
-                <span style="font-weight:400;text-transform:none;">${checks.minApparent.toFixed(1)}°C ${tr("gevoel", "feels like")}</span>
+                <span style="font-weight:400;text-transform:none;">${checks.minApparent !== null ? `${checks.minApparent.toFixed(1)}°C` : "—"} ${tr("gevoel", "feels like")}</span>
               </div>
               <ul class="gear-list">
                 ${gearSections.clothing.map(item => `<li class="gear-item">${item}</li>`).join("")}
@@ -3580,7 +3585,6 @@
              }
              appData = candidate;
              lastLoadedAt = Date.now();
-             gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
 
              const sel = document.getElementById("locationSelect");
              sel.innerHTML = "";
@@ -4626,12 +4630,13 @@
              if (seg.d <= 0) continue;
              const routeFrac = Math.min(0.9999, Math.max(0, (cum + seg.d * 0.5) / (gpx.totalDistM || 1)));
              const hourOff = Math.floor(routeFrac * Math.max(1, estHours || (hasSlots ? winSlots.length : 1)));
-             const slotIdx = hasSlots ? Math.min(winSlots.length - 1, hourOff) : 0;
-             let segSpd = hasSlots ? (winSlots[slotIdx]?.wind?.speed_kmh ?? 0) : 0;
-             let segFromDeg = hasSlots ? (winSlots[slotIdx]?.wind?.from_deg ?? windFromDeg) : windFromDeg;
-             let segTemp = hasSlots && typeof winSlots[slotIdx]?.temp_c === "number" ? winSlots[slotIdx].temp_c : null;
-             let segRain = hasSlots ? (Number(winSlots[slotIdx]?.precip_mm) || 0) : 0;
-             const segIcon = hasSlots ? (winSlots[slotIdx]?.weather?.icon || null) : null;
+             const slotIdx = (hasSlots && hourOff < winSlots.length) ? hourOff : -1;
+             const validSlot = slotIdx >= 0 ? winSlots[slotIdx] : null;
+             let segSpd = (validSlot && Number.isFinite(validSlot.wind?.speed_kmh)) ? validSlot.wind.speed_kmh : null;
+             let segFromDeg = (validSlot && Number.isFinite(validSlot.wind?.from_deg)) ? validSlot.wind.from_deg : null;
+             let segTemp = (validSlot && typeof validSlot.temp_c === "number" && Number.isFinite(validSlot.temp_c)) ? validSlot.temp_c : null;
+             let segRain = (validSlot && typeof validSlot.precip_mm === "number" && Number.isFinite(validSlot.precip_mm)) ? validSlot.precip_mm : null;
+             const segIcon = validSlot ? (validSlot.weather?.icon || null) : null;
              if (routeHourly) {
                const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
                const hObj = routeHourly[aIdx]?.hourly;
@@ -4647,17 +4652,21 @@
                  if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
                  if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
                  if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
-                 if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = Math.max(segRain, Number(lPrc));
+                 if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = segRain === null ? Number(lPrc) : Math.max(segRain, Number(lPrc));
                  }
                }
              }
-             const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
-             const kind = diff <= 60 ? "head" : diff >= 120 ? "tail" : "cross";
-             if (kind === "head") { head += seg.d; headSpdW += segSpd * seg.d; }
-             else if (kind === "tail") { tail += seg.d; tailSpdW += segSpd * seg.d; }
-             else { cross += seg.d; crossSpdW += segSpd * seg.d; }
-             const wRad = (segFromDeg * Math.PI) / 180;
-             const wSin = Math.sin(wRad), wCos = Math.cos(wRad);
+             const hasWind = segFromDeg !== null && segSpd !== null;
+             let kind = null, wSin = 0, wCos = 0;
+             if (hasWind) {
+               const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
+               kind = diff <= 60 ? "head" : diff >= 120 ? "tail" : "cross";
+               if (kind === "head") { head += seg.d; headSpdW += segSpd * seg.d; }
+               else if (kind === "tail") { tail += seg.d; tailSpdW += segSpd * seg.d; }
+               else { cross += seg.d; crossSpdW += segSpd * seg.d; }
+               const wRad = (segFromDeg * Math.PI) / 180;
+               wSin = Math.sin(wRad); wCos = Math.cos(wRad);
+             }
 
              // Splits segment proportioneel over segmentgrenzen heen
              let rem = seg.d;
@@ -4672,12 +4681,14 @@
                const frac = part / seg.d;
                quarters[qi].dist += part;
                quarters[qi].gain += seg.gain * frac;
-               quarters[qi][kind] += part;
-               quarters[qi].sinW += wSin * part;
-               quarters[qi].cosW += wCos * part;
-               quarters[qi].spdW += segSpd * part;
+               if (hasWind) {
+                 quarters[qi][kind] += part;
+                 quarters[qi].sinW += wSin * part;
+                 quarters[qi].cosW += wCos * part;
+                 quarters[qi].spdW += segSpd * part;
+               }
                if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
-               if (segRain > quarters[qi].rainMax) quarters[qi].rainMax = segRain;
+               if (segRain !== null && segRain > quarters[qi].rainMax) quarters[qi].rainMax = segRain;
                if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
                pos += part;
                rem -= part;
@@ -4686,21 +4697,23 @@
              cum += seg.d;
            }
            for (const q of quarters) {
-             const avgDeg = (q.dist > 0) ? (((Math.atan2(q.sinW, q.cosW) * 180) / Math.PI) + 360) % 360 : windFromDeg;
-             const avgSpd = (q.dist > 0) ? (q.spdW / q.dist) : 0;
+             const wDist = q.head + q.cross + q.tail;
+             q.hasWind = wDist > 0;
+             const avgDeg = q.hasWind ? (((Math.atan2(q.sinW, q.cosW) * 180) / Math.PI) + 360) % 360 : null;
+             const avgSpd = q.hasWind ? (q.spdW / wDist) : null;
              q.windDeg = avgDeg;
-             q.windComp = gpxDegToCompass(avgDeg);
-             q.windSpd = Math.round(avgSpd);
-             q.windBft = kmhToBft(avgSpd);
+             q.windComp = avgDeg !== null ? gpxDegToCompass(avgDeg) : null;
+             q.windSpd = avgSpd !== null ? Math.round(avgSpd) : null;
+             q.windBft = avgSpd !== null ? kmhToBft(avgSpd) : null;
              q.tempC = q.tempD > 0 ? (q.tempW / q.tempD) : null;
              q.rainMmH = Math.round(q.rainMax * 10) / 10;
            }
-           const tot = gpx.totalDistM || 1;
+           const knownWindTot = (head + cross + tail) || 1;
            return {
              headKm: head / 1000, crossKm: cross / 1000, tailKm: tail / 1000,
-             headPct: Math.round((head / tot) * 100),
-             crossPct: Math.round((cross / tot) * 100),
-             tailPct: Math.round((tail / tot) * 100),
+             headPct: Math.round((head / knownWindTot) * 100),
+             crossPct: Math.round((cross / knownWindTot) * 100),
+             tailPct: Math.round((tail / knownWindTot) * 100),
              headBft: head > 0 ? kmhToBft(headSpdW / head) : null,
              crossBft: cross > 0 ? kmhToBft(crossSpdW / cross) : null,
              tailBft: tail > 0 ? kmhToBft(tailSpdW / tail) : null,
@@ -5154,7 +5167,8 @@
            if (kpi) kpi.innerHTML = renderGpxOffroadKpiHtml();
          }
 
-         let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
+         const GPX_MUD_CACHE_TTL_MS = 15 * 60 * 1000;
+         let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false, fetchedAt: 0 };
 
          function buildGpxMudAnchors(gpx) {
            if (!gpx || !Array.isArray(gpx.segs) || !gpx.segs.length || !gpx.totalDistKm) return [];
@@ -5297,14 +5311,15 @@
            if (!gpx || !gpx.surfacePts) return;
            const key = gpx.surfacePts;
            const box = document.getElementById("gpxMudProfileBox");
-           if (gpxMudState.key === key && gpxMudState.hourlyList) {
+           const cacheValid = gpxMudState.key === key && Array.isArray(gpxMudState.hourlyList) && (Date.now() - (gpxMudState.fetchedAt || 0) < GPX_MUD_CACHE_TTL_MS);
+           if (cacheValid) {
              if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
              return;
            }
            if (gpxMudState.key === key && gpxMudState.loading) return;
            const anchors = buildGpxMudAnchors(gpx);
            if (anchors.length < 2) return;
-           gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false };
+           gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false, fetchedAt: 0 };
            if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
            try {
              const lats = anchors.map(a => a.lat).join(",");
@@ -5315,7 +5330,7 @@
              const json = await resp.json();
              if (gpxMudState.key !== key) return;
              const hourlyList = Array.isArray(json) ? json : [json];
-             gpxMudState = { key, loading: false, anchors, hourlyList, error: false };
+             gpxMudState = { key, loading: false, anchors, hourlyList, error: false, fetchedAt: Date.now() };
            } catch (_) {
              if (gpxMudState.key !== key) return;
              gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true };
@@ -5672,8 +5687,8 @@
              const segRainTxt = q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
              return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
                <td><strong>S${qi + 1}</strong> (${km0}–${km1})</td>
-               <td title="${q.windSpd ?? Math.round(avgWindSpd)} ${kmhU}" style="white-space:nowrap;">${trCompass(q.windComp || avgWindComp)} ${q.windBft ?? avgBft} Bft</td>
-               <td style="white-space:nowrap;">${segWIcon} ${segTempTxt}${segRainTxt}</td>
+               <td title="${q.windSpd !== null ? `${q.windSpd} ${kmhU}` : ""}" style="white-space:nowrap;">${q.hasWind ? `${trCompass(q.windComp)} ${q.windBft} Bft` : "—"}</td>
+               <td style="white-space:nowrap;">${q.hasWind || q.tempC !== null ? `${segWIcon} ${segTempTxt}${segRainTxt}` : "—"}</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
                <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
                <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
