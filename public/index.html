@@ -2907,7 +2907,7 @@
        const headerMeta = document.getElementById("headerMeta");
        if (headerMeta) {
          headerMeta.innerHTML = `
-           <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${nowPrefixLbl} ${nowHm} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${nowSlot.temp_c}°C, ${tr("gevoel", "feels like")} ${nowSlot.apparent_c ?? nowSlot.temp_c}°C)</span>
+           <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${nowPrefixLbl} ${nowHm} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${(typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—"}, ${tr("gevoel", "feels like")} ${(typeof nowSlot.apparent_c === "number" && Number.isFinite(nowSlot.apparent_c)) ? `${nowSlot.apparent_c}°C` : ((typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—")})</span>
            <span>☀️ ${escapeHtml(loc.sunrise || "--:--")} – 🌙 ${escapeHtml(loc.sunset || "--:--")} · ${tr("Bijgewerkt", "Updated")}: ${escapeHtml(updatedStr)}</span>
          `;
        }
@@ -5816,11 +5816,14 @@
                    const routeAlerts = [];
                    const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => x.q.rainMmH >= 0.2);
                    if (wetSegs.length) {
-                     const firstKm = Math.round((wetSegs[0].qi / nWindSegs) * gpxData.totalDistKm);
-                     const lastKm = Math.round(((wetSegs[wetSegs.length - 1].qi + 1) / nWindSegs) * gpxData.totalDistKm);
+                     const firstM = wetSegs[0].q.startM;
+                     const lastM = wetSegs[wetSegs.length - 1].q.endM;
+                     const totRouteM = gpxData.totalDistM || 1;
+                     const firstKm = Math.round(firstM / 1000);
+                     const lastKm = Math.round(lastM / 1000);
                      const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
-                     const t0Min = startMin + Math.round((wetSegs[0].qi / nWindSegs) * estHours * 60);
-                     const t1Min = startMin + Math.round(((wetSegs[wetSegs.length - 1].qi + 1) / nWindSegs) * estHours * 60);
+                     const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
+                     const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
                      routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
                        `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
                        `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
