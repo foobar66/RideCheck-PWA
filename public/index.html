@@ -2145,7 +2145,7 @@
          const spreadMm = maxMm - minMm;
          const allDry = wetCount === 0;
          const allWet = wetCount === modelCount;
-         const radarShowsRain = hasRadar && (radarSum >= 0.2 || rainTotal >= 0.2);
+         const radarShowsRain = hasRadar && radarSum >= 0.2;
          const detailParts = modelEntries.map(([k, v]) => `${modelLabels[k] || k.toUpperCase()} ${v.toFixed(1)} mm`);
          if (hasRadar) detailParts.push(`${tr("Radar actief", "Radar active")} (${radarSum.toFixed(1)} mm)`);
          const tooltip = `${tr("Neerslagconsensus", "Precipitation consensus")}: ${detailParts.join(" · ")}`;
