@@ -2889,17 +2889,15 @@
 
        const bestTodayTitle = tr("Beste fietsmoment vandaag", "Best ride window today");
        const bestTomorrowTitle = tr("Beste fietsmoment morgen", "Best ride window tomorrow");
-       const bestBanners = [];
-       if (preferToday) {
-         bestBanners.push({
-           title: bestTodayTitle,
-           data: formatBestObj(findBestForDate(todayStr, bestTodayTitle))
-         });
-       }
-       bestBanners.push({
+       const bestTodayEntry = preferToday ? {
+         title: bestTodayTitle,
+         data: formatBestObj(findBestForDate(todayStr, bestTodayTitle))
+       } : null;
+       const bestTomorrowEntry = {
          title: bestTomorrowTitle,
          data: formatBestObj(findBestForDate(tomorrowStr, bestTomorrowTitle))
-       });
+       };
+       const primaryBestBanner = (bestTodayEntry && bestTodayEntry.data) ? bestTodayEntry : bestTomorrowEntry;
 
        // Bouw neerslag-forecast vooruit vanaf start rit (komende 6 uur, per uur)
        const rainAhead = [];
@@ -2987,25 +2985,23 @@
        </div>
        ` : ""}
 
-        <div class="best-banner-grid">
-          ${bestBanners.map(entry => entry.data ? `
-       <div class="best-banner">
-       <div>
-       <strong>${entry.data.title}:</strong> ${entry.data.startHm} – ${entry.data.endHm}
-       (<strong>${entry.data.dur}${hUnit}</strong>${entry.data.rainComplete ? (entry.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${entry.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
-       · 🌲 Offroad ${entry.data.offroad_score} · 🛣️ Onroad ${entry.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(entry.data.depart_compass)} · ${(typeof entry.data.temp_c === "number" && Number.isFinite(entry.data.temp_c)) ? `${entry.data.temp_c}°C` : "—"}
-       </div>
-       <button type="button" class="jump-best-btn" data-best-idx="${entry.data.idx}" data-best-dur="${entry.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
-       </div>
-       ` : `
-       <div class="best-banner">
-       <div>
-       <strong>${entry.title}:</strong>
-       ${tr("Geen geschikt fietsmoment binnen daglicht beschikbaar.", "No suitable daylight ride window available.")}
-       </div>
-       </div>
-       `).join("")}
+        ${primaryBestBanner.data ? `
+        <div class="best-banner">
+        <div>
+        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
+        (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (primaryBestBanner.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
         </div>
+        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
+        </div>
+        ` : `
+        <div class="best-banner">
+        <div>
+        <strong>${primaryBestBanner.title}:</strong>
+        ${tr("Geen geschikt fietsmoment binnen daglicht beschikbaar.", "No suitable daylight ride window available.")}
+        </div>
+        </div>
+        `}
 
         <section class="card">
           <h2>
@@ -3015,15 +3011,12 @@
               ${checks.confidenceCheck ? `<span class="check-pill ${checks.confidenceCheck.cls}" title="${escapeHtml(checks.confidenceCheck.title)}">${checks.confidenceCheck.text}</span>` : ""}
               ${checks.airCheck ? `<span class="check-pill ${checks.airCheck.cls}">${checks.airCheck.text}</span>` : ""}
               ${checks.pollenCheck ? `<span class="check-pill ${checks.pollenCheck.cls}">${checks.pollenCheck.text}</span>` : ""}
-              <span style="font-size:0.76rem;color:var(--text-muted);">${tr("Scores onder elk uur: links 🌲 Offroad · rechts 🛣️ Onroad", "Scores under each hour: left 🌲 Offroad · right 🛣️ Onroad")}</span>
             </span>
             <span class="dur-group">
               <label for="durSelect" style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</label>
               <select id="durSelect" class="dur-select" aria-label="${tr("Ritduur", "Ride duration")}">
                 ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<option value="${h}" ${rideHours === h ? "selected" : ""}>${h}${hUnit}</option>`).join("")}
               </select>
-              <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(offroadScore)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🌲 ${offroadScore}</span>
-              <span class="badge ${isPartialSelected ? "partial" : ""}" style="background:${scoreColor(onroadScore)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${durLabel})${isPartialSelected ? tr(" — onvolledig venster, niet direct vergelijkbaar met volledige ritduur", " — incomplete window, not directly comparable to full duration") : ""}">🛣️ ${onroadScore}</span>
               ${isPartialSelected ? `<span class="slot-partial-tag" style="font-size:0.72rem;" title="${tr("Er zijn minder voorspellingsuren over dan de gekozen ritduur.", "Fewer forecast hours remain than the selected ride duration.")}">(${durLabel})</span>` : ""}
             </span>
           </h2>
@@ -3066,22 +3059,9 @@
                 <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">${escapeHtml(trWeather(rideWeather.text))} · ${rideTempLbl}</span>
               </h2>
               <div class="shared-stats">
-                <div class="stat-box" title="${tr("Overwegende wind uit", "Prevailing wind from")} ${trCompass(degToCompass16(domWindDeg))} (${domWindDeg}°) · ${wind.bft} Bft (${wind.speed_kmh} ${kmhUnit})">
-                  <div class="stat-label">${tr("Windrichting", "Wind direction")}</div>
-                  <div class="stat-value" style="display:inline-flex;align-items:center;gap:0.35rem;">
-                    <span>${trCompass(degToCompass16(domWindDeg))}</span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${(domWindDeg + 180) % 360}deg);flex-shrink:0;">
-                      <path d="M12 3l6 15-6-4-6 4 6-15z" fill="#60a5fa" />
-                    </svg>
-                  </div>
-                </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Gevoelstemp.", "Feels like")}</div>
                   <div class="stat-value">${checks.minApparent !== null ? `${checks.minApparent.toFixed(1)}°C` : "—"}</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-label">${tr("Regen rit", "Ride rain")} (${durLabel})</div>
-                  <div class="stat-value" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("UV-index (max)", "UV index (max)")}</div>
