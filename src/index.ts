@@ -365,23 +365,48 @@ function classifyValhallaSurface(surf: unknown): "onroad" | "offroad" | "unknown
 }
 
 /**
- * `GET /api/surface?pts=<seg1|seg2|...>`
+ * Parse and validate the `poly` query parameter for `/api/surface`.
+ *
+ * Expected format: `polyline6_seg1,polyline6_seg2,...`
+ * - Segments are delimited by `,` (ASCII 44, which never appears in polyline6 ASCII `63..126`).
+ * - 1 to 12 segments, total length `<= 4000` characters.
+ */
+function parseSurfacePolylines(polyStr: string | null): string[] | null {
+  if (!polyStr || polyStr.length > 4000) return null;
+  const segs = polyStr.split(",");
+  if (segs.length < 1 || segs.length > 12) return null;
+  for (const s of segs) {
+    if (!s || s.length < 2) return null;
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code < 63 || code > 126) return null;
+    }
+  }
+  return segs;
+}
+
+/**
+ * `GET /api/surface?poly=<poly1,poly2,...>` (or legacy `?pts=<seg1|seg2|...>`)
  *
  * Map-matches sampled GPX track segments against OpenStreetMap Valhalla's
- * `trace_attributes` API (`costing: "bicycle"`) and aggregates edge lengths into
- * `onroad_pct`, `offroad_pct`, and `unknown_pct` (plus distances in km).
- * Cached at the Edge for 24 hours using a canonicalized coordinate key.
+ * `trace_attributes` API (`costing: "bicycle"`, `bicycle_type: "Cross"`) and
+ * aggregates edge lengths into `onroad_pct`, `offroad_pct`, and `unknown_pct`
+ * (plus distances in km). Cached at the Edge for 24 hours.
  */
 async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
-  const segs = parseSurfaceSegments(url.searchParams.get("pts"));
-  if (!segs) {
-    return jsonResponse({ error: "Ongeldige pts-parameter (verwacht 1..12 segmenten van lat,lon paren)" }, 400);
+  const polyParam = url.searchParams.get("poly");
+  const polySegs = polyParam ? parseSurfacePolylines(polyParam) : null;
+  const ptSegs = !polyParam ? parseSurfaceSegments(url.searchParams.get("pts")) : null;
+
+  if (!polySegs && !ptSegs) {
+    return jsonResponse({ error: "Ongeldige poly/pts-parameter (verwacht 1..12 segmenten)" }, 400);
   }
 
-  const canonicalPts = segs
-    .map((seg) => seg.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";"))
-    .join("|");
-  const cacheKeyUrl = `${url.origin}/api/surface?pts=${encodeURIComponent(canonicalPts)}`;
+  const cacheKeyUrl = polySegs
+    ? `${url.origin}/api/surface?poly=${encodeURIComponent(polySegs.join(","))}`
+    : `${url.origin}/api/surface?pts=${encodeURIComponent(
+        ptSegs!.map((seg) => seg.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";")).join("|")
+      )}`;
 
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
     let onKm = 0;
@@ -390,16 +415,23 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
     let nEdges = 0;
 
     try {
-      for (const segPts of segs) {
-        const payload = {
-          shape: segPts,
-          costing: "bicycle",
-          shape_match: "map_snap",
-          filters: {
-            attributes: ["edge.length", "edge.surface"],
-            action: "include",
-          },
-        };
+      const requests: Array<Record<string, unknown>> = polySegs
+        ? polySegs.map((poly) => ({
+            encoded_polyline: poly,
+            costing: "bicycle",
+            costing_options: { bicycle: { bicycle_type: "Cross" } },
+            shape_match: "map_snap",
+            filters: { attributes: ["edge.length", "edge.surface"], action: "include" },
+          }))
+        : ptSegs!.map((segPts) => ({
+            shape: segPts,
+            costing: "bicycle",
+            costing_options: { bicycle: { bicycle_type: "Cross" } },
+            shape_match: "map_snap",
+            filters: { attributes: ["edge.length", "edge.surface"], action: "include" },
+          }));
+
+      for (const payload of requests) {
         const upstream = `https://valhalla1.openstreetmap.de/trace_attributes?json=${encodeURIComponent(JSON.stringify(payload))}`;
         const resp = await fetchWithTimeout(upstream, 12000);
         if (!resp.ok) {

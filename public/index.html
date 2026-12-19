@@ -4461,8 +4461,26 @@
              }
            }
 
-           // ~60 gelijkmatig verdeelde punten per segment (gescheiden door '|') voor /api/surface
-           // 2-staps budgetverdeling: eerst 2 per segment, daarna rest proportioneel (garandeert totaal <= 60)
+           // ~250 gelijkmatig verdeelde punten per segment (polyline6, gescheiden door ',') voor /api/surface
+           // 2-staps budgetverdeling: eerst 2 per segment, daarna rest proportioneel (garandeert totaal <= 250)
+           const encodePolyline6 = (segList) => {
+             let out = "", prevLat = 0, prevLon = 0;
+             for (const p of segList) {
+               const iLat = Math.round(p.lat * 1e6);
+               const iLon = Math.round(p.lon * 1e6);
+               for (let v of [iLat - prevLat, iLon - prevLon]) {
+                 v = v < 0 ? ~(v << 1) : (v << 1);
+                 while (v >= 0x20) {
+                   out += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
+                   v >>>= 5;
+                 }
+                 out += String.fromCharCode(v + 63);
+               }
+               prevLat = iLat;
+               prevLon = iLon;
+             }
+             return out;
+           };
            const segGroups = [];
            for (const p of pts) {
              if (!segGroups.length || p.newSeg) segGroups.push([]);
@@ -4472,7 +4490,7 @@
            const validSegGroups = allValidSegGroups.slice(0, 12);
            const surfaceTruncatedSegs = Math.max(0, allValidSegGroups.length - validSegGroups.length);
            const totalSegPts = validSegGroups.reduce((acc, g) => acc + g.length, 0) || 1;
-           const maxBudget = Math.min(60, totalSegPts);
+           const maxBudget = Math.min(250, totalSegPts);
            const quotas = validSegGroups.map(() => 2);
            let remBudget = Math.max(0, maxBudget - quotas.length * 2);
            const totalExtraCap = validSegGroups.reduce((acc, g) => acc + Math.max(0, g.length - 2), 0);
@@ -4494,12 +4512,11 @@
              const quota = quotas[idx];
              const list = [];
              for (let i = 0; i < quota; i++) {
-               const p = g[Math.round((i * (g.length - 1)) / Math.max(1, quota - 1))];
-               list.push(`${p.lat.toFixed(4)},${p.lon.toFixed(4)}`);
+               list.push(g[Math.round((i * (g.length - 1)) / Math.max(1, quota - 1))]);
              }
-             return list.join(";");
+             return encodePolyline6(list);
            });
-           const surfacePts = surfaceSegStrs.join("|");
+           const surfacePts = surfaceSegStrs.join(",");
 
            const effSec = movingSec >= 60 ? movingSec : (elapsedSec >= 60 ? elapsedSec : 0);
            const effDistM = movingSec >= 60 ? movingDistM : elapsedDistM;
@@ -4918,7 +4935,7 @@
            const el = document.getElementById("gpxSurfaceChips");
            if (el) el.innerHTML = renderGpxSurfaceChipsHtml();
            try {
-             const resp = await fetch(`/api/surface?pts=${encodeURIComponent(key)}`, { cache: "no-store" });
+             const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store" });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
              if (gpxSurfaceState.key !== key) return;
@@ -5144,7 +5161,7 @@
                <div id="gpxDropzone" class="gpx-dropzone" role="button" tabindex="0">
                  <div style="font-size:1.8rem;">📂</div>
                  <div style="font-weight:700;font-size:0.95rem;">${tr("Kies een GPX-bestand of sleep het hierheen", "Choose a GPX file or drag & drop it here")}</div>
-                 <div style="font-size:0.78rem;color:var(--text-muted);">${tr("Route-analyse draait lokaal in je browser; ~60 routepunten worden via /api/surface (OSM/Valhalla) opgevraagd voor % onroad/offroad.", "Route analysis runs locally in your browser; ~60 sampled coordinates are sent to /api/surface (OSM/Valhalla) for % onroad/offroad.")}</div>
+                 <div style="font-size:0.78rem;color:var(--text-muted);">${tr("Route-analyse draait lokaal in je browser; ~250 routepunten worden via /api/surface (OSM/Valhalla) opgevraagd voor % onroad/offroad.", "Route analysis runs locally in your browser; ~250 sampled coordinates are sent to /api/surface (OSM/Valhalla) for % onroad/offroad.")}</div>
                </div>
                ${gpxError ? `<p class="gpx-note" style="color:#fca5a5;margin-top:0.55rem;">⚠️ ${escapeHtml(gpxError)}</p>` : ""}
              `;
