@@ -171,6 +171,19 @@
        gap: 1.15rem;
        min-width: 0;
      }
+     .card-subpair.flush {
+       margin-top: 0;
+       padding-top: 0;
+       border-top: none;
+       height: 100%;
+     }
+     .gear-card {
+       display: flex;
+       flex-direction: column;
+     }
+     .gear-card .gear-group {
+       flex: 1 1 auto;
+     }
      .card-subpanel {
        min-width: 0;
      }
@@ -3223,34 +3236,36 @@
               </div>
             </section>
 
-            <!-- COMPACTE OFFROAD & ONROAD KAARTEN NAAST ELKAAR -->
-            <div class="road-pair">
-              <section class="card">
-                <h2>
-                  <span>🌲 Offroad</span>
-                  <span class="badge" style="background:${escapeHtml(mudView.color)}">${escapeHtml(mudTr.label)}</span>
-                </h2>
-                <div class="big-score">${offroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
-                <div class="meter-track">
-                  <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
+            <!-- OFFROAD & ONROAD IN 1 KAART MET VERTICALE SCHEIDING -->
+            <section class="card">
+              <div class="card-subpair flush">
+                <div class="card-subpanel">
+                  <h2>
+                    <span>🌲 Offroad</span>
+                    <span class="badge" style="background:${escapeHtml(mudView.color)}">${escapeHtml(mudTr.label)}</span>
+                  </h2>
+                  <div class="big-score">${offroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
+                  <div class="meter-track">
+                    <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
+                  </div>
+                  <div class="sub-metric">${tr("Modder-index", "Mud index")}: <strong style="color:${escapeHtml(mudView.color)}">${mudView.score}/100</strong></div>
+                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(mudTr.advice)}</p>
                 </div>
-                <div class="sub-metric">${tr("Modder-index", "Mud index")}: <strong style="color:${escapeHtml(mudView.color)}">${mudView.score}/100</strong></div>
-                <p class="advice-text" style="margin-bottom:0;">${escapeHtml(mudTr.advice)}</p>
-              </section>
 
-              <section class="card">
-                <h2>
-                  <span>🛣️ Onroad</span>
-                  <span class="badge" style="background:${asphalt.color}">${asphalt.label}</span>
-                </h2>
-                <div class="big-score">${onroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
-                <div class="meter-track">
-                  <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
+                <div class="card-subpanel">
+                  <h2>
+                    <span>🛣️ Onroad</span>
+                    <span class="badge" style="background:${asphalt.color}">${asphalt.label}</span>
+                  </h2>
+                  <div class="big-score">${onroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
+                  <div class="meter-track">
+                    <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
+                  </div>
+                  <div class="sub-metric">${tr("Wegdek", "Road surface")}: <strong style="color:${asphalt.color}">${asphalt.label}</strong></div>
+                  <p class="advice-text" style="margin-bottom:0;">${asphalt.note}</p>
                 </div>
-                <div class="sub-metric">${tr("Wegdek", "Road surface")}: <strong style="color:${asphalt.color}">${asphalt.label}</strong></div>
-                <p class="advice-text" style="margin-bottom:0;">${asphalt.note}</p>
-              </section>
-            </div>
+              </div>
+            </section>
           </div>
           <!-- WIND KAART -->
           <section class="card wind-card">
@@ -3315,7 +3330,7 @@
           </section>
 
           <!-- KLEDING, UITRUSTING & VOEDING (1 RUSTIGE KAART MET PLATTE LIJSTEN) -->
-          <section class="card">
+          <section class="card gear-card">
             <div class="gear-group">
               <div class="gear-group-head">
                 <span>👕 ${tr("Kleding", "Clothing")}</span>
