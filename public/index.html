@@ -4805,7 +4805,7 @@
                  const gy = ((r + 0.5) / rows) * H;
                  // Laat hoeken voor zoom-controls (linksboven) en windbadge (rechtsboven) vrij
                  if (gx < 62 && gy < 110) continue;
-                 if (gx > W - 165 && gy < 54) continue;
+                 if (gx > W - 265 && gy < 54) continue;
                  windArrowsSvg += `<g transform="translate(${gx.toFixed(1)},${gy.toFixed(1)}) rotate(${blowDeg.toFixed(1)})">
                    <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowHalo}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
                    <path d="M0 13 L0 -11 M-6 -4.5 L0 -12 L6 -4.5" fill="none" stroke="${arrowCol}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -4814,7 +4814,7 @@
              }
              windBadgeHtml = `<div style="position:absolute;top:8px;right:8px;z-index:4;display:inline-flex;align-items:center;gap:0.35rem;background:rgba(15,23,42,0.86);border:1px solid rgba(96,165,250,0.45);border-radius:8px;padding:0.22rem 0.55rem;font-size:0.75rem;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);">
                <svg width="14" height="14" viewBox="-12 -12 24 24" aria-hidden="true" style="flex-shrink:0;"><g transform="rotate(${blowDeg.toFixed(1)})"><path d="M0 9 L0 -7 M-4.5 -2.5 L0 -8 L4.5 -2.5" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
-               <span><strong>${escapeHtml(trCompass(wi.comp || ""))}</strong> · ${Math.round(wi.spd || 0)} ${tr("km/u", "km/h")} (${wi.bft ?? 0} Bft)</span>
+               <span>${tr("Hoofdwindrichting", "Prevailing wind")}: <strong>${escapeHtml(trCompass(wi.comp || ""))}</strong> · ${Math.round(wi.spd || 0)} ${tr("km/u", "km/h")} (${wi.bft ?? 0} Bft)</span>
              </div>`;
            }
 
