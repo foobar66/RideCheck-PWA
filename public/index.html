@@ -3558,7 +3558,7 @@
            const target = customLocation
                         ? { lat: customLocation.lat, lon: customLocation.lon, name: customLocation.name }
                         : DEFAULT_PUBLIC_LOC;
-           const cacheKey = `${Number(target.lat).toFixed(2)},${Number(target.lon).toFixed(2)}`;
+           const cacheKey = `${Number(target.lat).toFixed(4)},${Number(target.lon).toFixed(4)}|${target.name || ""}`;
            const readLocalCache = () => {
              try {
                const raw = localStorage.getItem(PAYLOAD_CACHE_KEY);
