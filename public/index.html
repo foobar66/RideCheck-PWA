@@ -1801,6 +1801,15 @@
        return "#f87171";
      }
 
+     function scoreLabel(score) {
+       if (score >= 85) return tr("Uitstekend", "Excellent");
+       if (score >= 75) return tr("Zeer goed", "Very good");
+       if (score >= 55) return tr("Goed", "Good");
+       if (score >= 40) return tr("Matig", "Fair");
+       if (score >= 20) return tr("Slecht", "Poor");
+       return tr("Zeer slecht", "Very poor");
+     }
+
      function hmToMinutes(hm) {
        if (!hm) return null;
        const [h, m] = hm.split(":").map(Number);
@@ -3147,7 +3156,7 @@
                   <span>🌲 Offroad</span>
                   <span class="badge" style="background:${escapeHtml(mudView.color)}">${escapeHtml(mudTr.label)}</span>
                 </h2>
-                <div class="big-score">${offroadScore}<span> / 100 (${durLabel})</span></div>
+                <div class="big-score">${offroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
                 <div class="meter-track">
                   <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
                 </div>
@@ -3160,7 +3169,7 @@
                   <span>🛣️ Onroad</span>
                   <span class="badge" style="background:${asphalt.color}">${asphalt.label}</span>
                 </h2>
-                <div class="big-score">${onroadScore}<span> / 100 (${durLabel})</span></div>
+                <div class="big-score">${onroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
                 <div class="meter-track">
                   <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
                 </div>
@@ -5698,7 +5707,7 @@
                <div id="gpxOffroadKpi" class="gpx-kpi">${renderGpxOffroadKpiHtml()}</div>
                <div class="gpx-kpi">
                  <div class="gpx-kpi-lbl">${isOffroad ? tr("Offroad-score", "Offroad score") : tr("Onroad-score", "Onroad score")}${forecastIncomplete ? ` (${tr("deels", "partial")})` : ""}</div>
-                 <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore}/100${forecastIncomplete ? "*" : ""}</div>
+                 <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore}/100${forecastIncomplete ? "*" : ""} <span style="font-size:0.84rem;font-weight:600;">· ${scoreLabel(rideScore)}</span></div>
                  <div class="gpx-kpi-sub">${forecastIncomplete ? `⚠️ ${winSlots.length}/${windowHours}${isEn() ? "h" : "u"} ${tr("voorsp.", "fcst")}` : `${escapeHtml(weather.icon)} ${minTemp.toFixed(1)}–${maxTemp.toFixed(1)}°C`}</div>
                </div>
              </div>

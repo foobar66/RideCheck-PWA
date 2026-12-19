@@ -1,10 +1,30 @@
 {
-  "dayNames": ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
+  "dayNames": [
+    "Dom",
+    "Lun",
+    "Mar",
+    "Mié",
+    "Jue",
+    "Vie",
+    "Sáb"
+  ],
   "compass": {
-    "N": "N", "NNO": "NNE", "NO": "NE", "ONO": "ENE",
-    "O": "E", "OZO": "ESE", "ZO": "SE", "ZZO": "SSE",
-    "Z": "S", "ZZW": "SSO", "ZW": "SO", "WZW": "OSO",
-    "W": "O", "WNW": "ONO", "NW": "NO", "NNW": "NNO"
+    "N": "N",
+    "NNO": "NNE",
+    "NO": "NE",
+    "ONO": "ENE",
+    "O": "E",
+    "OZO": "ESE",
+    "ZO": "SE",
+    "ZZO": "SSE",
+    "Z": "S",
+    "ZZW": "SSO",
+    "ZW": "SO",
+    "WZW": "OSO",
+    "W": "O",
+    "WNW": "ONO",
+    "NW": "NO",
+    "NNW": "NNO"
   },
   "wmo": {
     "Clear": "Despejado",
@@ -384,55 +404,202 @@
     "🧥 Thermal jacket": "🧥 Chaqueta térmica",
     "🧥 Winter jacket + thermal base layer": "🧥 Chaqueta de invierno + camiseta térmica",
     "🩳 Bib shorts": "🩳 Culotte corto",
-    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)"
+    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)",
+    "Excellent": "Excelente",
+    "Very good": "Muy bueno",
+    "Good": "Bueno",
+    "Fair": "Regular",
+    "Poor": "Malo",
+    "Very poor": "Muy malo"
   },
   "patterns": [
-    ["^Note: wind shifts from (.+) to (.+) during your (.+)h ride\\.$", "Aviso: el viento gira de $1 a $2 durante tu ruta de $3h."],
-    ["^Light wind \\((.+) Bft · (.+) km/h\\) — you can head out in any direction\\.$", "Viento flojo ($1 Bft · $2 km/h) — puedes salir en cualquier dirección."],
-    ["^Depart towards (.+) into the current headwind \\(no full wind forecast available for the return time\\)\\.$", "Sal hacia $1 contra el viento actual (sin previsión completa para la vuelta)."],
-    ["^ \\(e\\.g\\. towards (.+)\\)\\.$", " (p. ej. hacia $1)."],
-    ["^ \\(e\\.g\\. towards (.+)\\)$", " (p. ej. hacia $1)"],
-    ["^Depart towards (.+) into the current headwind; light wind is expected on your way back \\(after ~(.+)\\)\\.$", "Sal hacia $1 contra el viento actual; se espera viento flojo a la vuelta (tras ~$2)."],
-    ["^Depart towards (.+) to catch a tailwind on your way back \\(after ~(.+)\\) towards (.+) \\(at departure the wind comes from (.+)\\)\\.$", "Sal hacia $1 para volver con viento a favor (tras ~$2) hacia $3 (al salir el viento viene del $4)."],
-    ["^Depart towards (.+) into a headwind, then turn back after ~(.+) towards (.+) with a tailwind\\.$", "Sal hacia $1 con viento en contra y vuelve tras ~$2 hacia $3 con viento a favor."],
-    ["^✅ Dry during your ride \\((.+)h\\)$", "✅ Seco durante tu ruta ($1h)"],
-    ["^🌦️ Light rain \\((.+) mm\\) around (.+)$", "🌦️ Lluvia ligera ($1 mm) sobre las $2"],
-    ["^🌧️ (.+) mm rain during your ride \\(from (.+)\\)$", "🌧️ $1 mm de lluvia durante tu ruta (desde $2)"],
-    ["^🔦 Departure before sunrise \\((.+)\\)$", "🔦 Salida antes del amanecer ($1)"],
-    ["^🔦 After sunset \\((.+)\\)$", "🔦 Después del atardecer ($1)"],
-    ["^🌅 Around dusk \\(sunset (.+)\\)$", "🌅 Al anochecer (puesta $1)"],
-    ["^☀️ Full daylight \\(sunset (.+)\\)$", "☀️ A plena luz del día (puesta $1)"],
-    ["^🥶 Freezing windchill \\((.+)°C into headwind\\)$", "🥶 Sensación helada ($1°C contra el viento)"],
-    ["^🥶 Cold windchill \\((.+)°C into headwind\\)$", "🥶 Viento frío ($1°C contra el viento)"],
-    ["^😷 Poor air quality \\(EAQI (.+)\\) — ease intensity$", "😷 Mala calidad del aire (EAQI $1) — modera la intensidad"],
-    ["^🌿 High pollen levels(.*)$", "🌿 Polen alto$1"],
-    ["^🎯 High confidence \\((.+)/(.+) dry(.*)\\)$", "🎯 Alta fiabilidad ($1/$2 seco$3)"],
-    ["^🎯 High confidence \\((.+)/(.+) rain\\)$", "🎯 Alta fiabilidad ($1/$2 lluvia)"],
-    ["^🎯 Medium confidence \\((.+)/(.+) rain\\)$", "🎯 Fiabilidad media ($1/$2 lluvia)"],
-    ["^⚠️ Low confidence \\((.+)/(.+) rain, (.+) mm\\)$", "⚠️ Fiabilidad baja ($1/$2 lluvia, $3 mm)"],
-    ["^Drying out \\(tomorrow (.+) pts\\)$", "Secándose (mañana $1 pts)"],
-    ["^Getting wetter \\(tomorrow \\+(.+) pts\\)$", "Más húmedo (mañana +$1 pts)"],
-    ["^Consider waiting until tomorrow for offroad \\((.+) → (.+)\\)\\.$", "Considera esperar a mañana para offroad ($1 → $2)."],
-    ["^Forest trails ridable again from (.+) \\(~(.+)/100\\)\\.$", "Caminos ciclables de nuevo desde $1 (~$2/100)."],
-    ["^Weather data may be outdated \\(last updated: (.+)\\)$", "Datos meteorológicos posiblemente desactualizados (última actualización: $1)"],
-    ["^ — incomplete window \\((.+)\\)$", " — ventana incompleta ($1)"],
-    ["^No matching route \\(±10% distance / heading (.+)\\)$", "Sin ruta adecuada (±10 % distancia / rumbo $1)"],
-    ["^Could not get location \\((.+)\\)\\.$", "No se pudo obtener la ubicación ($1)."],
-    ["^Muddy forest trails \\((.+)/100\\) — prefer firm gravel or road bike\\.$", "Caminos embarrados ($1/100) — prefiere gravel firme o carretera."],
-    ["^Wet trails \\((.+)/100\\) — prefer firm gravel over muddy forest paths\\.$", "Caminos húmedos ($1/100) — prefiere gravel firme a senderos embarrados."],
-    ["^Excellent conditions for a (.+)\\.$", "Excelentes condiciones para una $1."],
-    ["^Good conditions for a (.+)\\.$", "Buenas condiciones para una $1."],
-    ["^Fair conditions for a (.+) — mind the weather or surface\\.$", "Condiciones aceptables para una $1 — atento al tiempo o al terreno."],
-    ["^ Depart towards (.+) for a tailwind home\\.$", " Sal hacia $1 para volver con viento a favor."],
-    ["^🎯 Smart ride planner · (.+)$", "🎯 Planificador inteligente · $1"],
-    ["^\\+(.+) segm\\. omitted$", "+$1 segm. omitidos"],
-    ["^🗺️ GPX Route Check · (.+)$", "🗺️ GPX Route Check · $1"],
-    ["^🔦 Departing before sunrise \\((.+)\\)$", "🔦 Salida antes del amanecer ($1)"],
-    ["^🔦 Finishing after sunset \\((.+)\\) — depart by (.+)$", "🔦 Llegada tras el atardecer ($1) — sal antes de las $2"],
-    ["^🌅 Close to dusk \\(sunset (.+)\\) — bring lights$", "🌅 Cerca del anochecer (puesta $1) — lleva luces"],
-    ["^☀️ Well before sunset \\((.+)\\)$", "☀️ Mucho antes del atardecer ($1)"],
-    ["^💨 Gusts up to (.+) km/h$", "💨 Rachas hasta $1 km/h"],
-    ["^⚠️ Forecast covers (.+) of (.+) estimated hours$", "⚠️ La previsión cubre $1 de $2 horas estimadas"],
-    ["^Could not fetch GPX \\(HTTP (.+)\\)\\.$", "No se pudo obtener el GPX (HTTP $1)."]
+    [
+      "^Note: wind shifts from (.+) to (.+) during your (.+)h ride\\.$",
+      "Aviso: el viento gira de $1 a $2 durante tu ruta de $3h."
+    ],
+    [
+      "^Light wind \\((.+) Bft · (.+) km/h\\) — you can head out in any direction\\.$",
+      "Viento flojo ($1 Bft · $2 km/h) — puedes salir en cualquier dirección."
+    ],
+    [
+      "^Depart towards (.+) into the current headwind \\(no full wind forecast available for the return time\\)\\.$",
+      "Sal hacia $1 contra el viento actual (sin previsión completa para la vuelta)."
+    ],
+    [
+      "^ \\(e\\.g\\. towards (.+)\\)\\.$",
+      " (p. ej. hacia $1)."
+    ],
+    [
+      "^ \\(e\\.g\\. towards (.+)\\)$",
+      " (p. ej. hacia $1)"
+    ],
+    [
+      "^Depart towards (.+) into the current headwind; light wind is expected on your way back \\(after ~(.+)\\)\\.$",
+      "Sal hacia $1 contra el viento actual; se espera viento flojo a la vuelta (tras ~$2)."
+    ],
+    [
+      "^Depart towards (.+) to catch a tailwind on your way back \\(after ~(.+)\\) towards (.+) \\(at departure the wind comes from (.+)\\)\\.$",
+      "Sal hacia $1 para volver con viento a favor (tras ~$2) hacia $3 (al salir el viento viene del $4)."
+    ],
+    [
+      "^Depart towards (.+) into a headwind, then turn back after ~(.+) towards (.+) with a tailwind\\.$",
+      "Sal hacia $1 con viento en contra y vuelve tras ~$2 hacia $3 con viento a favor."
+    ],
+    [
+      "^✅ Dry during your ride \\((.+)h\\)$",
+      "✅ Seco durante tu ruta ($1h)"
+    ],
+    [
+      "^🌦️ Light rain \\((.+) mm\\) around (.+)$",
+      "🌦️ Lluvia ligera ($1 mm) sobre las $2"
+    ],
+    [
+      "^🌧️ (.+) mm rain during your ride \\(from (.+)\\)$",
+      "🌧️ $1 mm de lluvia durante tu ruta (desde $2)"
+    ],
+    [
+      "^🔦 Departure before sunrise \\((.+)\\)$",
+      "🔦 Salida antes del amanecer ($1)"
+    ],
+    [
+      "^🔦 After sunset \\((.+)\\)$",
+      "🔦 Después del atardecer ($1)"
+    ],
+    [
+      "^🌅 Around dusk \\(sunset (.+)\\)$",
+      "🌅 Al anochecer (puesta $1)"
+    ],
+    [
+      "^☀️ Full daylight \\(sunset (.+)\\)$",
+      "☀️ A plena luz del día (puesta $1)"
+    ],
+    [
+      "^🥶 Freezing windchill \\((.+)°C into headwind\\)$",
+      "🥶 Sensación helada ($1°C contra el viento)"
+    ],
+    [
+      "^🥶 Cold windchill \\((.+)°C into headwind\\)$",
+      "🥶 Viento frío ($1°C contra el viento)"
+    ],
+    [
+      "^😷 Poor air quality \\(EAQI (.+)\\) — ease intensity$",
+      "😷 Mala calidad del aire (EAQI $1) — modera la intensidad"
+    ],
+    [
+      "^🌿 High pollen levels(.*)$",
+      "🌿 Polen alto$1"
+    ],
+    [
+      "^🎯 High confidence \\((.+)/(.+) dry(.*)\\)$",
+      "🎯 Alta fiabilidad ($1/$2 seco$3)"
+    ],
+    [
+      "^🎯 High confidence \\((.+)/(.+) rain\\)$",
+      "🎯 Alta fiabilidad ($1/$2 lluvia)"
+    ],
+    [
+      "^🎯 Medium confidence \\((.+)/(.+) rain\\)$",
+      "🎯 Fiabilidad media ($1/$2 lluvia)"
+    ],
+    [
+      "^⚠️ Low confidence \\((.+)/(.+) rain, (.+) mm\\)$",
+      "⚠️ Fiabilidad baja ($1/$2 lluvia, $3 mm)"
+    ],
+    [
+      "^Drying out \\(tomorrow (.+) pts\\)$",
+      "Secándose (mañana $1 pts)"
+    ],
+    [
+      "^Getting wetter \\(tomorrow \\+(.+) pts\\)$",
+      "Más húmedo (mañana +$1 pts)"
+    ],
+    [
+      "^Consider waiting until tomorrow for offroad \\((.+) → (.+)\\)\\.$",
+      "Considera esperar a mañana para offroad ($1 → $2)."
+    ],
+    [
+      "^Forest trails ridable again from (.+) \\(~(.+)/100\\)\\.$",
+      "Caminos ciclables de nuevo desde $1 (~$2/100)."
+    ],
+    [
+      "^Weather data may be outdated \\(last updated: (.+)\\)$",
+      "Datos meteorológicos posiblemente desactualizados (última actualización: $1)"
+    ],
+    [
+      "^ — incomplete window \\((.+)\\)$",
+      " — ventana incompleta ($1)"
+    ],
+    [
+      "^No matching route \\(±10% distance / heading (.+)\\)$",
+      "Sin ruta adecuada (±10 % distancia / rumbo $1)"
+    ],
+    [
+      "^Could not get location \\((.+)\\)\\.$",
+      "No se pudo obtener la ubicación ($1)."
+    ],
+    [
+      "^Muddy forest trails \\((.+)/100\\) — prefer firm gravel or road bike\\.$",
+      "Caminos embarrados ($1/100) — prefiere gravel firme o carretera."
+    ],
+    [
+      "^Wet trails \\((.+)/100\\) — prefer firm gravel over muddy forest paths\\.$",
+      "Caminos húmedos ($1/100) — prefiere gravel firme a senderos embarrados."
+    ],
+    [
+      "^Excellent conditions for a (.+)\\.$",
+      "Excelentes condiciones para una $1."
+    ],
+    [
+      "^Good conditions for a (.+)\\.$",
+      "Buenas condiciones para una $1."
+    ],
+    [
+      "^Fair conditions for a (.+) — mind the weather or surface\\.$",
+      "Condiciones aceptables para una $1 — atento al tiempo o al terreno."
+    ],
+    [
+      "^ Depart towards (.+) for a tailwind home\\.$",
+      " Sal hacia $1 para volver con viento a favor."
+    ],
+    [
+      "^🎯 Smart ride planner · (.+)$",
+      "🎯 Planificador inteligente · $1"
+    ],
+    [
+      "^\\+(.+) segm\\. omitted$",
+      "+$1 segm. omitidos"
+    ],
+    [
+      "^🗺️ GPX Route Check · (.+)$",
+      "🗺️ GPX Route Check · $1"
+    ],
+    [
+      "^🔦 Departing before sunrise \\((.+)\\)$",
+      "🔦 Salida antes del amanecer ($1)"
+    ],
+    [
+      "^🔦 Finishing after sunset \\((.+)\\) — depart by (.+)$",
+      "🔦 Llegada tras el atardecer ($1) — sal antes de las $2"
+    ],
+    [
+      "^🌅 Close to dusk \\(sunset (.+)\\) — bring lights$",
+      "🌅 Cerca del anochecer (puesta $1) — lleva luces"
+    ],
+    [
+      "^☀️ Well before sunset \\((.+)\\)$",
+      "☀️ Mucho antes del atardecer ($1)"
+    ],
+    [
+      "^💨 Gusts up to (.+) km/h$",
+      "💨 Rachas hasta $1 km/h"
+    ],
+    [
+      "^⚠️ Forecast covers (.+) of (.+) estimated hours$",
+      "⚠️ La previsión cubre $1 de $2 horas estimadas"
+    ],
+    [
+      "^Could not fetch GPX \\(HTTP (.+)\\)\\.$",
+      "No se pudo obtener el GPX (HTTP $1)."
+    ]
   ]
 }
