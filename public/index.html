@@ -4638,7 +4638,8 @@
                const bi = routeBaseIdxs[aIdx];
                if (hObj && bi >= 0) {
                  const tLen = (hObj.time || []).length;
-                 const pIdx = Math.min(Math.max(0, tLen - 1), bi + hourOff);
+                 const pIdx = bi + hourOff;
+                 if (pIdx < tLen) {
                  const lDir = hObj.wind_direction_10m?.[pIdx];
                  const lSpd = hObj.wind_speed_10m?.[pIdx];
                  const lTmp = hObj.temperature_2m?.[pIdx];
@@ -4647,6 +4648,7 @@
                  if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
                  if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
                  if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = Math.max(segRain, Number(lPrc));
+                 }
                }
              }
              const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
@@ -5549,8 +5551,8 @@
              if (minFeel <= 2) gearTips.push(tr("🧤 Winterhandschoenen & thermische laag", "🧤 Winter gloves & thermal layer"));
              else if (minFeel <= 8) gearTips.push(tr("🧥 Lange broek, winddicht jack & handschoenen", "🧥 Long tights, windproof jacket & gloves"));
              else if (minFeel <= 14) gearTips.push(tr("🦺 Armstukken of windgilet", "🦺 Arm warmers or wind gilet"));
+             else gearTips.push(tr("👕 Korte mouwen voldoende", "👕 Short sleeves sufficient"));
            }
-           else gearTips.push(tr("👕 Korte mouwen voldoende", "👕 Short sleeves sufficient"));
            if (maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
            if (rainTotal >= 0.3) gearTips.push(tr("🌧️ Regenjasje meenemen", "🌧️ Pack a rain jacket"));
            if ((isOffroad && (mudSc >= 20 || gpxData.loamPct >= 45)) || (!isOffroad && rainTotal >= 0.2)) {
