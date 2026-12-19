@@ -1961,8 +1961,11 @@
        const rainTotal = windowSlots.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
        const firstRainSlot = windowSlots.find(s => (s.precip_mm || 0) > 0) || windowSlots[0];
 
+       const rainComplete = windowSlots.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
        let rainCheck;
-       if (rainTotal < 0.2) {
+       if (!rainComplete) {
+         rainCheck = { cls: "warn", text: tr("⚠️ Neerslagvoorspelling onvolledig", "⚠️ Incomplete precipitation forecast") };
+       } else if (rainTotal < 0.2) {
          rainCheck = { cls: "ok", text: tr(`✅ Droog tijdens je rit (${hours}u)`, `✅ Dry during your ride (${hours}h)`) };
        } else if (rainTotal < 1.5) {
          rainCheck = {
@@ -4722,6 +4725,9 @@
          }
 
          function getGpxQuarterFeel(q) {
+           if (q.hasWind === false) {
+             return { icon: "❓", text: tr("❓ Wind onbekend", "❓ Wind unavailable"), color: "#9ca3af" };
+           }
            if (q.head > q.tail * 1.4 && q.gain >= 120) {
              return { icon: "🔥", text: tr("🔥 Pittig: klimmen + tegenwind", "🔥 Tough: climbing + headwind"), color: "#f87171" };
            }
@@ -5168,6 +5174,7 @@
          }
 
          const GPX_MUD_CACHE_TTL_MS = 15 * 60 * 1000;
+         let gpxMudRequestSeq = 0;
          let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false, fetchedAt: 0 };
 
          function buildGpxMudAnchors(gpx) {
@@ -5280,7 +5287,8 @@
                if (baseIdx < 0) baseIdx = times.length - 1;
              }
              const hourOffset = Math.round(((k + 0.5) / n) * Math.max(1, estHours || 2));
-             const passIdx = Math.min(times.length - 1, baseIdx + hourOffset);
+             const passIdx = baseIdx + hourOffset;
+             if (passIdx < 0 || passIdx >= times.length) continue;
              const res = computeLocalMudScoreAtIdx(h, passIdx, a.soilFactor);
              segResults.push({ ...a, ...res });
            }
@@ -5319,6 +5327,7 @@
            if (gpxMudState.key === key && gpxMudState.loading) return;
            const anchors = buildGpxMudAnchors(gpx);
            if (anchors.length < 2) return;
+           const requestSeq = ++gpxMudRequestSeq;
            gpxMudState = { key, loading: true, anchors, hourlyList: null, error: false, fetchedAt: 0 };
            if (box) box.innerHTML = renderGpxMudProfileHtml(startTimeIso, estHours);
            try {
@@ -5328,12 +5337,12 @@
              const resp = await fetch(url, { cache: "no-store" });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
-             if (gpxMudState.key !== key) return;
+             if (requestSeq !== gpxMudRequestSeq || gpxMudState.key !== key) return;
              const hourlyList = Array.isArray(json) ? json : [json];
              gpxMudState = { key, loading: false, anchors, hourlyList, error: false, fetchedAt: Date.now() };
            } catch (_) {
-             if (gpxMudState.key !== key) return;
-             gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true };
+             if (requestSeq !== gpxMudRequestSeq || gpxMudState.key !== key) return;
+             gpxMudState = { key, loading: false, anchors, hourlyList: null, error: true, fetchedAt: 0 };
            }
            if (gpxMudState.hourlyList && document.getElementById("gpxModal")?.classList.contains("open")) {
              renderGpxModal();
