@@ -4572,9 +4572,26 @@
          function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
-           const nSegs = Math.max(4, Math.min(30, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / (gpxSegStepKm || 10))));
-           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0, icon: null }));
-           const qLen = gpx.totalDistM / nSegs || 1;
+           const stepKm = gpxSegStepKm || 10;
+           const totM = gpx.totalDistM || 1;
+           const totKm = gpx.totalDistKm || (totM / 1000);
+           const bounds = [];
+           if (totKm >= 4 * stepKm) {
+             const stepM = stepKm * 1000;
+             let cur = 0;
+             while (cur < totM - 1e-3 && bounds.length < 30) {
+               let nxt = Math.min(totM, cur + stepM);
+               if (totM - nxt > 0 && totM - nxt < 500) nxt = totM;
+               if (bounds.length === 29) nxt = totM;
+               bounds.push([cur, nxt]);
+               cur = nxt;
+             }
+           } else {
+             const qLen4 = totM / 4;
+             for (let k = 0; k < 4; k++) bounds.push([k * qLen4, k === 3 ? totM : (k + 1) * qLen4]);
+           }
+           const nSegs = bounds.length;
+           const quarters = bounds.map(([startM, endM]) => ({ startM, endM, head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0, icon: null }));
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
            const routeHourly = (gpxMudState.key === gpx.surfacePts && Array.isArray(gpxMudState.hourlyList) && gpxMudState.hourlyList.length && startIso)
@@ -4626,8 +4643,11 @@
              let rem = seg.d;
              let pos = cum;
              while (rem > 1e-6) {
-               const qi = Math.min(nSegs - 1, Math.floor(pos / qLen));
-               const qEnd = qi < nSegs - 1 ? (qi + 1) * qLen : Infinity;
+               let qi = nSegs - 1;
+               for (let k = 0; k < nSegs; k++) {
+                 if (pos < quarters[k].endM - 1e-6) { qi = k; break; }
+               }
+               const qEnd = qi < nSegs - 1 ? quarters[qi].endM : Infinity;
                const part = Math.min(rem, Math.max(0, qEnd - pos));
                const frac = part / seg.d;
                quarters[qi].dist += part;
@@ -4786,14 +4806,14 @@
            let qMarkers = "";
            if (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4 && gpx.totalDistM > 0) {
              const nSegs = wb.quarters.length;
+             const fmtKm = (m) => { const v = m / 1000; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); };
              for (let qi = 0; qi < nSegs; qi++) {
-               const targetCum = ((qi + 0.5) / nSegs) * gpx.totalDistM;
-               const mp = svgPts.find(p => p.cum >= targetCum) || svgPts[Math.floor(((qi + 0.5) / nSegs) * svgPts.length)];
+               const q = wb.quarters[qi];
+               const targetCum = (q.startM + q.endM) * 0.5;
+               const mp = svgPts.find(p => p.cum >= targetCum) || svgPts[Math.floor((targetCum / gpx.totalDistM) * svgPts.length)];
                if (!mp) continue;
-               const feel = getGpxQuarterFeel(wb.quarters[qi]);
-               const km0 = (qi * gpx.totalDistKm / nSegs).toFixed(0);
-               const km1 = ((qi + 1) * gpx.totalDistKm / nSegs).toFixed(0);
-               const tip = `S${qi + 1} (${km0}–${km1} km): ${feel.text}`;
+               const feel = getGpxQuarterFeel(q);
+               const tip = `S${qi + 1} (${fmtKm(q.startM)}–${fmtKm(q.endM)} km): ${feel.text}`;
                qMarkers += `
                  <g style="pointer-events:auto;">
                    <title>${escapeHtml(tip)}</title>
@@ -4922,14 +4942,18 @@
            const baseY = h - padBottom;
            const area = `${padX},${baseY} ${coords.join(" ")} ${w - padX},${baseY}`;
 
-           // Segment-scheidingslijnen & km-aslabels (~1 per 10 km, min. 4 segmenten)
-           const nSegs = (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) ? wb.quarters.length : 4;
+           // Segment-scheidingslijnen & km-aslabels op exacte segmentgrenzen (5/10/20 km)
+           const segList = (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) ? wb.quarters : null;
+           const nSegs = segList ? segList.length : 4;
            const lblStep = nSegs > 16 ? 3 : nSegs > 10 ? 2 : 1;
+           const fmtKm = (m) => { const v = m / 1000; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); };
+           const totM = gpx.totalDistM || 1;
            let gridHtml = "";
            for (let qi = 0; qi <= nSegs; qi++) {
-             const frac = qi / nSegs;
+             const distM = segList ? (qi < nSegs ? segList[qi].startM : segList[nSegs - 1].endM) : ((qi / nSegs) * totM);
+             const frac = distM / totM;
              const x = padX + frac * plotW;
-             const kmVal = (frac * gpx.totalDistKm).toFixed(0);
+             const kmVal = fmtKm(distM);
              if (qi > 0 && qi < nSegs) {
                gridHtml += `<line x1="${x.toFixed(1)}" y1="${padTop - 4}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3,3" stroke-width="1"/>`;
              }
@@ -4941,17 +4965,15 @@
 
            // Segment-symbooltjes (S1..Sn) op de hoogtelijn op het midden-km van elk segment
            let markersHtml = "";
-           if (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) {
+           if (segList) {
              for (let qi = 0; qi < nSegs; qi++) {
-               const q = wb.quarters[qi];
+               const q = segList[qi];
                const feel = getGpxQuarterFeel(q);
-               const midFrac = (qi + 0.5) / nSegs;
+               const midFrac = ((q.startM + q.endM) * 0.5) / totM;
                const profIdx = Math.min(gpx.profile.length - 1, Math.round(midFrac * (gpx.profile.length - 1)));
                const { x, y } = ptXY(profIdx);
                const iconY = Math.max(15, y - 9);
-               const km0 = (qi * gpx.totalDistKm / nSegs).toFixed(0);
-               const km1 = ((qi + 1) * gpx.totalDistKm / nSegs).toFixed(0);
-               const tip = `S${qi + 1} (${km0}–${km1} km): ${feel.text}`;
+               const tip = `S${qi + 1} (${fmtKm(q.startM)}–${fmtKm(q.endM)} km): ${feel.text}`;
                markersHtml += `
                  <g>
                    <title>${escapeHtml(tip)}</title>
@@ -5612,9 +5634,10 @@
 
            const kmhU = isEn() ? "km/h" : "km/u";
            const nWindSegs = wb.quarters.length || 4;
+           const fmtSegKm = (m) => { const v = m / 1000; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); };
            const quarterRows = wb.quarters.map((q, qi) => {
-             const km0 = (qi * gpxData.totalDistKm / nWindSegs).toFixed(0);
-             const km1 = ((qi + 1) * gpxData.totalDistKm / nWindSegs).toFixed(0);
+             const km0 = fmtSegKm(q.startM);
+             const km1 = fmtSegKm(q.endM);
              const feel = getGpxQuarterFeel(q).text;
              const segTempTxt = q.tempC !== null ? `${Math.round(q.tempC)}°C` : "—";
              const segWIcon = q.rainMmH >= 0.5 ? "🌧️" : q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
@@ -6029,8 +6052,8 @@
            bodyEl.querySelectorAll("tr[data-gpx-seg-idx]").forEach(trEl => {
              trEl.addEventListener("mouseenter", () => {
                const qi = Number(trEl.dataset.gpxSegIdx);
-               const nS = gpxLastWb?.quarters?.length || 4;
-               if (Number.isFinite(qi)) showGpxHoverAtFrac((qi + 0.5) / nS);
+               const q = gpxLastWb?.quarters?.[qi];
+               if (q && gpxData?.totalDistM > 0) showGpxHoverAtFrac(((q.startM + q.endM) * 0.5) / gpxData.totalDistM);
              });
              trEl.addEventListener("mouseleave", clearGpxHover);
            });
