@@ -4555,8 +4555,9 @@
          function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
-           const quarters = [0, 1, 2, 3].map(() => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0 }));
-           const qLen = gpx.totalDistM / 4 || 1;
+           const nSegs = Math.max(4, Math.min(20, Math.round((gpx.totalDistKm || (gpx.totalDistM / 1000)) / 10)));
+           const quarters = Array.from({ length: nSegs }, () => ({ head: 0, cross: 0, tail: 0, dist: 0, gain: 0 }));
+           const qLen = gpx.totalDistM / nSegs || 1;
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            let cum = 0;
            for (const seg of gpx.segs) {
@@ -4576,8 +4577,8 @@
              let rem = seg.d;
              let pos = cum;
              while (rem > 1e-6) {
-               const qi = Math.min(3, Math.floor(pos / qLen));
-               const qEnd = qi < 3 ? (qi + 1) * qLen : Infinity;
+               const qi = Math.min(nSegs - 1, Math.floor(pos / qLen));
+               const qEnd = qi < nSegs - 1 ? (qi + 1) * qLen : Infinity;
                const part = Math.min(rem, Math.max(0, qEnd - pos));
                const frac = part / seg.d;
                quarters[qi].dist += part;
@@ -4717,15 +4718,16 @@
 
            // Q1-Q4 segment-symbooltjes in heldere donkere badges met gekleurde rand
            let qMarkers = "";
-           if (wb && Array.isArray(wb.quarters) && wb.quarters.length === 4 && gpx.totalDistM > 0) {
-             for (let qi = 0; qi < 4; qi++) {
-               const targetCum = ((qi + 0.5) / 4) * gpx.totalDistM;
-               const mp = svgPts.find(p => p.cum >= targetCum) || svgPts[Math.floor(((qi + 0.5) / 4) * svgPts.length)];
+           if (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4 && gpx.totalDistM > 0) {
+             const nSegs = wb.quarters.length;
+             for (let qi = 0; qi < nSegs; qi++) {
+               const targetCum = ((qi + 0.5) / nSegs) * gpx.totalDistM;
+               const mp = svgPts.find(p => p.cum >= targetCum) || svgPts[Math.floor(((qi + 0.5) / nSegs) * svgPts.length)];
                if (!mp) continue;
                const feel = getGpxQuarterFeel(wb.quarters[qi]);
-               const km0 = (qi * gpx.totalDistKm / 4).toFixed(0);
-               const km1 = ((qi + 1) * gpx.totalDistKm / 4).toFixed(0);
-               const tip = `Q${qi + 1} (${km0}–${km1} km): ${feel.text}`;
+               const km0 = (qi * gpx.totalDistKm / nSegs).toFixed(0);
+               const km1 = ((qi + 1) * gpx.totalDistKm / nSegs).toFixed(0);
+               const tip = `S${qi + 1} (${km0}–${km1} km): ${feel.text}`;
                qMarkers += `
                  <g style="pointer-events:auto;">
                    <title>${escapeHtml(tip)}</title>
@@ -4850,32 +4852,36 @@
            const baseY = h - padBottom;
            const area = `${padX},${baseY} ${coords.join(" ")} ${w - padX},${baseY}`;
 
-           // Kwart-scheidingslijnen & km-aslabels (0, 25%, 50%, 75%, 100%)
+           // Segment-scheidingslijnen & km-aslabels (~1 per 10 km, min. 4 segmenten)
+           const nSegs = (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) ? wb.quarters.length : 4;
+           const lblStep = nSegs > 10 ? 2 : 1;
            let gridHtml = "";
-           for (let qi = 0; qi <= 4; qi++) {
-             const frac = qi / 4;
+           for (let qi = 0; qi <= nSegs; qi++) {
+             const frac = qi / nSegs;
              const x = padX + frac * plotW;
              const kmVal = (frac * gpx.totalDistKm).toFixed(0);
-             if (qi > 0 && qi < 4) {
+             if (qi > 0 && qi < nSegs) {
                gridHtml += `<line x1="${x.toFixed(1)}" y1="${padTop - 4}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3,3" stroke-width="1"/>`;
              }
-             const anchor = qi === 0 ? "start" : qi === 4 ? "end" : "middle";
-             gridHtml += `<text x="${x.toFixed(1)}" y="${h - 4}" fill="#9ca3af" font-size="10" text-anchor="${anchor}">${kmVal}${qi === 4 ? " km" : ""}</text>`;
+             if (qi === 0 || qi === nSegs || qi % lblStep === 0) {
+               const anchor = qi === 0 ? "start" : qi === nSegs ? "end" : "middle";
+               gridHtml += `<text x="${x.toFixed(1)}" y="${h - 4}" fill="#9ca3af" font-size="10" text-anchor="${anchor}">${kmVal}${qi === nSegs ? " km" : ""}</text>`;
+             }
            }
 
-           // Segment-symbooltjes (Q1-Q4) op de hoogtelijn op het midden-km van elk kwart
+           // Segment-symbooltjes (S1..Sn) op de hoogtelijn op het midden-km van elk segment
            let markersHtml = "";
-           if (wb && Array.isArray(wb.quarters) && wb.quarters.length === 4) {
-             for (let qi = 0; qi < 4; qi++) {
+           if (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) {
+             for (let qi = 0; qi < nSegs; qi++) {
                const q = wb.quarters[qi];
                const feel = getGpxQuarterFeel(q);
-               const midFrac = (qi + 0.5) / 4;
+               const midFrac = (qi + 0.5) / nSegs;
                const profIdx = Math.min(gpx.profile.length - 1, Math.round(midFrac * (gpx.profile.length - 1)));
                const { x, y } = ptXY(profIdx);
                const iconY = Math.max(15, y - 9);
-               const km0 = (qi * gpx.totalDistKm / 4).toFixed(0);
-               const km1 = ((qi + 1) * gpx.totalDistKm / 4).toFixed(0);
-               const tip = `Q${qi + 1} (${km0}–${km1} km): ${feel.text}`;
+               const km0 = (qi * gpx.totalDistKm / nSegs).toFixed(0);
+               const km1 = ((qi + 1) * gpx.totalDistKm / nSegs).toFixed(0);
+               const tip = `S${qi + 1} (${km0}–${km1} km): ${feel.text}`;
                markersHtml += `
                  <g>
                    <title>${escapeHtml(tip)}</title>
@@ -5509,12 +5515,13 @@
            }).join("");
 
            const kmhU = isEn() ? "km/h" : "km/u";
+           const nWindSegs = wb.quarters.length || 4;
            const quarterRows = wb.quarters.map((q, qi) => {
-             const km0 = (qi * gpxData.totalDistKm / 4).toFixed(0);
-             const km1 = ((qi + 1) * gpxData.totalDistKm / 4).toFixed(0);
+             const km0 = (qi * gpxData.totalDistKm / nWindSegs).toFixed(0);
+             const km1 = ((qi + 1) * gpxData.totalDistKm / nWindSegs).toFixed(0);
              const feel = getGpxQuarterFeel(q).text;
              return `<tr>
-               <td><strong>Q${qi + 1}</strong> (${km0}–${km1} km)</td>
+               <td><strong>S${qi + 1}</strong> (${km0}–${km1} km)</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
                <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
                <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
