@@ -4627,7 +4627,7 @@
              for (let k = 0; k < 4; k++) bounds.push([k * qLen4, k === 3 ? totM : (k + 1) * qLen4]);
            }
            const nSegs = bounds.length;
-           const quarters = bounds.map(([startM, endM]) => ({ startM, endM, head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: 0, icon: null }));
+           const quarters = bounds.map(([startM, endM]) => ({ startM, endM, head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: null, icon: null }));
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
            const routeHourly = (gpxMudState.key === gpx.surfacePts && Array.isArray(gpxMudState.hourlyList) && gpxMudState.hourlyList.length && startIso)
@@ -4702,7 +4702,7 @@
                  quarters[qi].spdW += segSpd * part;
                }
                if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
-               if (segRain !== null && segRain > quarters[qi].rainMax) quarters[qi].rainMax = segRain;
+               if (segRain !== null && (quarters[qi].rainMax === null || segRain > quarters[qi].rainMax)) quarters[qi].rainMax = segRain;
                if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
                pos += part;
                rem -= part;
@@ -4720,7 +4720,7 @@
              q.windSpd = avgSpd !== null ? Math.round(avgSpd) : null;
              q.windBft = avgSpd !== null ? kmhToBft(avgSpd) : null;
              q.tempC = q.tempD > 0 ? (q.tempW / q.tempD) : null;
-             q.rainMmH = Math.round(q.rainMax * 10) / 10;
+             q.rainMmH = q.rainMax !== null ? Math.round(q.rainMax * 10) / 10 : null;
            }
            const knownWindTot = head + cross + tail;
            const hasWindCoverage = knownWindTot > 0;
@@ -5710,12 +5710,13 @@
              const km1 = fmtSegKm(q.endM);
              const feel = getGpxQuarterFeel(q).text;
              const segTempTxt = q.tempC !== null ? `${Math.round(q.tempC)}°C` : "—";
-             const segWIcon = q.rainMmH >= 0.5 ? "🌧️" : q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
-             const segRainTxt = q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
+             const hasRain = typeof q.rainMmH === "number" && Number.isFinite(q.rainMmH);
+             const segWIcon = hasRain && q.rainMmH >= 0.5 ? "🌧️" : hasRain && q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
+             const segRainTxt = !hasRain ? ` <span style="color:#9ca3af;" title="${tr("Neerslag onbekend", "Rain unknown")}">🌧️?</span>` : q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
              return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
                <td><strong>S${qi + 1}</strong> (${km0}–${km1})</td>
                <td title="${q.windSpd !== null ? `${q.windSpd} ${kmhU}` : ""}" style="white-space:nowrap;">${q.hasWind ? `${trCompass(q.windComp)} ${q.windBft} Bft` : "—"}</td>
-               <td style="white-space:nowrap;">${q.hasWind || q.tempC !== null ? `${segWIcon} ${segTempTxt}${segRainTxt}` : "—"}</td>
+               <td style="white-space:nowrap;">${q.hasWind || q.tempC !== null || hasRain ? `${segWIcon} ${segTempTxt}${segRainTxt}` : "—"}</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
                <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
                <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
@@ -5877,7 +5878,8 @@
                  </div>
                  ${(() => {
                    const routeAlerts = [];
-                   const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => x.q.rainMmH >= 0.2);
+                   const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
+                   const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null);
                    if (wetSegs.length) {
                      const firstM = wetSegs[0].q.startM;
                      const lastM = wetSegs[wetSegs.length - 1].q.endM;
@@ -5890,6 +5892,12 @@
                      routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
                        `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
                        `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
+                     )}</span>`);
+                   }
+                   if (missingRainSegs.length) {
+                     routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr(
+                       "Neerslagvoorspelling onvolledig voor deel van de route",
+                       "Precipitation forecast incomplete for part of the route"
                      )}</span>`);
                    }
                    const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
@@ -6100,7 +6108,7 @@
                  const q = wbCur.quarters.find(seg => distM <= seg.endM + 1e-3) || wbCur.quarters[wbCur.quarters.length - 1];
                  const wStr = q.windComp ? `${trCompass(q.windComp)} ${q.windBft ?? 0} Bft` : "";
                  const tStr = q.tempC !== null && q.tempC !== undefined ? `${Math.round(q.tempC)}°C` : "";
-                 const rStr = q.rainMmH >= 0.1 ? `🌧️ ${q.rainMmH.toFixed(1)} mm/u` : "";
+                 const rStr = typeof q.rainMmH === "number" && Number.isFinite(q.rainMmH) ? (q.rainMmH >= 0.1 ? `🌧️ ${q.rainMmH.toFixed(1)} mm/u` : "") : tr("🌧️ onbekend", "🌧️ unknown");
                  extra = [wStr, tStr, rStr].filter(Boolean).join(" · ");
                }
                const gradStr = `${grad >= 0 ? "+" : ""}${grad.toFixed(1)}%`;
