@@ -5620,7 +5620,7 @@
              const segWIcon = q.rainMmH >= 0.5 ? "🌧️" : q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
              const segRainTxt = q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
              return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
-               <td><strong>S${qi + 1}</strong> (${km0}–${km1} km)</td>
+               <td><strong>S${qi + 1}</strong> (${km0}–${km1})</td>
                <td title="${q.windSpd ?? Math.round(avgWindSpd)} ${kmhU}" style="white-space:nowrap;">${trCompass(q.windComp || avgWindComp)} ${q.windBft ?? avgBft} Bft</td>
                <td style="white-space:nowrap;">${segWIcon} ${segTempTxt}${segRainTxt}</td>
                <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
@@ -5755,7 +5755,7 @@
                    <table class="gpx-table">
                      <thead>
                        <tr>
-                         <th>${tr("Segment", "Segment")}</th>
+                         <th>${tr("Segment (km)", "Segment (km)")}</th>
                          <th>${tr("Wind", "Wind")}</th>
                          <th>${tr("Weer", "Weather")}</th>
                          <th>${tr("Tegen", "Head")}</th>
