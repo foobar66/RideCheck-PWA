@@ -4711,12 +4711,16 @@
              q.tempC = q.tempD > 0 ? (q.tempW / q.tempD) : null;
              q.rainMmH = Math.round(q.rainMax * 10) / 10;
            }
-           const knownWindTot = (head + cross + tail) || 1;
+           const knownWindTot = head + cross + tail;
+           const hasWindCoverage = knownWindTot > 0;
+           const unknownKm = Math.max(0, (gpx.totalDistKm || (gpx.totalDistM / 1000)) - (knownWindTot / 1000));
            return {
              headKm: head / 1000, crossKm: cross / 1000, tailKm: tail / 1000,
-             headPct: Math.round((head / knownWindTot) * 100),
-             crossPct: Math.round((cross / knownWindTot) * 100),
-             tailPct: Math.round((tail / knownWindTot) * 100),
+             unknownKm,
+             hasWindCoverage,
+             headPct: hasWindCoverage ? Math.round((head / knownWindTot) * 100) : null,
+             crossPct: hasWindCoverage ? Math.round((cross / knownWindTot) * 100) : null,
+             tailPct: hasWindCoverage ? Math.round((tail / knownWindTot) * 100) : null,
              headBft: head > 0 ? kmhToBft(headSpdW / head) : null,
              crossBft: cross > 0 ? kmhToBft(crossSpdW / cross) : null,
              tailBft: tail > 0 ? kmhToBft(tailSpdW / tail) : null,
@@ -5264,6 +5268,7 @@
          }
 
          function renderGpxMudProfileHtml(startTimeIso, estHours) {
+           if (!gpxData || gpxMudState.key !== gpxData.surfacePts) return "";
            if (gpxMudState.loading) {
              return `<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--text-muted);">⏳ ${tr("Modderprofiel langs route laden...", "Loading mud profile along route...")}</div>`;
            }
@@ -5628,7 +5633,7 @@
                  : computeOnroadRideScore(loc, idx, windowHours);
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
-               const headBias = avgWind >= 12 ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
+               const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
                const lightOk = depMin >= srMin && arrMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
                const routeSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
@@ -5650,7 +5655,7 @@
                  lightOk
                });
              }
-             cands.sort((a, b) => (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || (a.headPct - b.headPct) || (a.idx - b.idx));
+             cands.sort((a, b) => (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || ((a.headPct ?? 100) - (b.headPct ?? 100)) || (a.idx - b.idx));
              const picked = [];
              for (const c of cands) {
                if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
@@ -5775,7 +5780,7 @@
                      </div>
                      <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
                        <span>🌧️ ${c.rainMm.toFixed(1)} mm</span>
-                       <span>💨 ${c.headPct}% ${tr("tegenwind", "headwind")} (${c.bft} Bft)</span>
+                       <span>💨 ${c.headPct !== null ? `${c.headPct}% ${tr("tegenwind", "headwind")}` : tr("wind onbekend", "wind N/A")} (${c.bft} Bft)</span>
                        <span>🌡️ ${tempTxt}</span>
                        <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
                      </div>
@@ -5819,6 +5824,7 @@
                      ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
                    </div>
                  </div>
+                 ${wb.hasWindCoverage ? `
                  <div class="gpx-wind-bar">
                    <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
                    <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
@@ -5828,7 +5834,8 @@
                    <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
                    <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
                    <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
-                 </div>
+                   ${wb.unknownKm >= 0.5 ? `<span>⚪ ${tr("Onbekend", "Unknown")}: <strong>${wb.unknownKm.toFixed(1)} km</strong></span>` : ""}
+                 </div>` : `<p class="gpx-note" style="margin-top:0;">${tr("❓ Geen windvoorspelling beschikbaar voor deze route", "❓ No wind forecast available for this route")}</p>`}
                  <div style="overflow-x:auto;">
                    <table class="gpx-table">
                      <thead>
