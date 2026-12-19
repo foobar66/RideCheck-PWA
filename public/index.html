@@ -4059,7 +4059,9 @@
            const dir = trCompass(opt.wind.depart_compass);
            const windPart = opt.wind.speed_kmh < 8
                                                ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
-                                               : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`);
+                                               : (opt.wind.has_return_forecast === false
+                                                   ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
+                                                   : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
            return quality + windPart;
          }
 
@@ -5389,7 +5391,8 @@
            const gpxValidTemps = winSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
            const minTemp = gpxValidTemps.length ? Math.min(...gpxValidTemps) : null;
            const maxTemp = gpxValidTemps.length ? Math.max(...gpxValidTemps) : null;
-           const minFeel = Math.min(...winSlots.map(s => s.apparent_c ?? s.temp_c ?? 10));
+           const gpxValidFeels = winSlots.map(s => (typeof s.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : (typeof s.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : null)).filter(v => v !== null);
+           const minFeel = gpxValidFeels.length ? Math.min(...gpxValidFeels) : null;
            const avgWindSpd = winSlots.reduce((a, s) => a + (s.wind?.speed_kmh ?? 0), 0) / winSlots.length;
            const maxGusts = Math.max(...winSlots.map(s => s.wind?.gusts_kmh ?? 0));
            const avgBft = Math.round(winSlots.reduce((a, s) => a + (s.wind?.bft ?? 0), 0) / winSlots.length);
@@ -5542,9 +5545,11 @@
 
            // Kledij & praktische tips
            const gearTips = [];
-           if (minFeel <= 2) gearTips.push(tr("🧤 Winterhandschoenen & thermische laag", "🧤 Winter gloves & thermal layer"));
-           else if (minFeel <= 8) gearTips.push(tr("🧥 Lange broek, winddicht jack & handschoenen", "🧥 Long tights, windproof jacket & gloves"));
-           else if (minFeel <= 14) gearTips.push(tr("🦺 Armstukken of windgilet", "🦺 Arm warmers or wind gilet"));
+           if (minFeel !== null) {
+             if (minFeel <= 2) gearTips.push(tr("🧤 Winterhandschoenen & thermische laag", "🧤 Winter gloves & thermal layer"));
+             else if (minFeel <= 8) gearTips.push(tr("🧥 Lange broek, winddicht jack & handschoenen", "🧥 Long tights, windproof jacket & gloves"));
+             else if (minFeel <= 14) gearTips.push(tr("🦺 Armstukken of windgilet", "🦺 Arm warmers or wind gilet"));
+           }
            else gearTips.push(tr("👕 Korte mouwen voldoende", "👕 Short sleeves sufficient"));
            if (maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
            if (rainTotal >= 0.3) gearTips.push(tr("🌧️ Regenjasje meenemen", "🌧️ Pack a rain jacket"));
@@ -5822,7 +5827,7 @@
                  <div class="gpx-chips" style="margin-top:0;">
                    <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
                    <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
-                   <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel.toFixed(1)}°C</span>
+                   <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
                  </div>
                  ${(() => {
                    const routeAlerts = [];
@@ -5922,6 +5927,7 @@
                gpxData = parseGpxText(String(reader.result || ""), file.name);
                gpxBikeUserChosen = false;
                gpxAutoRoadNote = false;
+               gpxSurfaceState = { key: null, loading: false, data: null, error: false };
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
@@ -6154,6 +6160,7 @@
              gpxData = parseGpxText(xmlText, `${cleanId}.gpx`);
              gpxBikeUserChosen = false;
              gpxAutoRoadNote = false;
+             gpxSurfaceState = { key: null, loading: false, data: null, error: false };
              gpxResetMapView();
              if (cleanName) gpxData.routeName = cleanName;
              gpxSlotIdx = selectedSlotIdx || 0;
