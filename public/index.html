@@ -3271,7 +3271,7 @@
           <section class="card wind-card">
             <h2>
               <span>${tr("Wind &amp; Rugwind-advies", "Wind &amp; Tailwind advice")} (${rideHours}${hUnit})</span>
-              <span class="badge" style="background:#60a5fa">${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}</span>
+              <span class="badge" style="background:#60a5fa">${trCompass(wind.from_compass)} · ${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}</span>
             </h2>
             <div class="compass-wrap">
               ${buildCompassSVG(wind)}
