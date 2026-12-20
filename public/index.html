@@ -5909,6 +5909,55 @@
            if (bd) bd.innerHTML = renderGpxSurfaceBreakdownHtml();
            const kpi = document.getElementById("gpxOffroadKpi");
            if (kpi) kpi.innerHTML = renderGpxOffroadKpiHtml();
+           const riskBox = document.getElementById("gpxMudRiskBox");
+           if (riskBox) riskBox.innerHTML = renderGpxMudRiskSummaryHtml(Number(riskBox.dataset.mudScore || 0));
+         }
+
+         function renderGpxMudRiskSummaryHtml(mudScore) {
+           const d = gpxSurfaceState.data;
+           const list = Array.isArray(d?.surfaces) ? d.surfaces : [];
+           if (!d || !list.length || !Number.isFinite(mudScore)) return "";
+           const factors = {
+             paved_smooth: 0.0,
+             paved: 0.0,
+             paved_rough: 0.05,
+             compacted: 0.45,
+             gravel: 0.65,
+             dirt: 1.05,
+             path: 1.20,
+             impassable: 1.30,
+             unknown: 0.50,
+           };
+           let goodKm = 0, modKm = 0, highKm = 0;
+           for (const s of list) {
+             const km = Number(s.km) || 0;
+             if (km <= 0) continue;
+             const fac = factors[s.surface] ?? 0.5;
+             const eff = Math.min(100, Math.round(mudScore * fac));
+             if (eff >= 65) highKm += km;
+             else if (eff >= 38) modKm += km;
+             else goodKm += km;
+           }
+           const tot = goodKm + modKm + highKm;
+           if (tot <= 0) return "";
+           const pct = (v) => Math.max(0, (v / tot) * 100);
+           const fmtKm = (v) => (v >= 10 ? Math.round(v) : v.toFixed(1));
+           const items = [
+             { km: goodKm, col: "#4ade80", dot: "🟢", lbl: tr("goede omstandigheden", "good conditions") },
+             { km: modKm,  col: "#fb923c", dot: "🟠", lbl: tr("mogelijk modderig", "possibly muddy") },
+             { km: highKm, col: "#f87171", dot: "🔴", lbl: tr("hoog risico op zware modder", "high risk of heavy mud") },
+           ].filter(it => it.km >= 0.05);
+           if (!items.length) return "";
+           return `
+             <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
+               <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Moddergevoeligheid per wegdek", "Mud risk by road surface")}</div>
+               <div style="display:flex;height:7px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(255,255,255,0.06);margin-bottom:0.45rem;">
+                 ${items.map(it => `<div style="width:${pct(it.km).toFixed(1)}%;background:${it.col};" title="${fmtKm(it.km)} km · ${escapeHtml(it.lbl)}"></div>`).join("")}
+               </div>
+               <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.9rem;font-size:0.82rem;color:var(--text-secondary);">
+                 ${items.map(it => `<span>${it.dot} <strong>${fmtKm(it.km)} km</strong>: ${escapeHtml(it.lbl)}</span>`).join("")}
+               </div>
+             </div>`;
          }
 
          const GPX_MUD_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -6239,6 +6288,7 @@
                    <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${rainTotal.toFixed(1)} mm</strong></span>
                  </div>
                  ${muniSummary}
+                 <div id="gpxMudRiskBox" data-mud-score="${mudSc}">${renderGpxMudRiskSummaryHtml(mudSc)}</div>
                  <div id="gpxMudProfileBox">${renderGpxMudProfileHtml(startSlot.time, estHours)}</div>
                  ${loamWarn ? `<p class="gpx-note">${loamWarn}</p>` : ""}
                  <p class="gpx-note">🛞 ${escapeHtml(tireTip)}</p>

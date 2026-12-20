@@ -450,7 +450,11 @@
     "Not recommended for riding.": "Sortie déconseillée.",
     "Next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Le week-end prochain est au-delà de la prévision à 5 jours. Choisissez 'Demain' ou '5 jours'.",
     "No daylight remains today and next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Il ne reste plus assez de lumière aujourd'hui et le week-end prochain est au-delà de la prévision à 5 jours. Choisissez 'Demain' ou '5 jours'.",
-    "Light Mode - Work in progress": "Mode clair - En cours de finition"
+    "Light Mode - Work in progress": "Mode clair - En cours de finition",
+    "Mud risk by road surface": "Risque de boue par revêtement",
+    "good conditions": "bonnes conditions",
+    "possibly muddy": "possiblement boueux",
+    "high risk of heavy mud": "risque élevé de boue lourde"
   },
   "patterns": [
     [
