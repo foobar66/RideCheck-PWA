@@ -668,14 +668,24 @@
      .slot-day-sep {
        flex: 0 0 auto;
        display: flex;
+       flex-direction: column;
+       justify-content: center;
        align-items: center;
-       padding: 0 0.2rem 0 0.05rem;
-       font-size: 0.7rem;
+       gap: 1px;
+       padding: 0 0.3rem 0 0.1rem;
+       font-size: 0.84rem;
        font-weight: 700;
+       line-height: 1.15;
+       text-align: center;
        color: var(--text-muted);
        text-transform: uppercase;
        letter-spacing: 0.03em;
        user-select: none;
+     }
+     .slot-day-sep .slot-day-sub {
+       font-size: 0.78rem;
+       font-weight: 600;
+       opacity: 0.85;
      }
      .slot-day-sep.with-line {
        margin-left: 0.25rem;
@@ -3250,7 +3260,11 @@
                 : "";
               const windTip = `${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft`;
               const showDaySep = arrIdx === 0 || isNewDay;
-              return `${showDaySep ? `<div class="slot-day-sep ${isNewDay ? "with-line" : ""}" aria-hidden="true">${escapeHtml(t.dayLbl)}</div>` : ""}
+              const daySepParts = t.dayLbl.split(" ");
+              const daySepHtml = daySepParts.length > 1
+                ? `<span>${escapeHtml(daySepParts[0])}</span><span class="slot-day-sub">${escapeHtml(daySepParts.slice(1).join(" "))}</span>`
+                : `<span>${escapeHtml(t.dayLbl)}</span>`;
+              return `${showDaySep ? `<div class="slot-day-sep ${isNewDay ? "with-line" : ""}" aria-hidden="true">${daySepHtml}</div>` : ""}
        <button type="button" class="slot-btn ${idx === selectedSlotIdx ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}" title="${escapeHtml(`${t.dayLbl} ${t.hm} · ${windTip}`)}">
        <span class="slot-time">${t.hm}</span>
        <span>${escapeHtml(s.weather.icon)} ${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${Math.round(s.temp_c)}°` : "—"}</span>
