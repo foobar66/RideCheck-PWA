@@ -2485,7 +2485,14 @@
                                    ? tr(" 🌫️ Mistig (<1 km) — verlichting aangeraden.", " 🌫️ Foggy (<1 km) — lights recommended.")
                                    : "";
 
+       const tRnd = Math.round(temp);
+       const hRnd = Math.round(hum);
        if (temp <= 1.0 && (pNow > 0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
+         const icyCause = pNow > 0
+           ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
+           : r6 >= 0.2
+             ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
+             : tr(`${hRnd}% luchtvochtigheid`, `${hRnd}% humidity`);
          return {
            level: "icy",
            penalty: 55 + fogPenalty,
@@ -2493,22 +2500,28 @@
            label: tr("Glad / ijzelkans", "Icy / slippery"),
            color: "#38bdf8",
            note: tr(
-             "Temperatuur rond het vriespunt met vocht — let op bruggen, bochten en schaduwstroken.",
-             "Near-freezing temperatures with moisture — watch out on bridges, corners and shaded roads."
+             `IJzelkans bij ${tRnd}°C (${icyCause}) — let op bruggen, bochten en schaduwstroken.`,
+             `Ice risk at ${tRnd}°C (${icyCause}) — watch out on bridges, corners and shaded roads.`
            ) + fogSuffix
          };
        }
        if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
+         const pudNote = pNow >= 0.5
+           ? tr(
+               `Actieve regen (${pNow.toFixed(1)} mm/u) met plassen en opspattend water op het wegdek.`,
+               `Active rain (${pNow.toFixed(1)} mm/h) with puddles and road spray.`
+             )
+           : tr(
+               `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% RV).`,
+               `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
+             );
          return {
            level: "puddles",
            penalty: 40 + fogPenalty,
            wetness: 80,
            label: tr("Nat / plassen", "Wet / puddles"),
            color: "#f87171",
-           note: tr(
-             "Actieve of recente regen: opspattend water en plassen langs de kant.",
-             "Active or recent rain: road spray and standing water along the edges."
-           ) + fogSuffix
+           note: pudNote + fogSuffix
          };
        }
        if (
@@ -2519,29 +2532,51 @@
          (r24 >= 5.0 && temp < 10 && hum >= 78) ||
          (r24 >= 3.0 && temp < 6 && hum >= 82)
        ) {
+         const wetNote = pNow > 0
+           ? tr(
+               `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
+               `Wet road from active rain (${pNow.toFixed(1)} mm/h); mudguard recommended.`
+             )
+           : (effR3 >= 0.3 || effR6 >= 1.0)
+             ? tr(
+                 `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% RV; spatbordje is aangenaam.`,
+                 `Wet road after ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
+               )
+             : (heavyDrizzle && hum >= 85)
+               ? tr(
+                   `Nat wegdek door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; spatbordje is aangenaam.`,
+                   `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
+                 )
+               : tr(
+                   `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% RV (droogt traag).`,
+                   `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
+                 );
          return {
            level: "wet",
            penalty: 28 + fogPenalty,
            wetness: 55,
            label: tr("Nat", "Wet"),
            color: "#fb923c",
-           note: tr(
-             "Wegdek is nat door actieve of recente regen (laatste 2–3u); spatbordje is aangenaam.",
-             "Road surface is wet from active or recent rain (past 2–3h); a rear mudguard is nice to have."
-           ) + fogSuffix
+           note: wetNote + fogSuffix
          };
        }
        if (effR6 >= 0.35 || heavyDrizzle || (lightDrizzle && hum >= 88) || (r6 >= 0.4 && hum >= 82 && temp < 12) || (r12 >= 0.8 && temp < 10 && hum >= 85)) {
+         const dampHeavyNote = (heavyDrizzle || (lightDrizzle && hum >= 88))
+           ? tr(
+               `Overal licht vochtig door motregen bij ${hRnd}% RV en ${tRnd}°C; droogt traag op.`,
+               `Evenly damp from drizzle at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
+             )
+           : tr(
+               `Overal licht vochtig na ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% RV en ${tRnd}°C; droogt traag op.`,
+               `Evenly damp after ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
+             );
          return {
            level: "damp",
            penalty: 14 + fogPenalty,
            wetness: 42,
            label: tr("Licht vochtig", "Damp"),
            color: "#facc15",
-           note: tr(
-             "Wegdek ligt er nog overal licht vochtig bij door recente regen en hoge luchtvochtigheid; droogt traag op.",
-             "Road surface is still evenly damp from recent rain and high humidity; drying slowly."
-           ) + fogSuffix
+           note: dampHeavyNote + fogSuffix
          };
        }
        if (
@@ -2554,8 +2589,6 @@
          (r24 >= 2.0 && temp < 12 && hum >= 72) ||
          (r24 >= 4.0 && temp < 10)
        ) {
-         const tRnd = Math.round(temp);
-         const hRnd = Math.round(hum);
          const lowSun = solar < 80;
          const calmWind = wind < 12;
          let dampNote;
@@ -2595,10 +2628,15 @@
          wetness: 8,
          label: vis < 500 ? tr("Droog (mist)", "Dry (fog)") : tr("Droog", "Dry"),
          color: vis < 500 ? "#facc15" : "#4ade80",
-         note: tr(
-           "Geasfalteerde wegen en fietspaden liggen er droog en snel bij.",
-           "Paved roads and bike paths are dry and fast."
-         ) + fogSuffix
+         note: (r6 > 0
+           ? tr(
+               `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% RV).`,
+               `Dry and fast asphalt (${r6.toFixed(1)} mm in 6h dried at ${tRnd}°C and ${hRnd}% RH).`
+             )
+           : tr(
+               `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% RV).`,
+               `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
+             )) + fogSuffix
        };
      }
 
@@ -2676,6 +2714,68 @@
        if (dayRain >= 1.0) score = Math.min(score, 85);
        else if (dayRain >= 0.5) score = Math.min(score, 90);
        return Math.max(0, Math.min(100, score));
+     }
+
+     function buildOffroadExplanation(mudView, checks, wind, needsLights) {
+       const soil = trSoil(mudView.soil_type || "zandleem");
+       const smPct = Math.round((mudView.soil_moisture ?? 0.25) * 100);
+       const r48 = Number(mudView.rain_48h_mm || 0);
+       const r7d = Number(mudView.rain_7d_mm ?? mudView.rain_72h_mm ?? r48);
+       const et48 = Number(mudView.et0_48h_mm || 0);
+       const kmhU = isEn() ? "km/h" : "km/u";
+       let base;
+       if (mudView.frozen && mudView.score >= 35) {
+         base = tr(
+           `Bevroren natte ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm/48u): sporen kunnen keihard zijn; pas op voor ijsplekken.`,
+           `Frozen wet ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm/48h): ruts may be frozen solid; watch for icy spots.`
+         );
+       } else if (mudView.thaw_mud) {
+         base = tr(
+           `Opdooimodder op ${soil} (${smPct}% bodemvocht): toplaag wordt snel glibberig na nachtvorst — kies stevige gravel of asfalt.`,
+           `Thaw mud on ${soil} (${smPct}% soil moisture): top layer turns slippery after overnight frost — stick to firm gravel or tarmac.`
+         );
+       } else if (mudView.score >= 80) {
+         base = tr(
+           `Verzadigde ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm in 48u / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm verdamping) — kies liever asfalt of jaagpaden.`,
+           `Saturated ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm in 48h / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm evaporation) — stick to tarmac or towpaths.`
+         );
+       } else if (mudView.score >= 60) {
+         base = tr(
+           `Zware ${soil} en modder door ${r48.toFixed(1)} mm regen in 48u (${r7d.toFixed(1)} mm/7d), ${smPct}% bodemvocht en ${et48.toFixed(1)} mm verdamping.`,
+           `Heavy ${soil} and mud from ${r48.toFixed(1)} mm rain in 48h (${r7d.toFixed(1)} mm/7d), ${smPct}% soil moisture and ${et48.toFixed(1)} mm evaporation.`
+         );
+       } else if (mudView.score >= 40) {
+         base = tr(
+           `Vochtige ${soil} met plassen in boswegen (${r48.toFixed(1)} mm/48u, ${smPct}% bodemvocht, ${et48.toFixed(1)} mm verdamping); spatborden of profiel handig.`,
+           `Damp ${soil} with puddles on forest tracks (${r48.toFixed(1)} mm/48h, ${smPct}% soil moisture, ${et48.toFixed(1)} mm evaporation); mudguards or knobs handy.`
+         );
+       } else if (mudView.score >= 20) {
+         base = tr(
+           `Goede grip op ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm/48u) met hoogstens enkele vochtige plekken in het bos.`,
+           `Good grip on ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm/48h) with at most a few damp spots in the woods.`
+         );
+       } else {
+         base = tr(
+           `Droge, snelle ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm/48u, ${et48.toFixed(1)} mm verdamping) — ideaal gravel- en MTB-weer.`,
+           `Dry, fast ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm/48h, ${et48.toFixed(1)} mm evaporation) — ideal gravel and MTB conditions.`
+         );
+       }
+       const extras = [];
+       if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit`, `${checks.rainTotal.toFixed(1)} mm rain during ride`));
+       if (checks.maxWind > 22) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
+       if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
+       if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
+       return extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
+     }
+
+     function buildOnroadExplanation(asphalt, checks, wind, needsLights) {
+       const kmhU = isEn() ? "km/h" : "km/u";
+       const extras = [];
+       if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit (max 58)`, `${checks.rainTotal.toFixed(1)} mm rain during ride (capped at 58)`));
+       if (checks.maxWind > 18) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
+       if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
+       if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
+       return extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
      }
 
      function buildTempSwingTip(minFeel, maxFeel, startFeel, endFeel) {
@@ -3317,7 +3417,7 @@
                     <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Modder-index", "Mud index")}: <strong style="color:${escapeHtml(mudView.color)}">${mudView.score}/100</strong></div>
-                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(mudTr.advice)}</p>
+                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOffroadExplanation(mudView, checks, wind, needsLights))}</p>
                 </div>
 
                 <div class="card-subpanel">
@@ -3330,7 +3430,7 @@
                     <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Wegdek", "Road surface")}: <strong style="color:${asphalt.color}">${asphalt.label}</strong></div>
-                  <p class="advice-text" style="margin-bottom:0;">${asphalt.note}</p>
+                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOnroadExplanation(asphalt, checks, wind, needsLights))}</p>
                 </div>
               </div>
             </section>
