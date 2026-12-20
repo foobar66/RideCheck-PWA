@@ -1,0 +1,31 @@
+name: "💡 Feature idea / Feedback"
+description: "Suggest a new feature, scoring improvement, or general feedback for RideCheck"
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make RideCheck better! Feel free to write in **English or Dutch** (NL).
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What would you like to see improved or added?"
+      description: "Describe your idea or feedback as clearly as possible."
+      placeholder: "e.g. Support for imperial units (°F / mph), extra wind layer, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: "Why would this be useful when planning a ride?"
+      placeholder: "How does it help road, gravel, or MTB cyclists?"
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: "Screenshots, examples, or extra context (optional)"
+      placeholder: "Paste screenshots or links here if helpful."
+    validations:
+      required: false

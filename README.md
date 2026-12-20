@@ -147,9 +147,15 @@ npm run deploy   # Deploy to Cloudflare Workers
 
 ---
 
-## 🤝 Contributing
+## 💬 Feedback, Ideas & Contributing
 
-Contributions, bug reports, and feature ideas are very welcome! Whether you want to fix a bug, add a new language, introduce imperial units (`°F` / `mph`), or improve regional mud/weather models, feel free to jump in.
+Feedback, bug reports, and feature ideas are very welcome (in **English or Dutch**)!
+
+- **💡 Share an idea or feedback:** [Submit a feature request](https://github.com/foobar66/RideCheck-PWA/issues/new?template=feature_request.yml) or join [GitHub Discussions](https://github.com/foobar66/RideCheck-PWA/discussions)
+- **🐛 Report a bug:** [Open a bug report](https://github.com/foobar66/RideCheck-PWA/issues/new?template=bug_report.yml)
+- **📋 Browse open feedback & roadmap:** [View all Issues](https://github.com/foobar66/RideCheck-PWA/issues)
+
+Whether you want to fix a bug, add a new language, introduce imperial units (`°F` / `mph`), or improve regional mud/weather models, feel free to jump in.
 
 ### How to contribute
 1. **Open an Issue** on [GitHub Issues](https://github.com/foobar66/RideCheck-PWA/issues) to report a bug or discuss a larger feature before coding.
