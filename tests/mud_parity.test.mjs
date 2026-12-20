@@ -11,6 +11,12 @@ const privateIndexPath = path.resolve(__dirname, "../../index.html");
 function loadPrivateMudFn() {
   if (!fs.existsSync(privateIndexPath)) return null;
   const html = fs.readFileSync(privateIndexPath, "utf8").replace(/\r\n/g, "\n");
+  const delegated = html.match(
+    /function computeLocalMudScoreAtIdx\([\s\S]*?engineMod\?\.computeMudAtIndex[\s\S]*?\n\s*\}/
+  );
+  if (delegated) {
+    return new Function("engineMod", `return ${delegated[0]}`)({ computeMudAtIndex });
+  }
   const match = html.match(
     /function computeLocalMudScoreAtIdx\([\s\S]*?\n\s*return \{ score, color, rain72h, frozen, thawMud \};\n\s*\}/
   );

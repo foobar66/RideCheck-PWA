@@ -1679,11 +1679,14 @@
      const STORAGE_KEY = "ridecheck_location_v1";
      const CUSTOM_LOC_KEY = "ridecheck_custom_loc_v1";
      const RECENT_LOCS_KEY = "ridecheck_recent_locs_v1";
+     const IS_PRIVATE_HOST = /(^|\.)(ride|ritcheck)\.foobar66\.com$/i.test(window.location.hostname)
+       || /^(127\.0\.0\.1|localhost|192\.168\.68\.64)$/.test(window.location.hostname);
      const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v2";
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
      let engineMod = null;
      const enginePromise = import("/engine.js?v=97").then(m => { engineMod = m; return m; });
+     if (IS_PRIVATE_HOST) enginePromise.catch(() => {});
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
      const THEME_KEY = "ridecheck_theme_v1";
@@ -4222,16 +4225,35 @@
            };
            try {
              let candidate = null;
-             const cachedEntry = !force && !fromButton ? readLocalCache() : null;
-             if (cachedEntry && (Date.now() - Number(cachedEntry.savedAt || 0)) < PAYLOAD_CACHE_TTL_MS) {
-               candidate = cachedEntry.payload;
-             } else {
-               const { buildRideCheckPayload } = await enginePromise;
-               candidate = await buildRideCheckPayload(target.lat, target.lon, target.name, {
+             if (IS_PRIVATE_HOST) {
+               const dataUrl = customLocation
+                 ? `/api/ridecheck?lat=${encodeURIComponent(customLocation.lat)}&lon=${encodeURIComponent(customLocation.lon)}&name=${encodeURIComponent(customLocation.name)}`
+                 : `/data/ridecheck.json?_=${Date.now()}`;
+               const res = await fetch(dataUrl, {
+                 cache: "no-store",
+                 credentials: "same-origin",
                  signal: controller ? controller.signal : undefined
                });
                if (mySeq !== loadSeq) return;
-               writeLocalCache(candidate);
+               if (!res.ok) throw new Error("HTTP " + res.status);
+               const text = await res.text();
+               if (mySeq !== loadSeq) return;
+               if (!text || text.trim().startsWith("<")) {
+                 throw new Error(tr("Sessie verlopen — herlaad de pagina om opnieuw in te loggen.", "Session expired — reload the page to sign in again."));
+               }
+               candidate = JSON.parse(text);
+             } else {
+               const cachedEntry = !force && !fromButton ? readLocalCache() : null;
+               if (cachedEntry && (Date.now() - Number(cachedEntry.savedAt || 0)) < PAYLOAD_CACHE_TTL_MS) {
+                 candidate = cachedEntry.payload;
+               } else {
+                 const { buildRideCheckPayload } = await enginePromise;
+                 candidate = await buildRideCheckPayload(target.lat, target.lon, target.name, {
+                   signal: controller ? controller.signal : undefined
+                 });
+                 if (mySeq !== loadSeq) return;
+                 writeLocalCache(candidate);
+               }
              }
              if (mySeq !== loadSeq) return;
              const validOrder = Array.isArray(candidate?.location_order) && candidate.location_order.length > 0;
@@ -4446,8 +4468,17 @@
              if (mySeq !== locSearchSeq) return;
              resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Zoeken...", "Searching...")}</div>`;
              try {
-               const { geocodeLocations } = await enginePromise;
-               const list = await geocodeLocations(q, lang);
+               let list = [];
+               if (IS_PRIVATE_HOST) {
+                 const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(lang)}`, { credentials: "same-origin" });
+                 if (mySeq !== locSearchSeq) return;
+                 if (!res.ok) throw new Error("HTTP " + res.status);
+                 const data = await res.json();
+                 list = Array.isArray(data?.results) ? data.results : (Array.isArray(data) ? data : []);
+               } else {
+                 const { geocodeLocations } = await enginePromise;
+                 list = await geocodeLocations(q, lang);
+               }
                if (mySeq !== locSearchSeq) return;
                if (!Array.isArray(list) || !list.length) {
                  resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Geen resultaten gevonden.", "No results found.")}</div>`;
@@ -6081,8 +6112,10 @@
            try {
              const lats = anchors.map(a => a.lat).join(",");
              const lons = anchors.map(a => a.lon).join(",");
-             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,temperature_2m,wind_speed_10m,wind_direction_10m&past_days=7&forecast_days=6&timezone=auto`;
-             const resp = await fetch(url, { cache: "no-store", signal: mudCtrl.signal });
+             const url = IS_PRIVATE_HOST
+               ? `/api/mudprofile?lats=${encodeURIComponent(lats)}&lons=${encodeURIComponent(lons)}`
+               : `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&hourly=precipitation,et0_fao_evapotranspiration,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,temperature_2m,wind_speed_10m,wind_direction_10m&past_days=7&forecast_days=6&timezone=auto`;
+             const resp = await fetch(url, { cache: "no-store", credentials: IS_PRIVATE_HOST ? "same-origin" : "omit", signal: mudCtrl.signal });
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
              if (requestSeq !== gpxMudRequestSeq || gpxMudState.key !== key) return;
