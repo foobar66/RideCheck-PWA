@@ -3760,7 +3760,7 @@
             <div class="gear-group">
               <div class="gear-group-head">
                 <span>👕 ${tr("Kleding", "Clothing")}</span>
-                <span style="font-weight:400;text-transform:none;">${checks.minApparent !== null ? `${checks.minApparent.toFixed(1)}°C` : "—"} ${tr("gevoel", "feels like")}</span>
+                <span class="badge" style="background:#60a5fa;text-transform:none;">${checks.minApparent !== null ? `${checks.minApparent.toFixed(1)}°C` : "—"} ${tr("gevoel", "feels like")}</span>
               </div>
               <ul class="gear-list">
                 ${gearSections.clothing.map(item => `<li class="gear-item">${item}</li>`).join("")}
