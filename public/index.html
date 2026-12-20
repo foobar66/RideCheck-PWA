@@ -3836,13 +3836,14 @@
            const rows = [];
            rows.push([tr("Basisscore", "Base score"), "100"]);
            if (isOff) {
-             const mudView = computeWorstMudInfo(loc, startIdx, hours);
-             const ms = Number(mudView.score || 0);
+             const worstMud = winSlots.reduce((w, s) => (Number(s.mud?.score || 0) > Number(w?.score || 0) ? s.mud : w), winSlots[0]?.mud || {});
+             const ms = Number(worstMud.score || 0);
+             const anyFrozen = winSlots.some(s => s.mud?.frozen && Number(s.mud?.score || 0) >= 35);
              const mudPen = Math.round(ms * 0.62);
              const mudExtra = ms >= 75 ? 12 : ms >= 60 ? 8 : ms >= 45 ? 4 : 0;
              if (mudPen > 0) rows.push([`${tr("Modder-index", "Mud index")} (${ms}/100)`, `−${mudPen}`]);
              if (mudExtra > 0) rows.push([tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"), `−${mudExtra}`]);
-             if (mudView.frozen && ms >= 35) rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]);
+             if (anyFrozen) rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]);
              const rPen = Math.min(30, Math.round(rainTot * 12));
              if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTot.toFixed(1)} mm)`, `−${rPen}`]);
              if (maxWind > 22) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(18, Math.round((maxWind - 22) * 0.7))}`]);
