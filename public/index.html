@@ -4570,10 +4570,28 @@
 
            const options = computeSmartPlan(loc, plannerType, plannerDur, plannerWhen);
            if (!options.length) {
-             resEl.innerHTML = `<p class="modal-note" style="padding:0.4rem 0;">${tr(
-               "Geen volledig daglicht-ritvenster gevonden voor deze keuze. Probeer een kortere ritduur of kies 'Morgen' / '5 dagen'.",
-               "No full daylight ride window found for this selection. Try a shorter duration or choose 'Tomorrow' / '5 days'."
-               )}</p>`;
+             const emptyMsg = (() => {
+               if (plannerWhen === "weekend") {
+                 const wkDates = getPlannerMatchingDates(loc, "weekend");
+                 if (!wkDates.length) {
+                   return tr(
+                     "Het volgende weekend valt buiten de 5-daagse voorspelling. Kies 'Morgen' of '5 dagen'.",
+                     "Next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'."
+                   );
+                 }
+                 if (plannerDur > 1 && !computeSmartPlan(loc, plannerType, 1, "weekend").length) {
+                   return tr(
+                     "Voor vandaag is er geen daglicht meer over en het volgende weekend valt buiten de 5-daagse voorspelling. Kies 'Morgen' of '5 dagen'.",
+                     "No daylight remains today and next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'."
+                   );
+                 }
+               }
+               return tr(
+                 "Geen volledig daglicht-ritvenster gevonden voor deze keuze. Probeer een kortere ritduur of kies 'Morgen' / '5 dagen'.",
+                 "No full daylight ride window found for this selection. Try a shorter duration or choose 'Tomorrow' / '5 days'."
+               );
+             })();
+             resEl.innerHTML = `<p class="modal-note" style="padding:0.4rem 0;">${emptyMsg}</p>`;
            } else {
              resEl.innerHTML = `
                <div class="loc-section-lbl">${tr("Beste opties (klik om te bekijken)", "Best options (click to open)")}</div>

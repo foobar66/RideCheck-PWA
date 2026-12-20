@@ -447,7 +447,9 @@
     "Good to ride; mind damp/wet surfaces, trails or wind.": "Gut fahrbar; auf feuchte/nasse Wege oder Wind achten.",
     "Active rain, mud or strong wind; shell/mudguards recommended.": "Aktiver Regen, Schlamm oder starker Wind; Regenjacke/Schutzbleche empfohlen.",
     "Heavy mud, significant rain, strong gusts or ice risk.": "Schwerer Schlamm, viel Regen, starke Böen oder Glättegefahr.",
-    "Not recommended for riding.": "Nicht empfehlenswert."
+    "Not recommended for riding.": "Nicht empfehlenswert.",
+    "Next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Das nächste Wochenende liegt außerhalb der 5-Tage-Vorhersage. Wähle 'Morgen' oder '5 Tage'.",
+    "No daylight remains today and next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Heute bleibt kein Tageslicht mehr übrig und das nächste Wochenende liegt außerhalb der 5-Tage-Vorhersage. Wähle 'Morgen' oder '5 Tage'."
   },
   "patterns": [
     [
