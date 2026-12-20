@@ -1436,6 +1436,16 @@
       </div>
     </div>
 
+    <div id="scoreInfoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scoreInfoTitle">
+      <div class="modal-box" style="max-width:560px;">
+        <div class="modal-head">
+          <div id="scoreInfoTitle" class="modal-title">📊 Uitleg scoring &amp; kwalificatie</div>
+          <button id="scoreInfoClose" type="button" class="modal-close" aria-label="Sluiten">✕</button>
+        </div>
+        <div id="scoreInfoBody"></div>
+      </div>
+    </div>
+
     <div id="locationModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle">
       <div class="modal-box">
         <div class="modal-head">
@@ -3444,7 +3454,7 @@
               <div class="card-subpair flush">
                 <div class="card-subpanel">
                   <h2>
-                    <span>🌲 Offroad</span>
+                    <span style="display:inline-flex;align-items:center;gap:0.45rem;"><span>🌲 Offroad</span><button id="offroadInfoBtn" type="button" class="subtle-link-btn">${tr("Uitleg", "How it's scored")} ↗</button></span>
                     <span class="badge" style="background:${escapeHtml(mudView.color)}">${escapeHtml(mudTr.label)}</span>
                   </h2>
                   <div class="big-score">${offroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
@@ -3457,7 +3467,7 @@
 
                 <div class="card-subpanel">
                   <h2>
-                    <span>🛣️ Onroad</span>
+                    <span style="display:inline-flex;align-items:center;gap:0.45rem;"><span>🛣️ Onroad</span><button id="onroadInfoBtn" type="button" class="subtle-link-btn">${tr("Uitleg", "How it's scored")} ↗</button></span>
                     <span class="badge" style="background:${asphalt.color}">${asphalt.label}</span>
                   </h2>
                   <div class="big-score">${onroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
@@ -3673,6 +3683,12 @@
              openRainModelsModal(loc, selectedSlotIdx, rainAheadCount, rideHours);
            });
          }
+         document.getElementById("offroadInfoBtn")?.addEventListener("click", () => {
+           openScoreInfoModal("offroad", loc, selectedSlotIdx, rideHours);
+         });
+         document.getElementById("onroadInfoBtn")?.addEventListener("click", () => {
+           openScoreInfoModal("onroad", loc, selectedSlotIdx, rideHours);
+         });
      }
 
          function openRainModelsModal(loc, startIdx, count, hours) {
@@ -3779,12 +3795,140 @@
            if (modal) modal.classList.remove("open");
          }
 
+         function closeScoreInfoModal() {
+           const modal = document.getElementById("scoreInfoModal");
+           if (modal) modal.classList.remove("open");
+         }
+
+         function openScoreInfoModal(mode, loc, startIdx, hours) {
+           const modal = document.getElementById("scoreInfoModal");
+           const titleEl = document.getElementById("scoreInfoTitle");
+           const bodyEl = document.getElementById("scoreInfoBody");
+           if (!modal || !bodyEl || !loc) return;
+
+           const isOff = mode === "offroad";
+           const hU = isEn() ? "h" : "u";
+           const kmhU = isEn() ? "km/h" : "km/u";
+           const endIdx = Math.min(loc.slots.length, startIdx + hours);
+           const winSlots = loc.slots.slice(startIdx, endIdx);
+           const slot = loc.slots[startIdx];
+           const hm = slot?.time ? slot.time.slice(11, 16) : "";
+           const effH = winSlots.length;
+           const durLbl = effH < hours ? `${effH}/${hours}${hU}` : `${hours}${hU}`;
+
+           const rainTot = winSlots.reduce((a, s) => a + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
+           const maxWind = winSlots.reduce((m, s) => Math.max(m, Number(s.wind?.speed_kmh || 0)), 0);
+           const gustWarn = winSlots.some(s => Number(s.wind?.gusts_kmh || 0) >= 45);
+           const temps = winSlots.map(s => s.temp_c).filter(v => typeof v === "number" && Number.isFinite(v));
+           const minTemp = temps.length ? Math.min(...temps) : 10;
+           const darkWin = isWindowDark(loc, startIdx, hours);
+
+           const offScore = computeOffroadRideScore(loc, startIdx, hours);
+           const onScore = computeOnroadRideScore(loc, startIdx, hours);
+           const activeScore = isOff ? offScore : onScore;
+
+           if (titleEl) {
+             titleEl.textContent = isOff
+               ? `🌲 ${tr("Offroad-scoring & kwalificatie", "Offroad scoring & rating")} · ${hm} (${durLbl})`
+               : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")} · ${hm} (${durLbl})`;
+           }
+
+           const rows = [];
+           rows.push([tr("Basisscore", "Base score"), "100"]);
+           if (isOff) {
+             const mudView = computeWorstMudInfo(loc, startIdx, hours);
+             const ms = Number(mudView.score || 0);
+             const mudPen = Math.round(ms * 0.62);
+             const mudExtra = ms >= 75 ? 12 : ms >= 60 ? 8 : ms >= 45 ? 4 : 0;
+             if (mudPen > 0) rows.push([`${tr("Modder-index", "Mud index")} (${ms}/100)`, `−${mudPen}`]);
+             if (mudExtra > 0) rows.push([tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"), `−${mudExtra}`]);
+             if (mudView.frozen && ms >= 35) rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]);
+             const rPen = Math.min(30, Math.round(rainTot * 12));
+             if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTot.toFixed(1)} mm)`, `−${rPen}`]);
+             if (maxWind > 22) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(18, Math.round((maxWind - 22) * 0.7))}`]);
+             if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]);
+             if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
+             if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
+           } else {
+             const asphalt = computeWorstAsphaltStatus(loc, startIdx, hours);
+             if (asphalt.penalty > 0) rows.push([`${tr("Wegdek / mist", "Road surface / fog")} (${asphalt.label})`, `−${asphalt.penalty}`]);
+             const rPen = Math.min(35, Math.round(rainTot * 14));
+             if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTot.toFixed(1)} mm)`, `−${rPen}`]);
+             const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTot);
+             if (uncPen > 0) rows.push([tr("Model-onzekerheid (regen in ander model)", "Model uncertainty (rain in another model)"), `−${uncPen}`]);
+             if (maxWind > 18) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(22, Math.round((maxWind - 18) * 0.9))}`]);
+             if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]);
+             if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
+             if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
+             const dStr = slot?.time ? slot.time.slice(0, 10) : "";
+             const dayRain = getDayPrecipSum(loc, dStr);
+             if (rainTot >= 0.2) rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
+             else if (dayRain >= 1.0) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
+             else if (dayRain >= 0.5) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+           }
+
+           const scaleRows = [
+             ["90–100", tr("Uitstekend", "Excellent"), scoreColor(95), tr("Droog, rustig en ideaal fietsweer.", "Dry, calm and ideal cycling conditions.")],
+             ["80–89", tr("Zeer goed", "Very good"), scoreColor(85), tr("Heel mooi weer met hoogstens een kleine kanttekening.", "Great conditions with at most a minor caveat.")],
+             ["60–79", tr("Goed", "Good"), scoreColor(70), tr("Goed fietsbaar; let op nat/vochtig wegdek, paden of wind.", "Good to ride; mind damp/wet surfaces, trails or wind.")],
+             ["40–59", tr("Matig", "Fair"), scoreColor(50), tr("Actieve regen, modder of stevige wind; regenjas/spatbord aanbevolen.", "Active rain, mud or strong wind; shell/mudguards recommended.")],
+             ["20–39", tr("Slecht", "Poor"), scoreColor(30), tr("Zware modder, veel regen, harde windstoten of ijzelkans.", "Heavy mud, significant rain, strong gusts or ice risk.")],
+             ["0–19", tr("Zeer slecht", "Very poor"), scoreColor(10), tr("Afgeraden om te fietsen.", "Not recommended for riding.")],
+           ];
+
+           const howText = isOff
+             ? tr(
+                 "De Offroad-score vertrekt op 100 en weegt vooral de fysieke modder-index (7-daagse gewogen regen minus 48u verdamping ET₀, bodemvocht 0–7 cm, grondsoort en vorst/opdooi), aangevuld met regen, wind, koude en daglicht. In België sturen echte KMI-grondmetingen (48u) de modder-index bij.",
+                 "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge data (48h) refines the Mud Index."
+               )
+             : tr(
+                 "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −28, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen de huidige wegdekstatus.",
+                 "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations refine current road wetness."
+               );
+
+           bodyEl.innerHTML = `
+             <div style="display:flex;gap:0.45rem;margin-bottom:0.7rem;">
+               <button type="button" class="score-tab-btn" data-mode="offroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${isOff ? "var(--accent)" : "var(--border)"};background:${isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🌲 Offroad (${offScore}/100)</button>
+               <button type="button" class="score-tab-btn" data-mode="onroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${!isOff ? "var(--accent)" : "var(--border)"};background:${!isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🛣️ Onroad (${onScore}/100)</button>
+             </div>
+             <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Berekening voor deze rit", "Breakdown for this ride")}</div>
+             <div style="overflow-x:auto;margin-bottom:0.8rem;">
+               <table class="rain-table">
+                 <tbody>
+                   ${rows.map(([lbl, val]) => `<tr><td style="text-align:left;">${escapeHtml(lbl)}</td><td style="text-align:right;font-weight:600;">${escapeHtml(val)}</td></tr>`).join("")}
+                   <tr style="border-top:1px solid var(--border);">
+                     <td style="text-align:left;font-weight:700;">${tr("Eindscore", "Final score")}</td>
+                     <td style="text-align:right;font-weight:700;color:${scoreColor(activeScore)};">${activeScore} / 100 · ${escapeHtml(scoreLabel(activeScore))}</td>
+                   </tr>
+                 </tbody>
+               </table>
+             </div>
+             <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Kwalificatieschaal", "Rating scale")}</div>
+             <div style="overflow-x:auto;margin-bottom:0.75rem;">
+               <table class="rain-table">
+                 <tbody>
+                   ${scaleRows.map(([rng, lbl, col, desc]) => `<tr><td style="white-space:nowrap;font-weight:700;color:${col};">${rng}</td><td style="white-space:nowrap;font-weight:700;color:${col};">${escapeHtml(lbl)}</td><td style="text-align:left;color:var(--text-muted);">${escapeHtml(desc)}</td></tr>`).join("")}
+                 </tbody>
+               </table>
+             </div>
+             <p class="modal-note" style="margin-top:0;">${escapeHtml(howText)}</p>
+           `;
+           bodyEl.querySelectorAll(".score-tab-btn").forEach(btn => {
+             btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours));
+           });
+           modal.classList.add("open");
+         }
+
          document.getElementById("rainModelsClose")?.addEventListener("click", closeRainModelsModal);
          document.getElementById("rainModelsModal")?.addEventListener("click", (e) => {
            if (e.target.id === "rainModelsModal") closeRainModelsModal();
          });
+         document.getElementById("scoreInfoClose")?.addEventListener("click", closeScoreInfoModal);
+         document.getElementById("scoreInfoModal")?.addEventListener("click", (e) => {
+           if (e.target.id === "scoreInfoModal") closeScoreInfoModal();
+         });
          document.addEventListener("keydown", (e) => {
-           if (e.key === "Escape") closeRainModelsModal();
+           if (e.key === "Escape") { closeRainModelsModal(); closeScoreInfoModal(); }
          });
 
          window.addEventListener("error", (e) => {
