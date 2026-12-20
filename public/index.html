@@ -2812,7 +2812,7 @@
        const slotDate = loc?.slots?.[startIdx]?.time?.slice(0, 10);
        const kmiDate = typeof kmi?.timestamp === "string" ? kmi.timestamp.slice(0, 10) : null;
        const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
-         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h, ${kmi.humidity_pct}% RH).`)}`
+         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
          : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
        return main + kmiNote;
@@ -3879,12 +3879,12 @@
 
            const howText = isOff
              ? tr(
-                 "De Offroad-score vertrekt op 100 en weegt vooral de fysieke modder-index (7-daagse gewogen regen minus 48u verdamping ET₀, bodemvocht 0–7 cm, grondsoort en vorst/opdooi), aangevuld met regen, wind, koude en daglicht. In België sturen echte KMI-grondmetingen (48u) de modder-index bij.",
-                 "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge data (48h) refines the Mud Index."
+                 "De Offroad-score vertrekt op 100 en weegt vooral de fysieke modder-index (7-daagse gewogen regen minus 48u verdamping ET₀, bodemvocht 0–7 cm, grondsoort en vorst/opdooi), aangevuld met voorspelde regen tijdens de rit, wind, koude en daglicht. In België sturen echte KMI-grondmetingen van de voorbije 24–48u de modder-index bij (terugblik, terwijl de ritregen uit de weermodellen komt).",
+                 "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus forecast ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge observations from the past 24–48h refine the Mud Index (measured history, while ride rain comes from the forecast models)."
                )
              : tr(
-                 "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −28, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen de huidige wegdekstatus.",
-                 "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations refine current road wetness."
+                 "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −28, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen (laatste uur, 24u-totaal en actuele luchtvochtigheid) de huidige wegdekstatus, terwijl de voorspelde regen tijdens je rit uit de weermodellen en 2u-radar komt.",
+                 "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations (past hour, 24h total and current humidity) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
                );
 
            bodyEl.innerHTML = `

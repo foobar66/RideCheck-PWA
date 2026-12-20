@@ -773,6 +773,10 @@
     [
       "^Slightly damp from very light precipitation/drizzle \\(([0-9.]+) mm/h\\)\\.$",
       "Légèrement humide suite à une très légère bruine/pluie ($1 mm/h)."
+    ],
+    [
+      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
+      "Incl. IRM $1 ($2 mm/h, $3 mm/24h, $4% humidité)."
     ]
   ]
 }
