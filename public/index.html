@@ -5955,7 +5955,7 @@
                  ${items.map(it => `<div style="width:${pct(it.km).toFixed(1)}%;background:${it.col};" title="${fmtKm(it.km)} km · ${escapeHtml(it.lbl)}"></div>`).join("")}
                </div>
                <div style="display:flex;flex-wrap:wrap;gap:0.35rem 0.9rem;font-size:0.82rem;color:var(--text-secondary);">
-                 ${items.map(it => `<span>${it.dot} <strong>${fmtKm(it.km)} km</strong>: ${escapeHtml(it.lbl)}</span>`).join("")}
+                 ${items.map(it => `<span style="display:inline-flex;align-items:center;gap:0.35rem;"><span style="width:9px;height:9px;border-radius:50%;background:${it.col};flex-shrink:0;"></span><span><strong>${fmtKm(it.km)} km</strong>: ${escapeHtml(it.lbl)}</span></span>`).join("")}
                </div>
              </div>`;
          }
