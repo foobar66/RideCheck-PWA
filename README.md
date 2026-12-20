@@ -80,9 +80,11 @@
 
 ### 5. Checking a GPX Route
 - Click **🗺️ GPX Check** in the top bar and select (or drag & drop) a `.gpx` file from your device.
-- Choose your bike profile (**Gravel**, **MTB**, or **Road**) and start time.
+- **Automatic start-location sync**: if the GPX track starts more than **15 km** from your currently selected location, RideCheck automatically resolves the GPX start point (via `/api/reverse`) and reloads weather, wind, and mud data for the route's actual starting area.
+- Choose your bike profile (**Gravel**, **MTB**, or **Road**), start time, or click **🔄 Reverse route** to evaluate riding the loop/route in the opposite direction (headwind ↔ tailwind, climbs, and mud anchors update instantly with zero extra API calls).
 - RideCheck parses the GPX locally in your browser and sends ~250 polyline-encoded track points to `/api/surface` (OpenStreetMap/Valhalla `Cross` profile):
   - Under the **Elevation Profile**, the **🛣️ Road surface types (OSM)** card shows a grayscale bar and exact distance (`km` & `%`) per surface type (*asphalt, paved, cobbles, compacted, gravel, dirt, forest path*).
+  - In **🟤 Surface & Mud**, RideCheck combines the OSM surface breakdown with the current mud index into a **Mud risk by road surface** bar (**🟢 good conditions / 🟠 possibly muddy / 🔴 high risk of heavy mud** in `km`).
   - If a route is **`≥ 90%` paved**, RideCheck automatically switches to **Road** (unless you already chose a bike manually) and suppresses the offroad mud profile — showing wet-asphalt & road-spray guidance instead even if you switch back to MTB/Gravel.
 - The **OpenStreetMap view** overlays **wind direction arrows** (pointing in the wind's blowing direction) plus a live wind badge that rotate automatically when you change departure time.
 - In the **💨 Wind Analysis** card, switch between **`5 km`**, **`10 km`** *(default)*, and **`20 km`** segments (minimum 4 segments) — the table, elevation profile markers, and map markers all update together.
