@@ -6491,6 +6491,7 @@
                <select id="gpxSlotSelect" class="gpx-slot-select" aria-label="${tr("Vertrektijd", "Departure time")}">${slotOptsHtml}</select>
              </div>
 
+             ${gpxAutoLocNote ? `<div class="gpx-note" style="margin:0 0 0.6rem;padding:0.45rem 0.7rem;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:var(--text-primary);">${escapeHtml(gpxAutoLocNote)}</div>` : ""}
              <div class="gpx-kpis">
                <div class="gpx-kpi">
                  <div class="gpx-kpi-lbl">${tr("Afstand", "Distance")}</div>
@@ -6713,10 +6714,56 @@
            ensureGpxMudProfile(gpxData, startSlot.time, estHours);
          }
 
+         let gpxAutoLocNote = null;
+
+         async function syncLocationToGpxStart(gpx, mySeq) {
+           const sp = gpx?.rawPts?.[0];
+           const curLoc = appData?.locations?.[selectedLoc];
+           if (!sp || !curLoc || !Number.isFinite(sp.lat) || !Number.isFinite(sp.lon) || !Number.isFinite(curLoc.lat) || !Number.isFinite(curLoc.lon)) return;
+           const distKm = gpxHaversine(sp.lat, sp.lon, curLoc.lat, curLoc.lon) / 1000;
+           if (distKm <= 15) return;
+           const prevName = curLoc.name || selectedLoc;
+           gpxAutoLocNote = tr(
+             `📍 Startpunt van GPX ligt ${Math.round(distKm)} km van ${prevName} — weer bijwerken naar startpunt...`,
+             `📍 GPX start is ${Math.round(distKm)} km from ${prevName} — updating weather to start point...`
+           );
+           renderGpxModal();
+           const lat = Number(sp.lat.toFixed(4));
+           const lon = Number(sp.lon.toFixed(4));
+           let name = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+           let sub = "";
+           if (gpxHaversine(lat, lon, 50.934, 4.372) <= 4000) {
+             name = "Grimbergen";
+             sub = "BE";
+           } else {
+             try {
+               const r = await fetch(`/api/reverse?lat=${lat}&lon=${lon}`, { credentials: "same-origin" });
+               if (mySeq !== gpxLoadSeq) return;
+               if (r.ok) {
+                 const rev = await r.json();
+                 if (mySeq !== gpxLoadSeq) return;
+                 if (rev && rev.name) name = rev.name;
+                 if (rev && rev.country_code) sub = rev.country_code;
+               }
+             } catch (_) {}
+           }
+           if (mySeq !== gpxLoadSeq) return;
+           setActiveCustomLocation({ lat, lon, name, sub });
+           await loadData({ force: true });
+           if (mySeq !== gpxLoadSeq) return;
+           gpxSlotIdx = selectedSlotIdx || 0;
+           gpxAutoLocNote = tr(
+             `📍 Locatie automatisch aangepast naar startpunt GPX: ${name} (${Math.round(distKm)} km van ${prevName}).`,
+             `📍 Location automatically switched to GPX start: ${name} (${Math.round(distKm)} km from ${prevName}).`
+           );
+           renderGpxModal();
+         }
+
          function handleGpxFile(file) {
            if (!file) return;
            const mySeq = ++gpxLoadSeq;
            gpxError = null;
+           gpxAutoLocNote = null;
            const reader = new FileReader();
            reader.onload = () => {
              if (mySeq !== gpxLoadSeq) return;
@@ -6728,6 +6775,7 @@
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
+               syncLocationToGpxStart(gpxData, mySeq);
              } catch (err) {
                if (mySeq !== gpxLoadSeq) return;
                gpxData = null;
