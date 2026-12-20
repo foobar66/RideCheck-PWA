@@ -6267,18 +6267,13 @@
              } else {
                tireTip = tr("Snelle, stevige ondergrond — ook met lichter gravelprofiel rijd je hier vlot.", "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.");
              }
-             const soilChipsLeft = gpxData.soilCoverage >= 0.4 && gpxData.munis.length
-                                 ? `<div class="gpx-chips" style="margin-top:0;">
+             const muniSummary = gpxData.soilCoverage >= 0.4 && gpxData.munis.length
+               ? `<div class="gpx-chips" style="margin-top:0.5rem;">
                     ${gpxData.loamPct > 0 ? `<span class="gpx-chip ${gpxData.loamPct >= 50 ? "warn" : ""}">🟤 ${tr("Leem", "Loam")}: ${gpxData.loamPct}%</span>` : ""}
                     ${gpxData.sandyLoamPct > 0 ? `<span class="gpx-chip">🟠 ${tr("Zandleem", "Sandy loam")}: ${gpxData.sandyLoamPct}%</span>` : ""}
                     ${gpxData.sandPct > 0 ? `<span class="gpx-chip ok">🟡 ${tr("Zandgrond", "Sandy soil")}: ${gpxData.sandPct}%</span>` : ""}
                   </div>`
-                                                                                                                                    : `<div></div>`;
-             const muniSummary = `
-               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.5rem;">
-                 ${soilChipsLeft}
-                 <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
-               </div>`;
+               : "";
              surfaceHtml = `
                <div class="gpx-section">
                  <div class="gpx-section-title">🟤 ${tr("Ondergrond & Modder", "Surface & Mud")}</div>
