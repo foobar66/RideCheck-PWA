@@ -738,6 +738,14 @@
     [
       "^model uncertainty \\(-(.+): 1 model sees rain\\)$",
       "Modellunsicherheit (-$1: 1 Modell sieht Regen)"
+    ],
+    [
+      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/24h measured\\)\\.$",
+      "Inkl. KMI $1 ($2 mm/24h gemessen)."
+    ],
+    [
+      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
+      "Inkl. KMI $1 ($2 mm/h, $3% LF)."
     ]
   ]
 }

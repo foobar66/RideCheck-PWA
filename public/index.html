@@ -2726,7 +2726,7 @@
        return Math.max(0, Math.min(100, score));
      }
 
-     function buildOffroadExplanation(mudView, checks, wind, needsLights) {
+     function buildOffroadExplanation(mudView, checks, wind, needsLights, loc = null, startIdx = 0) {
        const soil = trSoil(mudView.soil_type || "zandleem");
        const smPct = Math.round((mudView.soil_moisture ?? 0.25) * 100);
        const r48 = Number(mudView.rain_48h_mm || 0);
@@ -2775,7 +2775,12 @@
        if (checks.maxWind > 22) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
-       return extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
+       const kmi = loc?.kmi_obs;
+       const kmiNote = kmi?.station && startIdx <= 36 && typeof kmi.precip_24h_mm === "number"
+         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24u gemeten).`, `Incl. RMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24h measured).`)}`
+         : "";
+       const main = extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
+       return main + kmiNote;
      }
 
      function buildOnroadExplanation(loc, startIdx, hours, asphalt, checks, wind, needsLights) {
@@ -2787,7 +2792,14 @@
        if (checks.maxWind > 18) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
-       return extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
+       const kmi = loc?.kmi_obs;
+       const slotDate = loc?.slots?.[startIdx]?.time?.slice(0, 10);
+       const kmiDate = typeof kmi?.timestamp === "string" ? kmi.timestamp.slice(0, 10) : null;
+       const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
+         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u, ${kmi.humidity_pct}% RV).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h, ${kmi.humidity_pct}% RH).`)}`
+         : "";
+       const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
+       return main + kmiNote;
      }
 
      function buildTempSwingTip(minFeel, maxFeel, startFeel, endFeel) {
@@ -3434,7 +3446,7 @@
                     <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Modder-index", "Mud index")}: <strong style="color:${escapeHtml(mudView.color)}">${mudView.score}/100</strong></div>
-                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOffroadExplanation(mudView, checks, wind, needsLights))}</p>
+                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOffroadExplanation(mudView, checks, wind, needsLights, loc, selectedSlotIdx))}</p>
                 </div>
 
                 <div class="card-subpanel">
