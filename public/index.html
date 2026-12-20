@@ -2647,6 +2647,7 @@
        if (isWindowDark(loc, startIdx, hours)) score -= 10;
        if (missingTemp) score -= 25;
        if (missingPrecip) score -= 15;
+       if (rainTotal >= 0.2) score = Math.min(score, 58);
        const dateStr = (windowSlots[0]?.time || "").slice(0, 10);
        const dayRain = getDayPrecipSum(loc, dateStr);
        if (dayRain >= 1.0) score = Math.min(score, 85);

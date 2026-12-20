@@ -90,7 +90,7 @@ This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estim
 | Cold (`min_temp < 2°C`) | `-10` |
 | Darkness (starts before sunrise or ends after sunset) | `-10` |
 
-**Wet-day cap**: On days with significant total rainfall, the onroad score is capped at **`85`** (if daily rain `>= 1.0 mm`) or **`90`** (if `>= 0.5 mm`). Final score is clamped to `0–100`.
+**Rain & wet-day caps**: Active rain during the ride window (`>= 0.2 mm`) caps the onroad score at **`58`** (*Fair* at best). On days with significant total rainfall, the onroad score is also capped at **`85`** (if daily rain `>= 1.0 mm`) or **`90`** (if `>= 0.5 mm`). Final score is clamped to `0–100`.
 
 ---
 

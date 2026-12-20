@@ -1194,6 +1194,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
+  if (rainTot >= 0.2) score = Math.min(score, 58);
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
   return Math.max(0, Math.min(100, score));
