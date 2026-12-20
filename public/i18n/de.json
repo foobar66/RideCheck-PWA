@@ -282,6 +282,8 @@
     "Searching...": "Suche...",
     "Segment": "Segment",
     "Slightly damp": "Leicht feucht",
+    "Slightly damp from light drizzle, especially in shaded areas and under trees.": "Leicht feucht durch leichten Nieselregen, besonders im Schatten und unter Bäumen.",
+    "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees.": "Leicht feucht bis trocken nach jüngsten Schauern, mit nassen Stellen im Schatten und unter Bäumen.",
     "Slightly damp to dry, with wet patches in shaded areas and under trees.": "Leicht feucht bis trocken, einzelne nasse Stellen im Schatten.",
     "Smart ride planner": "Smarter Tourplaner",
     "Soil moisture": "Bodenfeuchte",
@@ -618,6 +620,14 @@
     [
       "^🌡️ Wide temp swing \\((.+)–(.+)°C\\) → dress in layers$",
       "🌡️ Großer Temperaturunterschied ($1–$2°C) → im Zwiebellook kleiden"
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity, (.+)°C, low sun and light wind, residual moisture/dew evaporates slowly \\(especially in shade and under trees\\)\\.$",
+      "Leicht feucht bis trocken: Bei $1% Luftfeuchtigkeit, $2°C, wenig Sonne und schwachem Wind verdunstet Restfeuchte/Tau langsam (besonders im Schatten und unter Bäumen)."
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity and (.+)°C, residual moisture from the past 24h dries slowly in shade and under trees\\.$",
+      "Leicht feucht bis trocken: Bei $1% Luftfeuchtigkeit und $2°C trocknet Restfeuchte der letzten 24h im Schatten und unter Bäumen nur langsam ab."
     ]
   ]
 }

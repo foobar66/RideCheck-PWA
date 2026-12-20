@@ -2554,16 +2554,39 @@
          (r24 >= 2.0 && temp < 12 && hum >= 72) ||
          (r24 >= 4.0 && temp < 10)
        ) {
+         const tRnd = Math.round(temp);
+         const hRnd = Math.round(hum);
+         const lowSun = solar < 80;
+         const calmWind = wind < 12;
+         let dampNote;
+         if (lightDrizzle) {
+           dampNote = tr(
+             "Licht vochtig door lichte motregen, vooral op schaduwstroken en onder bomen.",
+             "Slightly damp from light drizzle, especially in shaded areas and under trees."
+           );
+         } else if (effR3 >= 0.1 || effR6 >= 0.2) {
+           dampNote = tr(
+             "Licht vochtig tot droog na recente buien, met natte plekken in schaduw en onder bomen.",
+             "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees."
+           );
+         } else if (lowSun && calmWind) {
+           dampNote = tr(
+             `Licht vochtig tot droog: bij ${hRnd}% luchtvochtigheid, ${tRnd}°C, weinig zon en zwakke wind verdampt restvocht/dauw traag (vooral in schaduw en onder bomen).`,
+             `Slightly damp to dry: at ${hRnd}% humidity, ${tRnd}°C, low sun and light wind, residual moisture/dew evaporates slowly (especially in shade and under trees).`
+           );
+         } else {
+           dampNote = tr(
+             `Licht vochtig tot droog: bij ${hRnd}% luchtvochtigheid en ${tRnd}°C droogt restvocht van het laatste etmaal traag op in schaduw en onder bomen.`,
+             `Slightly damp to dry: at ${hRnd}% humidity and ${tRnd}°C, residual moisture from the past 24h dries slowly in shade and under trees.`
+           );
+         }
          return {
            level: "damp",
            penalty: 10 + fogPenalty,
            wetness: 30,
            label: tr("Licht vochtig", "Slightly damp"),
            color: "#facc15",
-           note: tr(
-             "Licht vochtig tot droog, met natte plekken in schaduw en onder bomen.",
-             "Slightly damp to dry, with wet patches in shaded areas and under trees."
-           ) + fogSuffix
+           note: dampNote + fogSuffix
          };
        }
        return {

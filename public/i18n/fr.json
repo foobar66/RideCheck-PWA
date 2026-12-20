@@ -282,6 +282,8 @@
     "Searching...": "Recherche...",
     "Segment": "Segment",
     "Slightly damp": "Légèrement humide",
+    "Slightly damp from light drizzle, especially in shaded areas and under trees.": "Légèrement humide suite à une bruine légère, surtout à l'ombre et sous les arbres.",
+    "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees.": "Légèrement humide à sec après de récentes averses, avec des zones humides à l'ombre et sous les arbres.",
     "Slightly damp to dry, with wet patches in shaded areas and under trees.": "Légèrement humide à sec, avec quelques zones humides à l'ombre.",
     "Smart ride planner": "Planificateur malin",
     "Soil moisture": "Humidité du sol",
@@ -618,6 +620,14 @@
     [
       "^🌡️ Wide temp swing \\((.+)–(.+)°C\\) → dress in layers$",
       "🌡️ Grand écart de température ($1–$2°C) → habillez-vous en couches"
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity, (.+)°C, low sun and light wind, residual moisture/dew evaporates slowly \\(especially in shade and under trees\\)\\.$",
+      "Légèrement humide à sec : à $1% d'humidité, $2°C, peu de soleil et vent faible, l'humidité résiduelle/rosée s'évapore lentement (surtout à l'ombre et sous les arbres)."
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity and (.+)°C, residual moisture from the past 24h dries slowly in shade and under trees\\.$",
+      "Légèrement humide à sec : à $1% d'humidité et $2°C, l'humidité résiduelle des dernières 24h sèche lentement à l'ombre et sous les arbres."
     ]
   ]
 }

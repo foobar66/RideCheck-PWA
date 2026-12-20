@@ -282,6 +282,8 @@
     "Searching...": "Buscando...",
     "Segment": "Segmento",
     "Slightly damp": "Ligeramente húmedo",
+    "Slightly damp from light drizzle, especially in shaded areas and under trees.": "Ligeramente húmedo por llovizna ligera, especialmente en zonas de sombra y bajo árboles.",
+    "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees.": "Ligeramente húmedo a seco tras chubascos recientes, con zonas húmedas en sombra y bajo árboles.",
     "Slightly damp to dry, with wet patches in shaded areas and under trees.": "Ligeramente húmedo a seco, con zonas húmedas a la sombra.",
     "Smart ride planner": "Planificador inteligente",
     "Soil moisture": "Humedad suelo",
@@ -618,6 +620,14 @@
     [
       "^🌡️ Wide temp swing \\((.+)–(.+)°C\\) → dress in layers$",
       "🌡️ Gran cambio de temperatura ($1–$2°C) → viste por capas"
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity, (.+)°C, low sun and light wind, residual moisture/dew evaporates slowly \\(especially in shade and under trees\\)\\.$",
+      "Ligeramente húmedo a seco: con $1% de humedad, $2°C, poco sol y viento flojo, la humedad residual/rocío se evapora lentamente (especialmente en sombra y bajo árboles)."
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity and (.+)°C, residual moisture from the past 24h dries slowly in shade and under trees\\.$",
+      "Ligeramente húmedo a seco: con $1% de humedad y $2°C, la humedad residual de las últimas 24h seca despacio en sombra y bajo árboles."
     ]
   ]
 }
