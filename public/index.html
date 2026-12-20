@@ -1575,8 +1575,8 @@
          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
          const dict = await resp.json();
          const patterns = Array.isArray(dict.patterns)
-           ? dict.patterns.map(([src, repl]) => [new RegExp(src), repl])
-           : [];
+                        ? dict.patterns.map(([src, repl]) => [new RegExp(src), repl])
+                        : [];
          i18nCache[code] = { dict, patterns };
          if (lang === code) {
            activeDict = dict;
@@ -1668,7 +1668,7 @@
 
      function updateStaticHeader() {
        document.documentElement.lang = lang;
-       document.title = tr("RideCheck – Modder & Wind", "RideCheck – Mud & Wind");
+       document.title = tr("RideCheck", "RideCheck");
        const brandSub = document.getElementById("brandSub");
        if (brandSub) brandSub.textContent = tr("Modder & Wind", "Mud & Wind");
        const inst = document.getElementById("installBtn");
@@ -2284,8 +2284,8 @@
            confidenceCheck = {
              cls: "ok",
              text: allDry
-               ? tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} droog${hasRadar ? " + radar" : ""})`, `🎯 High confidence (${modelCount}/${modelCount} dry${hasRadar ? " + radar" : ""})`)
-               : tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} regen)`, `🎯 High confidence (${modelCount}/${modelCount} rain)`),
+                 ? tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} droog${hasRadar ? " + radar" : ""})`, `🎯 High confidence (${modelCount}/${modelCount} dry${hasRadar ? " + radar" : ""})`)
+                 : tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} regen)`, `🎯 High confidence (${modelCount}/${modelCount} rain)`),
              title: tooltip
            };
          } else if (((wetCount === 1 || dryCount === 1) && spreadMm <= 2.5) || (allWet && spreadMm <= 3.5)) {
@@ -2510,10 +2510,10 @@
        const hRnd = Math.round(hum);
        if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
          const icyCause = pNow >= 0.05
-           ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
-           : r6 >= 0.2
-             ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
-             : tr(`${hRnd}% luchtvochtigheid`, `${hRnd}% humidity`);
+                        ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
+                        : r6 >= 0.2
+                        ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
+                        : tr(`${hRnd}% luchtvochtigheid`, `${hRnd}% humidity`);
          return {
            level: "icy",
            penalty: 55 + fogPenalty,
@@ -2528,14 +2528,14 @@
        }
        if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
          const pudNote = pNow >= 0.5
-           ? tr(
-               `Actieve regen (${pNow.toFixed(1)} mm/u) met plassen en opspattend water op het wegdek.`,
-               `Active rain (${pNow.toFixed(1)} mm/h) with puddles and road spray.`
-             )
-           : tr(
-               `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
-               `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
-             );
+                       ? tr(
+                         `Actieve regen (${pNow.toFixed(1)} mm/u) met plassen en opspattend water op het wegdek.`,
+                         `Active rain (${pNow.toFixed(1)} mm/h) with puddles and road spray.`
+                       )
+                       : tr(
+                         `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
+                         `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
+                       );
          return {
            level: "puddles",
            penalty: 40 + fogPenalty,
@@ -2554,24 +2554,24 @@
          (r24 >= 3.0 && temp < 6 && hum >= 82)
        ) {
          const wetNote = pNow >= 0.1
-           ? tr(
-               `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
-               `Wet road from active rain (${pNow.toFixed(1)} mm/h); mudguard recommended.`
-             )
-           : (effR3 >= 0.3 || effR6 >= 1.0)
-             ? tr(
-                 `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% luchtvochtigheid; spatbordje is aangenaam.`,
-                 `Wet road after ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
-               )
-             : (heavyDrizzle && hum >= 85)
-               ? tr(
-                   `Nat wegdek door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; spatbordje is aangenaam.`,
-                   `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
-                 )
-               : tr(
-                   `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
-                   `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
-                 );
+                       ? tr(
+                         `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
+                         `Wet road from active rain (${pNow.toFixed(1)} mm/h); mudguard recommended.`
+                       )
+                       : (effR3 >= 0.3 || effR6 >= 1.0)
+                       ? tr(
+                         `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% luchtvochtigheid; spatbordje is aangenaam.`,
+                         `Wet road after ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
+                       )
+                       : (heavyDrizzle && hum >= 85)
+                       ? tr(
+                         `Nat wegdek door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; spatbordje is aangenaam.`,
+                         `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
+                       )
+                       : tr(
+                         `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
+                         `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
+                       );
          return {
            level: "wet",
            penalty: 28 + fogPenalty,
@@ -2583,14 +2583,14 @@
        }
        if (effR6 >= 0.35 || heavyDrizzle || (lightDrizzle && hum >= 88) || (r6 >= 0.4 && hum >= 82 && temp < 12) || (r12 >= 0.8 && temp < 10 && hum >= 85)) {
          const dampHeavyNote = (heavyDrizzle || (lightDrizzle && hum >= 88))
-           ? tr(
-               `Overal licht vochtig door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
-               `Evenly damp from drizzle at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
-             )
-           : tr(
-               `Overal licht vochtig na ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
-               `Evenly damp after ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
-             );
+                             ? tr(
+                               `Overal licht vochtig door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
+                               `Evenly damp from drizzle at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
+                             )
+                             : tr(
+                               `Overal licht vochtig na ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
+                               `Evenly damp after ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
+                             );
          return {
            level: "damp",
            penalty: 14 + fogPenalty,
@@ -2656,14 +2656,14 @@
          label: vis < 500 ? tr("Droog (mist)", "Dry (fog)") : tr("Droog", "Dry"),
          color: vis < 500 ? "#facc15" : "#4ade80",
          note: (r6 > 0
-           ? tr(
-               `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
-               `Dry and fast asphalt (${r6.toFixed(1)} mm in 6h dried at ${tRnd}°C and ${hRnd}% RH).`
-             )
-           : tr(
-               `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
-               `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
-             )) + fogSuffix
+                   ? tr(
+                     `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
+                     `Dry and fast asphalt (${r6.toFixed(1)} mm in 6h dried at ${tRnd}°C and ${hRnd}% RH).`
+                   )
+                   : tr(
+                     `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
+                     `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
+         )) + fogSuffix
        };
      }
 
@@ -2794,8 +2794,8 @@
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
        const kmi = loc?.kmi_obs;
        const kmiNote = kmi?.station && startIdx <= 36 && typeof kmi.precip_24h_mm === "number"
-         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24u gemeten).`, `Incl. RMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24h measured).`)}`
-         : "";
+                     ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24u gemeten).`, `Incl. RMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24h measured).`)}`
+                     : "";
        const main = extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
        return main + kmiNote;
      }
@@ -2813,8 +2813,8 @@
        const slotDate = loc?.slots?.[startIdx]?.time?.slice(0, 10);
        const kmiDate = typeof kmi?.timestamp === "string" ? kmi.timestamp.slice(0, 10) : null;
        const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
-         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
-         : "";
+                     ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
+                     : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
        return main + kmiNote;
      }
@@ -2867,8 +2867,8 @@
            clothing.push(tr("👕 Kort-kort (luchtig)", "👕 Short-sleeve & shorts (breathable)"));
          }
          const swingTip = tempRange
-           ? buildTempSwingTip(minApparent, tempRange.maxApparent, tempRange.startApparent, tempRange.endApparent)
-           : null;
+                        ? buildTempSwingTip(minApparent, tempRange.maxApparent, tempRange.startApparent, tempRange.endApparent)
+                        : null;
          if (swingTip) clothing.push(swingTip);
        }
        if (rainTotal >= 1.5) {
@@ -3224,7 +3224,7 @@
          headerMeta.innerHTML = `
            <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${nowPrefixLbl} ${nowHm} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${(typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—"}, ${tr("gevoel", "feels like")} ${(typeof nowSlot.apparent_c === "number" && Number.isFinite(nowSlot.apparent_c)) ? `${nowSlot.apparent_c}°C` : ((typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—")})</span>
            <span>☀️ ${escapeHtml(loc.sunrise || "--:--")} – 🌙 ${escapeHtml(loc.sunset || "--:--")} · ${tr("Bijgewerkt", "Updated")}: ${escapeHtml(updatedStr)}</span>
-         `;
+           `;
        }
 
        app.innerHTML = `
@@ -3241,22 +3241,22 @@
        ` : ""}
 
         ${primaryBestBanner.data ? `
-        <div class="best-banner">
-        <div>
-        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-        (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (primaryBestBanner.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
-        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
-        </div>
-        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
-        </div>
-        ` : `
-        <div class="best-banner">
-        <div>
-        <strong>${primaryBestBanner.title}:</strong>
-        ${tr("Geen geschikt fietsmoment binnen daglicht beschikbaar.", "No suitable daylight ride window available.")}
-        </div>
-        </div>
-        `}
+       <div class="best-banner">
+       <div>
+       <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (primaryBestBanner.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+       · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
+       </div>
+       <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
+       </div>
+       ` : `
+       <div class="best-banner">
+       <div>
+       <strong>${primaryBestBanner.title}:</strong>
+       ${tr("Geen geschikt fietsmoment binnen daglicht beschikbaar.", "No suitable daylight ride window available.")}
+       </div>
+       </div>
+       `}
 
         <section class="card">
           <h2>
@@ -3341,27 +3341,27 @@
               </div>
               ${checks.rideAq ? `
        <details class="aq-details">
-         <summary class="aq-summary">
-           <span>🌬️ ${tr("Luchtkwaliteit", "Air quality")}: <strong style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</strong> <span style="color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></span>
-           <span>🌿 ${tr("Pollen", "Pollen")}: <strong style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</strong></span>
-           <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
-         </summary>
-         <div class="aq-body">
-           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
-             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
-             <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
-             <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
-           </div>
-           <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
-             ${[
-               [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
-               [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
-               [tr("Els", "Alder"), checks.rideAq.pollen.alder],
-               [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
-               [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
-             ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
-           </div>
-         </div>
+       <summary class="aq-summary">
+       <span>🌬️ ${tr("Luchtkwaliteit", "Air quality")}: <strong style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</strong> <span style="color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></span>
+       <span>🌿 ${tr("Pollen", "Pollen")}: <strong style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</strong></span>
+       <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
+       </summary>
+       <div class="aq-body">
+       <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
+       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
+       <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
+       </div>
+       <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
+       ${[
+         [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
+         [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
+         [tr("Els", "Alder"), checks.rideAq.pollen.alder],
+         [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
+         [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
+       ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
+       </div>
+       </div>
        </details>
        ` : ""}
 
@@ -3415,20 +3415,20 @@
        <span style="font-size:0.75rem;font-weight:500;color:var(--text-muted)">${escapeHtml(mt.trendText)}${mt.tonightRain >= 0.2 ? ` · 🌧️ ${tr("Vannacht", "Tonight")}: ${mt.tonightRain} mm` : ""}</span>
        </h2>
        <div style="margin:0.15rem 0 0.35rem;">
-         <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:72px;display:block;overflow:visible;" role="img" aria-label="${tr("Moddertrend grafiek", "Mud trend chart")}">
-           <defs>
-             <linearGradient id="mudLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">${gradStops}</linearGradient>
-             <linearGradient id="mudAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-               <stop offset="0%" stop-color="#a3e635" stop-opacity="0.22"/>
-               <stop offset="100%" stop-color="#a3e635" stop-opacity="0.0"/>
-             </linearGradient>
-           </defs>
-           <line x1="${padX - 8}" y1="${yTop}" x2="${w - padX + 8}" y2="${yTop}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="2,3"/>
-           <line x1="${padX - 8}" y1="${(yTop + yBot) / 2}" x2="${w - padX + 8}" y2="${(yTop + yBot) / 2}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="2,3"/>
-           <line x1="${padX - 8}" y1="${yBot}" x2="${w - padX + 8}" y2="${yBot}" stroke="rgba(255,255,255,0.14)"/>
-           ${n > 1 ? `<polygon points="${areaPts}" fill="url(#mudAreaGrad)"/>
+       <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:72px;display:block;overflow:visible;" role="img" aria-label="${tr("Moddertrend grafiek", "Mud trend chart")}">
+       <defs>
+       <linearGradient id="mudLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">${gradStops}</linearGradient>
+       <linearGradient id="mudAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+       <stop offset="0%" stop-color="#a3e635" stop-opacity="0.22"/>
+       <stop offset="100%" stop-color="#a3e635" stop-opacity="0.0"/>
+       </linearGradient>
+       </defs>
+       <line x1="${padX - 8}" y1="${yTop}" x2="${w - padX + 8}" y2="${yTop}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="2,3"/>
+       <line x1="${padX - 8}" y1="${(yTop + yBot) / 2}" x2="${w - padX + 8}" y2="${(yTop + yBot) / 2}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="2,3"/>
+       <line x1="${padX - 8}" y1="${yBot}" x2="${w - padX + 8}" y2="${yBot}" stroke="rgba(255,255,255,0.14)"/>
+       ${n > 1 ? `<polygon points="${areaPts}" fill="url(#mudAreaGrad)"/>
            <polyline points="${polyPts}" fill="none" stroke="url(#mudLineGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-           ${pts.map(p => `
+       ${pts.map(p => `
              <g>
                <title>${escapeHtml(p.label)} (${p.date}): ${p.score}/100</title>
                <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.col}" stroke="#18181b" stroke-width="1.5"/>
@@ -3436,8 +3436,8 @@
                  <tspan fill="#a1a1aa">${escapeHtml(p.shortDay)} </tspan><tspan fill="${p.col}" font-weight="700">${p.score}</tspan>
                </text>
              </g>
-           `).join("")}
-         </svg>
+       `).join("")}
+       </svg>
        </div>
        <div class="stat-chips">
        ${mt.surfaces.map(sf => `
@@ -3519,32 +3519,32 @@
             ${checks.chillCheck ? `<div class="alert-note">${checks.chillCheck.text}</div>` : ""}
             ${garminRoutes.length ? `
        <details class="aq-details" style="margin-top:0.65rem;padding-top:0.65rem;">
-         <summary class="aq-summary">
-           <span>🗺️ ${tr("Routesuggestie uit Garmin", "Garmin route suggestion")} <span style="color:var(--text-muted);">(${rideHours}${hUnit} · ${trCompass(wind.depart_compass)})</span></span>
-           <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
-         </summary>
-         <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:0.55rem;">
-           <div class="stat-box" style="display:flex;flex-direction:column;gap:1px;">
-             <div class="stat-label">🌲 Offroad (Gravel ~${rideHours * 21} / MTB ~${rideHours * 17} km)</div>
-             ${suggestedOffroad ? `
+       <summary class="aq-summary">
+       <span>🗺️ ${tr("Routesuggestie uit Garmin", "Garmin route suggestion")} <span style="color:var(--text-muted);">(${rideHours}${hUnit} · ${trCompass(wind.depart_compass)})</span></span>
+       <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
+       </summary>
+       <div style="display:flex;flex-direction:column;gap:0.45rem;margin-top:0.55rem;">
+       <div class="stat-box" style="display:flex;flex-direction:column;gap:1px;">
+       <div class="stat-label">🌲 Offroad (Gravel ~${rideHours * 21} / MTB ~${rideHours * 17} km)</div>
+         ${suggestedOffroad ? `
                <div style="font-size:0.86rem;line-height:1.3;">
                  <a href="#gpx-check" class="gpx-suggest-link" data-gpx-id="${escapeHtml(String(suggestedOffroad.route.id))}" data-gpx-bike="${escapeHtml(suggestedOffroad.route.type === "mtb" ? "mtb" : "gravel")}" data-gpx-name="${escapeHtml(suggestedOffroad.route.name)}" title="${tr("Open GPX Check voor deze rit", "Open GPX Check for this ride")}" style="color:var(--ok);font-weight:700;text-decoration:none;">🗺️ ${escapeHtml(suggestedOffroad.route.name)}</a>
                  <span style="font-size:0.74rem;color:var(--text-muted);">(${suggestedOffroad.route.type === "gravel" ? "Gravel" : "MTB"} · ${suggestedOffroad.route.distance_km} km · ${suggestedOffroad.route.elevation_m} ${tr("hm", "m elev.")} · ${tr("richting", "heading")} ${trCompass(suggestedOffroad.route.depart_compass)})</span>
                </div>
-             ` : `<div style="font-size:0.78rem;color:var(--text-muted);">${tr(`Geen passende route (±10% afstand / richting ${wind.depart_compass})`, `No matching route (±10% distance / heading ${trCompass(wind.depart_compass)})`)}</div>`}
-           </div>
-           <div class="stat-box" style="display:flex;flex-direction:column;gap:1px;">
-             <div class="stat-label">🛣️ Onroad (${tr("Weg", "Road")} ~${rideHours * 25} km)</div>
-             ${suggestedOnroad ? `
+         ` : `<div style="font-size:0.78rem;color:var(--text-muted);">${tr(`Geen passende route (±10% afstand / richting ${wind.depart_compass})`, `No matching route (±10% distance / heading ${trCompass(wind.depart_compass)})`)}</div>`}
+         </div>
+         <div class="stat-box" style="display:flex;flex-direction:column;gap:1px;">
+         <div class="stat-label">🛣️ Onroad (${tr("Weg", "Road")} ~${rideHours * 25} km)</div>
+         ${suggestedOnroad ? `
                <div style="font-size:0.86rem;line-height:1.3;">
                  <a href="#gpx-check" class="gpx-suggest-link" data-gpx-id="${escapeHtml(String(suggestedOnroad.route.id))}" data-gpx-bike="road" data-gpx-name="${escapeHtml(suggestedOnroad.route.name)}" title="${tr("Open GPX Check voor deze rit", "Open GPX Check for this ride")}" style="color:var(--accent);font-weight:700;text-decoration:none;">🗺️ ${escapeHtml(suggestedOnroad.route.name)}</a>
                  <span style="font-size:0.74rem;color:var(--text-muted);">(${tr("Weg", "Road")} · ${suggestedOnroad.route.distance_km} km · ${suggestedOnroad.route.elevation_m} ${tr("hm", "m elev.")} · ${tr("richting", "heading")} ${trCompass(suggestedOnroad.route.depart_compass)})</span>
                </div>
-             ` : `<div style="font-size:0.78rem;color:var(--text-muted);">${tr(`Geen passende route (±10% afstand / richting ${wind.depart_compass})`, `No matching route (±10% distance / heading ${trCompass(wind.depart_compass)})`)}</div>`}
-           </div>
+         ` : `<div style="font-size:0.78rem;color:var(--text-muted);">${tr(`Geen passende route (±10% afstand / richting ${wind.depart_compass})`, `No matching route (±10% distance / heading ${trCompass(wind.depart_compass)})`)}</div>`}
          </div>
-       </details>
-       ` : ""}
+         </div>
+         </details>
+         ` : ""}
           </section>
 
           <!-- KLEDING, UITRUSTING & VOEDING (1 RUSTIGE KAART MET PLATTE LIJSTEN) -->
@@ -3704,18 +3704,18 @@
 
            const hasGlobalModels = rows.some(s => s.precip_models && (s.precip_models.gfs !== undefined || s.precip_models.gem !== undefined));
            const cols = hasGlobalModels
-             ? [
-                 { key: "gfs", label: "NOAA GFS" },
-                 { key: "icon", label: "ICON" },
-                 { key: "ecmwf", label: "ECMWF" },
-                 { key: "gem", label: "GEM" }
-               ]
-             : [
-                 { key: "knmi", label: "KNMI" },
-                 { key: "arome", label: "AROME" },
-                 { key: "icon", label: "ICON-EU" },
-                 { key: "ecmwf", label: "ECMWF" }
-               ];
+                      ? [
+                        { key: "gfs", label: "NOAA GFS" },
+                        { key: "icon", label: "ICON" },
+                        { key: "ecmwf", label: "ECMWF" },
+                        { key: "gem", label: "GEM" }
+                      ]
+                      : [
+                        { key: "knmi", label: "KNMI" },
+                        { key: "arome", label: "AROME" },
+                        { key: "icon", label: "ICON-EU" },
+                        { key: "ecmwf", label: "ECMWF" }
+                      ];
            if (hasBuienradar) cols.push({ key: "buienradar", label: "Buienradar" });
            if (hasRadar) cols.push({ key: "radar", label: tr("Radar 2u", "Radar 2h") });
 
@@ -3736,7 +3736,7 @@
                ${(hasCoords && loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
                <a href="https://www.rainviewer.com/map.html${hasCoords ? `?loc=${encodeURIComponent(String(loc.lat))},${encodeURIComponent(String(loc.lon))},10&oC=1&oF=1&c=3&o=83&layer=radar` : ""}" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
              </div>
-           `;
+               `;
            if (!rows.some(s => s.precip_models)) {
              bodyEl.innerHTML = `<p class="modal-note">${tr("Geen per-model regenwaarden beschikbaar in de huidige dataset. Vernieuw na de volgende backend-update.", "No per-model rain data available in the current dataset yet. Refresh after the next backend update.")}</p>${radarLinksHtml}`;
            } else {
@@ -3786,7 +3786,7 @@
             return `<p class="modal-note" style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">📡 <strong>${tr("KMI-grondmeting", "RMI ground observation")} (${escapeHtml(kmi.station)}${typeof kmi.distance_km === "number" ? `, ${kmi.distance_km} km` : ""}):</strong> ${parts.join(" · ")}. ${tr("Echte KMI-regenmetingen (48u) sturen de modderindex en wegdekstatus bij.", "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.")}</p>`;
           })()}
           ${radarLinksHtml}
-             `;
+            `;
            }
            modal.classList.add("open");
          }
@@ -3830,8 +3830,8 @@
 
            if (titleEl) {
              titleEl.textContent = isOff
-               ? `🌲 ${tr("Offroad-scoring & kwalificatie", "Offroad scoring & rating")} · ${hm} (${durLbl})`
-               : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")} · ${hm} (${durLbl})`;
+                                 ? `🌲 ${tr("Offroad-scoring & kwalificatie", "Offroad scoring & rating")} · ${hm} (${durLbl})`
+                                 : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")} · ${hm} (${durLbl})`;
            }
 
            const rows = [];
@@ -3879,14 +3879,14 @@
            ];
 
            const howText = isOff
-             ? tr(
-                 "De Offroad-score vertrekt op 100 en weegt vooral de fysieke modder-index (7-daagse gewogen regen minus 48u verdamping ET₀, bodemvocht 0–7 cm, grondsoort en vorst/opdooi), aangevuld met voorspelde regen tijdens de rit, wind, koude en daglicht. In België sturen echte KMI-grondmetingen van de voorbije 24–48u de modder-index bij (terugblik, terwijl de ritregen uit de weermodellen komt).",
-                 "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus forecast ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge observations from the past 24–48h refine the Mud Index (measured history, while ride rain comes from the forecast models)."
-               )
-             : tr(
-                 "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −28, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen (laatste uur, 24u-totaal en actuele luchtvochtigheid) de huidige wegdekstatus, terwijl de voorspelde regen tijdens je rit uit de weermodellen en 2u-radar komt.",
-                 "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations (past hour, 24h total and current humidity) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
-               );
+                         ? tr(
+                           "De Offroad-score vertrekt op 100 en weegt vooral de fysieke modder-index (7-daagse gewogen regen minus 48u verdamping ET₀, bodemvocht 0–7 cm, grondsoort en vorst/opdooi), aangevuld met voorspelde regen tijdens de rit, wind, koude en daglicht. In België sturen echte KMI-grondmetingen van de voorbije 24–48u de modder-index bij (terugblik, terwijl de ritregen uit de weermodellen komt).",
+                           "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus forecast ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge observations from the past 24–48h refine the Mud Index (measured history, while ride rain comes from the forecast models)."
+                         )
+                         : tr(
+                           "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −28, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen (laatste uur, 24u-totaal en actuele luchtvochtigheid) de huidige wegdekstatus, terwijl de voorspelde regen tijdens je rit uit de weermodellen en 2u-radar komt.",
+                           "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations (past hour, 24h total and current humidity) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
+                         );
 
            bodyEl.innerHTML = `
              <div style="display:flex;gap:0.45rem;margin-bottom:0.7rem;">
@@ -3914,7 +3914,7 @@
                </table>
              </div>
              <p class="modal-note" style="margin-top:0;">${escapeHtml(howText)}</p>
-           `;
+                   `;
            bodyEl.querySelectorAll(".score-tab-btn").forEach(btn => {
              btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours));
            });
@@ -4517,8 +4517,8 @@
            const windPart = opt.wind.speed_kmh < 8
                                                ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
                                                : (opt.wind.has_return_forecast === false
-                                                   ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
-                                                   : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
+                                                ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
+                                                : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
            return quality + windPart;
          }
 
@@ -5123,8 +5123,8 @@
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
            const routeHourly = (gpxMudState.key === gpx.surfacePts && Array.isArray(gpxMudState.hourlyList) && gpxMudState.hourlyList.length && startIso)
-             ? gpxMudState.hourlyList
-             : null;
+                             ? gpxMudState.hourlyList
+                             : null;
            const routeBaseIdxs = routeHourly ? routeHourly.map(item => {
              const tArr = item?.hourly?.time || [];
              let bi = tArr.indexOf(startIso);
@@ -5151,14 +5151,14 @@
                  const tLen = (hObj.time || []).length;
                  const pIdx = bi + hourOff;
                  if (pIdx < tLen) {
-                 const lDir = hObj.wind_direction_10m?.[pIdx];
-                 const lSpd = hObj.wind_speed_10m?.[pIdx];
-                 const lTmp = hObj.temperature_2m?.[pIdx];
-                 const lPrc = hObj.precipitation?.[pIdx];
-                 if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
-                 if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
-                 if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
-                 if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = segRain === null ? Number(lPrc) : Math.max(segRain, Number(lPrc));
+                   const lDir = hObj.wind_direction_10m?.[pIdx];
+                   const lSpd = hObj.wind_speed_10m?.[pIdx];
+                   const lTmp = hObj.temperature_2m?.[pIdx];
+                   const lPrc = hObj.precipitation?.[pIdx];
+                   if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
+                   if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
+                   if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
+                   if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = segRain === null ? Number(lPrc) : Math.max(segRain, Number(lPrc));
                  }
                }
              }
@@ -5563,11 +5563,11 @@
            const d = gpxSurfaceState.data;
            if (!d || typeof d.onroad_pct !== "number" || typeof d.offroad_pct !== "number") return "";
            const unkChip = (typeof d.unknown_pct === "number" && d.unknown_pct >= 5)
-             ? `<span class="gpx-chip" style="color:var(--text-muted);">❓ ${tr("Onbekend", "Unknown")}: ${d.unknown_pct}%</span>`
-             : "";
+                         ? `<span class="gpx-chip" style="color:var(--text-muted);">❓ ${tr("Onbekend", "Unknown")}: ${d.unknown_pct}%</span>`
+                         : "";
            const truncChip = (gpxData?.surfaceTruncatedSegs > 0)
-             ? `<span class="gpx-chip warn" title="${tr("Alleen de eerste 12 tracksegmenten zijn meegenomen in de wegdekanalyse.", "Only the first 12 track segments were included in the surface analysis.")}">⚠️ ${tr(`+${gpxData.surfaceTruncatedSegs} segm. overgeslagen`, `+${gpxData.surfaceTruncatedSegs} segm. omitted`)}</span>`
-             : "";
+                           ? `<span class="gpx-chip warn" title="${tr("Alleen de eerste 12 tracksegmenten zijn meegenomen in de wegdekanalyse.", "Only the first 12 track segments were included in the surface analysis.")}">⚠️ ${tr(`+${gpxData.surfaceTruncatedSegs} segm. overgeslagen`, `+${gpxData.surfaceTruncatedSegs} segm. omitted`)}</span>`
+                           : "";
            return `<span class="gpx-chip">🛣️ Onroad: <strong>${d.onroad_pct}%</strong></span>`
                 + `<span class="gpx-chip">🌲 Offroad: <strong>${d.offroad_pct}%</strong></span>`
                 + unkChip
@@ -5584,8 +5584,8 @@
              return `${lbl}<div class="gpx-kpi-val">—</div><div class="gpx-kpi-sub">${gpxSurfaceState.error ? tr("n.b.", "N/A") : tr("OSM wegdek", "OSM surface")}</div>`;
            }
            const sub = (typeof d.offroad_km === "number" && typeof d.onroad_pct === "number")
-             ? `${d.offroad_km.toFixed(1)} km · ${d.onroad_pct}% onroad`
-             : `${d.onroad_pct ?? "—"}% onroad`;
+                     ? `${d.offroad_km.toFixed(1)} km · ${d.onroad_pct}% onroad`
+                     : `${d.onroad_pct ?? "—"}% onroad`;
            return `${lbl}<div class="gpx-kpi-val">${d.offroad_pct}%</div><div class="gpx-kpi-sub">${sub}</div>`;
          }
 
@@ -5627,8 +5627,8 @@
              </span>`;
            }).join("");
            const summary = (typeof d.onroad_pct === "number" && typeof d.offroad_pct === "number")
-             ? `<span style="font-size:0.8rem;font-weight:400;color:var(--text-muted);">🛣️ Onroad <strong style="color:var(--text-primary);">${d.onroad_pct}%</strong> (${d.onroad_km ?? "—"} km) · 🌲 Offroad <strong style="color:var(--text-primary);">${d.offroad_pct}%</strong> (${d.offroad_km ?? "—"} km)</span>`
-             : "";
+                         ? `<span style="font-size:0.8rem;font-weight:400;color:var(--text-muted);">🛣️ Onroad <strong style="color:var(--text-primary);">${d.onroad_pct}%</strong> (${d.onroad_km ?? "—"} km) · 🌲 Offroad <strong style="color:var(--text-primary);">${d.offroad_pct}%</strong> (${d.offroad_km ?? "—"} km)</span>`
+                         : "";
            return `<div class="gpx-section">
              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.75rem;margin-bottom:0.45rem;">
                <div class="gpx-section-title" style="margin-bottom:0;">🛣️ ${tr("Wegdektypes (OSM)", "Road surface types (OSM)")}</div>
@@ -5775,7 +5775,7 @@
                </div>
                ${showPeakNote ? `<p class="gpx-note" style="margin-top:0.4rem;">⚠️ ${tr("Modderigste stuk", "Muddiest section")}: <strong>${worstSeg.kmStart.toFixed(0)}–${worstSeg.kmEnd.toFixed(0)} km</strong>${worstSeg.muniName ? ` (${escapeHtml(worstSeg.muniName)})` : ""} — <strong style="color:${worstSeg.color};">${worstSeg.score}/100</strong> (${tr("72u regen", "72h rain")}: ${worstSeg.rain72h.toFixed(1)} mm).</p>` : ""}
              </div>
-           `;
+               `;
          }
 
          async function ensureGpxMudProfile(gpx, startTimeIso, estHours) {
@@ -5856,7 +5856,7 @@
                  <div style="font-size:0.78rem;color:var(--text-muted);">${tr("Route-analyse draait lokaal in je browser; ~250 routepunten worden via /api/surface (OSM/Valhalla) opgevraagd voor % onroad/offroad.", "Route analysis runs locally in your browser; ~250 sampled coordinates are sent to /api/surface (OSM/Valhalla) for % onroad/offroad.")}</div>
                </div>
                ${gpxError ? `<p class="gpx-note" style="color:#fca5a5;margin-top:0.55rem;">⚠️ ${escapeHtml(gpxError)}</p>` : ""}
-             `;
+               `;
              bindGpxModalEvents();
              return;
            }
@@ -5879,8 +5879,8 @@
 
            const isOffroad = gpxBike !== "road";
            const rideScore = isOffroad
-             ? computeOffroadRideScore(loc, gpxSlotIdx, windowHours)
-             : computeOnroadRideScore(loc, gpxSlotIdx, windowHours);
+                           ? computeOffroadRideScore(loc, gpxSlotIdx, windowHours)
+                           : computeOnroadRideScore(loc, gpxSlotIdx, windowHours);
 
            // Weer & wind gemiddeld over het ritvenster
            const rainTotal = winSlots.reduce((a, s) => a + (s.precip_mm || 0), 0);
@@ -5950,12 +5950,12 @@
              const avgD = histRoutes.reduce((a, r) => a + (r.distance_km || 0), 0) / histRoutes.length;
              const avgE = histRoutes.reduce((a, r) => a + (r.elevation_m || 0), 0) / histRoutes.length;
              const elevComp = gpxData.hasElev && avgE > 0
-               ? (gpxData.smoothedElevGain > avgE * 1.35
-                   ? tr("fiks heuvelachtiger", "significantly hillier")
-                   : gpxData.smoothedElevGain < avgE * 0.7
-                     ? tr("vlakker", "flatter")
-                     : tr("vergelijkbaar qua hoogtemeters", "similar in elevation"))
-               : "";
+                                                      ? (gpxData.smoothedElevGain > avgE * 1.35
+                                                                                  ? tr("fiks heuvelachtiger", "significantly hillier")
+                                                                                  : gpxData.smoothedElevGain < avgE * 0.7
+                                                                                                             ? tr("vlakker", "flatter")
+                                                                                                             : tr("vergelijkbaar qua hoogtemeters", "similar in elevation"))
+                                                      : "";
              histNote = tr(
                `Vergeleken met je ${histRoutes.length} eerdere ${gpxBike}-ritten (gem. ${avgD.toFixed(0)} km / ${Math.round(avgE)} hm)${elevComp ? `: ${elevComp}` : ""}.`,
                `Compared to your ${histRoutes.length} past ${gpxBike} rides (avg ${avgD.toFixed(0)} km / ${Math.round(avgE)} m)${elevComp ? `: ${elevComp}` : ""}.`
@@ -5974,11 +5974,11 @@
            let surfaceHtml = "";
            if (showMudProfile) {
              const loamWarn = gpxData.soilCoverage >= 0.4 && gpxData.loamPct >= 45 && !locIsLoam
-               ? tr(
-                   `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${escapeHtml(loc.name)} op ${escapeHtml(loc.soil_type)} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
-                   `⚠️ <strong>${gpxData.loamPct}%</strong> of your route crosses heavier <strong>loam soil</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), whereas ${escapeHtml(loc.name)} is ${escapeHtml(loc.soil_type)}. Shaded forest tracks and sunken lanes stay slicker longer.`
-                 )
-               : "";
+                            ? tr(
+                              `⚠️ <strong>${gpxData.loamPct}%</strong> van je route loopt door zwaardere <strong>leemgrond</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), terwijl ${escapeHtml(loc.name)} op ${escapeHtml(loc.soil_type)} ligt. In holle wegen en bosstroken blijft het dus wat langer vettig/kleverig.`,
+                              `⚠️ <strong>${gpxData.loamPct}%</strong> of your route crosses heavier <strong>loam soil</strong> (${gpxData.munis.filter(m => m.soil === "leem").slice(0, 4).map(m => `${escapeHtml(m.name)} ${(m.distM/1000).toFixed(0)} km`).join(", ")}), whereas ${escapeHtml(loc.name)} is ${escapeHtml(loc.soil_type)}. Shaded forest tracks and sunken lanes stay slicker longer.`
+                            )
+                            : "";
              let tireTip = "";
              if (mudSc >= 60) {
                tireTip = tr("Zware modder: grof profiel (MTB of brede noppenbanden) en lage bandendruk aangeraden, of kies verharde/stevige gravel.", "Heavy mud: aggressive tread and lower tire pressure recommended, or stick to firm gravel/tarmac.");
@@ -5988,12 +5988,12 @@
                tireTip = tr("Snelle, stevige ondergrond — ook met lichter gravelprofiel rijd je hier vlot.", "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.");
              }
              const soilChipsLeft = gpxData.soilCoverage >= 0.4 && gpxData.munis.length
-               ? `<div class="gpx-chips" style="margin-top:0;">
+                                 ? `<div class="gpx-chips" style="margin-top:0;">
                     ${gpxData.loamPct > 0 ? `<span class="gpx-chip ${gpxData.loamPct >= 50 ? "warn" : ""}">🟤 ${tr("Leem", "Loam")}: ${gpxData.loamPct}%</span>` : ""}
                     ${gpxData.sandyLoamPct > 0 ? `<span class="gpx-chip">🟠 ${tr("Zandleem", "Sandy loam")}: ${gpxData.sandyLoamPct}%</span>` : ""}
                     ${gpxData.sandPct > 0 ? `<span class="gpx-chip ok">🟡 ${tr("Zandgrond", "Sandy soil")}: ${gpxData.sandPct}%</span>` : ""}
                   </div>`
-               : `<div></div>`;
+                                                                                                                                    : `<div></div>`;
              const muniSummary = `
                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem;margin-top:0.5rem;">
                  ${soilChipsLeft}
@@ -6014,16 +6014,16 @@
                </div>`;
            } else {
              const pavedBikeNote = isOffroad && isPavedRoute
-               ? `<p class="gpx-note">ℹ️ ${tr(
-                   `Deze route is <strong>${surfOnroadPct}% verhard</strong> — modderprofiel is niet van toepassing; op asfalt telt vooral nat wegdek en opspattend water.`,
-                   `This route is <strong>${surfOnroadPct}% paved</strong> — mud profile does not apply; wet tarmac and road spray are the main factors.`
+                                 ? `<p class="gpx-note">ℹ️ ${tr(
+                                 `Deze route is <strong>${surfOnroadPct}% verhard</strong> — modderprofiel is niet van toepassing; op asfalt telt vooral nat wegdek en opspattend water.`,
+                                 `This route is <strong>${surfOnroadPct}% paved</strong> — mud profile does not apply; wet tarmac and road spray are the main factors.`
                  )}</p>`
-               : (gpxAutoRoadNote && surfOnroadPct !== null
-                   ? `<p class="gpx-note">✨ ${tr(
-                       `Automatisch op <strong>Weg</strong> gezet (${surfOnroadPct}% verhard).`,
-                       `Automatically switched to <strong>Road</strong> (${surfOnroadPct}% paved).`
+                                                                                       : (gpxAutoRoadNote && surfOnroadPct !== null
+                                                                                        ? `<p class="gpx-note">✨ ${tr(
+                                                                                        `Automatisch op <strong>Weg</strong> gezet (${surfOnroadPct}% verhard).`,
+                                                                                        `Automatically switched to <strong>Road</strong> (${surfOnroadPct}% paved).`
                      )}</p>`
-                   : "");
+                                                                                                                                       : "");
              surfaceHtml = `
                <div class="gpx-section">
                  <div class="gpx-section-title">🛣️ ${tr("Wegdek & Omstandigheden", "Road Surface & Conditions")}</div>
@@ -6099,8 +6099,8 @@
                }
                if (!contiguous) continue;
                const baseSc = isOffroad
-                 ? computeOffroadRideScore(loc, idx, windowHours)
-                 : computeOnroadRideScore(loc, idx, windowHours);
+                            ? computeOffroadRideScore(loc, idx, windowHours)
+                            : computeOnroadRideScore(loc, idx, windowHours);
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
@@ -6185,8 +6185,8 @@
            }).join("");
 
            const climbsHtml = gpxData.climbs.length
-             ? `<p class="gpx-note" style="font-size:0.86rem;color:var(--text-muted);">⛰️ ${tr("Steilste klimmetjes", "Steepest climbs")}: ${gpxData.climbs.slice(0, 4).map(c => `km ${c.km.toFixed(1)} (${c.grad.toFixed(1)}%, +${Math.round(c.gain)} m)`).join(" · ")}</p>`
-             : "";
+                            ? `<p class="gpx-note" style="font-size:0.86rem;color:var(--text-muted);">⛰️ ${tr("Steilste klimmetjes", "Steepest climbs")}: ${gpxData.climbs.slice(0, 4).map(c => `km ${c.km.toFixed(1)} (${c.grad.toFixed(1)}%, +${Math.round(c.gain)} m)`).join(" · ")}</p>`
+                            : "";
 
            bodyEl.innerHTML = `
              <div class="gpx-toolbar">
@@ -6236,10 +6236,10 @@
                  <div class="gpx-kpi-lbl">${isOffroad ? tr("Offroad-score", "Offroad score") : tr("Onroad-score", "Onroad score")}${forecastIncomplete ? ` (${tr("deels", "partial")})` : ""}</div>
                  <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore}/100${forecastIncomplete ? "*" : ""} <span style="font-size:0.84rem;font-weight:600;">· ${scoreLabel(rideScore)}</span></div>
                  <div class="gpx-kpi-sub">${forecastIncomplete ? `⚠️ ${winSlots.length}/${windowHours}${isEn() ? "h" : "u"} ${tr("voorsp.", "fcst")}` : `${escapeHtml(weather.icon)} ${(minTemp !== null && maxTemp !== null) ? `${minTemp.toFixed(1)}–${maxTemp.toFixed(1)}°C` : "—"}`}</div>
-               </div>
-             </div>
+           </div>
+           </div>
 
-             ${bestGpxDeps.length ? `
+           ${bestGpxDeps.length ? `
              <div class="gpx-section" style="padding:0.75rem 0.85rem;">
                <div class="gpx-section-title" style="margin-bottom:0.5rem;">🏆 ${tr("Beste vertrekuren voor deze route", "Best departure times for this route")}</div>
                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.5rem;">
@@ -6247,60 +6247,60 @@
                    const isSel = c.idx === gpxSlotIdx;
                    const tempTxt = c.minT !== null ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : "—";
                    return `<button type="button" data-gpx-dep-idx="${c.idx}" style="text-align:left;background:${isSel ? "rgba(56,189,248,0.16)" : "rgba(255,255,255,0.03)"};border:${isSel ? "2px solid #38bdf8" : "1px solid var(--border)"};box-shadow:${isSel ? "0 0 0 2px rgba(56,189,248,0.2)" : "none"};border-radius:10px;padding:0.55rem 0.7rem;cursor:pointer;color:var(--text-primary);display:flex;flex-direction:column;gap:0.25rem;">
-                     <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-                       <span style="font-weight:700;font-size:0.9rem;">#${i + 1} ${escapeHtml(c.dayLbl)} ${c.depHm} → ${c.arrHm}</span>
-                       <span style="display:inline-flex;align-items:center;gap:0.35rem;">
-                         ${isSel ? `<span style="background:#38bdf8;color:#0b1220;font-weight:700;font-size:0.72rem;padding:0.1rem 0.42rem;border-radius:999px;">${tr("✓ Actief", "✓ Active")}</span>` : ""}
-                         <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
-                       </span>
-                     </div>
-                     <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
-                       <span title="${c.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ ${c.rainComplete ? `${c.rainMm.toFixed(1)} mm` : `~${c.rainMm.toFixed(1)} mm*`}</span>
-                       <span>💨 ${c.headPct !== null ? `${c.headPct}% ${tr("tegenwind", "headwind")}` : tr("wind onbekend", "wind N/A")} (${c.bft} Bft)</span>
-                       <span>🌡️ ${tempTxt}</span>
-                       <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
-                     </div>
-                   </button>`;
+             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
+             <span style="font-weight:700;font-size:0.9rem;">#${i + 1} ${escapeHtml(c.dayLbl)} ${c.depHm} → ${c.arrHm}</span>
+             <span style="display:inline-flex;align-items:center;gap:0.35rem;">
+             ${isSel ? `<span style="background:#38bdf8;color:#0b1220;font-weight:700;font-size:0.72rem;padding:0.1rem 0.42rem;border-radius:999px;">${tr("✓ Actief", "✓ Active")}</span>` : ""}
+             <span style="font-weight:700;font-size:0.86rem;color:${scoreColor(c.routeSc)};">${c.routeSc}/100</span>
+             </span>
+             </div>
+             <div style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0.35rem 0.6rem;">
+             <span title="${c.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ ${c.rainComplete ? `${c.rainMm.toFixed(1)} mm` : `~${c.rainMm.toFixed(1)} mm*`}</span>
+             <span>💨 ${c.headPct !== null ? `${c.headPct}% ${tr("tegenwind", "headwind")}` : tr("wind onbekend", "wind N/A")} (${c.bft} Bft)</span>
+             <span>🌡️ ${tempTxt}</span>
+             <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
+             </div>
+             </button>`;
                  }).join("")}
                </div>
              </div>` : ""}
 
-             <div class="gpx-section">
-               <div class="gpx-map-head">
-                 <div class="gpx-section-title" style="margin-bottom:0;">🗺️ ${tr("Kaart & GPX-track", "Map & GPX track")}</div>
-                 <button id="gpxMapStyleBtn" type="button" class="gpx-map-toggle">${gpxMapStyle === "dark" ? "🗺️ OSM" : "🌙 Dark"}</button>
-               </div>
-               <div id="gpxMapWrap" class="gpx-map-wrap"></div>
-             </div>
+           <div class="gpx-section">
+           <div class="gpx-map-head">
+           <div class="gpx-section-title" style="margin-bottom:0;">🗺️ ${tr("Kaart & GPX-track", "Map & GPX track")}</div>
+           <button id="gpxMapStyleBtn" type="button" class="gpx-map-toggle">${gpxMapStyle === "dark" ? "🗺️ OSM" : "🌙 Dark"}</button>
+           </div>
+           <div id="gpxMapWrap" class="gpx-map-wrap"></div>
+           </div>
 
-             <div class="gpx-section">
-               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.75rem;margin-bottom:0.55rem;">
-                 <div class="gpx-section-title" style="margin-bottom:0;">⛰️ ${tr("Hoogteprofiel", "Elevation Profile")}</div>
-                 <div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
-                   <span>🔥 ${tr("Klim + tegenwind", "Climb + headwind")}</span>
-                   <span>💨 ${tr("Tegenwind", "Headwind")}</span>
-                   <span>🚀 ${tr("Rugwind", "Tailwind")}</span>
-                   <span>↔️ ${tr("Zijwind / mix", "Crosswind / mix")}</span>
-                 </div>
-               </div>
-               ${buildGpxElevSvg(gpxData, wb)}
-               ${histNote ? `<p class="gpx-note">📊 ${escapeHtml(histNote)}</p>` : ""}
-               ${climbsHtml}
-             </div>
+           <div class="gpx-section">
+           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.75rem;margin-bottom:0.55rem;">
+           <div class="gpx-section-title" style="margin-bottom:0;">⛰️ ${tr("Hoogteprofiel", "Elevation Profile")}</div>
+           <div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
+           <span>🔥 ${tr("Klim + tegenwind", "Climb + headwind")}</span>
+           <span>💨 ${tr("Tegenwind", "Headwind")}</span>
+           <span>🚀 ${tr("Rugwind", "Tailwind")}</span>
+           <span>↔️ ${tr("Zijwind / mix", "Crosswind / mix")}</span>
+           </div>
+           </div>
+           ${buildGpxElevSvg(gpxData, wb)}
+           ${histNote ? `<p class="gpx-note">📊 ${escapeHtml(histNote)}</p>` : ""}
+           ${climbsHtml}
+           </div>
 
-             <div id="gpxSurfaceBreakdownBox">${renderGpxSurfaceBreakdownHtml()}</div>
+           <div id="gpxSurfaceBreakdownBox">${renderGpxSurfaceBreakdownHtml()}</div>
 
-             <div class="gpx-bottom-grid">
-               ${surfaceHtml}
+           <div class="gpx-bottom-grid">
+           ${surfaceHtml}
 
-               <div class="gpx-section">
-                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.6rem;margin-bottom:0.55rem;">
-                   <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
-                   <div style="display:inline-flex;align-items:center;gap:0.28rem;" aria-label="${tr("Segmentlengte", "Segment length")}">
-                     ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
-                   </div>
-                 </div>
-                 ${wb.hasWindCoverage ? `
+           <div class="gpx-section">
+           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.6rem;margin-bottom:0.55rem;">
+           <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
+           <div style="display:inline-flex;align-items:center;gap:0.28rem;" aria-label="${tr("Segmentlengte", "Segment length")}">
+           ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
+           </div>
+           </div>
+           ${wb.hasWindCoverage ? `
                  <div class="gpx-wind-bar">
                    <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
                    <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
@@ -6312,79 +6312,79 @@
                    <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
                    ${wb.unknownKm >= 0.5 ? `<span>⚪ ${tr("Onbekend", "Unknown")}: <strong>${wb.unknownKm.toFixed(1)} km</strong></span>` : ""}
                  </div>` : `<p class="gpx-note" style="margin-top:0;">${tr("❓ Geen windvoorspelling beschikbaar voor deze route", "❓ No wind forecast available for this route")}</p>`}
-                 <div style="overflow-x:auto;">
-                   <table class="gpx-table">
-                     <thead>
-                       <tr>
-                         <th>${tr("Segment (km)", "Segment (km)")}</th>
-                         <th>${tr("Wind", "Wind")}</th>
-                         <th>${tr("Weer", "Weather")}</th>
-                         <th>${tr("Tegen", "Head")}</th>
-                         <th>${tr("Zij", "Cross")}</th>
-                         <th>${tr("Rug", "Tail")}</th>
-                         <th>${tr("Hm", "Elev")}</th>
-                         <th>${tr("Gevoel", "Feel")}</th>
-                       </tr>
-                     </thead>
-                     <tbody>${quarterRows}</tbody>
-                   </table>
-                 </div>
-               </div>
+           <div style="overflow-x:auto;">
+           <table class="gpx-table">
+           <thead>
+           <tr>
+           <th>${tr("Segment (km)", "Segment (km)")}</th>
+           <th>${tr("Wind", "Wind")}</th>
+           <th>${tr("Weer", "Weather")}</th>
+           <th>${tr("Tegen", "Head")}</th>
+           <th>${tr("Zij", "Cross")}</th>
+           <th>${tr("Rug", "Tail")}</th>
+           <th>${tr("Hm", "Elev")}</th>
+           <th>${tr("Gevoel", "Feel")}</th>
+           </tr>
+           </thead>
+           <tbody>${quarterRows}</tbody>
+           </table>
+           </div>
+           </div>
 
-               <div class="gpx-section">
-                 <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
-                 <div class="gpx-chips" style="margin-top:0;">
-                   <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
-                   <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
-                   <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
-                 </div>
-                 ${(() => {
-                   const routeAlerts = [];
-                   const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
-                   const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null);
-                   if (wetSegs.length) {
-                     const firstM = wetSegs[0].q.startM;
-                     const lastM = wetSegs[wetSegs.length - 1].q.endM;
-                     const totRouteM = gpxData.totalDistM || 1;
-                     const firstKm = Math.round(firstM / 1000);
-                     const lastKm = Math.round(lastM / 1000);
-                     const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
-                     const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
-                     const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
-                     routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
-                       `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
-                       `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
+           <div class="gpx-section">
+           <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
+           <div class="gpx-chips" style="margin-top:0;">
+           <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
+           <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
+           <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
+           </div>
+           ${(() => {
+             const routeAlerts = [];
+             const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
+             const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null);
+             if (wetSegs.length) {
+               const firstM = wetSegs[0].q.startM;
+               const lastM = wetSegs[wetSegs.length - 1].q.endM;
+               const totRouteM = gpxData.totalDistM || 1;
+               const firstKm = Math.round(firstM / 1000);
+               const lastKm = Math.round(lastM / 1000);
+               const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
+               const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
+               const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
+               routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
+               `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
+               `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
                      )}</span>`);
-                   }
-                   if (missingRainSegs.length) {
-                     routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr(
+             }
+             if (missingRainSegs.length) {
+               routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr(
                        "Neerslagvoorspelling onvolledig voor deel van de route",
                        "Precipitation forecast incomplete for part of the route"
                      )}</span>`);
-                   }
-                   const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
-                   if (segTemps.length >= 2) {
-                     const tStart = segTemps[0], tEnd = segTemps[segTemps.length - 1];
-                     if (tStart - tEnd >= 3.0) {
-                       routeAlerts.push(`<span class="gpx-chip warn">🌡️ ${tr(
-                         `Koelt onderweg af: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — neem extra laagje mee`,
-                         `Cools down en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — bring an extra layer`
+             }
+             const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
+             if (segTemps.length >= 2) {
+               const tStart = segTemps[0], tEnd = segTemps[segTemps.length - 1];
+               if (tStart - tEnd >= 3.0) {
+                 routeAlerts.push(`<span class="gpx-chip warn">🌡️ ${tr(
+                 `Koelt onderweg af: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — neem extra laagje mee`,
+                 `Cools down en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — bring an extra layer`
                        )}</span>`);
-                     } else if (tEnd - tStart >= 4.0) {
-                       routeAlerts.push(`<span class="gpx-chip ok">☀️ ${tr(
-                         `Warmt onderweg op: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`,
-                         `Warms up en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`
+               } else if (tEnd - tStart >= 4.0) {
+                 routeAlerts.push(`<span class="gpx-chip ok">☀️ ${tr(
+                 `Warmt onderweg op: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`,
+                 `Warms up en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`
                        )}</span>`);
-                     }
-                   }
-                   return routeAlerts.length ? `<div class="gpx-chips">${routeAlerts.join("")}</div>` : "";
-                 })()}
-                 <div class="gpx-chips">
-                   ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
-                 </div>
-               </div>
+               }
+             }
+             return routeAlerts.length ? `<div class="gpx-chips">${routeAlerts.join("")}</div>` : "";
+           })()}
+           <div class="gpx-chips">
+           ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
+           </div>
+           </div>
 
-               ${days.length ? `
+           ${days.length ? `
                <div class="gpx-section">
                  <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
                  <div style="overflow-x:auto;">
@@ -6410,20 +6410,20 @@
                            ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
                            : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
                          return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
-                           <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
-                           <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
-                           <td>${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm.toFixed(1)} mm*` : `${d.precip_sum_mm.toFixed(1)} mm`) : "—"}</td>
-                           <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
-                           <td>${d.mud_score ?? 0}</td>
-                           <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
-                           <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
-                         </tr>`;
+             <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
+             <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
+             <td>${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm.toFixed(1)} mm*` : `${d.precip_sum_mm.toFixed(1)} mm`) : "—"}</td>
+             <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
+             <td>${d.mud_score ?? 0}</td>
+             <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
+             <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
+             </tr>`;
                        }).join("")}
                      </tbody>
                    </table>
                  </div>
                </div>` : ""}
-             </div>
+           </div>
            `;
 
            bindGpxModalEvents();
@@ -6676,45 +6676,45 @@
              const xmlText = await resp.text();
              if (mySeq !== gpxLoadSeq) return;
              gpxData = parseGpxText(xmlText, `${cleanId}.gpx`);
-             gpxBikeUserChosen = false;
-             gpxAutoRoadNote = false;
-             gpxSurfaceState = { key: null, loading: false, data: null, error: false };
-             gpxResetMapView();
-             if (cleanName) gpxData.routeName = cleanName;
-             gpxSlotIdx = selectedSlotIdx || 0;
-             gpxError = null;
-             gpxLoadingRemote = false;
-             renderGpxModal();
-           } catch (err) {
-             if (mySeq !== gpxLoadSeq) return;
-             gpxLoadingRemote = false;
-             gpxData = null;
-             gpxError = err?.message || tr("Kon GPX-route niet laden.", "Could not load GPX route.");
-             renderGpxModal();
-           }
-         }
+           gpxBikeUserChosen = false;
+           gpxAutoRoadNote = false;
+           gpxSurfaceState = { key: null, loading: false, data: null, error: false };
+           gpxResetMapView();
+           if (cleanName) gpxData.routeName = cleanName;
+           gpxSlotIdx = selectedSlotIdx || 0;
+           gpxError = null;
+           gpxLoadingRemote = false;
+           renderGpxModal();
+     } catch (err) {
+       if (mySeq !== gpxLoadSeq) return;
+       gpxLoadingRemote = false;
+       gpxData = null;
+       gpxError = err?.message || tr("Kon GPX-route niet laden.", "Could not load GPX route.");
+       renderGpxModal();
+     }
+     }
 
-         document.getElementById("app")?.addEventListener("click", (e) => {
-           const link = e.target.closest(".gpx-suggest-link");
-           if (!link) return;
-           e.preventDefault();
-           openGpxById(link.dataset.gpxId, link.dataset.gpxBike, link.dataset.gpxName);
-         });
+     document.getElementById("app")?.addEventListener("click", (e) => {
+       const link = e.target.closest(".gpx-suggest-link");
+       if (!link) return;
+       e.preventDefault();
+       openGpxById(link.dataset.gpxId, link.dataset.gpxBike, link.dataset.gpxName);
+     });
 
-         let gpxParamHandled = false;
-         async function checkPendingGpxParam() {
-           if (gpxParamHandled || !appData) return;
-           const params = new URLSearchParams(window.location.search);
-           const gpxId = (params.get("gpx_id") || "").trim();
-           if (!/^\d{1,20}$/.test(gpxId)) return;
-           gpxParamHandled = true;
-           await openGpxById(gpxId, params.get("bike"), params.get("name"));
-         }
+     let gpxParamHandled = false;
+     async function checkPendingGpxParam() {
+       if (gpxParamHandled || !appData) return;
+       const params = new URLSearchParams(window.location.search);
+       const gpxId = (params.get("gpx_id") || "").trim();
+       if (!/^\d{1,20}$/.test(gpxId)) return;
+       gpxParamHandled = true;
+       await openGpxById(gpxId, params.get("bike"), params.get("name"));
+     }
 
-         loadLanguageDict(lang).then(() => {
-           updateStaticHeader();
-           return loadData();
-         }).then(() => { checkPendingGpxParam(); });
+     loadLanguageDict(lang).then(() => {
+       updateStaticHeader();
+       return loadData();
+     }).then(() => { checkPendingGpxParam(); });
     </script>
     <!-- Cloudflare Web Analytics -->
     <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8a30b49ad72a4a1fad857665f460d306"}'></script>
