@@ -581,9 +581,12 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
   // Cache by station code so all users near the same KMI station share one Edge cache entry.
   const cacheKeyUrl = `${url.origin}/api/kmi-obs?code=${nearest.code}`;
   const resp = await cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const sinceIso = new Date(Date.now() - 50 * 3600 * 1000).toISOString().slice(0, 13) + ":00:00Z";
+    const cql = encodeURIComponent(`code=${nearest.code} AND timestamp>=${sinceIso}`);
     const upstream =
       `https://opendata.meteo.be/service/wfs?service=WFS&version=2.0.0&request=GetFeature` +
-      `&typenames=aws:aws_1hour&cql_filter=code=${nearest.code}&sortBy=timestamp+D&count=48&outputFormat=application/json`;
+      `&typenames=aws:aws_1hour&cql_filter=${cql}` +
+      `&propertyName=timestamp,precip_quantity,temp_dry_shelter_avg,humidity_rel_shelter_avg,temp_soil_avg_5cm&outputFormat=application/json`;
     try {
       const r = await fetchWithTimeout(upstream, 6500);
       if (!r.ok) {
@@ -619,6 +622,7 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
           soil_temp_5cm_c: st5 !== null ? roundDec(st5, 1) : null,
         });
       }
+      hours.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
       return {
         response: jsonResponse(
           {
