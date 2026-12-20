@@ -2522,7 +2522,7 @@
                `Active rain (${pNow.toFixed(1)} mm/h) with puddles and road spray.`
              )
            : tr(
-               `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% RV).`,
+               `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
              );
          return {
@@ -2549,7 +2549,7 @@
              )
            : (effR3 >= 0.3 || effR6 >= 1.0)
              ? tr(
-                 `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% RV; spatbordje is aangenaam.`,
+                 `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% luchtvochtigheid; spatbordje is aangenaam.`,
                  `Wet road after ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
                )
              : (heavyDrizzle && hum >= 85)
@@ -2558,7 +2558,7 @@
                    `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
                  )
                : tr(
-                   `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% RV (droogt traag).`,
+                   `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
                    `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
                  );
          return {
@@ -2573,11 +2573,11 @@
        if (effR6 >= 0.35 || heavyDrizzle || (lightDrizzle && hum >= 88) || (r6 >= 0.4 && hum >= 82 && temp < 12) || (r12 >= 0.8 && temp < 10 && hum >= 85)) {
          const dampHeavyNote = (heavyDrizzle || (lightDrizzle && hum >= 88))
            ? tr(
-               `Overal licht vochtig door motregen bij ${hRnd}% RV en ${tRnd}°C; droogt traag op.`,
+               `Overal licht vochtig door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
                `Evenly damp from drizzle at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
              )
            : tr(
-               `Overal licht vochtig na ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% RV en ${tRnd}°C; droogt traag op.`,
+               `Overal licht vochtig na ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
                `Evenly damp after ${r6 >= 0.35 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
              );
          return {
@@ -2640,11 +2640,11 @@
          color: vis < 500 ? "#facc15" : "#4ade80",
          note: (r6 > 0
            ? tr(
-               `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% RV).`,
+               `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                `Dry and fast asphalt (${r6.toFixed(1)} mm in 6h dried at ${tRnd}°C and ${hRnd}% RH).`
              )
            : tr(
-               `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% RV).`,
+               `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
              )) + fogSuffix
        };
@@ -2796,7 +2796,7 @@
        const slotDate = loc?.slots?.[startIdx]?.time?.slice(0, 10);
        const kmiDate = typeof kmi?.timestamp === "string" ? kmi.timestamp.slice(0, 10) : null;
        const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
-         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u, ${kmi.humidity_pct}% RV).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h, ${kmi.humidity_pct}% RH).`)}`
+         ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h, ${kmi.humidity_pct}% RH).`)}`
          : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
        return main + kmiNote;
@@ -3758,7 +3758,7 @@
             const parts = [];
             if (typeof kmi.precip_1h_mm === "number") parts.push(`${kmi.precip_1h_mm.toFixed(1)} ${tr("mm/u", "mm/h")}`);
             if (typeof kmi.precip_24h_mm === "number") parts.push(`${kmi.precip_24h_mm.toFixed(1)} mm/24${hU}`);
-            if (typeof kmi.humidity_pct === "number") parts.push(`${kmi.humidity_pct}% ${tr("RV", "RH")}`);
+            if (typeof kmi.humidity_pct === "number") parts.push(`${kmi.humidity_pct}% ${tr("luchtvochtigheid", "humidity")}`);
             if (typeof kmi.soil_temp_5cm_c === "number") parts.push(`${tr("bodem 5cm", "soil 5cm")} ${kmi.soil_temp_5cm_c.toFixed(1)}°C`);
             return `<p class="modal-note" style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">📡 <strong>${tr("KMI-grondmeting", "RMI ground observation")} (${escapeHtml(kmi.station)}${typeof kmi.distance_km === "number" ? `, ${kmi.distance_km} km` : ""}):</strong> ${parts.join(" · ")}. ${tr("Echte KMI-regenmetingen (48u) sturen de modderindex en wegdekstatus bij.", "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.")}</p>`;
           })()}
