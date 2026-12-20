@@ -5950,7 +5950,7 @@
            if (!items.length) return "";
            return `
              <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
-               <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Moddergevoeligheid per wegdek (langs de route)", "Mud risk by road surface (along the route)")}</div>
+               <div class="gpx-section-title" style="margin-bottom:0.35rem;">${tr("Moddergevoeligheid per wegdek", "Mud risk by road surface")} <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:0.75;">(${tr("langs de route", "along the route")})</span></div>
                <div style="display:flex;height:7px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(255,255,255,0.06);margin-bottom:0.45rem;">
                  ${items.map(it => `<div style="width:${pct(it.km).toFixed(1)}%;background:${it.col};" title="${fmtKm(it.km)} km · ${escapeHtml(it.lbl)}"></div>`).join("")}
                </div>
@@ -6044,7 +6044,7 @@
            return `
              <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
-                 <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">🗺️ ${tr("Modderprofiel (langs de route)", "Mud profile (along the route)")}</span>
+                 <span class="gpx-section-title" style="margin-bottom:0;">🗺️ ${tr("Modderprofiel", "Mud profile")} <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:0.75;">(${tr("langs de route", "along the route")})</span></span>
                  <span style="font-size:0.76rem;color:var(--text-muted);">${segResults.length} ${tr("segmenten", "segments")}</span>
                </div>
                <div style="display:flex;gap:3px;height:20px;border-radius:7px;overflow:hidden;margin-bottom:0.45rem;">

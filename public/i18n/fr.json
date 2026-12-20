@@ -456,7 +456,9 @@
     "possibly muddy": "possiblement boueux",
     "high risk of heavy mud": "risque élevé de boue lourde",
     "based on main location": "basé sur la position principale",
-    "Mud risk by road surface (along the route)": "Risque de boue par revêtement (sur le parcours)"
+    "Mud risk by road surface (along the route)": "Risque de boue par revêtement (sur le parcours)",
+    "Mud profile": "Profil de boue",
+    "along the route": "sur le parcours"
   },
   "patterns": [
     [
