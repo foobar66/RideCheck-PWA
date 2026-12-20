@@ -255,6 +255,9 @@
     "Received invalid or incomplete RideCheck data.": "Ungültige oder unvollständige RideCheck-Daten erhalten.",
     "Reload data": "Daten neu laden",
     "Return": "Rückweg",
+    "Reverse route": "Route umkehren",
+    "Reverse the GPX route direction (compare wind & climbs)": "GPX-Fahrtrichtung umkehren (Wind & Anstiege vergleichen)",
+    "Reversed": "Umgekehrt",
     "Ride": "Tour",
     "Ride rain": "Tour-Regen",
     "Ride type": "Tourtyp",
@@ -603,6 +606,18 @@
     [
       "^Could not fetch GPX \\(HTTP (.+)\\)\\.$",
       "GPX konnte nicht geladen werden (HTTP $1)."
+    ],
+    [
+      "^🌡️ Chilly start \\((.+)°C\\), warming to (.+)°C → wear layers \\(arm warmers/gilet\\)$",
+      "🌡️ Frischer Start ($1°C), später $2°C → Zwiebellook (Armlinge/Weste)"
+    ],
+    [
+      "^🌡️ Cooling down \\((.+)°C → (.+)°C\\) → pack an extra layer/gilet$",
+      "🌡️ Es kühlt ab ($1°C → $2°C) → extra Schicht/Weste einpacken"
+    ],
+    [
+      "^🌡️ Wide temp swing \\((.+)–(.+)°C\\) → dress in layers$",
+      "🌡️ Großer Temperaturunterschied ($1–$2°C) → im Zwiebellook kleiden"
     ]
   ]
 }

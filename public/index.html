@@ -2113,6 +2113,9 @@
          .map(s => (typeof s.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : ((typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? s.temp_c : null))
          .filter(v => v !== null);
        const minApparent = apparentValues.length ? Math.min(...apparentValues) : null;
+       const maxApparent = apparentValues.length ? Math.max(...apparentValues) : null;
+       const startApparent = apparentValues.length >= 2 ? apparentValues[0] : null;
+       const endApparent = apparentValues.length >= 2 ? apparentValues[apparentValues.length - 1] : null;
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const maxUv = Math.max(...windowSlots.map(s => s.uv_index ?? 0));
 
@@ -2279,7 +2282,7 @@
          }
        }
 
-       return { rainTotal, rainComplete, rainCheck, lightCheck, chillCheck, airCheck, pollenCheck, confidenceCheck, rideAq, minApparent, maxWind, maxUv, endHm };
+       return { rainTotal, rainComplete, rainCheck, lightCheck, chillCheck, airCheck, pollenCheck, confidenceCheck, rideAq, minApparent, maxApparent, startApparent, endApparent, maxWind, maxUv, endHm };
      }
 
      function uvLabel(uv) {
@@ -2651,7 +2654,28 @@
        return Math.max(0, Math.min(100, score));
      }
 
-     function buildGearSections(minApparent, rainTotal, maxWind, mudScore, hours, maxUv, needsLights, asphaltLevel = "dry") {
+     function buildTempSwingTip(minFeel, maxFeel, startFeel, endFeel) {
+       if (minFeel === null || maxFeel === null || (maxFeel - minFeel) < 5) return null;
+       const lo = Math.round(minFeel), hi = Math.round(maxFeel);
+       if (startFeel !== null && endFeel !== null && (endFeel - startFeel) >= 3) {
+         return tr(
+           `🌡️ Start fris (${Math.round(startFeel)}°C), later ${hi}°C → laagjes (armstukken/windvest)`,
+           `🌡️ Chilly start (${Math.round(startFeel)}°C), warming to ${hi}°C → wear layers (arm warmers/gilet)`
+         );
+       }
+       if (startFeel !== null && endFeel !== null && (startFeel - endFeel) >= 3) {
+         return tr(
+           `🌡️ Koelt af (${Math.round(startFeel)}°C → ${Math.round(endFeel)}°C) → extra laagje/windvest mee`,
+           `🌡️ Cooling down (${Math.round(startFeel)}°C → ${Math.round(endFeel)}°C) → pack an extra layer/gilet`
+         );
+       }
+       return tr(
+         `🌡️ Groot temperatuurverschil (${lo}–${hi}°C) → kleed je in laagjes`,
+         `🌡️ Wide temp swing (${lo}–${hi}°C) → dress in layers`
+       );
+     }
+
+     function buildGearSections(minApparent, rainTotal, maxWind, mudScore, hours, maxUv, needsLights, asphaltLevel = "dry", tempRange = null) {
        const clothing = [];
        const equipment = [];
        const nutrition = [];
@@ -2677,6 +2701,10 @@
          } else {
            clothing.push(tr("👕 Kort-kort (luchtig)", "👕 Short-sleeve & shorts (breathable)"));
          }
+         const swingTip = tempRange
+           ? buildTempSwingTip(minApparent, tempRange.maxApparent, tempRange.startApparent, tempRange.endApparent)
+           : null;
+         if (swingTip) clothing.push(swingTip);
        }
        if (rainTotal >= 1.5) {
          clothing.push(tr("🌧️ Waterdichte regenjas", "🌧️ Waterproof rain jacket"));
@@ -2836,7 +2864,8 @@
                         : slot.humidity_pct;
        const asphalt = computeWorstAsphaltStatus(loc, selectedSlotIdx, rideHours);
        const gearSections = buildGearSections(
-         checks.minApparent, checks.rainTotal, checks.maxWind, mudView.score, rideHours, checks.maxUv, needsLights, asphalt.level
+         checks.minApparent, checks.rainTotal, checks.maxWind, mudView.score, rideHours, checks.maxUv, needsLights, asphalt.level,
+         { maxApparent: checks.maxApparent, startApparent: checks.startApparent, endApparent: checks.endApparent }
        );
        const offroadScore = computeOffroadRideScore(loc, selectedSlotIdx, rideHours);
        const onroadScore = computeOnroadRideScore(loc, selectedSlotIdx, rideHours);
@@ -4447,7 +4476,10 @@
            if (pts.length < 2) {
              throw new Error(tr("Geen track- of routepunten gevonden in dit GPX-bestand.", "No track or route points found in this GPX file."));
            }
+           return buildGpxFromPoints(pts, routeName, fileName);
+         }
 
+         function buildGpxFromPoints(pts, routeName, fileName, opts = {}) {
            let totalDistM = 0;
            let movingSec = 0;
            let movingDistM = 0;
@@ -4668,13 +4700,19 @@
            const effSec = movingSec >= 60 ? movingSec : (elapsedSec >= 60 ? elapsedSec : 0);
            const effDistM = movingSec >= 60 ? movingDistM : elapsedDistM;
 
+           const hasOverrideSpeed = Object.prototype.hasOwnProperty.call(opts, "overrideAvgSpeedKmh");
+           const avgSpeedKmh = hasOverrideSpeed ? opts.overrideAvgSpeedKmh : (effSec >= 60 ? (effDistM / 1000) / (effSec / 3600) : null);
+           const movingHours = Object.prototype.hasOwnProperty.call(opts, "overrideMovingHours") ? opts.overrideMovingHours : (effSec >= 60 ? effSec / 3600 : null);
+
            return {
              fileName,
              routeName,
+             isReversed: !!opts.isReversed,
+             rawPts: pts,
              totalDistKm: totalDistM / 1000,
              totalDistM,
-             avgSpeedKmh: effSec >= 60 ? (effDistM / 1000) / (effSec / 3600) : null,
-             movingHours: effSec >= 60 ? effSec / 3600 : null,
+             avgSpeedKmh,
+             movingHours,
              smoothedElevGain: hasElev ? Math.round(smoothedElevGain) : null,
              rawElevGain: hasElev ? Math.round(rawElevGain) : null,
              minEle: hasElev ? Math.round(minEle) : null,
@@ -4686,8 +4724,8 @@
              furthestCompass: gpxDegToCompass(furthestBearing),
              profile,
              mapPts,
-             surfacePts,
-             surfaceTruncatedSegs,
+             surfacePts: opts.preserveSurfacePts ?? surfacePts,
+             surfaceTruncatedSegs: opts.preserveSurfaceTruncatedSegs ?? surfaceTruncatedSegs,
              bbox: { minLat, maxLat, minLon, maxLon },
              climbs: climbs.slice(0, 5),
              segs,
@@ -4697,6 +4735,50 @@
              sandyLoamPct: inVbDistM > 0 ? Math.round((sandyLoamDistM / inVbDistM) * 100) : 0,
              sandPct: inVbDistM > 0 ? Math.round((sandDistM / inVbDistM) * 100) : 0
            };
+         }
+
+         function reverseGpxRoute() {
+           if (!gpxData || !Array.isArray(gpxData.rawPts) || gpxData.rawPts.length < 2) return;
+           const groups = [];
+           for (const p of gpxData.rawPts) {
+             if (!groups.length || p.newSeg) groups.push([]);
+             groups[groups.length - 1].push(p);
+           }
+           const revPts = [];
+           groups.reverse().forEach((grp, newSegIdx) => {
+             const revGrp = grp.slice().reverse();
+             revGrp.forEach((p, idx) => {
+               revPts.push({
+                 lat: p.lat,
+                 lon: p.lon,
+                 ele: p.ele,
+                 ts: null,
+                 newSeg: idx === 0,
+                 segIdx: newSegIdx
+               });
+             });
+           });
+           const nextGpx = buildGpxFromPoints(revPts, gpxData.routeName, gpxData.fileName, {
+             isReversed: !gpxData.isReversed,
+             overrideAvgSpeedKmh: gpxData.avgSpeedKmh,
+             overrideMovingHours: gpxData.movingHours,
+             preserveSurfacePts: gpxData.surfacePts,
+             preserveSurfaceTruncatedSegs: gpxData.surfaceTruncatedSegs
+           });
+           if (gpxMudState.key === gpxData.surfacePts && Array.isArray(gpxMudState.anchors) && Array.isArray(gpxMudState.hourlyList)) {
+             const totKm = nextGpx.totalDistKm;
+             gpxMudState = {
+               ...gpxMudState,
+               anchors: gpxMudState.anchors.slice().reverse().map(a => ({
+                 ...a,
+                 kmStart: Math.max(0, totKm - a.kmEnd),
+                 kmEnd: Math.max(0, totKm - a.kmStart)
+               })),
+               hourlyList: gpxMudState.hourlyList.slice().reverse()
+             };
+           }
+           gpxData = nextGpx;
+           renderGpxModal();
          }
 
          function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
@@ -5648,6 +5730,11 @@
              else if (minFeel <= 8) gearTips.push(tr("🧥 Lange broek, winddicht jack & handschoenen", "🧥 Long tights, windproof jacket & gloves"));
              else if (minFeel <= 14) gearTips.push(tr("🦺 Armstukken of windgilet", "🦺 Arm warmers or wind gilet"));
              else gearTips.push(tr("👕 Korte mouwen voldoende", "👕 Short sleeves sufficient"));
+             const gpxMaxFeel = gpxValidFeels.length ? Math.max(...gpxValidFeels) : null;
+             const gpxStartFeel = gpxValidFeels.length >= 2 ? gpxValidFeels[0] : null;
+             const gpxEndFeel = gpxValidFeels.length >= 2 ? gpxValidFeels[gpxValidFeels.length - 1] : null;
+             const gpxSwingTip = buildTempSwingTip(minFeel, gpxMaxFeel, gpxStartFeel, gpxEndFeel);
+             if (gpxSwingTip) gearTips.push(gpxSwingTip);
            }
            if (maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
            if (rainTotal >= 0.3) gearTips.push(tr("🌧️ Regenjasje meenemen", "🌧️ Pack a rain jacket"));
@@ -5789,9 +5876,12 @@
              <div class="gpx-toolbar">
                <div style="min-width:0;">
                  <div style="font-weight:700;font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(gpxData.routeName)}</div>
-                 <div style="font-size:0.84rem;color:var(--text-muted);">${escapeHtml(gpxData.fileName)} · ${gpxData.isLoop ? tr("Lus", "Loop") : tr("Punt-naar-punt", "Point-to-point")} · ${tr("verste punt", "furthest")} ${gpxData.furthestKm.toFixed(1)} km (${trCompass(gpxData.furthestCompass)})</div>
+                 <div style="font-size:0.84rem;color:var(--text-muted);">${escapeHtml(gpxData.fileName)} · ${gpxData.isLoop ? tr("Lus", "Loop") : tr("Punt-naar-punt", "Point-to-point")} · ${tr("verste punt", "furthest")} ${gpxData.furthestKm.toFixed(1)} km (${trCompass(gpxData.furthestCompass)})${gpxData.isReversed ? ` · <strong style="color:#38bdf8;">🔄 ${tr("Omgekeerd", "Reversed")}</strong>` : ""}</div>
                </div>
-               <button id="gpxChangeBtn" type="button" class="planner-pill" style="border-color:rgba(56,189,248,0.5);">📂 ${tr("Andere GPX", "Other GPX")}</button>
+               <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
+                 <button id="gpxReverseBtn" type="button" class="planner-pill ${gpxData.isReversed ? "active" : ""}" title="${tr("Keer de rijrichting van de GPX-route om (vergelijk wind & klimmetjes)", "Reverse the GPX route direction (compare wind & climbs)")}">🔄 ${gpxData.isReversed ? tr("Omgekeerd", "Reversed") : tr("Keer route om", "Reverse route")}</button>
+                 <button id="gpxChangeBtn" type="button" class="planner-pill" style="border-color:rgba(56,189,248,0.5);">📂 ${tr("Andere GPX", "Other GPX")}</button>
+               </div>
              </div>
 
              <div class="gpx-controls-row">
@@ -6068,6 +6158,8 @@
                renderGpxModal();
              });
            });
+           const revBtn = document.getElementById("gpxReverseBtn");
+           if (revBtn) revBtn.addEventListener("click", () => reverseGpxRoute());
            bodyEl.querySelectorAll("[data-gpx-dep-idx]").forEach(btn => {
              btn.addEventListener("click", () => {
                const idx = Number(btn.dataset.gpxDepIdx);
