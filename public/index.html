@@ -2768,10 +2768,12 @@
        return extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
      }
 
-     function buildOnroadExplanation(asphalt, checks, wind, needsLights) {
+     function buildOnroadExplanation(loc, startIdx, hours, asphalt, checks, wind, needsLights) {
        const kmhU = isEn() ? "km/h" : "km/u";
        const extras = [];
        if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit (max 58)`, `${checks.rainTotal.toFixed(1)} mm rain during ride (capped at 58)`));
+       const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, checks.rainTotal);
+       if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 8 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 8 ? "multiple models see rain" : "1 model sees rain"})`));
        if (checks.maxWind > 18) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
@@ -3430,7 +3432,7 @@
                     <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Wegdek", "Road surface")}: <strong style="color:${asphalt.color}">${asphalt.label}</strong></div>
-                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOnroadExplanation(asphalt, checks, wind, needsLights))}</p>
+                  <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOnroadExplanation(loc, selectedSlotIdx, rideHours, asphalt, checks, wind, needsLights))}</p>
                 </div>
               </div>
             </section>
