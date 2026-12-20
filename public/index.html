@@ -1903,9 +1903,9 @@
      }
 
      function scoreLabel(score) {
-       if (score >= 85) return tr("Uitstekend", "Excellent");
-       if (score >= 75) return tr("Zeer goed", "Very good");
-       if (score >= 55) return tr("Goed", "Good");
+       if (score >= 90) return tr("Uitstekend", "Excellent");
+       if (score >= 80) return tr("Zeer goed", "Very good");
+       if (score >= 60) return tr("Goed", "Good");
        if (score >= 40) return tr("Matig", "Fair");
        if (score >= 20) return tr("Slecht", "Poor");
        return tr("Zeer slecht", "Very poor");
@@ -2501,7 +2501,7 @@
        if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
          return {
            level: "puddles",
-           penalty: 28 + fogPenalty,
+           penalty: 40 + fogPenalty,
            wetness: 80,
            label: tr("Nat / plassen", "Wet / puddles"),
            color: "#f87171",
@@ -2521,7 +2521,7 @@
        ) {
          return {
            level: "wet",
-           penalty: 20 + fogPenalty,
+           penalty: 28 + fogPenalty,
            wetness: 55,
            label: tr("Nat", "Wet"),
            color: "#fb923c",

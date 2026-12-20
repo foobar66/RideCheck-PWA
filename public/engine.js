@@ -1054,7 +1054,7 @@ function slotAsphaltPenalty(slot) {
   if (temp <= 1.0 && (pNow > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0 || lightDrizzle || heavyDrizzle)) {
     roadPen = 55;
   } else if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
-    roadPen = 28;
+    roadPen = 40;
   } else if (
     pNow > 0.0 ||
     effR3 >= 0.3 ||
@@ -1063,7 +1063,7 @@ function slotAsphaltPenalty(slot) {
     (r24 >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (r24 >= 3.0 && temp < 6.0 && hum >= 82.0)
   ) {
-    roadPen = 20;
+    roadPen = 28;
   } else if (
     effR6 >= 0.35 ||
     heavyDrizzle ||

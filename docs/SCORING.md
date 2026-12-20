@@ -81,7 +81,7 @@ This drying rate reduces recent 3h and 6h rainfall (`eff_r3`, `eff_r6`) to estim
 ### Penalties (starting from `100`)
 | Factor | Penalty |
 | --- | --- |
-| Worst hourly road surface state in window | `-55` (ice risk: `<= 1°C` & wet/humid), `-28` (heavy rain / soaked road), `-20` (active rain / wet road), `-14` (damp / slow drying), `-10` (residual damp spots) |
+| Worst hourly road surface state in window | `-55` (ice risk: `<= 1°C` & wet/humid), `-40` (heavy rain / soaked road / puddles), `-28` (active rain / wet road), `-14` (damp / slow drying), `-10` (residual damp spots) |
 | Fog visibility | `-12` (`< 500 m`) or `-6` (`< 1000 m`) |
 | Total rain during ride (`rain_total` in mm) | `-min(35, round(rain_total * 14))` |
 | Multi-model uncertainty penalty | `-0` to `-8` |
