@@ -7,12 +7,12 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#121212" />
     <script>
-      try {
-        if (localStorage.getItem("ridecheck_theme_v1") === "light") {
-          document.documentElement.dataset.theme = "light";
-          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f3f5f8");
-        }
-      } catch (_) {}
+     try {
+       if (localStorage.getItem("ridecheck_theme_v1") === "light") {
+         document.documentElement.dataset.theme = "light";
+         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f3f5f8");
+       }
+     } catch (_) {}
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -6044,7 +6044,7 @@
            return `
              <div style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">
                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
-                 <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">🗺️ ${tr("Modderprofiel langs je route", "Mud profile along your route")}</span>
+                 <span style="font-size:0.82rem;font-weight:700;color:var(--text-primary);">🗺️ ${tr("Modderprofiel (langs de route)", "Mud profile (along the route)")}</span>
                  <span style="font-size:0.76rem;color:var(--text-muted);">${segResults.length} ${tr("segmenten", "segments")}</span>
                </div>
                <div style="display:flex;gap:3px;height:20px;border-radius:7px;overflow:hidden;margin-bottom:0.45rem;">
@@ -6268,12 +6268,12 @@
                tireTip = tr("Snelle, stevige ondergrond — ook met lichter gravelprofiel rijd je hier vlot.", "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.");
              }
              const muniSummary = gpxData.soilCoverage >= 0.4 && gpxData.munis.length
-               ? `<div class="gpx-chips" style="margin-top:0.5rem;">
+                               ? `<div class="gpx-chips" style="margin-top:0.5rem;">
                     ${gpxData.loamPct > 0 ? `<span class="gpx-chip ${gpxData.loamPct >= 50 ? "warn" : ""}">🟤 ${tr("Leem", "Loam")}: ${gpxData.loamPct}%</span>` : ""}
                     ${gpxData.sandyLoamPct > 0 ? `<span class="gpx-chip">🟠 ${tr("Zandleem", "Sandy loam")}: ${gpxData.sandyLoamPct}%</span>` : ""}
                     ${gpxData.sandPct > 0 ? `<span class="gpx-chip ok">🟡 ${tr("Zandgrond", "Sandy soil")}: ${gpxData.sandPct}%</span>` : ""}
                   </div>`
-               : "";
+                                                                                                                                    : "";
              surfaceHtml = `
                <div class="gpx-section">
                  <div class="gpx-section-title">🟤 ${tr("Ondergrond & Modder", "Surface & Mud")} <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:0.75;">(${tr("op basis van hoofdlocatie", "based on main location")})</span></div>
@@ -6719,8 +6719,8 @@
            if (distKm <= 15) return;
            const prevName = curLoc.name || selectedLoc;
            gpxAutoLocNote = tr(
-             `📍 Startpunt van GPX ligt ${Math.round(distKm)} km van ${prevName} — weer bijwerken naar startpunt...`,
-             `📍 GPX start is ${Math.round(distKm)} km from ${prevName} — updating weather to start point...`
+           `📍 Startpunt van GPX ligt ${Math.round(distKm)} km van ${prevName} — weer bijwerken naar startpunt...`,
+           `📍 GPX start is ${Math.round(distKm)} km from ${prevName} — updating weather to start point...`
            );
            renderGpxModal();
            const lat = Number(sp.lat.toFixed(4));
@@ -6748,8 +6748,8 @@
            if (mySeq !== gpxLoadSeq) return;
            gpxSlotIdx = selectedSlotIdx || 0;
            gpxAutoLocNote = tr(
-             `📍 Locatie automatisch aangepast naar startpunt GPX: ${name} (${Math.round(distKm)} km van ${prevName}).`,
-             `📍 Location automatically switched to GPX start: ${name} (${Math.round(distKm)} km from ${prevName}).`
+               `📍 Locatie automatisch aangepast naar startpunt GPX: ${name} (${Math.round(distKm)} km van ${prevName}).`,
+               `📍 Location automatically switched to GPX start: ${name} (${Math.round(distKm)} km from ${prevName}).`
            );
            renderGpxModal();
          }
