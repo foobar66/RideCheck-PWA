@@ -455,7 +455,8 @@
     "good conditions": "gute Bedingungen",
     "possibly muddy": "möglicherweise schlammig",
     "high risk of heavy mud": "hohes Risiko für schweren Schlamm",
-    "based on main location": "basierend auf Hauptstandort"
+    "based on main location": "basierend auf Hauptstandort",
+    "Mud risk by road surface (along the route)": "Schlammrisiko nach Untergrund (auf der Route)"
   },
   "patterns": [
     [
