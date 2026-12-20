@@ -5932,7 +5932,7 @@
            for (const s of list) {
              const km = Number(s.km) || 0;
              if (km <= 0) continue;
-             const fac = factors[s.surface] ?? 0.5;
+             const fac = factors[s.type] ?? 0.5;
              const eff = Math.min(100, Math.round(mudScore * fac));
              if (eff >= 65) highKm += km;
              else if (eff >= 38) modKm += km;
