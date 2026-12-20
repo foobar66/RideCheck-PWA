@@ -497,6 +497,110 @@ async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
   return fetchOpenMeteoMinutely15(lat, lon, signal);
 }
 
+function inBelgiumKmiZone(lat, lon) {
+  return lat >= 49.45 && lat <= 51.55 && lon >= 2.5 && lon <= 6.45;
+}
+
+/**
+ * Fetch official Belgian KMI/RMI AWS hourly ground observations via our Worker
+ * proxy (`/api/kmi-obs`, 10 min Edge cache). Fails silently and returns `null`
+ * outside Belgium or when upstream is unavailable.
+ */
+async function fetchKmiObservations(lat, lon, signal) {
+  if (!inBelgiumKmiZone(lat, lon)) return null;
+  try {
+    const data = await fetchJsonWithTimeout(
+      `/api/kmi-obs?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`,
+      6000,
+      signal
+    );
+    if (!data || !data.in_zone || !Array.isArray(data.hours) || data.hours.length === 0) {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Blend KMI ground-station hourly rainfall & current humidity into past/current
+ * hourly arrays (`times[i] <= nowStr`) using a conservative max-blend so real
+ * drizzle/showers missed by NWP models are reflected in mud & asphalt wetness.
+ */
+function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
+  if (!kmiRaw || !Array.isArray(kmiRaw.hours) || kmiRaw.hours.length === 0) return null;
+  const byTime = new Map();
+  let sum24 = 0;
+  let sum48 = 0;
+  for (let i = 0; i < kmiRaw.hours.length; i++) {
+    const h = kmiRaw.hours[i];
+    if (!h || typeof h.time !== "string") continue;
+    byTime.set(h.time, h);
+    if (typeof h.precip_mm === "number" && Number.isFinite(h.precip_mm)) {
+      if (i < 24) sum24 += h.precip_mm;
+      if (i < 48) sum48 += h.precip_mm;
+    }
+  }
+  const latest = kmiRaw.hours[0];
+  const precipArr = Array.isArray(hourly.precipitation) ? hourly.precipitation.slice() : [];
+  const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
+  let appliedHours = 0;
+
+  for (let i = 0; i < times.length; i++) {
+    const tStr = times[i];
+    if (tStr > nowStr) break;
+    const obs = byTime.get(tStr);
+    if (!obs) continue;
+    if (typeof obs.precip_mm === "number" && Number.isFinite(obs.precip_mm)) {
+      const prev = precipArr[i];
+      const prevValid = typeof prev === "number" && Number.isFinite(prev);
+      if (!prevValid) {
+        precipArr[i] = obs.precip_mm;
+        appliedHours++;
+      } else if (obs.precip_mm > prev) {
+        precipArr[i] = obs.precip_mm;
+        appliedHours++;
+      }
+    }
+    if (tStr === nowStr && typeof obs.humidity_pct === "number" && Number.isFinite(obs.humidity_pct)) {
+      const prevH = humArr[i];
+      if (typeof prevH !== "number" || !Number.isFinite(prevH) || obs.humidity_pct > prevH) {
+        humArr[i] = obs.humidity_pct;
+      }
+    }
+  }
+
+  // If the latest KMI observation is for the immediately preceding hour (e.g. 10:00 at 11:05)
+  // and no exact nowStr KMI row exists yet, still apply its humidity floor to nowStr.
+  if (!byTime.has(nowStr) && latest && typeof latest.humidity_pct === "number" && Number.isFinite(latest.humidity_pct)) {
+    const curIdx = times.indexOf(nowStr);
+    if (curIdx >= 0) {
+      const prevH = humArr[curIdx];
+      if (typeof prevH !== "number" || !Number.isFinite(prevH) || latest.humidity_pct > prevH) {
+        humArr[curIdx] = latest.humidity_pct;
+      }
+    }
+  }
+
+  hourly.precipitation = precipArr;
+  hourly.relative_humidity_2m = humArr;
+
+  return {
+    station: kmiRaw.station || "KMI",
+    code: kmiRaw.code || null,
+    distance_km: typeof kmiRaw.distance_km === "number" ? kmiRaw.distance_km : null,
+    timestamp: latest?.time || null,
+    precip_1h_mm: typeof latest?.precip_mm === "number" ? roundDec(latest.precip_mm, 2) : null,
+    precip_24h_mm: roundDec(sum24, 1),
+    precip_48h_mm: roundDec(sum48, 1),
+    temp_c: typeof latest?.temp_c === "number" ? latest.temp_c : null,
+    humidity_pct: typeof latest?.humidity_pct === "number" ? latest.humidity_pct : null,
+    soil_temp_5cm_c: typeof latest?.soil_temp_5cm_c === "number" ? latest.soil_temp_5cm_c : null,
+    applied_hours: appliedHours,
+  };
+}
+
 // --- 6. Air Quality & Pollen ---
 
 /** Classify a numeric European AQI value into `{ level, label, color }`. */
@@ -1249,7 +1353,7 @@ function pickDaytimeWeather(hourly, dayIndices) {
  * - 48-hour historical rain timeline (`rain_history_48h`)
  * - 5-day aggregated `daily_forecast` and overall `best_slot`
  */
-function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels) {
+function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw = null) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
   const { modelsTbl: precipModelsMap, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
@@ -1267,6 +1371,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     weather_code: forecastWmo,
   };
   const times = hourly.time || [];
+  const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw);
   const nTimes = times.length;
 
   let currentIdx = 0;
@@ -1567,6 +1672,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         }
       : null,
     rain_history_48h: rainHistory,
+    kmi_obs: kmiMeta,
     daily_forecast: dailyForecast,
     slots,
   };
@@ -1631,16 +1737,17 @@ export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
   const brusselsParts = getNowPartsForTimeZone("Europe/Brussels");
   const consensusModels = getConsensusModelsForLocation(loc.lat, loc.lon);
 
-  const [raw, consensusRaw, aqRaw, radarMap] = await Promise.all([
+  const [raw, consensusRaw, aqRaw, radarMap, kmiRaw] = await Promise.all([
     fetchOpenMeteo(loc.lat, loc.lon, signal),
     fetchMultiModelConsensus(loc.lat, loc.lon, consensusModels, signal),
     fetchAirQuality(loc.lat, loc.lon, signal),
     fetchLocationRadarNowcast(loc.lat, loc.lon, brusselsParts, signal),
+    fetchKmiObservations(loc.lat, loc.lon, signal),
   ]);
 
   const locTz = raw?.timezone || "Europe/Brussels";
   const nowParts = getNowPartsForTimeZone(locTz);
-  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels);
+  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw);
 
   return {
     generated_at: new Date().toISOString(),

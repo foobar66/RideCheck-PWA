@@ -9,6 +9,7 @@
  *   that lack CORS headers, require a custom User-Agent, or benefit from shared Edge caching:
  *   - `GET /api/health`     — Health & deployment mode check.
  *   - `GET /api/buienradar` — Benelux 2-hour 5-min radar raintext proxy (5 min Edge cache).
+ *   - `GET /api/kmi-obs`    — Belgium KMI/RMI AWS hourly ground observations proxy (10 min Edge cache).
  *   - `GET /api/reverse`    — OpenStreetMap Nominatim reverse geocoder (24 h Edge cache).
  *   - `GET /api/surface`    — OpenStreetMap Valhalla `trace_attributes` paved/offroad breakdown (24 h Edge cache).
  *
@@ -157,6 +158,62 @@ function roundDec(val: number, decimals: number): number {
  */
 function inBeneluxRadarZone(lat: number, lon: number): boolean {
   return lat >= 49.4 && lat <= 53.6 && lon >= 2.5 && lon <= 7.3;
+}
+
+const KMI_AWS_STATIONS: ReadonlyArray<{ code: number; name: string; lat: number; lon: number }> = [
+  { code: 6414, name: "Beitem", lat: 50.904, lon: 3.122 },
+  { code: 6418, name: "Zeebrugge", lat: 51.348, lon: 3.202 },
+  { code: 6434, name: "Melle", lat: 50.98, lon: 3.816 },
+  { code: 6438, name: "Stabroek", lat: 51.325, lon: 4.364 },
+  { code: 6439, name: "Sint-Katelijne-Waver", lat: 51.075, lon: 4.525 },
+  { code: 6447, name: "Ukkel", lat: 50.797, lon: 4.358 },
+  { code: 6455, name: "Dourbes", lat: 50.096, lon: 4.595 },
+  { code: 6459, name: "Ernage", lat: 50.582, lon: 4.689 },
+  { code: 6464, name: "Retie", lat: 51.221, lon: 5.027 },
+  { code: 6472, name: "Humain", lat: 50.194, lon: 5.255 },
+  { code: 6477, name: "Diepenbeek", lat: 50.916, lon: 5.45 },
+  { code: 6484, name: "Buzenol", lat: 49.62, lon: 5.587 },
+  { code: 6494, name: "Mont Rigi", lat: 50.511, lon: 6.073 },
+  { code: 10101002, name: "De Haan", lat: 51.28, lon: 3.074 },
+];
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371.0;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function findNearestKmiStation(lat: number, lon: number, maxKm = 35): { code: number; name: string; distance_km: number } | null {
+  if (lat < 49.45 || lat > 51.55 || lon < 2.5 || lon > 6.45) return null;
+  let best: { code: number; name: string; distance_km: number } | null = null;
+  for (const st of KMI_AWS_STATIONS) {
+    const d = haversineKm(lat, lon, st.lat, st.lon);
+    if (d <= maxKm && (!best || d < best.distance_km)) {
+      best = { code: st.code, name: st.name, distance_km: roundDec(d, 1) };
+    }
+  }
+  return best;
+}
+
+function utcIsoToBrusselsHour(isoUtc: string): string | null {
+  const dt = new Date(isoUtc);
+  if (Number.isNaN(dt.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hour12: false,
+  }).formatToParts(dt);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "00";
+  const hh = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hh}:00`;
 }
 
 /**
@@ -501,6 +558,101 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
   });
 }
 
+/**
+ * `GET /api/kmi-obs?lat=<lat>&lon=<lon>`
+ *
+ * Proxies official Belgian KMI/RMI Automatic Weather Station (AWS) hourly ground
+ * observations (`opendata.meteo.be/service/wfs`, `aws:aws_1hour`, CC BY 4.0) for
+ * locations in Belgium within 35 km of a KMI AWS station.
+ * Cached per station code for 10 minutes at the Cloudflare Edge so all nearby
+ * users share a single upstream request.
+ */
+async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
+  const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
+  const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
+  if (lat === null || lon === null) {
+    return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
+  }
+  const nearest = findNearestKmiStation(lat, lon, 35);
+  if (!nearest) {
+    return jsonResponse({ in_zone: false, station: null, hours: [] }, 200, "public, max-age=3600");
+  }
+
+  // Cache by station code so all users near the same KMI station share one Edge cache entry.
+  const cacheKeyUrl = `${url.origin}/api/kmi-obs?code=${nearest.code}`;
+  const resp = await cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const upstream =
+      `https://opendata.meteo.be/service/wfs?service=WFS&version=2.0.0&request=GetFeature` +
+      `&typenames=aws:aws_1hour&cql_filter=code=${nearest.code}&sortBy=timestamp+D&count=48&outputFormat=application/json`;
+    try {
+      const r = await fetchWithTimeout(upstream, 6500);
+      if (!r.ok) {
+        return {
+          response: jsonResponse({ in_zone: true, station: nearest.name, code: nearest.code, hours: [], error: `HTTP ${r.status}` }, 200, "public, max-age=120", "MISS"),
+          cacheable: false,
+        };
+      }
+      const data = (await r.json()) as { features?: Array<{ properties?: Record<string, unknown> }> };
+      const feats = Array.isArray(data?.features) ? data.features : [];
+      const hours: Array<{
+        time: string;
+        precip_mm: number | null;
+        temp_c: number | null;
+        humidity_pct: number | null;
+        soil_temp_5cm_c: number | null;
+      }> = [];
+      for (const f of feats) {
+        const p = f?.properties;
+        if (!p || typeof p.timestamp !== "string") continue;
+        const localHour = utcIsoToBrusselsHour(p.timestamp);
+        if (!localHour) continue;
+        const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+        const pr = num(p.precip_quantity);
+        const tc = num(p.temp_dry_shelter_avg);
+        const hu = num(p.humidity_rel_shelter_avg);
+        const st5 = num(p.temp_soil_avg_5cm);
+        hours.push({
+          time: localHour,
+          precip_mm: pr !== null ? roundDec(Math.max(0, pr), 2) : null,
+          temp_c: tc !== null ? roundDec(tc, 1) : null,
+          humidity_pct: hu !== null ? Math.round(hu) : null,
+          soil_temp_5cm_c: st5 !== null ? roundDec(st5, 1) : null,
+        });
+      }
+      return {
+        response: jsonResponse(
+          {
+            in_zone: true,
+            station: nearest.name,
+            code: nearest.code,
+            hours,
+          },
+          200,
+          "public, max-age=600",
+          "MISS"
+        ),
+        cacheable: true,
+      };
+    } catch (err) {
+      console.warn(JSON.stringify({ event: "kmi_obs_error", code: nearest.code, message: String(err) }));
+      return {
+        response: jsonResponse({ in_zone: true, station: nearest.name, code: nearest.code, hours: [] }, 200, "public, max-age=120", "MISS"),
+        cacheable: false,
+      };
+    }
+  });
+
+  // Attach caller-specific distance_km without fragmenting the shared station cache.
+  try {
+    const payload = (await resp.clone().json()) as Record<string, unknown>;
+    payload.distance_km = nearest.distance_km;
+    const headers = new Headers(resp.headers);
+    return new Response(JSON.stringify(payload), { status: resp.status, headers });
+  } catch {
+    return resp;
+  }
+}
+
 // ============================================================================
 // Worker Entrypoint
 // ============================================================================
@@ -535,6 +687,8 @@ export default {
         return jsonResponse({ status: "ok", mode: "cloudflare-hybrid" });
       case "/api/buienradar":
         return handleBuienradar(url, env, ctx);
+      case "/api/kmi-obs":
+        return handleKmiObs(url, ctx);
       case "/api/reverse":
         return handleReverse(url, ctx);
       case "/api/surface":

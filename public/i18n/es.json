@@ -421,7 +421,10 @@
     "🧥 Thermal jacket": "🧥 Chaqueta térmica",
     "🧥 Winter jacket + thermal base layer": "🧥 Chaqueta de invierno + camiseta térmica",
     "🩳 Bib shorts": "🩳 Culotte corto",
-    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)"
+    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)",
+    "RMI ground observation": "Observación en tierra KMI/RMI",
+    "soil 5cm": "suelo 5cm",
+    "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Las mediciones reales de lluvia del KMI/RMI (48h) afinan el índice de barro y la humedad del asfalto."
   },
   "patterns": [
     [

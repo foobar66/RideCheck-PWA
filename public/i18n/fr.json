@@ -421,7 +421,10 @@
     "🧥 Thermal jacket": "🧥 Veste thermique",
     "🧥 Winter jacket + thermal base layer": "🧥 Veste d'hiver + sous-couche thermique",
     "🩳 Bib shorts": "🩳 Cuissard court",
-    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)"
+    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)",
+    "RMI ground observation": "Observation au sol IRM",
+    "soil 5cm": "sol 5cm",
+    "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Les mesures pluviométriques réelles de l'IRM (48h) affinent l'indice de boue et l'état de la chaussée."
   },
   "patterns": [
     [

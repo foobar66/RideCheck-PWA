@@ -3343,6 +3343,7 @@
                     <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
                     <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
                       <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
+                      ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.78;">· KMI ${escapeHtml(loc.kmi_obs.station)}</span>` : ""}
                       <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
                     </span>
                   </h2>
@@ -3738,6 +3739,17 @@
               "Values in mm/h. Consensus = median of available models (filters single-model outliers). During active rain, the live 2h radar takes precedence. Highlighted rows fall within your selected ride duration."
             )}
           </p>
+          ${(() => {
+            const kmi = loc.kmi_obs;
+            if (!kmi || !kmi.station) return "";
+            const hU = isEn() ? "h" : "u";
+            const parts = [];
+            if (typeof kmi.precip_1h_mm === "number") parts.push(`${kmi.precip_1h_mm.toFixed(1)} ${tr("mm/u", "mm/h")}`);
+            if (typeof kmi.precip_24h_mm === "number") parts.push(`${kmi.precip_24h_mm.toFixed(1)} mm/24${hU}`);
+            if (typeof kmi.humidity_pct === "number") parts.push(`${kmi.humidity_pct}% ${tr("RV", "RH")}`);
+            if (typeof kmi.soil_temp_5cm_c === "number") parts.push(`${tr("bodem 5cm", "soil 5cm")} ${kmi.soil_temp_5cm_c.toFixed(1)}°C`);
+            return `<p class="modal-note" style="margin-top:0.55rem;padding-top:0.55rem;border-top:1px solid rgba(255,255,255,0.08);">📡 <strong>${tr("KMI-grondmeting", "RMI ground observation")} (${escapeHtml(kmi.station)}${typeof kmi.distance_km === "number" ? `, ${kmi.distance_km} km` : ""}):</strong> ${parts.join(" · ")}. ${tr("Echte KMI-regenmetingen (48u) sturen de modderindex en wegdekstatus bij.", "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.")}</p>`;
+          })()}
           ${radarLinksHtml}
              `;
            }

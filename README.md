@@ -108,6 +108,7 @@ Browser (PWA: public/index.html + public/engine.js)
  ├── Direct fetch (user's IP) ──▶ OpenStreetMap Map Tiles (GPX modal)
  └── Same-origin /api/*       ──▶ Cloudflare Worker (src/index.ts)
                                    ├── /api/buienradar  ──▶ Buienradar 5-min radar (BE/NL, optional)
+                                   ├── /api/kmi-obs     ──▶ KMI/RMI AWS hourly ground stations (Belgium, 10 min cache)
                                    ├── /api/reverse     ──▶ Nominatim reverse geocoding
                                    ├── /api/surface     ──▶ Valhalla OSM surface map-matching
                                    └── /api/health      ──▶ Health check
@@ -180,6 +181,7 @@ While the RideCheck source code is MIT-licensed, the live application fetches da
 | **[OpenStreetMap](https://www.openstreetmap.org/copyright)** | Map tiles (`tile.openstreetmap.org`) & reverse geocoding (`nominatim.openstreetmap.org`) | © OpenStreetMap contributors, licensed under [ODbL](https://opendatacommons.org/licenses/odbl/). Subject to the [OSM Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) and [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/). |
 | **[Valhalla (FOSSGIS / openstreetmap.de)](https://valhalla1.openstreetmap.de/)** | GPX surface classification (`onroad` vs. `offroad`) | Public community instance using © OpenStreetMap contributors data ([ODbL](https://opendatacommons.org/licenses/odbl/)). High-volume or commercial deployments should self-host Valhalla. |
 | **[Buienradar](https://www.buienradar.nl/)** *(optional)* | 5-minute precipitation nowcast for Belgium & the Netherlands | Free feed is for **personal / non-commercial use only**. Can be disabled via `ENABLE_BUIENRADAR="0"` in `wrangler.jsonc`. |
+| **[KMI / RMI Belgium](https://opendata.meteo.be/)** *(Belgium)* | Hourly Automatic Weather Station (AWS) ground observations (`aws:aws_1hour`, 14 stations within 35 km) to refine past 48h rainfall, road wetness & mud index | Official open data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
 
 ### Disclaimer
 RideCheck provides automated weather, mud, wind, and route estimates for **informational purposes only**. Weather and trail/road conditions can change rapidly and may differ from model predictions (including ice, flooding, storms, or fallen trees). Always use your own judgment and verify local conditions before riding. Provided "as is", without warranty of any kind, in accordance with the MIT License.

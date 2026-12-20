@@ -18,6 +18,7 @@ How the hourly precipitation is combined:
    - `1` model predicts `>= 0.2 mm` → raw penalty **5 pts**
    - `>= 2` models predict `>= 0.2 mm` → raw penalty **8 pts**
    - Reduced by `round(rain_total * 14)` so already-counted rain is not penalized twice.
+4. **KMI / RMI Ground-Station Calibration (Belgium)**: For locations in Belgium within **35 km** of one of the 14 official KMI/RMI Automatic Weather Stations (`opendata.meteo.be`, `aws:aws_1hour`, CC BY 4.0), RideCheck fetches the past 48 hours of real rain-gauge and humidity measurements (cached for 10 minutes per station at the Cloudflare Edge via `/api/kmi-obs`). Past & current hourly precipitation (`time <= now`) and current relative humidity are conservatively max-blended (`max(model, kmi)`) so light drizzle or local showers underestimated by NWP models are accurately reflected in the current road wetness and Mud Index. The active station and its measurements are shown in the **Models & radar** modal.
 
 ---
 
