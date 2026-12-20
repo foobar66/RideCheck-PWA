@@ -1679,8 +1679,7 @@
      const STORAGE_KEY = "ridecheck_location_v1";
      const CUSTOM_LOC_KEY = "ridecheck_custom_loc_v1";
      const RECENT_LOCS_KEY = "ridecheck_recent_locs_v1";
-     const IS_PRIVATE_HOST = /(^|\.)(ride|ritcheck)\.foobar66\.com$/i.test(window.location.hostname)
-       || /^(127\.0\.0\.1|localhost|192\.168\.68\.64)$/.test(window.location.hostname);
+     const IS_PRIVATE_HOST = document.documentElement.dataset.mode === "private";
      const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v2";
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
