@@ -1477,11 +1477,11 @@
      const STORAGE_KEY = "ridecheck_location_v1";
      const CUSTOM_LOC_KEY = "ridecheck_custom_loc_v1";
      const RECENT_LOCS_KEY = "ridecheck_recent_locs_v1";
-     const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v1";
+     const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v2";
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
      let engineMod = null;
-     const enginePromise = import("/engine.js").then(m => { engineMod = m; return m; });
+     const enginePromise = import("/engine.js?v=94").then(m => { engineMod = m; return m; });
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
      const COMPASS_16 = ["N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW"];
