@@ -167,6 +167,7 @@
     "Evaporation 48h": "Verdunstung 48h",
     "Excellent": "Ausgezeichnet",
     "External rain radars:": "Externe Regenradare:",
+    "Extra deductions:": "Zusätzliche Abzüge:",
     "Fair": "Mäßig",
     "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.": "Fester, schneller Untergrund — auch leicht profilierte Gravelreifen rollen super.",
     "Feel": "Gefühl",
@@ -340,12 +341,14 @@
     "no timestamps": "keine Zeitstempel",
     "offroad/gravel ride": "Offroad-/Graveltour",
     "partial": "teilweise",
+    "partly after dark": "teilweise im Dunkeln",
     "ridden": "gefahren",
     "ride": "Tour",
     "road ride": "Rennradtour",
     "segments": "Segmente",
     "significantly hillier": "deutlich hügeliger",
     "similar in elevation": "ähnliche Höhenmeter",
+    "strong gusts": "starke Böen",
     "tailwind": "Rückenwind",
     "unknown": "unbekannt",
     "w/ break": "mit Pause",
@@ -628,6 +631,110 @@
     [
       "^Slightly damp to dry: at (.+)% humidity and (.+)°C, residual moisture from the past 24h dries slowly in shade and under trees\\.$",
       "Leicht feucht bis trocken: Bei $1% Luftfeuchtigkeit und $2°C trocknet Restfeuchte der letzten 24h im Schatten und unter Bäumen nur langsam ab."
+    ],
+    [
+      "^(.+) mm/h precip$",
+      "$1 mm/h Niederschlag"
+    ],
+    [
+      "^(.+) mm rain in 6h$",
+      "$1 mm Regen in 6h"
+    ],
+    [
+      "^(.+)% humidity$",
+      "$1% Luftfeuchtigkeit"
+    ],
+    [
+      "^Ice risk at (.+)°C \\((.+)\\) — watch out on bridges, corners and shaded roads\\.$",
+      "Glättegefahr bei $1°C ($2) — Vorsicht auf Brücken, in Kurven und im Schatten."
+    ],
+    [
+      "^Active rain \\((.+) mm/h\\) with puddles and road spray\\.$",
+      "Aktiver Regen ($1 mm/h) mit Pfützen und Spritzwasser."
+    ],
+    [
+      "^Wet road with puddles after (.+) in (3|6)h \\(slow drying at (.+)°C and (.+)% RH\\)\\.$",
+      "Nasse Straße mit Pfützen nach $1 in $2h (trocknet langsam bei $3°C und $4% LF)."
+    ],
+    [
+      "^Wet road from active rain \\((.+) mm/h\\); mudguard recommended\\.$",
+      "Nasse Straße durch aktiven Regen ($1 mm/h); Schutzblech empfohlen."
+    ],
+    [
+      "^Wet road after (.+) in (3|6)h at (.+)°C and (.+)% RH; mudguard is nice to have\\.$",
+      "Nasse Straße nach $1 in $2h bei $3°C und $4% LF; Schutzblech angenehm."
+    ],
+    [
+      "^Wet road from drizzle at (.+)% humidity and (.+)°C; mudguard is nice to have\\.$",
+      "Nasse Straße durch Nieselregen bei $1% Luftfeuchtigkeit und $2°C; Schutzblech angenehm."
+    ],
+    [
+      "^Still wet after (.+) mm in 24h at (.+)°C and (.+)% RH \\(slow drying\\)\\.$",
+      "Noch nass nach $1 mm in 24h bei $2°C und $3% LF (trocknet langsam)."
+    ],
+    [
+      "^Evenly damp from drizzle at (.+)% RH and (.+)°C; drying slowly\\.$",
+      "Durchgehend feucht durch Nieselregen bei $1% LF und $2°C; trocknet langsam."
+    ],
+    [
+      "^Evenly damp after (.+) in (6|12)h at (.+)% RH and (.+)°C; drying slowly\\.$",
+      "Durchgehend feucht nach $1 in $2h bei $3% LF und $4°C; trocknet langsam."
+    ],
+    [
+      "^Dry and fast asphalt \\((.+) mm in 6h dried at (.+)°C and (.+)% RH\\)\\.$",
+      "Trockener, schneller Asphalt ($1 mm in 6h bei $2°C und $3% LF abgetrocknet)."
+    ],
+    [
+      "^Dry and fast asphalt \\(no recent rain, (.+)°C and (.+)% RH\\)\\.$",
+      "Trockener, schneller Asphalt (kein aktueller Regen, $1°C und $2% LF)."
+    ],
+    [
+      "^Frozen wet (.+) \\((.+)% soil moisture, (.+) mm/48h\\): ruts may be frozen solid; watch for icy spots\\.$",
+      "Gefrorener nasser Boden ($1, $2% Bodenfeuchte, $3 mm/48h): Spurrillen hart gefroren; Vorsicht vor Eis."
+    ],
+    [
+      "^Thaw mud on (.+) \\((.+)% soil moisture\\): top layer turns slippery after overnight frost — stick to firm gravel or tarmac\\.$",
+      "Taumatsch auf $1 ($2% Bodenfeuchte): Oberschicht nach Nachtfrost rutschig — besser fester Schotter oder Asphalt."
+    ],
+    [
+      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation\\) — stick to tarmac or towpaths\\.$",
+      "Gesättigter Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm/7T, $5 mm Verdunstung) — besser Asphalt oder Treidelpfade."
+    ],
+    [
+      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation\\.$",
+      "Schwerer Boden ($1) und Matsch durch $2 mm in 48h ($3 mm/7T), $4% Bodenfeuchte und $5 mm Verdunstung."
+    ],
+    [
+      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation\\); mudguards or knobs handy\\.$",
+      "Feuchter Boden ($1) mit Pfützen auf Waldwegen ($2 mm/48h, $3% Bodenfeuchte, $4 mm Verdunstung); Schutzblech/Profil sinnvoll."
+    ],
+    [
+      "^Good grip on (.+) \\((.+)% soil moisture, (.+) mm/48h\\) with at most a few damp spots in the woods\\.$",
+      "Guter Grip auf $1 ($2% Bodenfeuchte, $3 mm/48h), höchstens einzelne feuchte Stellen im Wald."
+    ],
+    [
+      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation\\) — ideal gravel and MTB conditions\\.$",
+      "Trockener, schneller Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm Verdunstung) — ideale Gravel- & MTB-Bedingungen."
+    ],
+    [
+      "^(.+) mm rain during ride \\(capped at 58\\)$",
+      "$1 mm Regen während der Fahrt (max. 58)"
+    ],
+    [
+      "^(.+) mm rain during ride$",
+      "$1 mm Regen während der Fahrt"
+    ],
+    [
+      "^wind up to (.+) (km/h|km/u)$",
+      "Wind bis $1 km/h"
+    ],
+    [
+      "^model uncertainty \\(-(.+): multiple models see rain\\)$",
+      "Modellunsicherheit (-$1: mehrere Modelle sehen Regen)"
+    ],
+    [
+      "^model uncertainty \\(-(.+): 1 model sees rain\\)$",
+      "Modellunsicherheit (-$1: 1 Modell sieht Regen)"
     ]
   ]
 }
