@@ -3,9 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RideCheck – Modder &amp; Wind</title>
-    <meta name="color-scheme" content="dark" />
+    <title>RideCheck</title>
+    <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#121212" />
+    <script>
+      try {
+        if (localStorage.getItem("ridecheck_theme_v1") === "light") {
+          document.documentElement.dataset.theme = "light";
+          document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f3f5f8");
+        }
+      } catch (_) {}
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -28,6 +36,172 @@
        --warn: #facc15;
        --orange: #fb923c;
        --err: #f87171;
+     }
+     html[data-theme="light"] {
+       --bg-primary: #f3f5f8;
+       --bg-card: #ffffff;
+       --bg-subtle: #e8eef6;
+       --border: #d0dae6;
+       --text-primary: #0f172a;
+       --text-secondary: #1e293b;
+       --text-muted: #475569;
+       --accent: #2563eb;
+       --ok: #16a34a;
+       --warn: #ca8a04;
+       --orange: #ea580c;
+       --err: #dc2626;
+     }
+     html[data-theme="light"] header {
+       background: rgba(243, 245, 248, 0.94);
+       border-bottom-color: var(--border);
+     }
+     html[data-theme="light"] .card {
+       border-color: rgba(15, 23, 42, 0.10);
+       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+     }
+     html[data-theme="light"] .card-subpair,
+     html[data-theme="light"] .card-subpair.flush > .card-subpanel:not(:first-child),
+     html[data-theme="light"] .aq-body {
+       border-color: rgba(15, 23, 42, 0.10);
+     }
+     html[data-theme="light"] .best-banner {
+       background: rgba(22, 163, 74, 0.09);
+       border-color: rgba(22, 163, 74, 0.28);
+       color: var(--text-secondary);
+     }
+     html[data-theme="light"] .slot-btn {
+       background: rgba(15, 23, 42, 0.025);
+       border-color: rgba(15, 23, 42, 0.11);
+       color: var(--text-primary);
+     }
+     html[data-theme="light"] .slot-btn:hover {
+       background: rgba(37, 99, 235, 0.06);
+       border-color: rgba(37, 99, 235, 0.35);
+     }
+     html[data-theme="light"] .slot-btn.active {
+       background: rgba(37, 99, 235, 0.12);
+       border-color: var(--accent);
+     }
+     html[data-theme="light"] .day-card {
+       background: rgba(15, 23, 42, 0.025);
+       border-color: rgba(15, 23, 42, 0.11);
+     }
+     html[data-theme="light"] .day-card:hover {
+       border-color: rgba(37, 99, 235, 0.35);
+     }
+     html[data-theme="light"] .day-card.active {
+       background: rgba(37, 99, 235, 0.09);
+       border-color: var(--accent);
+     }
+     html[data-theme="light"] .aq-details {
+       background: rgba(15, 23, 42, 0.025);
+       border-color: rgba(15, 23, 42, 0.11);
+     }
+     html[data-theme="light"] .aq-details[open],
+     html[data-theme="light"] .aq-details:hover {
+       border-color: rgba(37, 99, 235, 0.35);
+     }
+     html[data-theme="light"] .ghost-ctrl {
+       color: var(--text-secondary);
+     }
+     html[data-theme="light"] .ghost-ctrl:hover {
+       background: rgba(15, 23, 42, 0.06);
+       border-color: rgba(15, 23, 42, 0.16);
+     }
+     html[data-theme="light"] select,
+     html[data-theme="light"] button.pill-btn,
+     html[data-theme="light"] .btn-link:not(.ghost-ctrl) {
+       background: var(--bg-card);
+       color: var(--text-primary);
+       border-color: var(--border);
+     }
+     html[data-theme="light"] .check-pill.ok {
+       color: var(--text-muted);
+     }
+     html[data-theme="light"] .check-pill.warn {
+       background: rgba(202, 138, 4, 0.12);
+       border-color: rgba(202, 138, 4, 0.35);
+       color: #854d0e;
+     }
+     html[data-theme="light"] .check-pill.err {
+       background: rgba(220, 38, 38, 0.10);
+       border-color: rgba(220, 38, 38, 0.35);
+       color: #991b1b;
+     }
+     html[data-theme="light"] .gust-box {
+       background: rgba(202, 138, 4, 0.10);
+       border-color: rgba(202, 138, 4, 0.32);
+       color: #854d0e;
+     }
+     html[data-theme="light"] .modal-backdrop {
+       background: rgba(15, 23, 42, 0.45);
+     }
+     html[data-theme="light"] .modal-box {
+       background: var(--bg-card);
+       border-color: var(--border);
+       color: var(--text-secondary);
+       box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+     }
+     html[data-theme="light"] .modal-close {
+       background: var(--bg-subtle);
+       color: var(--text-primary);
+       border-color: var(--border);
+     }
+     html[data-theme="light"] .rain-table th,
+     html[data-theme="light"] .rain-table td,
+     html[data-theme="light"] .gpx-seg-table th,
+     html[data-theme="light"] .gpx-seg-table td {
+       border-color: var(--border);
+     }
+     html[data-theme="light"] .rain-table tr.in-ride-row {
+       background: rgba(22, 163, 74, 0.09);
+     }
+     html[data-theme="light"] .rain-cell-zero {
+       color: var(--text-muted);
+     }
+     html[data-theme="light"] .rain-cell-low {
+       color: #0284c7;
+     }
+     html[data-theme="light"] .rain-cell-med {
+       color: #b45309;
+     }
+     html[data-theme="light"] .rain-cell-high {
+       color: #dc2626;
+     }
+     html[data-theme="light"] .meter-track,
+     html[data-theme="light"] .day-mud-bar {
+       background: rgba(15, 23, 42, 0.10);
+     }
+     html[data-theme="light"] .stat-chip {
+       background: rgba(15, 23, 42, 0.04);
+       border-color: rgba(15, 23, 42, 0.10);
+     }
+     html[data-theme="light"] .loc-search-input,
+     html[data-theme="light"] .loc-item,
+     html[data-theme="light"] .planner-opt,
+     html[data-theme="light"] .gpx-card,
+     html[data-theme="light"] .gpx-kpi,
+     html[data-theme="light"] .gpx-dropzone,
+     html[data-theme="light"] .gpx-best-card {
+       background: #f8fafc;
+       border-color: var(--border);
+       color: var(--text-primary);
+     }
+     html[data-theme="light"] .planner-opt.top {
+       background: rgba(22, 163, 74, 0.09);
+       border-color: rgba(22, 163, 74, 0.45);
+     }
+     html[data-theme="light"] .gpx-map-tiles.is-dark {
+       filter: none;
+     }
+     html[data-theme="light"] .gpx-map-ctrl-btn {
+       background: rgba(255, 255, 255, 0.92);
+       color: var(--text-primary);
+       border-color: var(--border);
+     }
+     html[data-theme="light"] .gpx-map-attr {
+       background: rgba(255, 255, 255, 0.82);
+       color: var(--text-secondary);
      }
      * { box-sizing: border-box; }
      html, body {
@@ -1417,6 +1591,7 @@
           <option value="de">🇩🇪 DE</option>
           <option value="es">🇪🇸 ES</option>
         </select>
+        <button id="themeBtn" type="button" class="ghost-ctrl" title="Wissel licht/donker thema" aria-label="Wissel licht/donker thema">☀️</button>
         <button id="refreshBtn" type="button" class="ghost-ctrl" title="Herlaad gegevens">↻ Vernieuw</button>
         <a id="feedbackBtn" class="btn-link ghost-ctrl" href="https://github.com/foobar66/RideCheck-PWA/issues/new/choose" target="_blank" rel="noopener noreferrer" title="Feedback, ideeën &amp; bugs melden op GitHub">💬 Feedback</a>
         <a id="githubBtn" class="btn-link ghost-ctrl" href="https://github.com/foobar66/RideCheck-PWA" target="_blank" rel="noopener noreferrer" title="GitHub repository &amp; user guide"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> GitHub</a>
@@ -1495,6 +1670,23 @@
      const enginePromise = import("/engine.js?v=97").then(m => { engineMod = m; return m; });
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
+     const THEME_KEY = "ridecheck_theme_v1";
+     const isLightTheme = () => document.documentElement.dataset.theme === "light";
+     function applyTheme(mode, shouldRender = false) {
+       const light = mode === "light";
+       if (light) document.documentElement.dataset.theme = "light";
+       else delete document.documentElement.dataset.theme;
+       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#f3f5f8" : "#121212");
+       const tb = document.getElementById("themeBtn");
+       if (tb) {
+         tb.textContent = light ? "🌙" : "☀️";
+         const tip = light ? tr("Schakel naar donkere modus", "Switch to dark mode") : tr("Schakel naar lichte modus", "Switch to light mode");
+         tb.title = tip;
+         tb.setAttribute("aria-label", tip);
+       }
+       try { localStorage.setItem(THEME_KEY, light ? "light" : "dark"); } catch (_) {}
+       if (shouldRender && typeof render === "function" && typeof appData !== "undefined" && appData) render();
+     }
      const COMPASS_16 = ["N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW"];
      const COMPASS_EN_MAP = {
        N: "N", NNO: "NNE", NO: "NE", ONO: "ENE",
@@ -2945,35 +3137,35 @@
 
        return `
         <svg class="compass-svg" viewBox="0 0 220 220" role="img" aria-label="${tr("Windkompas", "Wind compass")}">
-          <circle cx="110" cy="110" r="94" fill="#161616" stroke="#3a3a3a" stroke-width="2" />
-          <circle cx="110" cy="110" r="64" fill="none" stroke="#262626" stroke-width="1" stroke-dasharray="3 4" />
+          <circle cx="110" cy="110" r="94" fill="${isLightTheme() ? "#f8fafc" : "#161616"}" stroke="var(--border)" stroke-width="2" />
+          <circle cx="110" cy="110" r="64" fill="none" stroke="${isLightTheme() ? "#cbd5e1" : "#262626"}" stroke-width="1" stroke-dasharray="3 4" />
 
-          <text x="110" y="28" text-anchor="middle" fill="#e5e7eb" font-size="13" font-weight="700">N</text>
-          <text x="195" y="114" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">${lblE}</text>
-          <text x="110" y="200" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">${lblS}</text>
-          <text x="25" y="114" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">W</text>
-          <text x="169" y="53" text-anchor="middle" fill="#6b7280" font-size="10">${lblNE}</text>
-          <text x="169" y="175" text-anchor="middle" fill="#6b7280" font-size="10">${lblSE}</text>
-          <text x="51" y="175" text-anchor="middle" fill="#6b7280" font-size="10">${lblSW}</text>
-          <text x="51" y="53" text-anchor="middle" fill="#6b7280" font-size="10">NW</text>
+          <text x="110" y="28" text-anchor="middle" fill="var(--text-primary)" font-size="13" font-weight="700">N</text>
+          <text x="195" y="114" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="600">${lblE}</text>
+          <text x="110" y="200" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="600">${lblS}</text>
+          <text x="25" y="114" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="600">W</text>
+          <text x="169" y="53" text-anchor="middle" fill="var(--text-muted)" font-size="10" opacity="0.8">${lblNE}</text>
+          <text x="169" y="175" text-anchor="middle" fill="var(--text-muted)" font-size="10" opacity="0.8">${lblSE}</text>
+          <text x="51" y="175" text-anchor="middle" fill="var(--text-muted)" font-size="10" opacity="0.8">${lblSW}</text>
+          <text x="51" y="53" text-anchor="middle" fill="var(--text-muted)" font-size="10" opacity="0.8">NW</text>
 
           ${wind.has_return_forecast ? `
        <g transform="rotate(${returnDeg} 110 110)">
-       <line x1="110" y1="110" x2="110" y2="46" stroke="#4ade80" stroke-width="2.5" stroke-dasharray="5 4" opacity="0.9" />
-       <polygon points="110,36 104,49 116,49" fill="#4ade80" opacity="0.9" />
+       <line x1="110" y1="110" x2="110" y2="46" stroke="${isLightTheme() ? "#16a34a" : "#4ade80"}" stroke-width="2.5" stroke-dasharray="5 4" opacity="0.9" />
+       <polygon points="110,36 104,49 116,49" fill="${isLightTheme() ? "#16a34a" : "#4ade80"}" opacity="0.9" />
        </g>
        ` : ""}
 
           <g transform="rotate(${departDeg} 110 110)">
-            <line x1="110" y1="110" x2="110" y2="44" stroke="#f87171" stroke-width="4" stroke-linecap="round" />
-            <polygon points="110,32 102,48 118,48" fill="#f87171" />
+            <line x1="110" y1="110" x2="110" y2="44" stroke="${isLightTheme() ? "#dc2626" : "#f87171"}" stroke-width="4" stroke-linecap="round" />
+            <polygon points="110,32 102,48 118,48" fill="${isLightTheme() ? "#dc2626" : "#f87171"}" />
           </g>
 
           <g transform="rotate(${fromDeg} 110 110)">
-            <polygon points="110,20 105,10 115,10" fill="#facc15" />
+            <polygon points="110,20 105,10 115,10" fill="${isLightTheme() ? "#ca8a04" : "#facc15"}" />
           </g>
 
-          <circle cx="110" cy="110" r="6" fill="#ffffff" />
+          <circle cx="110" cy="110" r="6" fill="var(--text-primary)" />
         </svg>
        `;
      }
@@ -3377,7 +3569,7 @@
                   <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
                     ${rainAhead.map(b => {
                       const pct = b.mm === null ? 5 : Math.max(5, Math.round((b.mm / maxRain) * 100));
-                      const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "#3a3a3a";
+                      const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "var(--border)";
                       const shortLbl = isEn() ? b.short.replace("u", "h") : b.short;
                       const mmTitle = b.mm === null ? tr("onbekend", "unknown") : `${b.mm} mm`;
                       const mmVal = b.mm === null ? "—" : (b.mm > 0 ? b.mm : "0");
@@ -3429,9 +3621,9 @@
        ${pts.map(p => `
              <g>
                <title>${escapeHtml(p.label)} (${p.date}): ${p.score}/100</title>
-               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.col}" stroke="#18181b" stroke-width="1.5"/>
+               <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.col}" stroke="var(--bg-card)" stroke-width="1.5"/>
                <text x="${p.x.toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="10.5" font-family="inherit">
-                 <tspan fill="#a1a1aa">${escapeHtml(p.shortDay)} </tspan><tspan fill="${p.col}" font-weight="700">${p.score}</tspan>
+                 <tspan fill="var(--text-muted)">${escapeHtml(p.shortDay)} </tspan><tspan fill="${p.col}" font-weight="700">${p.score}</tspan>
                </text>
              </g>
        `).join("")}
@@ -4119,6 +4311,11 @@
              if (document.getElementById("gpxModal")?.classList.contains("open")) renderGpxModal();
            }
          });
+
+         document.getElementById("themeBtn")?.addEventListener("click", () => {
+           applyTheme(isLightTheme() ? "dark" : "light", true);
+         });
+         applyTheme(isLightTheme() ? "light" : "dark", false);
 
          document.getElementById("refreshBtn").addEventListener("click", () => {
            if (swReg) swReg.update().catch(() => {});
