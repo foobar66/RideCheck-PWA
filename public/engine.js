@@ -1081,18 +1081,18 @@ export function computeOnroadScore(
   const fogPenalty = visM < 500.0 ? 12 : visM < 1000.0 ? 6 : 0;
 
   let roadPenalty = 0;
-  if (temp <= 1.0 && (precipH > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
+  if (temp <= 1.0 && (precipH >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
     roadPenalty = 55;
   } else if (precipH >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
-    roadPenalty = 28;
+    roadPenalty = 40;
   } else if (
-    precipH > 0.0 ||
+    precipH >= 0.1 ||
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
     (rain24h >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (rain24h >= 3.0 && temp < 6.0 && hum >= 82.0)
   ) {
-    roadPenalty = 20;
+    roadPenalty = 28;
   } else if (
     effR6 >= 0.35 ||
     (rain6h >= 0.4 && hum >= 82.0 && temp < 12.0) ||
@@ -1100,6 +1100,7 @@ export function computeOnroadScore(
   ) {
     roadPenalty = 14;
   } else if (
+    precipH >= 0.05 ||
     effR3 >= 0.1 ||
     effR6 >= 0.2 ||
     (rain12h >= 0.4 && temp < 12.0 && hum >= 78.0) ||
@@ -1117,6 +1118,7 @@ export function computeOnroadScore(
   if (windSpeed > 18.0) score -= Math.min(22, roundInt((windSpeed - 18.0) * 0.9));
   if (gustWarning) score -= 12;
   if (temp < 2.0) score -= 10;
+  if (precipH >= 0.2) score = Math.min(score, 58);
   if (dayRainMm >= 1.0) score = Math.min(score, 85);
   else if (dayRainMm >= 0.5) score = Math.min(score, 90);
   return Math.max(0, Math.min(100, score));
@@ -1155,12 +1157,12 @@ function slotAsphaltPenalty(slot) {
   const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
 
   let roadPen = 0;
-  if (temp <= 1.0 && (pNow > 0.0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0 || lightDrizzle || heavyDrizzle)) {
+  if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0 || lightDrizzle || heavyDrizzle)) {
     roadPen = 55;
   } else if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
     roadPen = 40;
   } else if (
-    pNow > 0.0 ||
+    pNow >= 0.1 ||
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
     (heavyDrizzle && hum >= 85.0) ||
@@ -1177,6 +1179,7 @@ function slotAsphaltPenalty(slot) {
   ) {
     roadPen = 14;
   } else if (
+    pNow >= 0.05 ||
     effR3 >= 0.1 ||
     effR6 >= 0.2 ||
     lightDrizzle ||

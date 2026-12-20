@@ -1481,7 +1481,7 @@
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
      let engineMod = null;
-     const enginePromise = import("/engine.js?v=94").then(m => { engineMod = m; return m; });
+     const enginePromise = import("/engine.js?v=97").then(m => { engineMod = m; return m; });
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
      const COMPASS_16 = ["N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW"];
@@ -2497,8 +2497,8 @@
 
        const tRnd = Math.round(temp);
        const hRnd = Math.round(hum);
-       if (temp <= 1.0 && (pNow > 0 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
-         const icyCause = pNow > 0
+       if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
+         const icyCause = pNow >= 0.05
            ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
            : r6 >= 0.2
              ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
@@ -2535,14 +2535,14 @@
          };
        }
        if (
-         pNow > 0 ||
+         pNow >= 0.1 ||
          effR3 >= 0.3 ||
          effR6 >= 1.0 ||
          (heavyDrizzle && hum >= 85) ||
          (r24 >= 5.0 && temp < 10 && hum >= 78) ||
          (r24 >= 3.0 && temp < 6 && hum >= 82)
        ) {
-         const wetNote = pNow > 0
+         const wetNote = pNow >= 0.1
            ? tr(
                `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
                `Wet road from active rain (${pNow.toFixed(1)} mm/h); mudguard recommended.`
@@ -2590,6 +2590,7 @@
          };
        }
        if (
+         pNow >= 0.05 ||
          effR3 >= 0.1 ||
          effR6 >= 0.2 ||
          lightDrizzle ||
@@ -2602,7 +2603,12 @@
          const lowSun = solar < 80;
          const calmWind = wind < 12;
          let dampNote;
-         if (lightDrizzle) {
+         if (pNow >= 0.05) {
+           dampNote = tr(
+             `Licht vochtig door heel lichte neerslag/motregen (${pNow.toFixed(1)} mm/u).`,
+             `Slightly damp from very light precipitation/drizzle (${pNow.toFixed(1)} mm/h).`
+           );
+         } else if (lightDrizzle) {
            dampNote = tr(
              "Licht vochtig door lichte motregen, vooral op schaduwstroken en onder bomen.",
              "Slightly damp from light drizzle, especially in shaded areas and under trees."

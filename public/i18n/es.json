@@ -746,6 +746,10 @@
     [
       "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
       "Incl. KMI $1 ($2 mm/h, $3% HR)."
+    ],
+    [
+      "^Slightly damp from very light precipitation/drizzle \\(([0-9.]+) mm/h\\)\\.$",
+      "Ligeramente húmedo por precipitación/llovizna muy débil ($1 mm/h)."
     ]
   ]
 }
