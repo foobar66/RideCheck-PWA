@@ -6276,7 +6276,7 @@
                : "";
              surfaceHtml = `
                <div class="gpx-section">
-                 <div class="gpx-section-title">🟤 ${tr("Ondergrond & Modder", "Surface & Mud")}</div>
+                 <div class="gpx-section-title">🟤 ${tr("Ondergrond & Modder", "Surface & Mud")} <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:0.75;">(${tr("op basis van hoofdlocatie", "based on main location")})</span></div>
                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <span class="badge" style="background:${worstMud?.color || "#a3e635"};color:#111;">${tr("Modder", "Mud")}: ${mudSc}/100 · ${escapeHtml(mudLbl)}</span>
                    <span style="color:var(--text-muted);">${tr("72u regen", "72h rain")}: <strong style="color:var(--text-primary);">${(worstMud?.rain_72h_mm ?? 0).toFixed(1)} mm</strong></span>

@@ -454,7 +454,8 @@
     "Mud risk by road surface": "Riesgo de barro por superficie",
     "good conditions": "buenas condiciones",
     "possibly muddy": "posiblemente embarrado",
-    "high risk of heavy mud": "alto riesgo de barro denso"
+    "high risk of heavy mud": "alto riesgo de barro denso",
+    "based on main location": "según la ubicación principal"
   },
   "patterns": [
     [
