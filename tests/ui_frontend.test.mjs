@@ -35,15 +35,24 @@ if (fs.existsSync(PRIVATE_HTML) && fs.existsSync(PRIVATE_SW)) {
 
 for (const target of targets) {
   const html = fs.readFileSync(target.htmlPath, "utf8");
-  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => m[1])
+  const baseDir = path.dirname(target.htmlPath);
+  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter((m) => !/\bsrc=/.test(m[1]) && m[2].trim().length > 0)
+    .map((m) => m[2]);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .map((m) => {
+      const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
+      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8");
+      return m[2];
+    })
     .filter((s) => s.trim().length > 0);
   const fullJs = scripts.join("\n");
 
-  test(`[${target.name}] Inline scripts and Service Worker have valid JS syntax`, () => {
-    assert.ok(scripts.length >= 1, "expected at least one inline <script>");
+  test(`[${target.name}] External scripts (no inline JS) and Service Worker have valid JS syntax`, () => {
+    assert.equal(inlineScripts.length, 0, "expected no inline <script> blocks (strict CSP)");
+    assert.ok(scripts.length >= 1, "expected at least one local <script src=\"/...\">");
     for (const sc of scripts) {
-      assert.doesNotThrow(() => new Function(sc), "inline script syntax error");
+      assert.doesNotThrow(() => new Function(sc), "script syntax error");
     }
     const swSrc = fs.readFileSync(target.swPath, "utf8");
     assert.doesNotThrow(() => new Function(swSrc), "sw.js syntax error");
@@ -65,21 +74,21 @@ for (const target of targets) {
     }
 
     // Decluttered UI invariants
-    assert.ok(html.includes("primaryBestBanner"), "expected single primaryBestBanner");
-    assert.ok(html.includes("class=\"card-subpair\""), "expected merged Forecast/Rain/Mud card");
-    assert.ok(html.includes("class=\"card-subpair flush\""), "expected merged Offroad/Onroad card");
-    assert.ok(html.includes("class=\"card gear-card\""), "expected vertically distributed gear card");
-    assert.ok(html.includes("id=\"rainModelsBtn\" type=\"button\" class=\"subtle-link-btn\""), "expected subtle Models & radar link");
-    assert.ok(html.includes("class=\"modal-radar-links\""), "expected external radar links inside modal");
-    assert.ok(html.includes("id=\"gpxReverseBtn\""), "expected GPX reverse button");
-    assert.ok(html.includes("class=\"slot-day-sep"), "expected single day divider in timeline");
+    assert.ok(fullJs.includes("primaryBestBanner"), "expected single primaryBestBanner");
+    assert.ok(fullJs.includes("class=\"card-subpair\""), "expected merged Forecast/Rain/Mud card");
+    assert.ok(fullJs.includes("class=\"card-subpair flush\""), "expected merged Offroad/Onroad card");
+    assert.ok(fullJs.includes("class=\"card gear-card\""), "expected vertically distributed gear card");
+    assert.ok(fullJs.includes("id=\"rainModelsBtn\" type=\"button\" class=\"subtle-link-btn\""), "expected subtle Models & radar link");
+    assert.ok(fullJs.includes("class=\"modal-radar-links\""), "expected external radar links inside modal");
+    assert.ok(fullJs.includes("id=\"gpxReverseBtn\""), "expected GPX reverse button");
+    assert.ok(fullJs.includes("class=\"slot-day-sep"), "expected single day divider in timeline");
 
     // No unguarded null-temperature rendering regressions
-    const unguardedRoundTemp = html
+    const unguardedRoundTemp = fullJs
       .split("\n")
       .filter((line) => line.includes("Math.round(s.temp_c)") && !line.includes("Number.isFinite(s.temp_c)"));
     assert.deepEqual(unguardedRoundTemp, [], "unguarded Math.round(s.temp_c) turns null into 0");
-    assert.doesNotMatch(html, /\(s\.temp_c \?\? 0\)/, "unguarded (s.temp_c ?? 0) turns null into 0");
+    assert.doesNotMatch(fullJs, /\(s\.temp_c \?\? 0\)/, "unguarded (s.temp_c ?? 0) turns null into 0");
   });
 
   test(`[${target.name}] Dynamic Offroad & Onroad explanations never output NaN/undefined even with null fields`, () => {

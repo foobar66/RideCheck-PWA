@@ -9,8 +9,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 
 const html = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
-const frontendSrc = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
-  .map((m) => m[1])
+const frontendSrc = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+  .map((m) => {
+    const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
+    if (srcMatch) return fs.readFileSync(path.join(PUBLIC_DIR, srcMatch[1].slice(1)), "utf8");
+    return m[2];
+  })
   .join("\n");
 
 function extractFn(src, name) {

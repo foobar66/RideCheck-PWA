@@ -29,8 +29,13 @@ function extractFn(src, name) {
 
 function loadFrontendHarness(htmlPath) {
   const html = fs.readFileSync(htmlPath, "utf8");
-  const frontendSrc = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => m[1])
+  const baseDir = path.dirname(htmlPath);
+  const frontendSrc = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .map((m) => {
+      const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
+      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8");
+      return m[2];
+    })
     .join("\n");
   const feCtx = vm.createContext({
     console,

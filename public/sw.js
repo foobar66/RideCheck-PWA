@@ -1,7 +1,9 @@
-const CACHE_NAME = "ridecheck-public-v155";
+const CACHE_NAME = "ridecheck-public-v156";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
+  "/theme.js",
+  "/app.js",
   "/engine.js",
   "/manifest.json",
   "/icon-192.png",
@@ -47,6 +49,8 @@ self.addEventListener("fetch", (event) => {
     event.request.mode === "navigate" ||
     url.pathname === "/" ||
     url.pathname === "/index.html" ||
+    url.pathname === "/theme.js" ||
+    url.pathname === "/app.js" ||
     url.pathname === "/engine.js" ||
     url.pathname.startsWith("/i18n/")
   ) {
