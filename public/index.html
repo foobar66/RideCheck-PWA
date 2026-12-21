@@ -2528,6 +2528,13 @@
        return tr("Zeer hoog", "Very high");
      }
 
+     function uvColor(uv) {
+       if (uv < 3) return "#4ade80";
+       if (uv < 6) return "#facc15";
+       if (uv < 8) return "#fb923c";
+       return "#f87171";
+     }
+
      function pm25Label(val) {
        if (!Number.isFinite(val)) return "—";
        if (val < 10) return tr("Laag", "Low");
@@ -3539,7 +3546,7 @@
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("UV-index (max)", "UV index (max)")}</div>
-                  <div class="stat-value">${checks.maxUv.toFixed(1)} (${uvLabel(checks.maxUv)})</div>
+                  <div class="stat-value">${checks.maxUv.toFixed(1)} <span style="color:${uvColor(checks.maxUv)}">(${uvLabel(checks.maxUv)})</span></div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Vochtigheid", "Humidity")}</div>
