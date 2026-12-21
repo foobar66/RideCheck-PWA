@@ -1054,7 +1054,7 @@ function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
     const pm = precipModelsMap ? precipModelsMap.get(times[i]) : null;
     maxWetModels = Math.max(maxWetModels, countWetModels(pm));
   }
-  const rawPen = maxWetModels >= 2 ? 8 : maxWetModels === 1 ? 5 : 0;
+  const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
   return Math.max(0, rawPen - roundInt(precipH * 14.0));
 }
 
@@ -1089,6 +1089,7 @@ export function computeOnroadScore(
     precipH >= 0.1 ||
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
+    (hum >= 93.0 && temp < 10.0 && (rain6h >= 0.4 || rain12h >= 1.0)) ||
     (rain24h >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (rain24h >= 3.0 && temp < 6.0 && hum >= 82.0)
   ) {
@@ -1118,6 +1119,7 @@ export function computeOnroadScore(
   if (windSpeed > 18.0) score -= Math.min(22, roundInt((windSpeed - 18.0) * 0.9));
   if (gustWarning) score -= 12;
   if (temp < 2.0) score -= 10;
+  if (hum >= 93.0 && temp < 10.0) score -= 5;
   if (precipH >= 0.2) score = Math.min(score, 58);
   if (dayRainMm >= 1.0) score = Math.min(score, 85);
   else if (dayRainMm >= 0.5) score = Math.min(score, 90);
@@ -1166,6 +1168,7 @@ function slotAsphaltPenalty(slot) {
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
     (heavyDrizzle && hum >= 85.0) ||
+    (hum >= 93.0 && temp < 10.0 && (r6 >= 0.4 || r12 >= 1.0)) ||
     (r24 >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (r24 >= 3.0 && temp < 6.0 && hum >= 82.0)
   ) {
@@ -1273,6 +1276,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let maxWind = 0.0;
   let gust = false;
   let minTemp = 100.0;
+  let anyClammy = false;
   let missingTemp = false;
   let missingPrecip = false;
 
@@ -1284,10 +1288,13 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
     if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
-    minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
+    const tVal = safeFloat(s.temp_c, 10.0);
+    const hVal = safeFloat(s.humidity_pct, 70.0);
+    minTemp = Math.min(minTemp, tVal);
+    if (hVal >= 93.0 && tVal < 10.0) anyClammy = true;
   }
 
-  const rawUnc = maxWetModels >= 2 ? 8 : maxWetModels === 1 ? 5 : 0;
+  const rawUnc = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
   const uncPen = Math.max(0, rawUnc - roundInt(rainTot * 14.0));
   const d0 = (slots[startIdx].time || "").slice(0, 10);
   const dayRain = safeFloat(dayRainMap.get(d0), 0.0);
@@ -1298,6 +1305,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (maxWind > 18.0) score -= Math.min(22, roundInt((maxWind - 18.0) * 0.9));
   if (gust) score -= 12;
   if (minTemp < 2.0) score -= 10;
+  if (anyClammy) score -= 5;
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;

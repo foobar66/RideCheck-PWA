@@ -1729,7 +1729,7 @@
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
      let engineMod = null;
-     const enginePromise = import("/engine.js?v=97").then(m => { engineMod = m; return m; });
+     const enginePromise = import("/engine.js?v=98").then(m => { engineMod = m; return m; });
      if (IS_PRIVATE_HOST) enginePromise.catch(() => {});
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
@@ -2816,6 +2816,7 @@
          effR3 >= 0.3 ||
          effR6 >= 1.0 ||
          (heavyDrizzle && hum >= 85) ||
+         (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ||
          (r24 >= 5.0 && temp < 10 && hum >= 78) ||
          (r24 >= 3.0 && temp < 6 && hum >= 82)
        ) {
@@ -2833,6 +2834,11 @@
                        ? tr(
                          `Nat wegdek door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; spatbordje is aangenaam.`,
                          `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
+                       )
+                       : (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0))
+                       ? tr(
+                         `Nat wegdek na ${r6 >= 0.4 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C (verzadigde lucht, droogt niet op).`,
+                         `Wet road after ${r6 >= 0.4 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C (saturated air, not drying).`
                        )
                        : tr(
                          `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
@@ -2956,7 +2962,7 @@
          }
          if (cnt > maxWetModels) maxWetModels = cnt;
        }
-       const rawPen = maxWetModels >= 2 ? 8 : maxWetModels === 1 ? 5 : 0;
+       const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
        return Math.max(0, rawPen - Math.round(rainTotal * 14));
      }
 
@@ -2988,6 +2994,7 @@
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
        const missingTemp = validTemps.length < windowSlots.length;
        const minTemp = validTemps.length ? Math.min(...validTemps) : 10;
+       const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
 
        let score = 100;
        score -= worstRoad.penalty;
@@ -2998,6 +3005,7 @@
        }
        if (gustWarn) score -= 12;
        if (minTemp < 2) score -= 10;
+       if (anyClammy) score -= 5;
        if (isWindowDark(loc, startIdx, hours)) score -= 10;
        if (missingTemp) score -= 25;
        if (missingPrecip) score -= 15;
@@ -3071,7 +3079,11 @@
        const extras = [];
        if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit (max 58)`, `${checks.rainTotal.toFixed(1)} mm rain during ride (capped at 58)`));
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, checks.rainTotal);
-       if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 8 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 8 ? "multiple models see rain" : "1 model sees rain"})`));
+       if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 10 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 10 ? "multiple models see rain" : "1 model sees rain"})`));
+       const winSlotsEx = (loc?.slots || []).slice(startIdx, Math.min((loc?.slots || []).length, startIdx + hours));
+       if (winSlotsEx.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10)) {
+         extras.push(tr("klamme lucht (-5: ≥93% luchtvochtigheid)", "clammy air (-5: ≥93% humidity)"));
+       }
        if (checks.maxWind > 18) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
@@ -4157,6 +4169,9 @@
              if (maxWind > 18) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(22, Math.round((maxWind - 18) * 0.9))}`]);
              if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]);
              if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
+             if (winSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10)) {
+               rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]);
+             }
              if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
              const dStr = slot?.time ? slot.time.slice(0, 10) : "";
              const dayRain = getDayPrecipSum(loc, dStr);
