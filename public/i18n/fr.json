@@ -538,20 +538,28 @@
       "🌿 Pollen élevé$1"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) dry(.*)\\)$",
-      "🎯 Fiabilité élevée ($1/$2 sec$3)"
+      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Fiabilité élevée (les $1 modèles météo prévoient un temps sec$2)"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Fiabilité élevée ($1/$2 pluie)"
+      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
+      "🎯 Fiabilité élevée (les $1 modèles météo prévoient de la pluie)"
     ],
     [
-      "^🎯 Medium confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Fiabilité moyenne ($1/$2 pluie)"
+      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Fiabilité moyenne (1 modèle météo voit de la pluie et $1 non)"
     ],
     [
-      "^⚠️ Low confidence \\((.+)/(.+) rain, (.+) mm\\)$",
-      "⚠️ Fiabilité faible ($1/$2 pluie, $3 mm)"
+      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Fiabilité moyenne (les $1 modèles météo voient de la pluie, quantité incertaine)"
+    ],
+    [
+      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Fiabilité moyenne ($1 modèles météo voient de la pluie et $2 non)"
+    ],
+    [
+      "^⚠️ Low confidence \\(weather models disagree\\)$",
+      "⚠️ Fiabilité faible (les modèles météo ne sont pas d'accord)"
     ],
     [
       "^Drying out \\(tomorrow (.+) pts\\)$",

@@ -538,20 +538,28 @@
       "🌿 Hohe Pollenbelastung$1"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) dry(.*)\\)$",
-      "🎯 Hohe Sicherheit ($1/$2 trocken$3)"
+      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen trockenes Wetter voraus$2)"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Hohe Sicherheit ($1/$2 Regen)"
+      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
+      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen Regen voraus)"
     ],
     [
-      "^🎯 Medium confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Mittlere Sicherheit ($1/$2 Regen)"
+      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Mittlere Sicherheit (1 Wettermodell sieht Regen und $1 nicht)"
     ],
     [
-      "^⚠️ Low confidence \\((.+)/(.+) rain, (.+) mm\\)$",
-      "⚠️ Geringe Sicherheit ($1/$2 Regen, $3 mm)"
+      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Mittlere Sicherheit (alle $1 Wettermodelle sehen Regen, Menge unsicher)"
+    ],
+    [
+      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Mittlere Sicherheit ($1 Wettermodelle sehen Regen und $2 nicht)"
+    ],
+    [
+      "^⚠️ Low confidence \\(weather models disagree\\)$",
+      "⚠️ Geringe Sicherheit (Wettermodelle sind sich uneinig)"
     ],
     [
       "^Drying out \\(tomorrow (.+) pts\\)$",

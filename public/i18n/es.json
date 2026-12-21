@@ -538,20 +538,28 @@
       "🌿 Polen alto$1"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) dry(.*)\\)$",
-      "🎯 Alta fiabilidad ($1/$2 seco$3)"
+      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Alta fiabilidad (los $1 modelos meteorológicos prevén tiempo seco$2)"
     ],
     [
-      "^🎯 High confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Alta fiabilidad ($1/$2 lluvia)"
+      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
+      "🎯 Alta fiabilidad (los $1 modelos meteorológicos prevén lluvia)"
     ],
     [
-      "^🎯 Medium confidence \\((.+)/(.+) rain\\)$",
-      "🎯 Fiabilidad media ($1/$2 lluvia)"
+      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Fiabilidad media (1 modelo meteorológico ve lluvia y $1 no)"
     ],
     [
-      "^⚠️ Low confidence \\((.+)/(.+) rain, (.+) mm\\)$",
-      "⚠️ Fiabilidad baja ($1/$2 lluvia, $3 mm)"
+      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Fiabilidad media (los $1 modelos meteorológicos ven lluvia, cantidad incierta)"
+    ],
+    [
+      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Fiabilidad media ($1 modelos meteorológicos ven lluvia y $2 no)"
+    ],
+    [
+      "^⚠️ Low confidence \\(weather models disagree\\)$",
+      "⚠️ Fiabilidad baja (los modelos meteorológicos no coinciden)"
     ],
     [
       "^Drying out \\(tomorrow (.+) pts\\)$",

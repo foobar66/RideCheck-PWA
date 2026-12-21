@@ -2494,20 +2494,24 @@
            confidenceCheck = {
              cls: "ok",
              text: allDry
-                 ? tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} droog${hasRadar ? " + radar" : ""})`, `🎯 High confidence (${modelCount}/${modelCount} dry${hasRadar ? " + radar" : ""})`)
-                 : tr(`🎯 Hoge betrouwbaarheid (${modelCount}/${modelCount} regen)`, `🎯 High confidence (${modelCount}/${modelCount} rain)`),
+                 ? tr(`🎯 Hoge betrouwbaarheid (alle ${modelCount} weermodellen voorspellen droog weer${hasRadar ? " + radar" : ""})`, `🎯 High confidence (all ${modelCount} weather models predict dry weather${hasRadar ? " + radar" : ""})`)
+                 : tr(`🎯 Hoge betrouwbaarheid (alle ${modelCount} weermodellen voorspellen regen)`, `🎯 High confidence (all ${modelCount} weather models predict rain)`),
              title: tooltip
            };
          } else if (((wetCount === 1 || dryCount === 1) && spreadMm <= 2.5) || (allWet && spreadMm <= 3.5)) {
            confidenceCheck = {
              cls: "warn",
-             text: tr(`🎯 Gemiddelde betrouwbaarheid (${wetCount}/${modelCount} regen)`, `🎯 Medium confidence (${wetCount}/${modelCount} rain)`),
+             text: wetCount === 1
+                 ? tr(`🎯 Gemiddelde betrouwbaarheid (1 weermodel ziet regen en ${dryCount} niet)`, `🎯 Medium confidence (1 weather model sees rain and ${dryCount} don't)`)
+                 : allWet
+                 ? tr(`🎯 Gemiddelde betrouwbaarheid (alle ${modelCount} weermodellen zien regen, hoeveelheid onzeker)`, `🎯 Medium confidence (all ${modelCount} weather models see rain, amount uncertain)`)
+                 : tr(`🎯 Gemiddelde betrouwbaarheid (${wetCount} weermodellen zien regen en ${dryCount} niet)`, `🎯 Medium confidence (${wetCount} weather models see rain and ${dryCount} don't)`),
              title: tooltip
            };
          } else {
            confidenceCheck = {
              cls: "err",
-             text: tr(`⚠️ Lage betrouwbaarheid (${wetCount}/${modelCount} regen, ${minMm.toFixed(1)}–${maxMm.toFixed(1)} mm)`, `⚠️ Low confidence (${wetCount}/${modelCount} rain, ${minMm.toFixed(1)}–${maxMm.toFixed(1)} mm)`),
+             text: tr("⚠️ Lage betrouwbaarheid (weermodellen zijn het oneens)", "⚠️ Low confidence (weather models disagree)"),
              title: tooltip
            };
          }
