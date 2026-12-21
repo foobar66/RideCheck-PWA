@@ -3545,38 +3545,47 @@
                   <div class="stat-value">${rideAvgHum}%</div>
                 </div>
                 <div class="stat-box">
-                  <div class="stat-label">${tr("Verdamping 48u", "Evaporation 48h")}</div>
-                  <div class="stat-value">${mudView.et0_48h_mm} mm</div>
-                </div>
-                <div class="stat-box">
                   <div class="stat-label">${tr("Bodemvocht", "Soil moisture")}</div>
                   <div class="stat-value">${Math.round(mudView.soil_moisture * 100)}%</div>
                 </div>
+                ${checks.rideAq ? `
+                <div class="stat-box">
+                  <div class="stat-label" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                    <span>${tr("Luchtkwaliteit", "Air quality")}</span>
+                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqAirPanel" aria-expanded="false">${tr("Details", "Details")} ▾</button>
+                  </div>
+                  <div class="stat-value"><span style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</span> <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-label" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                    <span>${tr("Pollen", "Pollen")}</span>
+                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqPollenPanel" aria-expanded="false">${tr("Details", "Details")} ▾</button>
+                  </div>
+                  <div class="stat-value"><span style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</span></div>
+                </div>
+                ` : ""}
               </div>
               ${checks.rideAq ? `
-       <details class="aq-details">
-       <summary class="aq-summary">
-       <span>🌬️ ${tr("Luchtkwaliteit", "Air quality")}: <strong style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</strong> <span style="color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></span>
-       <span>🌿 ${tr("Pollen", "Pollen")}: <strong style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</strong></span>
-       <span class="aq-summary-toggle">${tr("Details", "Details")}</span>
-       </summary>
-       <div class="aq-body">
-       <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
-       <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
+       <div id="aqAirPanel" hidden style="margin-top:0.45rem;padding-top:0.45rem;border-top:1px solid rgba(255,255,255,0.08);font-size:0.82rem;color:var(--text-muted);">
+         <div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.9rem;align-items:center;">
+           <span style="font-weight:600;color:var(--text-secondary);">🌬️ ${tr("Luchtkwaliteit", "Air quality")}:</span>
+           <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm2_5) ? "is-zero" : ""}" title="PM2.5: ${checks.rideAq.pm2_5 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm2_5, 10, 20, 25)}"></i>${tr("Fijnstof", "Fine dust")}: <strong>${pm25Label(checks.rideAq.pm2_5)}</strong></span>
+           <span class="stat-chip ${!Number.isFinite(checks.rideAq.pm10) ? "is-zero" : ""}" title="PM10: ${checks.rideAq.pm10 ?? "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.pm10, 20, 40, 50)}"></i>${tr("Grof stof", "Coarse dust")}: <strong>${pm10Label(checks.rideAq.pm10)}</strong></span>
+           <span class="stat-chip ${!Number.isFinite(checks.rideAq.ozone) ? "is-zero" : ""}" title="${tr("Ozon", "Ozone")}: ${Number.isFinite(checks.rideAq.ozone) ? Math.round(checks.rideAq.ozone) : "—"} µg/m³"><i class="chip-dot" style="background:${aqLevelColor(checks.rideAq.ozone, 50, 100, 130)}"></i>${tr("Ozon", "Ozone")}: <strong>${ozoneLabel(checks.rideAq.ozone)}</strong></span>
+         </div>
        </div>
-       <div style="display:flex;flex-wrap:wrap;gap:0.2rem 0.85rem;">
-       ${[
-         [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
-         [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
-         [tr("Els", "Alder"), checks.rideAq.pollen.alder],
-         [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
-         [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
-       ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
+       <div id="aqPollenPanel" hidden style="margin-top:0.45rem;padding-top:0.45rem;border-top:1px solid rgba(255,255,255,0.08);font-size:0.82rem;color:var(--text-muted);">
+         <div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.9rem;align-items:center;">
+           <span style="font-weight:600;color:var(--text-secondary);">🌿 ${tr("Pollen", "Pollen")}:</span>
+           ${[
+             [tr("Gras", "Grass"), checks.rideAq.pollen.grass],
+             [tr("Berk", "Birch"), checks.rideAq.pollen.birch],
+             [tr("Els", "Alder"), checks.rideAq.pollen.alder],
+             [tr("Bijv.", "Mugw."), checks.rideAq.pollen.mugwort],
+             [tr("Ambr.", "Ragw."), checks.rideAq.pollen.ragweed]
+           ].map(([lbl, val]) => `<span class="stat-chip ${!Number.isFinite(val) || val <= 0 ? "is-zero" : ""}" title="${lbl}: ${val ?? "—"} /m³"><i class="chip-dot" style="background:${pollenLevelColor(val)}"></i>${lbl}: <strong>${val ?? "—"}</strong></span>`).join("")}
+         </div>
        </div>
-       </div>
-       </details>
        ` : ""}
 
               <!-- NEERSLAG & MODDERTREND GEÏNTEGREERD IN DEZELFDE KAART -->
@@ -3854,6 +3863,17 @@
            btn.addEventListener("click", () => {
              selectedSlotIdx = Number(btn.dataset.idx);
              render();
+           });
+         });
+
+         document.querySelectorAll(".aq-toggle-btn").forEach(btn => {
+           btn.addEventListener("click", () => {
+             const panel = document.getElementById(btn.dataset.aqPanel);
+             if (!panel) return;
+             const willOpen = panel.hidden;
+             panel.hidden = !willOpen;
+             btn.setAttribute("aria-expanded", String(willOpen));
+             btn.textContent = `${tr("Details", "Details")} ${willOpen ? "▴" : "▾"}`;
            });
          });
 
