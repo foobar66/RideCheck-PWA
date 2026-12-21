@@ -16,7 +16,7 @@
        const light = mode === "light";
        if (light) document.documentElement.dataset.theme = "light";
        else delete document.documentElement.dataset.theme;
-       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#c3cdd9" : "#121212");
+       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#a9b6c7" : "#121212");
        const tb = document.getElementById("themeBtn");
        if (tb) {
          tb.textContent = light ? "🌙" : "☀️";
@@ -24,8 +24,6 @@
          tb.title = tip;
          tb.setAttribute("aria-label", tip);
        }
-       const wip = document.getElementById("lightWipBar");
-       if (wip) wip.textContent = tr("Lichte Modus - Wordt nog aan gewerkt", "Light Mode - Work in progress");
        try { localStorage.setItem(THEME_KEY, light ? "light" : "dark"); } catch (_) {}
        if (shouldRender && typeof render === "function" && typeof appData !== "undefined" && appData) render();
      }
