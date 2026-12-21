@@ -3097,6 +3097,63 @@
        return main + kmiNote;
      }
 
+     function determineRecommendedRideType(offScore, onScore, rideType = "best") {
+       if (rideType === "offroad" || rideType === "onroad") return rideType;
+       return offScore >= onScore ? "offroad" : "onroad";
+     }
+
+     function rankRideCandidates(candidates, rideType = "best") {
+       return [...candidates]
+         .filter(c => c.hasFullWindow !== false && c.inDaylight !== false)
+         .map(c => {
+           const off = c.offroadScore ?? c.off ?? 0;
+           const on = c.onroadScore ?? c.on ?? 0;
+           const effMode = determineRecommendedRideType(off, on, rideType);
+           const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
+           const isDry = Boolean(c.rainComplete && (c.rainTotal ?? 0) < 0.2);
+           return { ...c, effMode, primaryScore, isDry };
+         })
+         .sort((a, b) =>
+           (Number(b.isDry) - Number(a.isDry)) ||
+           (b.primaryScore - a.primaryScore) ||
+           ((a.rainTotal ?? 0) - (b.rainTotal ?? 0)) ||
+           String(a.dateStr || "").localeCompare(String(b.dateStr || "")) ||
+           ((a.startMin ?? a.startIdx ?? 0) - (b.startMin ?? b.startIdx ?? 0))
+         );
+     }
+
+     function buildRideAdvice(opt) {
+       const modeName = opt.effMode === "offroad"
+                      ? tr("offroad/gravelrit", "offroad/gravel ride")
+                      : tr("wegrit", "road ride");
+       const mudSc = opt.worstMud?.score ?? 0;
+       const sc = opt.primaryScore ?? 0;
+       const rating = scoreLabel(sc);
+       let quality;
+       if (opt.effMode === "offroad" && mudSc >= 65) {
+         quality = tr(`${rating} (${sc}/100): modderige bospaden (${mudSc}/100) — kies liever stevige gravel of de wegfiets.`, `${rating} (${sc}/100): muddy forest trails (${mudSc}/100) — prefer firm gravel or road bike.`);
+       } else if (opt.effMode === "offroad" && mudSc >= 45) {
+         quality = tr(`${rating} (${sc}/100): natte ondergrond (${mudSc}/100) — ga liever voor stevige gravel dan zware bospaden.`, `${rating} (${sc}/100): wet trails (${mudSc}/100) — prefer firm gravel over muddy forest paths.`);
+       } else if (opt.effMode === "onroad" && opt.asphalt?.level === "icy") {
+         quality = tr(`${rating} (${sc}/100): opgelet, ijzelkans op het wegdek — wees extra voorzichtig.`, `${rating} (${sc}/100): caution, icy road risk — ride with extra care.`);
+       } else if (opt.effMode === "onroad" && (opt.asphalt?.level === "puddles" || opt.asphalt?.level === "wet")) {
+         quality = tr(`${rating} (${sc}/100): nat wegdek — spatbordje is aangenaam.`, `${rating} (${sc}/100): wet road surface — a mudguard is recommended.`);
+       } else if (sc >= 60) {
+         quality = tr(`${rating} voor een ${modeName}.`, `${rating} for a ${modeName}.`);
+       } else if (sc >= 40) {
+         quality = tr(`${rating} voor een ${modeName} — houd rekening met weer of ondergrond.`, `${rating} for a ${modeName} — mind the weather or surface.`);
+       } else {
+         quality = tr(`${rating} voor een ${modeName} — overweeg een ander moment.`, `${rating} for a ${modeName} — consider another time.`);
+       }
+       const dir = trCompass(opt.wind.depart_compass);
+       const windPart = opt.wind.speed_kmh < 8
+                      ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
+                      : (opt.wind.has_return_forecast === false
+                       ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
+                       : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
+       return quality + windPart;
+     }
+
      function buildTempSwingTip(minFeel, maxFeel, startFeel, endFeel) {
        if (minFeel === null || maxFeel === null || (maxFeel - minFeel) < 5) return null;
        const lo = Math.round(minFeel), hi = Math.round(maxFeel);
@@ -3361,38 +3418,24 @@
            const inDaylight = (sMin + dur * 60) <= dSsMin + 15;
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
-           return { startIdx, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: Math.max(off, on), title };
+           return { dateStr, startIdx, startMin: sMin, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: Math.max(off, on), title };
          }
 
          const tryDurs = [];
          for (let d = Math.max(1, rideHours); d >= 1; d--) tryDurs.push(d);
 
+         // Gebruik dezelfde centrale rangschikking als de Slimme ritplanner:
+         // eerst langste ritduur met volledig droog venster, anders langste ritduur gerangschikt via rankRideCandidates.
          let chosen = null;
          for (const dur of tryDurs) {
-           let bestForDur = null;
-           for (const i of dIndices) {
-             const cand = evalCand(i, dur);
-             if (cand.hasFullWindow && cand.inDaylight && cand.rainComplete && cand.rainTotal < 0.2) {
-               if (!bestForDur || cand.score > bestForDur.score) bestForDur = cand;
-             }
-           }
-           if (bestForDur) { chosen = bestForDur; break; }
+           const ranked = rankRideCandidates(dIndices.map(i => evalCand(i, dur)), "best");
+           const bestDry = ranked.find(c => c.isDry);
+           if (bestDry) { chosen = bestDry; break; }
          }
          if (!chosen) {
            for (const dur of tryDurs) {
-             let bestWetForDur = null;
-             for (const i of dIndices) {
-               const cand = evalCand(i, dur);
-               if (!cand.hasFullWindow || !cand.inDaylight) continue;
-               if (
-                 !bestWetForDur ||
-                 cand.rainTotal < bestWetForDur.rainTotal - 0.1 ||
-                 (Math.abs(cand.rainTotal - bestWetForDur.rainTotal) <= 0.1 && cand.score > bestWetForDur.score)
-               ) {
-                 bestWetForDur = cand;
-               }
-             }
-             if (bestWetForDur) { chosen = bestWetForDur; break; }
+             const ranked = rankRideCandidates(dIndices.map(i => evalCand(i, dur)), "best");
+             if (ranked.length) { chosen = ranked[0]; break; }
            }
          }
          return chosen;
@@ -4879,7 +4922,7 @@
 
                const off = computeOffroadRideScore(loc, i, durHours);
                const on = computeOnroadRideScore(loc, i, durHours);
-               const effMode = rideType === "best" ? (off >= on ? "offroad" : "onroad") : rideType;
+               const effMode = determineRecommendedRideType(off, on, rideType);
                const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
                const rainComplete = w.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
                const rainTotal = w.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
@@ -4897,23 +4940,18 @@
 
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
+                 hasFullWindow: true, inDaylight: true,
                  off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && rainTotal < 0.2,
                  wind, weather, minT, maxT, worstMud, asphalt, routeMatch
                });
              }
            }
 
-           cands.sort((a, b) =>
-             (Number(b.isDry) - Number(a.isDry)) ||
-                              (b.primaryScore - a.primaryScore) ||
-                              (a.rainTotal - b.rainTotal) ||
-                              a.dateStr.localeCompare(b.dateStr) ||
-                              (a.startMin - b.startMin)
-           );
+           const ranked = rankRideCandidates(cands, rideType);
 
            // Selecteer top 3 voldoende onderscheidende opties (op dezelfde dag minstens 2u uit elkaar)
            const picked = [];
-           for (const c of cands) {
+           for (const c of ranked) {
              const tooClose = picked.some(p => p.dateStr === c.dateStr && Math.abs(p.startMin - c.startMin) < 120);
              if (!tooClose) picked.push(c);
              if (picked.length >= 3) break;
@@ -4922,37 +4960,7 @@
          }
 
          function buildPlannerAdvice(opt) {
-           const modeName = opt.effMode === "offroad"
-                          ? tr("offroad/gravelrit", "offroad/gravel ride")
-                          : tr("wegrit", "road ride");
-           const mudSc = opt.worstMud?.score ?? 0;
-           let quality;
-           if (opt.effMode === "offroad" && mudSc >= 65) {
-             quality = tr(`Modderige bospaden (${mudSc}/100) — kies liever stevige gravel of de wegfiets.`, `Muddy forest trails (${mudSc}/100) — prefer firm gravel or road bike.`);
-           } else if (opt.effMode === "offroad" && mudSc >= 45) {
-             quality = tr(`Natte ondergrond (${mudSc}/100) — ga liever voor stevige gravel dan zware bospaden.`, `Wet trails (${mudSc}/100) — prefer firm gravel over muddy forest paths.`);
-           } else if (opt.effMode === "onroad" && opt.asphalt?.level === "icy") {
-             quality = tr("Opgelet: ijzelkans op het wegdek — wees extra voorzichtig.", "Caution: icy road risk — ride with extra care.");
-           } else if (opt.effMode === "onroad" && (opt.asphalt?.level === "puddles" || opt.asphalt?.level === "wet")) {
-             quality = tr("Nat wegdek — spatbordje is aangenaam.", "Wet road surface — a mudguard is recommended.");
-           } else if (opt.primaryScore >= 90) {
-             quality = tr(`Uitstekende omstandigheden voor een ${modeName}.`, `Excellent conditions for a ${modeName}.`);
-           } else if (opt.primaryScore >= 80) {
-             quality = tr(`Zeer goede omstandigheden voor een ${modeName}.`, `Very good conditions for a ${modeName}.`);
-           } else if (opt.primaryScore >= 60) {
-             quality = tr(`Goede omstandigheden voor een ${modeName}.`, `Good conditions for a ${modeName}.`);
-           } else if (opt.primaryScore >= 40) {
-             quality = tr(`Matige omstandigheden voor een ${modeName} — houd rekening met weer of ondergrond.`, `Fair conditions for a ${modeName} — mind the weather or surface.`);
-           } else {
-             quality = tr(`Slechte omstandigheden voor een ${modeName} — overweeg een ander moment.`, `Poor conditions for a ${modeName} — consider another time.`);
-           }
-           const dir = trCompass(opt.wind.depart_compass);
-           const windPart = opt.wind.speed_kmh < 8
-                                               ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
-                                               : (opt.wind.has_return_forecast === false
-                                                ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
-                                                : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
-           return quality + windPart;
+           return buildRideAdvice(opt);
          }
 
          function renderPlannerModal() {
