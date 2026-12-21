@@ -4532,8 +4532,9 @@
                  updateStaticHeader();
                }, 1500);
              }
+             return true;
            } catch (err) {
-             if (err?.name === "AbortError" || mySeq !== loadSeq) return;
+             if (err?.name === "AbortError" || mySeq !== loadSeq) return false;
              const offlineEntry = !appData ? readLocalCache() : null;
              if (offlineEntry && offlineEntry.payload) {
                appData = offlineEntry.payload;
@@ -4576,6 +4577,7 @@
                  updateStaticHeader();
                }, 2500);
              }
+             return false;
            } finally {
              if (mySeq === loadSeq) {
                isLoading = false;
@@ -5592,6 +5594,10 @@
                })),
                hourlyList: gpxMudState.hourlyList.slice().reverse()
              };
+           } else if (gpxMudState.loading) {
+             // Lopende modderprofiel-aanvraag voor de oude rijrichting ongeldig maken
+             if (typeof gpxMudRequestSeq === "number") gpxMudRequestSeq++;
+             gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false, fetchedAt: 0 };
            }
            gpxData = nextGpx;
            renderGpxModal();
@@ -7035,8 +7041,16 @@
            }
            if (mySeq !== gpxLoadSeq) return;
            setActiveCustomLocation({ lat, lon, name, sub });
-           await loadData({ force: true });
+           const loadedOk = await loadData({ force: true });
            if (mySeq !== gpxLoadSeq) return;
+           if (!loadedOk) {
+             gpxAutoLocNote = tr(
+               `⚠️ Kon weer voor startpunt GPX (${name}) niet laden; vorige locatie (${prevName}) blijft actief.`,
+               `⚠️ Could not load weather for GPX start (${name}); keeping previous location (${prevName}).`
+             );
+             renderGpxModal();
+             return;
+           }
            gpxSlotIdx = selectedSlotIdx || 0;
            gpxAutoLocNote = tr(
                `📍 Locatie automatisch aangepast naar startpunt GPX: ${name} (${Math.round(distKm)} km van ${prevName}).`,
@@ -7151,7 +7165,14 @@
              if (!gpxData || !Array.isArray(gpxData.profile) || gpxData.profile.length < 2) return;
              const f = Math.max(0, Math.min(1, frac));
              const prof = gpxData.profile;
-             const pIdx = Math.min(prof.length - 1, Math.round(f * (prof.length - 1)));
+             const totKm = gpxData.totalDistKm > 0 ? gpxData.totalDistKm : 1;
+             const targetKm = f * totKm;
+             let pIdx = 0;
+             let bestDist = Infinity;
+             for (let k = 0; k < prof.length; k++) {
+               const d = Math.abs((Number.isFinite(prof[k].km) ? prof[k].km : (k / (prof.length - 1)) * totKm) - targetKm);
+               if (d < bestDist) { bestDist = d; pIdx = k; }
+             }
              const pt = prof[pIdx];
              const prevPt = prof[Math.max(0, pIdx - 1)];
              const nextPt = prof[Math.min(prof.length - 1, pIdx + 1)];
@@ -7162,7 +7183,8 @@
                const padX = Number(elevSvg.dataset.padx), plotW = Number(elevSvg.dataset.plotw);
                const padTop = Number(elevSvg.dataset.padtop), baseY = Number(elevSvg.dataset.basey);
                const minE = Number(elevSvg.dataset.mine), spanE = Number(elevSvg.dataset.spane) || 1;
-               const px = padX + (pIdx / (prof.length - 1)) * plotW;
+               const ptFrac = Number.isFinite(pt.km) ? Math.max(0, Math.min(1, pt.km / totKm)) : (pIdx / (prof.length - 1));
+               const px = padX + ptFrac * plotW;
                const py = padTop + (1 - (pt.ele - minE) / spanE) * (baseY - padTop);
                elevCross.setAttribute("x1", px.toFixed(1));
                elevCross.setAttribute("x2", px.toFixed(1));

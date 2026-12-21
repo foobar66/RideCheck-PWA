@@ -60,6 +60,8 @@ function loadFrontendHarness(htmlPath) {
       "getDayPrecipSum",
       "computeOnroadRideScore",
       "buildTempSwingTip",
+      "determineRecommendedRideType",
+      "rankRideCandidates",
     ]
       .map((n) => extractFn(frontendSrc, n))
       .join("\n")}
@@ -68,6 +70,7 @@ function loadFrontendHarness(htmlPath) {
       computeAsphaltStatus,
       computeOnroadRideScore,
       buildTempSwingTip,
+      rankRideCandidates,
       setLang: (l) => { lang = l; },
     };
   `,
@@ -258,5 +261,33 @@ for (const target of targets) {
 
     const swing = fe.buildTempSwingTip(5, 12, 8, 9);
     assert.ok(swing && swing.includes("Groot temperatuurverschil"), `unexpected swing tip: ${swing}`);
+  });
+
+  test(`[${target.name}] rankRideCandidates +10 dry bonus boundary (exact 10pt diff favors dry, 11pt favors wet)`, () => {
+    const mk = (id, score, rain) => ({
+      id,
+      dateStr: "2026-12-21",
+      startMin: 600,
+      hasFullWindow: true,
+      inDaylight: true,
+      rainComplete: true,
+      rainTotal: rain,
+      offroadScore: score,
+      onroadScore: score,
+    });
+    // Exact 10-point difference: dry 75 (rank 85) vs wet 85 (rank 85) -> dry wins
+    const tie = fe.rankRideCandidates([mk("wet85", 85, 0.3), mk("dry75", 75, 0.0)], "best");
+    assert.equal(tie[0].id, "dry75");
+    // 11-point difference: dry 75 (rank 85) vs wet 86 (rank 86) -> wet wins
+    const wetWins = fe.rankRideCandidates([mk("dry75", 75, 0.0), mk("wet86", 86, 0.3)], "best");
+    assert.equal(wetWins[0].id, "wet86");
+    // Incomplete or non-daylight candidates are excluded
+    const filtered = fe.rankRideCandidates([
+      { ...mk("bad", 99, 0), hasFullWindow: false },
+      { ...mk("dark", 99, 0), inDaylight: false },
+      mk("ok", 60, 0),
+    ], "best");
+    assert.equal(filtered.length, 1);
+    assert.equal(filtered[0].id, "ok");
   });
 }
