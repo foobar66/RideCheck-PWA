@@ -2,7 +2,7 @@
 
 🌐 **English:** [SCORING.md](SCORING.md) · [README (NL)](../README.nl.md)
 
-RideCheck berekent al zijn scores transparant in de browser: de weerengine staat in [`public/engine.js`](../public/engine.js), en de ritplanner, het windadvies en de GPX-analyse staan in [`public/index.html`](../public/index.html). In plaats van enkel ruwe weerscijfers te tonen, modelleert de app **bosmodder**, **asfaltdroging**, **multi-model onzekerheid** en **rugwind-vertrekadvies** over je gekozen ritduur.
+RideCheck berekent al zijn scores transparant in de browser: de weerengine staat in [`public/engine.js`](../public/engine.js), en de ritplanner, het windadvies en de GPX-analyse staan in [`public/app.js`](../public/app.js). In plaats van enkel ruwe weerscijfers te tonen, modelleert de app **bosmodder**, **asfaltdroging**, **multi-model onzekerheid** en **rugwind-vertrekadvies** over je gekozen ritduur.
 
 `engine.js` is een port van `ride_check.scm`. Op privé-hosts komt de dataset van die server-backend; dit document beschrijft de JavaScript-implementatie.
 
