@@ -782,8 +782,8 @@
       "Modellunsicherheit (-$1: 1 Modell sieht Regen)"
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/24h measured\\)\\.$",
-      "Inkl. KMI $1 ($2 mm/24h gemessen)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/24h measured\\)\\.$",
+      "Inkl. KMI $1 Wetterstation ($2 mm/24h gemessen)."
     ],
     [
       "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
@@ -794,8 +794,8 @@
       "Leicht feucht durch sehr leichten Niederschlag/Nieselregen ($1 mm/h)."
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
-      "Inkl. KMI $1 ($2 mm/h, $3 mm/24h, $4% Luftfeuchtigkeit)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
+      "Inkl. KMI $1 Wetterstation ($2 mm/h, $3 mm/24h, $4% Luftfeuchtigkeit)."
     ]
   ]
 }

@@ -782,8 +782,8 @@
       "incertidumbre de modelos (-$1: 1 modelo ve lluvia)"
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/24h measured\\)\\.$",
-      "Incl. KMI $1 ($2 mm/24h medidos)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/24h measured\\)\\.$",
+      "Incl. KMI $1 estación meteorológica ($2 mm/24h medidos)."
     ],
     [
       "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
@@ -794,8 +794,8 @@
       "Ligeramente húmedo por precipitación/llovizna muy débil ($1 mm/h)."
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
-      "Incl. KMI $1 ($2 mm/h, $3 mm/24h, $4% humedad)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
+      "Incl. KMI $1 estación meteorológica ($2 mm/h, $3 mm/24h, $4% humedad)."
     ]
   ]
 }

@@ -1378,7 +1378,7 @@
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
        const kmi = loc?.kmi_obs;
        const kmiNote = kmi?.station && startIdx <= 36 && typeof kmi.precip_24h_mm === "number"
-                     ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24u gemeten).`, `Incl. RMI ${kmi.station} (${kmi.precip_24h_mm.toFixed(1)} mm/24h measured).`)}`
+                     ? ` ${tr(`Incl. KMI ${kmi.station} weerstation (${kmi.precip_24h_mm.toFixed(1)} mm/24u gemeten).`, `Incl. RMI ${kmi.station} weather station (${kmi.precip_24h_mm.toFixed(1)} mm/24h measured).`)}`
                      : "";
        const main = extras.length ? `${base} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : base;
        return main + kmiNote;
@@ -1401,7 +1401,7 @@
        const slotDate = loc?.slots?.[startIdx]?.time?.slice(0, 10);
        const kmiDate = typeof kmi?.timestamp === "string" ? kmi.timestamp.slice(0, 10) : null;
        const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
-                     ? ` ${tr(`Incl. KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
+                     ? ` ${tr(`Incl. KMI ${kmi.station} weerstation (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} weather station (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
                      : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
        return main + kmiNote;
@@ -2005,7 +2005,7 @@
                     <span style="display:flex;flex-direction:column;gap:0.15rem;min-width:0;">
                       <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
                       <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.75rem;font-weight:500;color:var(--text-muted);text-transform:none;letter-spacing:0;">
-                        ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.85;">KMI ${escapeHtml(loc.kmi_obs.station)} ·</span>` : ""}
+                        ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.85;">${tr("KMI", "RMI")} ${escapeHtml(loc.kmi_obs.station)} ${tr("weerstation", "weather station")} ·</span>` : ""}
                         <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
                       </span>
                     </span>

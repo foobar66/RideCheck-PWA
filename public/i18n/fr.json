@@ -782,8 +782,8 @@
       "incertitude modèles (-$1 : 1 modèle prévoit de la pluie)"
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/24h measured\\)\\.$",
-      "Incl. IRM $1 ($2 mm/24h mesurés)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/24h measured\\)\\.$",
+      "Incl. IRM $1 station météo ($2 mm/24h mesurés)."
     ],
     [
       "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
@@ -794,8 +794,8 @@
       "Légèrement humide suite à une très légère bruine/pluie ($1 mm/h)."
     ],
     [
-      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
-      "Incl. IRM $1 ($2 mm/h, $3 mm/24h, $4% humidité)."
+      "^Incl\\. RMI (.+) weather station \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
+      "Incl. IRM $1 station météo ($2 mm/h, $3 mm/24h, $4% humidité)."
     ]
   ]
 }
