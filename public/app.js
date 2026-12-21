@@ -2961,11 +2961,16 @@
            const inp = document.getElementById("locSearchInput");
            inp.placeholder = tr("Zoek stad of gemeente (BE, NL, FR, DE...)", "Search city or town (BE, NL, FR, DE...)");
            inp.value = "";
+           const sBtn = document.getElementById("locSearchBtn");
+           if (sBtn) sBtn.setAttribute("aria-label", tr("Zoek locatie", "Search location"));
            document.getElementById("locSearchResults").innerHTML = "";
            setLocStatus("");
            renderSavedLocations();
            modal.classList.add("open");
-           setTimeout(() => inp.focus(), 50);
+           const isCoarsePointer = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+           if (!isCoarsePointer) {
+             setTimeout(() => inp.focus(), 50);
+           }
          }
          function closeLocationModal() {
            locSearchSeq++;
@@ -2983,6 +2988,65 @@
          document.addEventListener("keydown", (e) => {
            if (e.key === "Escape") closeLocationModal();
          });
+         async function executeLocationSearch(q, mySeq) {
+           const resBox = document.getElementById("locSearchResults");
+           if (!resBox || mySeq !== locSearchSeq) return;
+           resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Zoeken...", "Searching...")}</div>`;
+           try {
+             let list = [];
+             if (IS_PRIVATE_HOST) {
+               const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(lang)}`, { credentials: "same-origin" });
+               if (mySeq !== locSearchSeq) return;
+               if (!res.ok) throw new Error("HTTP " + res.status);
+               const data = await res.json();
+               list = Array.isArray(data?.results) ? data.results : (Array.isArray(data) ? data : []);
+             } else {
+               const { geocodeLocations } = await enginePromise;
+               list = await geocodeLocations(q, lang);
+             }
+             if (mySeq !== locSearchSeq) return;
+             if (!Array.isArray(list) || !list.length) {
+               resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Geen resultaten gevonden.", "No results found.")}</div>`;
+               return;
+             }
+             resBox.innerHTML = list.map((item, idx) => {
+               const sub = [item.admin1, item.country].filter(Boolean).join(", ");
+               return `
+              <button type="button" class="loc-item" data-geo-idx="${idx}">
+                <span><strong>${escapeHtml(item.name)}</strong>${sub ? ` <span class="loc-item-sub">${escapeHtml(sub)}</span>` : ""}</span>
+                <span class="loc-item-sub">${escapeHtml(item.country_code || "")}</span>
+              </button>
+                `;
+             }).join("");
+             resBox.querySelectorAll("[data-geo-idx]").forEach(btn => {
+               btn.addEventListener("click", () => {
+                 const item = list[Number(btn.dataset.geoIdx)];
+                 if (!item) return;
+                 const sub = [item.admin1, item.country_code].filter(Boolean).join(", ");
+                 setActiveCustomLocation({ name: item.name, lat: item.lat, lon: item.lon, sub });
+                 closeLocationModal();
+                 loadData({ fromButton: true, force: true });
+               });
+             });
+           } catch (err) {
+             if (mySeq !== locSearchSeq) return;
+             resBox.innerHTML = `<div class="loc-item-sub" style="color:#fca5a5;padding:0.35rem 0.2rem;">${tr("Zoeken mislukt", "Search failed")} (${escapeHtml(err.message)})</div>`;
+           }
+         }
+         function triggerImmediateLocationSearch(dismissKeyboard = false) {
+           const inp = document.getElementById("locSearchInput");
+           const resBox = document.getElementById("locSearchResults");
+           if (!inp || !resBox) return;
+           const q = inp.value.trim();
+           if (locSearchTimer) clearTimeout(locSearchTimer);
+           const mySeq = ++locSearchSeq;
+           if (dismissKeyboard) inp.blur();
+           if (q.length < 2) {
+             resBox.innerHTML = "";
+             return;
+           }
+           executeLocationSearch(q, mySeq);
+         }
          document.getElementById("locSearchInput")?.addEventListener("input", (e) => {
            const q = e.target.value.trim();
            const resBox = document.getElementById("locSearchResults");
@@ -2992,50 +3056,19 @@
              resBox.innerHTML = "";
              return;
            }
-           locSearchTimer = setTimeout(async () => {
-             if (mySeq !== locSearchSeq) return;
-             resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Zoeken...", "Searching...")}</div>`;
-             try {
-               let list = [];
-               if (IS_PRIVATE_HOST) {
-                 const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(lang)}`, { credentials: "same-origin" });
-                 if (mySeq !== locSearchSeq) return;
-                 if (!res.ok) throw new Error("HTTP " + res.status);
-                 const data = await res.json();
-                 list = Array.isArray(data?.results) ? data.results : (Array.isArray(data) ? data : []);
-               } else {
-                 const { geocodeLocations } = await enginePromise;
-                 list = await geocodeLocations(q, lang);
-               }
-               if (mySeq !== locSearchSeq) return;
-               if (!Array.isArray(list) || !list.length) {
-                 resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Geen resultaten gevonden.", "No results found.")}</div>`;
-                 return;
-               }
-               resBox.innerHTML = list.map((item, idx) => {
-                 const sub = [item.admin1, item.country].filter(Boolean).join(", ");
-                 return `
-              <button type="button" class="loc-item" data-geo-idx="${idx}">
-                <span><strong>${escapeHtml(item.name)}</strong>${sub ? ` <span class="loc-item-sub">${escapeHtml(sub)}</span>` : ""}</span>
-                <span class="loc-item-sub">${escapeHtml(item.country_code || "")}</span>
-              </button>
-                `;
-               }).join("");
-               resBox.querySelectorAll("[data-geo-idx]").forEach(btn => {
-                 btn.addEventListener("click", () => {
-                   const item = list[Number(btn.dataset.geoIdx)];
-                   if (!item) return;
-                   const sub = [item.admin1, item.country_code].filter(Boolean).join(", ");
-                   setActiveCustomLocation({ name: item.name, lat: item.lat, lon: item.lon, sub });
-                   closeLocationModal();
-                   loadData({ fromButton: true, force: true });
-                 });
-               });
-             } catch (err) {
-               if (mySeq !== locSearchSeq) return;
-               resBox.innerHTML = `<div class="loc-item-sub" style="color:#fca5a5;padding:0.35rem 0.2rem;">${tr("Zoeken mislukt", "Search failed")} (${escapeHtml(err.message)})</div>`;
-             }
-           }, 300);
+           locSearchTimer = setTimeout(() => executeLocationSearch(q, mySeq), 300);
+         });
+         document.getElementById("locSearchInput")?.addEventListener("keydown", (e) => {
+           if (e.key === "Enter") {
+             e.preventDefault();
+             triggerImmediateLocationSearch(true);
+           }
+         });
+         document.getElementById("locSearchInput")?.addEventListener("search", () => {
+           triggerImmediateLocationSearch(true);
+         });
+         document.getElementById("locSearchBtn")?.addEventListener("click", () => {
+           triggerImmediateLocationSearch(true);
          });
          document.getElementById("locGpsBtn")?.addEventListener("click", () => {
            if (!navigator.geolocation) {
@@ -3073,9 +3106,21 @@
              (err) => {
                if (myGpsSeq !== gpsReqSeq) return;
                gpsBtn.disabled = false;
-               setLocStatus(tr(`Kon locatie niet ophalen (${err.message}).`, `Could not get location (${err.message}).`), true);
+               let msg;
+               if (err?.code === 1) {
+                 msg = tr(
+                   "Geen locatietoestemming. Controleer op iOS: Instellingen → Privacy en beveiliging → Locatievoorzieningen → Safari-websites (of zoek hieronder je stad).",
+                   "Location permission denied. On iOS, check Settings → Privacy & Security → Location Services → Safari Websites (or search your city below)."
+                 );
+               } else if (err?.code === 3) {
+                 msg = tr("Locatiebepaling duurde te lang. Probeer opnieuw of zoek hieronder je stad.", "Location request timed out. Try again or search your city below.");
+               } else {
+                 const detail = err?.message ? ` (${err.message})` : "";
+                 msg = tr(`Kon locatie niet ophalen${detail}. Zoek eventueel hieronder je stad.`, `Could not get location${detail}. You can search your city below.`);
+               }
+               setLocStatus(msg, true);
              },
-             { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+             { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
            );
          });
 
