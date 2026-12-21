@@ -3581,7 +3581,7 @@
        app.innerHTML = `
         ${isStaleData ? `
        <div style="background:rgba(251,146,60,0.14);border:1px solid rgba(251,146,60,0.45);color:#fed7aa;border-radius:10px;padding:0.45rem 0.75rem;margin-bottom:0.65rem;font-size:0.82rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-       <span>⚠️ ${tr(`Weergegevens mogelijk verouderd (laatst bijgewerkt: ${updatedStr})`, `Weather data may be outdated (last updated: ${updatedStr})`)}</span>
+       <span>⚠️ ${tr(`Weergegevens mogelijk verouderd (laatst bijgewerkt: ${escapeHtml(updatedStr)})`, `Weather data may be outdated (last updated: ${escapeHtml(updatedStr)})`)}</span>
        </div>
        ` : ""}
 
@@ -7064,11 +7064,18 @@
            renderGpxModal();
          }
 
+         const MAX_GPX_BYTES = 15 * 1024 * 1024;
          function handleGpxFile(file) {
            if (!file) return;
            const mySeq = ++gpxLoadSeq;
            gpxError = null;
            gpxAutoLocNote = null;
+           if (typeof file.size === "number" && file.size > MAX_GPX_BYTES) {
+             gpxData = null;
+             gpxError = tr("GPX-bestand is te groot (maximaal 15 MB).", "GPX file is too large (maximum 15 MB).");
+             renderGpxModal();
+             return;
+           }
            const reader = new FileReader();
            reader.onload = () => {
              if (mySeq !== gpxLoadSeq) return;

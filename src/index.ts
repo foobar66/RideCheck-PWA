@@ -21,6 +21,7 @@
 
 type AssetsFetcher = { fetch(request: Request): Promise<Response> };
 type WorkerCtx = { waitUntil(promise: Promise<unknown>): void };
+type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
 declare const caches: {
   default: Cache;
@@ -32,6 +33,10 @@ export interface Env {
   ASSETS: AssetsFetcher;
   /** Set to `"0"` to disable the Buienradar radar proxy; enabled by default. */
   ENABLE_BUIENRADAR?: string;
+  /** Per-IP rate limiter for general `/api/*` endpoints (60 req / 60 s). */
+  API_LIMITER?: RateLimiter;
+  /** Stricter per-IP rate limiter for `/api/surface` (10 req / 60 s). */
+  SURFACE_LIMITER?: RateLimiter;
 }
 
 /** Identifying User-Agent sent to Nominatim, Valhalla, and Buienradar upstreams. */
@@ -59,6 +64,8 @@ function jsonResponse(
     "content-type": "application/json; charset=utf-8",
     "cache-control": cacheControl,
     "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
   };
   if (cacheStatus) headers["x-ridecheck-cache"] = cacheStatus;
   return new Response(JSON.stringify(data), { status, headers });
@@ -286,7 +293,7 @@ async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Res
         cacheable: lines.length > 0,
       };
     } catch (err) {
-      console.warn(JSON.stringify({ event: "buienradar_error", lat: Number(latKey), lon: Number(lonKey), message: String(err) }));
+      console.warn(JSON.stringify({ event: "buienradar_error", message: String(err) }));
       return {
         response: jsonResponse({ in_zone: true, lines: [], error: "Buienradar tijdelijk onbereikbaar" }, 200, "no-store", "MISS"),
         cacheable: false,
@@ -684,6 +691,27 @@ export default {
     const origin = request.headers.get("origin");
     if (origin && origin !== url.origin) {
       return jsonResponse({ error: "Cross-origin requests not allowed" }, 403);
+    }
+    const fetchSite = request.headers.get("sec-fetch-site");
+    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+      return jsonResponse({ error: "Cross-site requests not allowed" }, 403);
+    }
+
+    // Per-IP rate limiting for proxy endpoints (excluding /api/health).
+    if (url.pathname !== "/api/health") {
+      const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
+      if (env.API_LIMITER) {
+        const { success } = await env.API_LIMITER.limit({ key: `api:${clientIp}` });
+        if (!success) {
+          return jsonResponse({ error: "Te veel verzoeken, probeer het over een minuut opnieuw." }, 429);
+        }
+      }
+      if (url.pathname === "/api/surface" && env.SURFACE_LIMITER) {
+        const { success } = await env.SURFACE_LIMITER.limit({ key: `surface:${clientIp}` });
+        if (!success) {
+          return jsonResponse({ error: "Te veel wegdekanalyses, probeer het over een minuut opnieuw." }, 429);
+        }
+      }
     }
 
     switch (url.pathname) {

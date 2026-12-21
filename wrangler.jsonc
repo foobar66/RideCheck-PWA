@@ -3,7 +3,7 @@
   "name": "ridecheck-pwa",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   "routes": [
     {
@@ -18,10 +18,29 @@
   },
   "observability": {
     "enabled": true,
+    "redact_query_string": true,
     "traces": {
       "enabled": true
     }
   },
+  "ratelimits": [
+    {
+      "name": "API_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "SURFACE_LIMITER",
+      "namespace_id": "1002",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
   "vars": {
     "ENABLE_BUIENRADAR": "1"
   }
