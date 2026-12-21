@@ -3657,22 +3657,24 @@
                     <span style="display:flex;flex-direction:column;gap:0.15rem;min-width:0;">
                       <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
                       <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.75rem;font-weight:500;color:var(--text-muted);text-transform:none;letter-spacing:0;">
-                        ${(() => {
-                          if (rainAheadTotal >= 0.2) return "";
-                          const aheadSlots = (loc.slots || []).slice(selectedSlotIdx, selectedSlotIdx + Math.max(1, rainAhead.length));
-                          const hasDrizzleHint = aheadSlots.some(s => {
-                            const code = Number(s?.weather?.code);
-                            if ([51, 53, 55, 56, 57].includes(code) || /motregen|drizzle/i.test(s?.weather?.text || "")) return true;
-                            const pm = s?.precip_models;
-                            return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
-                          });
-                          return hasDrizzleHint ? `<span style="color:#93c5fd;">🌦️ ${tr("Mogelijk motregen", "Possible drizzle")} ·</span>` : "";
-                        })()}
                         ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.85;">KMI ${escapeHtml(loc.kmi_obs.station)} ·</span>` : ""}
                         <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
                       </span>
                     </span>
-                    <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;flex-shrink:0;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</span>
+                    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:0.18rem;flex-shrink:0;">
+                      <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</span>
+                      ${(() => {
+                        if (rainAheadTotal >= 0.2) return "";
+                        const aheadSlots = (loc.slots || []).slice(selectedSlotIdx, selectedSlotIdx + Math.max(1, rainAhead.length));
+                        const hasDrizzleHint = aheadSlots.some(s => {
+                          const code = Number(s?.weather?.code);
+                          if ([51, 53, 55, 56, 57].includes(code) || /motregen|drizzle/i.test(s?.weather?.text || "")) return true;
+                          const pm = s?.precip_models;
+                          return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
+                        });
+                        return hasDrizzleHint ? `<span style="font-size:0.74rem;font-weight:500;color:#93c5fd;text-transform:none;letter-spacing:0;white-space:nowrap;">🌦️ ${tr("Mogelijk motregen", "Possible drizzle")}</span>` : "";
+                      })()}
+                    </span>
                   </h2>
                   <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
                     ${rainAhead.map(b => {
