@@ -15,7 +15,7 @@ RideCheck berekent al zijn scores transparant in de browser: de weerengine staat
 | Uurlijks weer, bodemvocht, ET₀, zonnestraling, zicht | Open-Meteo Forecast | 7 voorbije dagen + 6 dagen vooruit |
 | Neerslag en weercode per weermodel | Open-Meteo (4 modellen) | 6 dagen vooruit |
 | Radar / nowcast | Buienradar (Benelux) of Open-Meteo `minutely_15` | ca. 2–3 uur |
-| Grondmetingen (België) | KMI/RMI automatische weerstations (AWS) | recente uren |
+| Grondmetingen (België) | KMI/RMI automatische weerstations (AWS) | recente voorbije uren |
 | Luchtkwaliteit en pollen | Open-Meteo Air Quality | 5 dagen |
 
 De model-, luchtkwaliteit-, radar- en KMI-aanvragen zijn optioneel: als er één faalt, wordt de dataset toch opgebouwd zonder die bron. Op publieke hosts wordt het resultaat 15 minuten in de browser gecachet tenzij je handmatig ververst.
