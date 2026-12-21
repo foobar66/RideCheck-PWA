@@ -104,6 +104,17 @@ RideCheck PWA draait op een **hybride serverless architectuur** binnen de **Clou
 
 ---
 
+## 🔒 Beveiliging & Privacy
+
+RideCheck is van bij de basis ontworpen met focus op privacy en beveiliging:
+
+- **Privacy by Design**: Geen accounts, geen cookies, geen advertenties en geen tracking. Geüploade `.gpx`-bestanden worden lokaal in je browser verwerkt (alleen gesamplede routepunten gaan naar `/api/surface` voor de OSM-wegdekanalyse). Query-strings worden geanonimiseerd in Cloudflare Worker-logs (`redact_query_string: true`).
+- **Transport- & DNS-beveiliging**: Verplichte **HTTPS / TLS 1.3**, **HSTS (1 jaar)**, **DNSSEC**, **CAA** en **RPKI** (**100% score op [Internet.nl](https://internet.nl/)**).
+- **Strikte Browser-hardening**: Geen inline `<script>`-blokken (`public/theme.js`, `public/app.js`, `public/engine.js`) met een strikte `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` en `Permissions-Policy` (**A+ op Mozilla HTTP Observatory & SecurityHeaders.com**).
+- **Minimaal aanvalsoppervlak**: Read-only (`GET`-only) `/api/*`-proxy met same-origin controle (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting, strikte invoervalidatie, nul runtime npm-dependencies en een [`/.well-known/security.txt`](public/.well-known/security.txt)-meldpunt.
+
+---
+
 ## 🚀 Zelf hosten & deployen
 
 ### Optie 1: Cloudflare Workers Git-integratie (aanbevolen)

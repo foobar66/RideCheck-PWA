@@ -125,6 +125,17 @@ Browser (PWA: public/index.html + public/engine.js)
 
 ---
 
+## 🔒 Security & Privacy
+
+RideCheck is built with privacy and defense-in-depth from the ground up:
+
+- **Privacy by Design**: No accounts, no cookies, no ads, and no cross-site tracking. Uploaded `.gpx` files are parsed locally in your browser (only sampled track coordinates are sent to `/api/surface` for OSM road-surface classification). Query strings are redacted from Cloudflare Worker logs (`redact_query_string: true`).
+- **Transport & DNS Security**: Enforced **HTTPS / TLS 1.3**, **1-year HSTS**, **DNSSEC**, **CAA**, and **RPKI** (**100% score on [Internet.nl](https://internet.nl/)**).
+- **Strict Browser Hardening**: Zero inline `<script>` blocks (`public/theme.js`, `public/app.js`, `public/engine.js`) with a strict `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` (**A+ on Mozilla HTTP Observatory & SecurityHeaders.com**).
+- **Minimal Attack Surface**: Read-only (`GET`-only) `/api/*` proxy with same-origin enforcement (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting, strict coordinate/polyline validation, zero runtime npm dependencies, and a [`/.well-known/security.txt`](public/.well-known/security.txt) contact.
+
+---
+
 ## 🚀 Self-Hosting & Deployment
 
 ### Option 1: Cloudflare Workers Git Integration (Recommended)
