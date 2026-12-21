@@ -4191,21 +4191,28 @@
              </div>
              <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Berekening voor deze rit", "Breakdown for this ride")}</div>
              <div style="overflow-x:auto;margin-bottom:0.8rem;">
-               <table class="rain-table">
+               <table class="beaufort-table">
                  <tbody>
-                   ${rows.map(([lbl, val]) => `<tr><td style="text-align:left;">${escapeHtml(lbl)}</td><td style="text-align:right;font-weight:600;">${escapeHtml(val)}</td></tr>`).join("")}
-                   <tr style="border-top:1px solid var(--border);">
+                   ${rows.map(([lbl, val]) => `<tr><td style="text-align:left;">${escapeHtml(lbl)}</td><td style="text-align:right;font-weight:600;white-space:nowrap;">${escapeHtml(val)}</td></tr>`).join("")}
+                   <tr>
                      <td style="text-align:left;font-weight:700;">${tr("Eindscore", "Final score")}</td>
-                     <td style="text-align:right;font-weight:700;color:${scoreColor(activeScore)};">${activeScore} / 100 · ${escapeHtml(scoreLabel(activeScore))}</td>
+                     <td style="text-align:right;font-weight:700;white-space:nowrap;color:${scoreColor(activeScore)};">${activeScore} / 100 · ${escapeHtml(scoreLabel(activeScore))}</td>
                    </tr>
                  </tbody>
                </table>
              </div>
              <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Kwalificatieschaal", "Rating scale")}</div>
              <div style="overflow-x:auto;margin-bottom:0.75rem;">
-               <table class="rain-table">
+               <table class="beaufort-table">
+                 <thead>
+                   <tr>
+                     <th>${tr("Score", "Score")}</th>
+                     <th>${tr("Kwalificatie", "Rating")}</th>
+                     <th>${tr("Betekenis", "Meaning")}</th>
+                   </tr>
+                 </thead>
                  <tbody>
-                   ${scaleRows.map(([rng, lbl, col, desc]) => `<tr><td style="white-space:nowrap;font-weight:700;color:${col};">${rng}</td><td style="white-space:nowrap;font-weight:700;color:${col};">${escapeHtml(lbl)}</td><td style="text-align:left;color:var(--text-muted);">${escapeHtml(desc)}</td></tr>`).join("")}
+                   ${scaleRows.map(([rng, lbl, col, desc]) => `<tr><td style="text-align:center;white-space:nowrap;font-weight:700;color:${col};">${rng}</td><td style="text-align:left;white-space:nowrap;font-weight:700;color:${col};">${escapeHtml(lbl)}</td><td style="text-align:left;color:var(--text-secondary);">${escapeHtml(desc)}</td></tr>`).join("")}
                  </tbody>
                </table>
              </div>
