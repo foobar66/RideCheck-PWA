@@ -105,7 +105,7 @@
 RideCheck PWA uses a **hybrid serverless architecture** designed to run on the **Cloudflare Workers Free Tier**:
 
 ```text
-Browser (PWA: public/index.html + public/engine.js)
+Browser (PWA: public/index.html + public/theme.js + public/app.js + public/engine.js)
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Forecast (4 models + minutely_15)
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Air Quality & Pollen
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Geocoding
@@ -153,6 +153,7 @@ Requires Node.js 18+ and a Cloudflare account:
 
 ```bash
 npm install
+npm test         # Run the automated test suite
 npm run dev      # Local dev server via Wrangler
 npm run deploy   # Deploy to Cloudflare Workers
 ```
@@ -181,7 +182,7 @@ Whether you want to fix a bug, add a new language, introduce imperial units (`°
 ### Adding a new language
 Adding another language (e.g. Polish, Italian, Portuguese) is simple:
 1. Copy [`public/i18n/fr.json`](public/i18n/fr.json) to `public/i18n/<lang>.json` and translate the values.
-2. Add the language code to `SUPPORTED_LANGS` and `<select id="langSelect">` in `public/index.html` (plus `public/sw.js` and `public/engine.js`).
+2. Add the language code to `SUPPORTED_LANGS` in `public/app.js` and `<select id="langSelect">` in `public/index.html` (plus `public/sw.js` and `public/engine.js`).
 3. Open a Pull Request!
 
 *Note: All contributions are licensed under the repository's [MIT License](LICENSE).*
