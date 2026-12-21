@@ -3578,12 +3578,12 @@
               <!-- NEERSLAG & MODDERTREND GEÏNTEGREERD IN DEZELFDE KAART -->
               <div class="card-subpair">
                 <div class="card-subpanel">
-                  <h2 style="margin-bottom:0.25rem;">
+                  <h2 style="margin-bottom:0.25rem;align-items:center;">
                     <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
-                    <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
-                      <span title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: <strong>${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</strong></span>
-                      ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.78;">· KMI ${escapeHtml(loc.kmi_obs.station)}</span>` : ""}
+                    <span style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;justify-content:flex-end;font-size:0.76rem;font-weight:400;color:var(--text-muted)">
+                      ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.78;">KMI ${escapeHtml(loc.kmi_obs.station)} ·</span>` : ""}
                       <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>
+                      <span class="badge" style="background:#60a5fa;text-transform:none;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</span>
                     </span>
                   </h2>
                   <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
@@ -3620,9 +3620,12 @@
                   }).join("");
                   return `
        <div class="card-subpanel">
-       <h2 style="margin-bottom:0.25rem;">
-       <span>${mt.trendIcon} ${tr("Moddertrend", "Mud trend")}</span>
-       <span style="font-size:0.75rem;font-weight:500;color:var(--text-muted)">${escapeHtml(mt.trendText)}${mt.tonightRain >= 0.2 ? ` · 🌧️ ${tr("Vannacht", "Tonight")}: ${mt.tonightRain} mm` : ""}</span>
+       <h2 style="margin-bottom:0.25rem;align-items:flex-start;">
+       <span style="display:flex;flex-direction:column;gap:0.15rem;">
+         <span>${mt.trendIcon} ${tr("Moddertrend", "Mud trend")}</span>
+         ${mt.tonightRain >= 0.2 ? `<span style="font-size:0.75rem;font-weight:500;color:var(--text-muted);text-transform:none;letter-spacing:0;">🌧️ ${tr("Vannacht", "Tonight")}: ${mt.tonightRain} mm</span>` : ""}
+       </span>
+       <span class="badge" style="background:#60a5fa;text-transform:none;">${escapeHtml(mt.trendText)}</span>
        </h2>
        <div style="margin:0.15rem 0 0.35rem;">
        <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:72px;display:block;overflow:visible;" role="img" aria-label="${tr("Moddertrend grafiek", "Mud trend chart")}">
