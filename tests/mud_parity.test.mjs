@@ -4,21 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { computeMudAtIndex } from "../public/engine.js";
+import { loadFrontendScripts } from "./_helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const privateIndexPath = path.resolve(__dirname, "../../index.html");
 
 function loadPrivateMudFn() {
   if (!fs.existsSync(privateIndexPath)) return null;
-  const html = fs.readFileSync(privateIndexPath, "utf8").replace(/\r\n/g, "\n");
-  const baseDir = path.dirname(privateIndexPath);
-  const src = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .map((m) => {
-      const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
-      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8").replace(/\r\n/g, "\n");
-      return m[2];
-    })
-    .join("\n");
+  const src = loadFrontendScripts(privateIndexPath).join("\n").replace(/\r\n/g, "\n");
   const delegated = src.match(
     /function computeLocalMudScoreAtIdx\([\s\S]*?engineMod\?\.computeMudAtIndex[\s\S]*?\n\s*\}/
   );

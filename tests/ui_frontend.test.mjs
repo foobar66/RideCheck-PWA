@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { extractScriptTags, loadFrontendScripts } from "./_helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
@@ -35,17 +36,10 @@ if (fs.existsSync(PRIVATE_HTML) && fs.existsSync(PRIVATE_SW)) {
 
 for (const target of targets) {
   const html = fs.readFileSync(target.htmlPath, "utf8");
-  const baseDir = path.dirname(target.htmlPath);
-  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .filter((m) => !/\bsrc=/.test(m[1]) && m[2].trim().length > 0)
-    .map((m) => m[2]);
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .map((m) => {
-      const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
-      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8");
-      return m[2];
-    })
-    .filter((s) => s.trim().length > 0);
+  const inlineScripts = extractScriptTags(html)
+    .filter(({ attrs, body }) => !/\bsrc=/i.test(attrs) && body.trim().length > 0)
+    .map(({ body }) => body);
+  const scripts = loadFrontendScripts(target.htmlPath);
   const fullJs = scripts.join("\n");
 
   test(`[${target.name}] External scripts (no inline JS) and Service Worker have valid JS syntax`, () => {

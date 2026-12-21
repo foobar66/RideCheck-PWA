@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { loadFrontendScripts } from "./_helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
@@ -42,15 +43,7 @@ function extractConstArr(src, name) {
 }
 
 function createHarness(htmlPath) {
-  const html = fs.readFileSync(htmlPath, "utf8");
-  const baseDir = path.dirname(htmlPath);
-  const frontendSrc = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .map((m) => {
-      const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
-      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8");
-      return m[2];
-    })
-    .join("\n");
+  const frontendSrc = loadFrontendScripts(htmlPath).join("\n");
   const ctx = vm.createContext({
     console,
     Math,

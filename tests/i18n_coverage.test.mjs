@@ -4,18 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { loadFrontendScripts } from "./_helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 
-const html = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
-const frontendSrc = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-  .map((m) => {
-    const srcMatch = m[1].match(/\bsrc="(\/[^"]+)"/);
-    if (srcMatch) return fs.readFileSync(path.join(PUBLIC_DIR, srcMatch[1].slice(1)), "utf8");
-    return m[2];
-  })
-  .join("\n");
+const frontendSrc = loadFrontendScripts(path.join(PUBLIC_DIR, "index.html")).join("\n");
 
 function extractFn(src, name) {
   const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(src);
