@@ -5198,6 +5198,22 @@
            return h > 0 ? `${h}${hU}${String(m).padStart(2, "0")}` : `${m} min`;
          }
 
+         function detectBikeFromGpxDoc(doc, routeName, fileName) {
+           const getTxt = (sel) => (doc.querySelector(sel)?.textContent || "").trim();
+           const typeTxt = [getTxt("trk > type"), getTxt("rte > type"), getTxt("metadata > type")].filter(Boolean).join(" ");
+           const matchType = (s) => {
+             if (!s) return null;
+             if (/\b(mtb|mountain[\s_-]?bik\w*|atb|vtt|enduro|singletrack|trail[\s_-]?ride|xc)\b/i.test(s)) return "mtb";
+             if (/\b(gravel\w*|cyclocross|cx|bikepack\w*)\b/i.test(s)) return "gravel";
+             if (/^(road|road[\s_-]?(bik\w*|cycl\w*|ride)|racing)$/i.test(s.trim()) || /\b(road[\s_-]?(bik\w*|cycl\w*|ride)|racefiets|wegfiets|koersfiets|wielren\w*|rennrad)\b/i.test(s)) return "road";
+             return null;
+           };
+           const fromType = matchType(typeTxt);
+           if (fromType) return fromType;
+           const metaTxt = [getTxt("metadata > keywords"), getTxt("trk > desc"), getTxt("metadata > desc"), routeName, fileName].filter(Boolean).join(" ");
+           return matchType(metaTxt);
+         }
+
          function parseGpxText(xmlText, fileName) {
            const parser = new DOMParser();
            const doc = parser.parseFromString(xmlText, "application/xml");
@@ -5206,6 +5222,7 @@
            }
            const nameEl = doc.querySelector("trk > name") || doc.querySelector("rte > name") || doc.querySelector("metadata > name") || doc.getElementsByTagNameNS("*", "name")[0];
            const routeName = (nameEl?.textContent || "").trim() || fileName.replace(/\.gpx$/i, "");
+           const detectedBikeFromGpx = detectBikeFromGpxDoc(doc, routeName, fileName);
 
            // Behoud segmentgrenzen (<trkseg> / <rte>) zodat sprongen tussen losse segmenten niet meetellen
            const rawGroups = [];
@@ -5255,7 +5272,9 @@
            if (pts.length < 2) {
              throw new Error(tr("Geen track- of routepunten gevonden in dit GPX-bestand.", "No track or route points found in this GPX file."));
            }
-           return buildGpxFromPoints(pts, routeName, fileName);
+           const g = buildGpxFromPoints(pts, routeName, fileName);
+           g.detectedBikeFromGpx = detectedBikeFromGpx;
+           return g;
          }
 
          function buildGpxFromPoints(pts, routeName, fileName, opts = {}) {
@@ -5544,6 +5563,7 @@
              preserveSurfacePts: gpxData.surfacePts,
              preserveSurfaceTruncatedSegs: gpxData.surfaceTruncatedSegs
            });
+           nextGpx.detectedBikeFromGpx = gpxData.detectedBikeFromGpx || null;
            if (gpxMudState.key === gpxData.surfacePts && Array.isArray(gpxMudState.anchors) && Array.isArray(gpxMudState.hourlyList)) {
              const totKm = nextGpx.totalDistKm;
              gpxMudState = {
@@ -6125,11 +6145,29 @@
            }
            const d = gpxSurfaceState.data;
            const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 90;
-           if (isAlmostAllRoad && !gpxBikeUserChosen && gpxBike !== "road") {
-             gpxBike = "road";
-             gpxAutoRoadNote = true;
-             renderGpxModal();
-             return;
+           const hasGpxBike = Boolean(gpxData?.detectedBikeFromGpx);
+           if (!gpxBikeUserChosen && !hasGpxBike && d) {
+             let autoBike = "gravel";
+             if (isAlmostAllRoad) {
+               autoBike = "road";
+             } else {
+               const surfList = Array.isArray(d.surfaces) ? d.surfaces : [];
+               const totalSurfKm = surfList.reduce((a, s) => a + (Number(s.km) || 0), 0);
+               const roughKm = surfList
+                 .filter(s => s.type === "path" || s.type === "dirt" || s.type === "impassable")
+                 .reduce((a, s) => a + (Number(s.km) || 0), 0);
+               const roughPct = totalSurfKm > 0 ? (roughKm / totalSurfKm) * 100 : 0;
+               const offroadPct = typeof d.onroad_pct === "number" ? (100 - d.onroad_pct) : 0;
+               if (roughPct >= 35 || (offroadPct >= 65 && roughPct >= 20)) {
+                 autoBike = "mtb";
+               }
+             }
+             if (autoBike !== gpxBike) {
+               gpxBike = autoBike;
+               gpxAutoRoadNote = (autoBike === "road");
+               renderGpxModal();
+               return;
+             }
            }
            if (isAlmostAllRoad && gpxBike !== "road") {
              renderGpxModal();
@@ -6992,6 +7030,7 @@
              if (mySeq !== gpxLoadSeq) return;
              try {
                gpxData = parseGpxText(String(reader.result || ""), file.name);
+               gpxBike = gpxData.detectedBikeFromGpx || "gravel";
                gpxBikeUserChosen = false;
                gpxAutoRoadNote = false;
                gpxSurfaceState = { key: null, loading: false, data: null, error: false };
