@@ -1643,6 +1643,16 @@
       </div>
     </div>
 
+    <div id="beaufortModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="beaufortTitle">
+      <div class="modal-box" style="max-width:740px;">
+        <div class="modal-head">
+          <div id="beaufortTitle" class="modal-title">💨 Schaal van Beaufort</div>
+          <button id="beaufortClose" type="button" class="modal-close" aria-label="Sluiten">✕</button>
+        </div>
+        <div id="beaufortBody"></div>
+      </div>
+    </div>
+
     <div id="locationModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle">
       <div class="modal-box">
         <div class="modal-head">
@@ -3721,9 +3731,14 @@
           </div>
           <!-- WIND KAART -->
           <section class="card wind-card">
-            <h2>
-              <span>${tr("Wind &amp; Rugwind", "Wind &amp; Tailwind")} (${rideHours}${hUnit})</span>
-              <span class="badge" style="background:#60a5fa">${trCompass(wind.from_compass)} · ${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}</span>
+            <h2 style="align-items:flex-start;flex-wrap:nowrap;gap:0.5rem;">
+              <span style="display:flex;flex-direction:column;gap:0.15rem;min-width:0;">
+                <span>${tr("Wind &amp; Rugwind", "Wind &amp; Tailwind")} (${rideHours}${hUnit})</span>
+                <span style="font-size:0.78rem;font-weight:500;text-transform:none;letter-spacing:0;">
+                  <button id="beaufortInfoBtn" type="button" class="subtle-link-btn">${escapeHtml(beaufortShortName(wind.bft))} ↗</button>
+                </span>
+              </span>
+              <span class="badge" style="background:#60a5fa;white-space:nowrap;flex-shrink:0;">${trCompass(wind.from_compass)} · ${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}</span>
             </h2>
             <div class="compass-wrap">
               ${buildCompassSVG(wind)}
@@ -3932,6 +3947,9 @@
              openRainModelsModal(loc, selectedSlotIdx, rainAheadCount, rideHours);
            });
          }
+         document.getElementById("beaufortInfoBtn")?.addEventListener("click", () => {
+           openBeaufortModal(wind.bft);
+         });
          document.getElementById("offroadInfoBtn")?.addEventListener("click", () => {
            openScoreInfoModal("offroad", loc, selectedSlotIdx, rideHours);
          });
@@ -4169,6 +4187,71 @@
            modal.classList.add("open");
          }
 
+         const BEAUFORT_SCALE = [
+           { bft: 0, shortNl: "Windstil", shortEn: "Calm", fullNl: "Windstil", fullEn: "Calm", kmh: "< 1", ms: "0 – 0,2", landNl: "Rook stijgt recht of bijna recht omhoog.", landEn: "Smoke rises vertically." },
+           { bft: 1, shortNl: "Zwakke wind", shortEn: "Light air", fullNl: "Zwakke wind (zeer zwak / flauw en stil)", fullEn: "Light air", kmh: "1 – 5", ms: "0,3 – 1,5", landNl: "Windrichting is goed af te leiden uit rookpluimen.", landEn: "Wind direction shown by smoke drift." },
+           { bft: 2, shortNl: "Zwakke wind", shortEn: "Light breeze", fullNl: "Zwakke wind (flauwe koelte)", fullEn: "Light breeze", kmh: "6 – 11", ms: "1,6 – 3,3", landNl: "Wind is merkbaar in het gezicht; bladeren ritselen.", landEn: "Wind felt on face; leaves rustle." },
+           { bft: 3, shortNl: "Matige wind", shortEn: "Gentle breeze", fullNl: "Matige wind (vrij matig / lichte koelte)", fullEn: "Gentle breeze", kmh: "12 – 19", ms: "3,4 – 5,4", landNl: "Stof waait op; vlaggen wapperen en bladeren bewegen voortdurend.", landEn: "Leaves and small twigs in constant motion; flags flutter." },
+           { bft: 4, shortNl: "Matige wind", shortEn: "Moderate breeze", fullNl: "Matige wind (matige koelte)", fullEn: "Moderate breeze", kmh: "20 – 28", ms: "5,5 – 7,9", landNl: "Haar raakt in de war, kleding flappert en papier waait op.", landEn: "Raises dust and loose paper; small branches move." },
+           { bft: 5, shortNl: "Vrij krachtige wind", shortEn: "Fresh breeze", fullNl: "Vrij krachtige wind (frisse bries)", fullEn: "Fresh breeze", kmh: "29 – 38", ms: "8,0 – 10,7", landNl: "Opwaaiend stof is hinderlijk; kleine bomen bewegen en vuilcontainers waaien om.", landEn: "Small trees sway; dust becomes noticeable." },
+           { bft: 6, shortNl: "Krachtige wind", shortEn: "Strong breeze", fullNl: "Krachtige wind (stijve bries)", fullEn: "Strong breeze", kmh: "39 – 49", ms: "10,8 – 13,8", landNl: "Dikke takken bewegen; paraplu's zijn nog maar met moeite vast te houden.", landEn: "Large branches in motion; umbrellas difficult to use." },
+           { bft: 7, shortNl: "Harde wind", shortEn: "Near gale", fullNl: "Harde wind", fullEn: "Near gale", kmh: "50 – 61", ms: "13,9 – 17,1", landNl: "Hele bomen bewegen; lastig om tegen de wind in te lopen of te fietsen.", landEn: "Whole trees in motion; effort needed to walk or cycle into the wind." },
+           { bft: 8, shortNl: "Stormachtige wind", shortEn: "Gale", fullNl: "Stormachtige wind", fullEn: "Gale", kmh: "62 – 74", ms: "17,2 – 20,7", landNl: "Twijgen breken van bomen; voortbewegen is zeer moeilijk.", landEn: "Twigs break off trees; progress very difficult." },
+           { bft: 9, shortNl: "Storm", shortEn: "Strong gale", fullNl: "Storm", fullEn: "Strong gale", kmh: "75 – 88", ms: "20,8 – 24,4", landNl: "Schoorsteenkappen en dakpannen waaien weg; takken breken af.", landEn: "Slight structural damage; roof tiles blown off." },
+           { bft: 10, shortNl: "Zware storm", shortEn: "Storm", fullNl: "Zware storm", fullEn: "Storm", kmh: "89 – 102", ms: "24,5 – 28,4", landNl: "Grote schade aan gebouwen; bomen raken ontworteld.", landEn: "Trees uprooted; considerable structural damage." },
+           { bft: 11, shortNl: "Zeer zware storm", shortEn: "Violent storm", fullNl: "Zeer zware storm", fullEn: "Violent storm", kmh: "103 – 117", ms: "28,5 – 32,6", landNl: "Enorme schade aan bossen.", landEn: "Widespread damage to forests and structures." },
+           { bft: 12, shortNl: "Orkaan", shortEn: "Hurricane", fullNl: "Orkaan", fullEn: "Hurricane", kmh: "> 117", ms: "> 32,6", landNl: "Zware verwoestingen.", landEn: "Severe devastation." }
+         ];
+
+         function beaufortShortName(bft) {
+           const idx = Math.max(0, Math.min(12, Math.round(Number(bft) || 0)));
+           const row = BEAUFORT_SCALE[idx];
+           return tr(row.shortNl, row.shortEn);
+         }
+
+         function closeBeaufortModal() {
+           const modal = document.getElementById("beaufortModal");
+           if (modal) modal.classList.remove("open");
+         }
+
+         function openBeaufortModal(currentBft) {
+           const modal = document.getElementById("beaufortModal");
+           const titleEl = document.getElementById("beaufortTitle");
+           const bodyEl = document.getElementById("beaufortBody");
+           if (!modal || !bodyEl) return;
+           const curIdx = Math.max(0, Math.min(12, Math.round(Number(currentBft) || 0)));
+           if (titleEl) titleEl.textContent = `💨 ${tr("Schaal van Beaufort", "Beaufort Wind Scale")}`;
+           const rowsHtml = BEAUFORT_SCALE.map(r => {
+             const isCur = r.bft === curIdx;
+             return `
+               <tr class="${isCur ? "in-ride" : ""}">
+                 <td style="text-align:center;font-weight:700;white-space:nowrap;">${r.bft}${isCur ? " 🚴" : ""}</td>
+                 <td style="text-align:left;font-weight:${isCur ? "700" : "500"};color:var(--text-primary);">${escapeHtml(tr(r.fullNl, r.fullEn))}</td>
+                 <td style="white-space:nowrap;">${escapeHtml(r.kmh)}</td>
+                 <td style="white-space:nowrap;">${escapeHtml(r.ms)}</td>
+                 <td style="text-align:left;color:var(--text-secondary);">${escapeHtml(tr(r.landNl, r.landEn))}</td>
+               </tr>
+             `;
+           }).join("");
+           bodyEl.innerHTML = `
+             <div style="overflow-x:auto;">
+               <table class="model-table" style="font-size:0.8rem;">
+                 <thead>
+                   <tr>
+                     <th style="text-align:center;">Beaufort</th>
+                     <th style="text-align:left;">${tr("Benaming (KMI/KNMI)", "Description")}</th>
+                     <th>${tr("Snelheid (km/u)", "Speed (km/h)")}</th>
+                     <th>${tr("Snelheid (m/s)", "Speed (m/s)")}</th>
+                     <th style="text-align:left;">${tr("Uitwerking op land", "Land conditions")}</th>
+                   </tr>
+                 </thead>
+                 <tbody>${rowsHtml}</tbody>
+               </table>
+             </div>
+           `;
+           modal.classList.add("open");
+         }
+
          document.getElementById("rainModelsClose")?.addEventListener("click", closeRainModelsModal);
          document.getElementById("rainModelsModal")?.addEventListener("click", (e) => {
            if (e.target.id === "rainModelsModal") closeRainModelsModal();
@@ -4177,8 +4260,12 @@
          document.getElementById("scoreInfoModal")?.addEventListener("click", (e) => {
            if (e.target.id === "scoreInfoModal") closeScoreInfoModal();
          });
+         document.getElementById("beaufortClose")?.addEventListener("click", closeBeaufortModal);
+         document.getElementById("beaufortModal")?.addEventListener("click", (e) => {
+           if (e.target.id === "beaufortModal") closeBeaufortModal();
+         });
          document.addEventListener("keydown", (e) => {
-           if (e.key === "Escape") { closeRainModelsModal(); closeScoreInfoModal(); }
+           if (e.key === "Escape") { closeRainModelsModal(); closeScoreInfoModal(); closeBeaufortModal(); }
          });
 
          window.addEventListener("error", (e) => {
