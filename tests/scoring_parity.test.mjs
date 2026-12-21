@@ -53,6 +53,8 @@ function loadFrontendHarness(htmlPath) {
       "hmToMinutes",
       "computeAsphaltStatus",
       "computeWorstAsphaltStatus",
+      "computeOffroadScoreDetails",
+      "computeOnroadScoreDetails",
       "computeModelUncertaintyPenalty",
       "isWindowDark",
       "getDayPrecipSum",

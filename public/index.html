@@ -2703,15 +2703,12 @@
        return { days, diff, trendIcon, trendText, tonightRain, advice, surfaces };
      }
 
-     function computeOffroadRideScore(loc, startIdx, hours) {
-       // Gebruik bij voorkeur de gezaghebbende backend-score (1–4u) uit ride_check.scm
-       const backendScores = loc.slots?.[startIdx]?.offroad_scores;
-       if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
-         return backendScores[hours - 1];
-       }
+     function computeOffroadScoreDetails(loc, startIdx, hours) {
+       const kmhU = isEn() ? "km/h" : "km/u";
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
-       if (!windowSlots.length) return 0;
+       const rows = [[tr("Basisscore", "Base score"), "100"]];
+       if (!windowSlots.length) return { score: 0, rows };
 
        const mudScore = Math.max(...windowSlots.map(s => s.mud?.score ?? 0));
        const frozenWet = windowSlots.some(s => Boolean(s.mud?.frozen) && (s.mud?.score ?? 0) >= 35);
@@ -2722,23 +2719,39 @@
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
        const missingTemp = validTemps.length < windowSlots.length;
        const minTemp = validTemps.length ? Math.min(...validTemps) : 10;
+       const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
-       score -= Math.round(mudScore * 0.62);
-       if (mudScore >= 75) score -= 12;
-       else if (mudScore >= 60) score -= 8;
-       else if (mudScore >= 45) score -= 4;
-       if (frozenWet) score -= 18;
-       score -= Math.min(30, Math.round(rainTotal * 12));
+       const mudPen = Math.round(mudScore * 0.62);
+       score -= mudPen;
+       if (mudPen > 0) rows.push([`${tr("Modder-index", "Mud index")} (${mudScore}/100)`, `−${mudPen}`]);
+       const mudExtra = mudScore >= 75 ? 12 : mudScore >= 60 ? 8 : mudScore >= 45 ? 4 : 0;
+       score -= mudExtra;
+       if (mudExtra > 0) rows.push([tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"), `−${mudExtra}`]);
+       if (frozenWet) { score -= 18; rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]); }
+       const rPen = Math.min(30, Math.round(rainTotal * 12));
+       score -= rPen;
+       if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`, `−${rPen}`]);
        if (maxWind > 22) {
-         score -= Math.min(18, Math.round((maxWind - 22) * 0.7));
+         const wPen = Math.min(18, Math.round((maxWind - 22) * 0.7));
+         score -= wPen;
+         if (wPen > 0) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${wPen}`]);
        }
-       if (gustWarn) score -= 10;
-       if (minTemp < 2) score -= 10;
-       if (isWindowDark(loc, startIdx, hours)) score -= 10;
-       if (missingTemp) score -= 25;
-       if (missingPrecip) score -= 15;
-       return Math.max(0, Math.min(100, score));
+       if (gustWarn) { score -= 10; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]); }
+       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
+       if (darkWin) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
+       if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       return { score: Math.max(0, Math.min(100, score)), rows };
+     }
+
+     function computeOffroadRideScore(loc, startIdx, hours) {
+       // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
+       const backendScores = loc.slots?.[startIdx]?.offroad_scores;
+       if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
+         return backendScores[hours - 1];
+       }
+       return computeOffroadScoreDetails(loc, startIdx, hours).score;
      }
 
      function computeAsphaltStatus(slot) {
@@ -2975,18 +2988,14 @@
        ), 0);
      }
 
-     function computeOnroadRideScore(loc, startIdx, hours) {
-       // Gebruik bij voorkeur de gezaghebbende backend-score (1–4u) uit ride_check.scm
-       const backendScores = loc.slots?.[startIdx]?.onroad_scores;
-       if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
-         return backendScores[hours - 1];
-       }
+     function computeOnroadScoreDetails(loc, startIdx, hours) {
+       const kmhU = isEn() ? "km/h" : "km/u";
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
-       if (!windowSlots.length) return 0;
+       const rows = [[tr("Basisscore", "Base score"), "100"]];
+       if (!windowSlots.length) return { score: 0, rows };
 
        const worstRoad = computeWorstAsphaltStatus(loc, startIdx, hours);
-
        const missingPrecip = windowSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
        const rainTotal = windowSlots.reduce((acc, s) => acc + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
@@ -2995,26 +3004,51 @@
        const missingTemp = validTemps.length < windowSlots.length;
        const minTemp = validTemps.length ? Math.min(...validTemps) : 10;
        const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
+       const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
        score -= worstRoad.penalty;
-       score -= Math.min(35, Math.round(rainTotal * 14));
-       score -= computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
+       if (worstRoad.penalty > 0) rows.push([`${tr("Wegdek / mist", "Road surface / fog")} (${worstRoad.label})`, `−${worstRoad.penalty}`]);
+       const rPen = Math.min(35, Math.round(rainTotal * 14));
+       score -= rPen;
+       if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`, `−${rPen}`]);
+       const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
+       score -= uncPen;
+       if (uncPen > 0) rows.push([tr("Model-onzekerheid (regen in ander model)", "Model uncertainty (rain in another model)"), `−${uncPen}`]);
        if (maxWind > 18) {
-         score -= Math.min(22, Math.round((maxWind - 18) * 0.9));
+         const wPen = Math.min(22, Math.round((maxWind - 18) * 0.9));
+         score -= wPen;
+         if (wPen > 0) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${wPen}`]);
        }
-       if (gustWarn) score -= 12;
-       if (minTemp < 2) score -= 10;
-       if (anyClammy) score -= 5;
-       if (isWindowDark(loc, startIdx, hours)) score -= 10;
-       if (missingTemp) score -= 25;
-       if (missingPrecip) score -= 15;
-       if (rainTotal >= 0.2) score = Math.min(score, 58);
+       if (gustWarn) { score -= 12; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]); }
+       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
+       if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
+       if (darkWin) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
+       if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       if (rainTotal >= 0.2) {
+         score = Math.min(score, 58);
+         rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
+       }
        const dateStr = (windowSlots[0]?.time || "").slice(0, 10);
        const dayRain = getDayPrecipSum(loc, dateStr);
-       if (dayRain >= 1.0) score = Math.min(score, 85);
-       else if (dayRain >= 0.5) score = Math.min(score, 90);
-       return Math.max(0, Math.min(100, score));
+       if (dayRain >= 1.0) {
+         score = Math.min(score, 85);
+         if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
+       } else if (dayRain >= 0.5) {
+         score = Math.min(score, 90);
+         if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+       }
+       return { score: Math.max(0, Math.min(100, score)), rows };
+     }
+
+     function computeOnroadRideScore(loc, startIdx, hours) {
+       // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
+       const backendScores = loc.slots?.[startIdx]?.onroad_scores;
+       if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
+         return backendScores[hours - 1];
+       }
+       return computeOnroadScoreDetails(loc, startIdx, hours).score;
      }
 
      function buildOffroadExplanation(mudView, checks, wind, needsLights, loc = null, startIdx = 0) {
@@ -3531,7 +3565,7 @@
        const kmhUnit = tr("km/u", "km/h");
        const effectiveHours = Math.min(rideHours, loc.slots.length - selectedSlotIdx);
        const isPartialSelected = effectiveHours < rideHours;
-       const durLabel = isPartialSelected ? `${effectiveHours}/${rideHours}${hUnit}` : `${rideHours}${hUnit}`;
+       const durLabel = isPartialSelected ? `${effectiveHours}/${rideHours}${hUnit} · ${tr("voorlopig", "provisional")}` : `${rideHours}${hUnit}`;
        const mudTr = trMud(mudView);
        const nowHourPrefix = `${todayStr}T${String(nowBr.hour).padStart(2, "0")}:00`;
        const matchedNowSlot = loc.slots.find(s => typeof s.time === "string" && s.time.startsWith(nowHourPrefix));
@@ -4173,20 +4207,12 @@
 
            const isOff = mode === "offroad";
            const hU = isEn() ? "h" : "u";
-           const kmhU = isEn() ? "km/h" : "km/u";
            const endIdx = Math.min(loc.slots.length, startIdx + hours);
            const winSlots = loc.slots.slice(startIdx, endIdx);
            const slot = loc.slots[startIdx];
            const hm = slot?.time ? slot.time.slice(11, 16) : "";
            const effH = winSlots.length;
-           const durLbl = effH < hours ? `${effH}/${hours}${hU}` : `${hours}${hU}`;
-
-           const rainTot = winSlots.reduce((a, s) => a + (typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
-           const maxWind = winSlots.reduce((m, s) => Math.max(m, Number(s.wind?.speed_kmh || 0)), 0);
-           const gustWarn = winSlots.some(s => Number(s.wind?.gusts_kmh || 0) >= 45);
-           const temps = winSlots.map(s => s.temp_c).filter(v => typeof v === "number" && Number.isFinite(v));
-           const minTemp = temps.length ? Math.min(...temps) : 10;
-           const darkWin = isWindowDark(loc, startIdx, hours);
+           const durLbl = effH < hours ? `${effH}/${hours}${hU} · ${tr("voorlopig", "provisional")}` : `${hours}${hU}`;
 
            const offScore = computeOffroadRideScore(loc, startIdx, hours);
            const onScore = computeOnroadRideScore(loc, startIdx, hours);
@@ -4198,46 +4224,12 @@
                                  : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")} · ${hm} (${durLbl})`;
            }
 
-           const rows = [];
-           rows.push([tr("Basisscore", "Base score"), "100"]);
-           if (isOff) {
-             const worstMud = winSlots.reduce((w, s) => (Number(s.mud?.score || 0) > Number(w?.score || 0) ? s.mud : w), winSlots[0]?.mud || {});
-             const ms = Number(worstMud.score || 0);
-             const anyFrozen = winSlots.some(s => s.mud?.frozen && Number(s.mud?.score || 0) >= 35);
-             const mudPen = Math.round(ms * 0.62);
-             const mudExtra = ms >= 75 ? 12 : ms >= 60 ? 8 : ms >= 45 ? 4 : 0;
-             if (mudPen > 0) rows.push([`${tr("Modder-index", "Mud index")} (${ms}/100)`, `−${mudPen}`]);
-             if (mudExtra > 0) rows.push([tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"), `−${mudExtra}`]);
-             if (anyFrozen) rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]);
-             const rPen = Math.min(30, Math.round(rainTot * 12));
-             if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTot.toFixed(1)} mm)`, `−${rPen}`]);
-             if (maxWind > 22) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(18, Math.round((maxWind - 22) * 0.7))}`]);
-             if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]);
-             if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
-             if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
-             if (winSlots.some(s => typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c))) rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]);
-             if (winSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm))) rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]);
-           } else {
-             const asphalt = computeWorstAsphaltStatus(loc, startIdx, hours);
-             if (asphalt.penalty > 0) rows.push([`${tr("Wegdek / mist", "Road surface / fog")} (${asphalt.label})`, `−${asphalt.penalty}`]);
-             const rPen = Math.min(35, Math.round(rainTot * 14));
-             if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTot.toFixed(1)} mm)`, `−${rPen}`]);
-             const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTot);
-             if (uncPen > 0) rows.push([tr("Model-onzekerheid (regen in ander model)", "Model uncertainty (rain in another model)"), `−${uncPen}`]);
-             if (maxWind > 18) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${Math.min(22, Math.round((maxWind - 18) * 0.9))}`]);
-             if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]);
-             if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
-             if (winSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10)) {
-               rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]);
-             }
-             if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
-             if (winSlots.some(s => typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c))) rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]);
-             if (winSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm))) rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]);
-             const dStr = slot?.time ? slot.time.slice(0, 10) : "";
-             const dayRain = getDayPrecipSum(loc, dStr);
-             if (rainTot >= 0.2) rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
-             else if (dayRain >= 1.0) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
-             else if (dayRain >= 0.5) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+           const details = isOff
+             ? computeOffroadScoreDetails(loc, startIdx, hours)
+             : computeOnroadScoreDetails(loc, startIdx, hours);
+           const rows = [...details.rows];
+           if (details.score !== activeScore) {
+             rows.push([tr("Backend-afstemming (cached dataset)", "Backend calibration (cached dataset)"), `${activeScore - details.score >= 0 ? "+" : "−"}${Math.abs(activeScore - details.score)}`]);
            }
 
            const scaleRows = [
