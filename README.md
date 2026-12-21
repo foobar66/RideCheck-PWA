@@ -102,7 +102,7 @@
 
 ## 🏗️ Architecture
 
-RideCheck PWA uses a **hybrid serverless architecture** designed to run on the **Cloudflare Workers Free Tier (€0/month)**:
+RideCheck PWA uses a **hybrid serverless architecture** designed to run on the **Cloudflare Workers Free Tier**:
 
 ```text
 Browser (PWA: public/index.html + public/engine.js)
