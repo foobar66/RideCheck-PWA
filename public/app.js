@@ -16,7 +16,7 @@
        const light = mode === "light";
        if (light) document.documentElement.dataset.theme = "light";
        else delete document.documentElement.dataset.theme;
-       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#f3f5f8" : "#121212");
+       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#c3cdd9" : "#121212");
        const tb = document.getElementById("themeBtn");
        if (tb) {
          tb.textContent = light ? "🌙" : "☀️";

@@ -31,21 +31,47 @@
        --err: #f87171;
      }
      html[data-theme="light"] {
-       --bg-primary: #e2e8f0;
-       --bg-card: #f1f5f9;
-       --bg-subtle: #dbe4ef;
-       --border: #cbd5e1;
-       --text-primary: #0f172a;
-       --text-secondary: #1e293b;
-       --text-muted: #475569;
-       --accent: #2563eb;
-       --ok: #16a34a;
-       --warn: #ca8a04;
-       --orange: #ea580c;
-       --err: #dc2626;
+       --bg-primary: #c3cdd9;
+       --bg-card: #d5dde7;
+       --bg-subtle: #b9c5d4;
+       --border: #8fa0b5;
+       --text-primary: #090e1a;
+       --text-secondary: #151f32;
+       --text-muted: #2d3b4e;
+       --accent: #1d4ed8;
+       --ok: #15803d;
+       --warn: #a16207;
+       --orange: #c2410c;
+       --err: #b91c1c;
      }
      html[data-theme="light"] header {
-       background: rgba(226, 232, 240, 0.95);
+       background: rgba(195, 205, 217, 0.96);
+       border-bottom-color: var(--border);
+     }
+     html[data-theme="light"] select:hover,
+     html[data-theme="light"] button:hover,
+     html[data-theme="light"] .btn-link:hover {
+       background: #aebccf;
+       border-color: var(--accent);
+       color: var(--text-primary);
+     }
+     html[data-theme="light"] .loc-gps-btn,
+     html[data-theme="light"] .loc-search-btn {
+       background: #1d4ed8;
+       border-color: #1e40af;
+       color: #ffffff;
+     }
+     html[data-theme="light"] .loc-gps-btn:hover,
+     html[data-theme="light"] .loc-search-btn:hover {
+       background: #1e40af;
+       color: #ffffff;
+     }
+     html[data-theme="light"] .models-table th {
+       background: var(--bg-subtle);
+       color: var(--text-secondary);
+     }
+     html[data-theme="light"] .models-table th,
+     html[data-theme="light"] .models-table td {
        border-bottom-color: var(--border);
      }
      .light-wip-bar {
@@ -64,47 +90,47 @@
        text-align: center;
      }
      html[data-theme="light"] .card {
-       border-color: rgba(15, 23, 42, 0.10);
-       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+       border-color: rgba(15, 23, 42, 0.16);
+       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
      }
      html[data-theme="light"] .card-subpair,
      html[data-theme="light"] .card-subpair.flush > .card-subpanel:not(:first-child),
      html[data-theme="light"] .shared-stats .stat-box,
      html[data-theme="light"] .aq-body {
-       border-color: rgba(15, 23, 42, 0.10);
+       border-color: rgba(15, 23, 42, 0.16);
      }
      html[data-theme="light"] .best-banner {
-       background: rgba(22, 163, 74, 0.09);
-       border-color: rgba(22, 163, 74, 0.28);
-       color: var(--text-secondary);
+       background: rgba(21, 128, 61, 0.13);
+       border-color: rgba(21, 128, 61, 0.38);
+       color: var(--text-primary);
      }
      html[data-theme="light"] .slot-btn {
-       background: rgba(15, 23, 42, 0.025);
-       border-color: rgba(15, 23, 42, 0.11);
+       background: rgba(15, 23, 42, 0.045);
+       border-color: rgba(15, 23, 42, 0.16);
        color: var(--text-primary);
      }
      html[data-theme="light"] .slot-btn:hover {
-       background: rgba(37, 99, 235, 0.06);
-       border-color: rgba(37, 99, 235, 0.35);
+       background: rgba(29, 78, 216, 0.10);
+       border-color: rgba(29, 78, 216, 0.45);
      }
      html[data-theme="light"] .slot-btn.active {
-       background: rgba(37, 99, 235, 0.12);
+       background: rgba(29, 78, 216, 0.16);
        border-color: var(--accent);
      }
      html[data-theme="light"] .day-card {
-       background: rgba(15, 23, 42, 0.025);
-       border-color: rgba(15, 23, 42, 0.11);
+       background: rgba(15, 23, 42, 0.045);
+       border-color: rgba(15, 23, 42, 0.16);
      }
      html[data-theme="light"] .day-card:hover {
-       border-color: rgba(37, 99, 235, 0.35);
+       border-color: rgba(29, 78, 216, 0.45);
      }
      html[data-theme="light"] .day-card.active {
-       background: rgba(37, 99, 235, 0.09);
+       background: rgba(29, 78, 216, 0.14);
        border-color: var(--accent);
      }
      html[data-theme="light"] .aq-details {
-       background: rgba(15, 23, 42, 0.025);
-       border-color: rgba(15, 23, 42, 0.11);
+       background: rgba(15, 23, 42, 0.045);
+       border-color: rgba(15, 23, 42, 0.16);
      }
      html[data-theme="light"] .aq-details[open],
      html[data-theme="light"] .aq-details:hover {
@@ -192,7 +218,7 @@
      html[data-theme="light"] .gpx-kpi,
      html[data-theme="light"] .gpx-dropzone,
      html[data-theme="light"] .gpx-best-card {
-       background: #f8fafc;
+       background: #dde4ee;
        border-color: var(--border);
        color: var(--text-primary);
      }
