@@ -5,7 +5,9 @@
 [![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-F38020?style=flat-square)](https://workers.cloudflare.com/)
 
 **RideCheck** is an open-source Progressive Web App (PWA) for gravel, MTB, and road cyclists. It combines multi-model weather forecasts, a physical mud index, tailwind-optimized departure advice, air quality & pollen levels, clothing/gear recommendations, and an interactive **GPX Route Check** — running directly in your browser with a lightweight Cloudflare Worker proxy.
-, no
+
+🌐 **Nederlands:** [README.nl.md](README.nl.md) · [Scoring & methodologie (NL)](docs/SCORING.nl.md) · [Architectuur (NL)](docs/ARCHITECTURE.nl.md)
+
 👉 **Try it live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(available in English, Dutch, French, German & Spanish — auto-detected from your browser)*
 
 > **Why RideCheck?** Most cycling weather apps that analyze GPX routes and wind in depth (such as *Epic Ride Weather* or *MyWindsock*) sit behind a paid subscription — and virtually none combine a **physical mud index** (soil moisture, evaporation, 7-day weighted rainfall & soil type), **4-model weather consensus**, **OSM road-surface breakdown**, and **tailwind & clothing advice** in one place.  
@@ -118,8 +120,8 @@ Browser (PWA: public/index.html + public/engine.js)
 
 - **No database required**: Per-user location, preferences, and 15-minute weather cache live in `localStorage`, and static assets are cached by the Service Worker (`public/sw.js`).
 - **Zero-cost static hosting**: Static PWA assets are served via Cloudflare Workers Static Assets (`wrangler.jsonc`).
-- **Source file overview**: See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for a file-by-file breakdown of the repository.
-- **Scoring methodology**: See [`docs/SCORING.md`](docs/SCORING.md) for the exact formulas behind the Mud Index, Offroad/Onroad scores, multi-model consensus, and tailwind advisor.
+- **Source file overview**: See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ([Nederlands](docs/ARCHITECTURE.nl.md)) for a file-by-file breakdown of the repository.
+- **Scoring methodology**: See [`docs/SCORING.md`](docs/SCORING.md) ([Nederlands](docs/SCORING.nl.md)) for the exact formulas behind the Mud Index, Offroad/Onroad scores, multi-model consensus, and tailwind advisor.
 
 ---
 

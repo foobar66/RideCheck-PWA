@@ -1,0 +1,357 @@
+# Scoring- & Weermethodologie
+
+🌐 **English:** [SCORING.md](SCORING.md) · [README (NL)](../README.nl.md)
+
+RideCheck berekent al zijn scores transparant in de browser: de weerengine staat in [`public/engine.js`](../public/engine.js), en de ritplanner, het windadvies en de GPX-analyse staan in [`public/index.html`](../public/index.html). In plaats van enkel ruwe weerscijfers te tonen, modelleert de app **bosmodder**, **asfaltdroging**, **multi-model onzekerheid** en **rugwind-vertrekadvies** over je gekozen ritduur.
+
+`engine.js` is een port van `ride_check.scm`. Op privé-hosts komt de dataset van die server-backend; dit document beschrijft de JavaScript-implementatie.
+
+---
+
+## 1. Databronnen
+
+| Gegevens | Bron | Bereik |
+| --- | --- | --- |
+| Uurlijks weer, bodemvocht, ET₀, zonnestraling, zicht | Open-Meteo Forecast | 7 voorbije dagen + 6 dagen vooruit |
+| Neerslag en weercode per weermodel | Open-Meteo (4 modellen) | 6 dagen vooruit |
+| Radar / nowcast | Buienradar (Benelux) of Open-Meteo `minutely_15` | ca. 2–3 uur |
+| Grondmetingen (België) | KMI/RMI automatische weerstations (AWS) | recente uren |
+| Luchtkwaliteit en pollen | Open-Meteo Air Quality | 5 dagen |
+
+De model-, luchtkwaliteit-, radar- en KMI-aanvragen zijn optioneel: als er één faalt, wordt de dataset toch opgebouwd zonder die bron. Op publieke hosts wordt het resultaat 15 minuten in de browser gecachet tenzij je handmatig ververst.
+
+---
+
+## 2. Multi-Model Neerslagconsensus & Radar
+
+RideCheck combineert vier weermodellen per regio:
+
+- **Europa** (`34–72° N`, `15° W – 35° O`): `knmi_seamless` (KNMI HARMONIE), `meteofrance_seamless` (AROME), `icon_eu` (DWD ICON-EU), `ecmwf_ifs025` (ECMWF IFS)
+- **Elders**: `gfs_seamless` (NOAA GFS / HRRR), `icon_global` (DWD ICON Global), `ecmwf_ifs025` (ECMWF IFS), `gem_seamless` (Environment Canada GEM)
+
+Alleen het huidige uur en toekomstige uren worden samengevoegd. Voorbije uren behouden de basiswaarden van Open-Meteo (aangevuld met KMI-calibratie, zie 2.4).
+
+### 2.1 Mediaan en weercode
+
+Voor elk uur is de neerslag de **mediaan** van de beschikbare modellen. De weercode volgt vervolgens het samengevoegde neerslagbedrag:
+
+| Samengevoegde neerslag | Gebruikte weercode |
+| --- | --- |
+| `< 0,15 mm` en `>= 2` modellen melden motregen (WMO `51–57`) | Mediaan van de motregencodes, zodat mist en motregen niet verdwijnen |
+| `< 0,15 mm`, overige gevallen | Mediaan van de droge codes (`< 51`); als elk model een natte code geeft en de basiscode ook nat is, wordt het `2` (gedeeltelijk bewolkt) |
+| `>= 0,15 mm` | Mediaan van de natte codes (`>= 51`), of van alle codes als er geen natte code is |
+
+### 2.2 Radar-voorrang
+
+De radar vervangt de modelmediaan zodra die `>= 0,05 mm` is **én** hoger ligt dan de mediaan. Als de radarwaarde `>= 0,08 mm` is en de weercode nog droog is, wordt de code `61` (lichte regen, vanaf `0,5 mm`) of `51` (lichte motregen).
+
+- **Benelux** (`49,4–53,6° N`, `2,5–7,3° O`): Buienradar 5-minuten data via `/api/buienradar`, opgeteld per uur
+- **Elders, of als Buienradar faalt**: Open-Meteo `minutely_15` (komende 3 uur), opgeteld per uur
+
+### 2.3 Model-onzekerheidsaftrek (`0–14 ptn`)
+
+Gebruikt door de Onroad-score wanneer individuele weermodellen regen zien die door de mediaan verborgen kan blijven. RideCheck neemt het hoogste aantal modellen dat `>= 0,2 mm` voorspelt in eender welk uur van `[start − 1u, einde)`. De radar telt niet mee als weermodel.
+
+| Modellen met regen | Ruwe aftrek |
+| --- | --- |
+| `0` | `0` |
+| `1` | `8` |
+| `2` of meer | `14` |
+
+De aftrek wordt verminderd met `round(regen_totaal × 14)` (minimum `0`), zodat regen die al meegeteld is niet dubbel wordt bestraft.
+
+### 2.4 KMI / RMI-grondmetingen (België)
+
+Binnen de Belgische bounding box (`49,45–51,55° N`, `2,5–6,45° O`) vraagt RideCheck stationsmetingen op via `/api/kmi-obs`. De proxy kiest het dichtstbijzijnde van de 14 officiële automatische KMI/RMI-weerstations binnen **35 km** (`opendata.meteo.be`, `aws:aws_1hour`, CC BY 4.0), met een edge-cache van 10 minuten per station.
+
+- Uurlijkse neerslag voor voorbije en het huidige uur wordt via maximum samengevoegd: `max(model, KMI)`.
+- Relatieve luchtvochtigheid wordt enkel voor het huidige uur via maximum samengevoegd. Als er nog geen rij voor dat uur is, wordt de meest recente meting gebruikt.
+
+### 2.5 Betrouwbaarheidsindicator
+
+De ritchecks tonen hoe eensgezind de modellen zijn over de totale ritregen. Dit is informatief en verandert de score niet. Er zijn minstens twee modellen nodig die elk uur van het ritvenster dekken.
+
+| Indicator | Voorwaarde (eerste passende rij geldt) |
+| --- | --- |
+| Waarschuwing: radar ziet regen | Alle modellen droog, radartotaal `>= 0,2 mm` |
+| Hoge betrouwbaarheid | Alle droog met spreiding `< 0,2 mm` en rittotaal `< 0,2 mm`, of alle nat met spreiding `<= 1,5 mm` |
+| Gemiddelde betrouwbaarheid | Slechts één model wijkt af (nat/droog) met spreiding `<= 2,5 mm`, of alle nat met spreiding `<= 3,5 mm` |
+| Lage betrouwbaarheid | Alle overige gevallen |
+
+Een model telt als nat vanaf `0,2 mm`; spreiding is het verschil tussen het hoogste en laagste modeltotaal.
+
+---
+
+## 3. Fysieke Modder-Index (`0–100`)
+
+De Modder-Index schat per uur hoe nat of modderig onverharde paden liggen. Vier componenten worden opgeteld, vermenigvuldigd met een grondfactor en aangevuld met een opdooi-toeslag:
+
+```
+modder = clamp((regen + bodem + motregen + vers) × grondfactor + opdooi, 0, 100)
+```
+
+| Component | Bereik | Formule / fysieke basis |
+| --- | --- | --- |
+| **1. Effectieve 7-daagse regen** | `0–48` | Gewogen regenvensters minus `0,75 × ET₀` van de voorbije 48u. Maximum bereikt bij `15 mm` effectieve regen. |
+| **2. Bodemvocht (`0–9 cm`)** | `0–30` | `0–1 cm` (45%), `1–3 cm` (35%), `3–9 cm` (20%), lineair geschaald van `0,18` (droog) tot `0,46 m³/m³` (verzadigd). |
+| **3. Aanhoudende motregen / natte uren** | `0–12` | `0,85 ptn` per uur met `>= 0,1 mm` in de voorbije 36u. |
+| **4. Verse regen-boost** | `0–8` | `2,5 ptn` per mm in de voorbije 6u. |
+
+Gewichten van de regenvensters:
+
+| Ouderdom van de regen | Gewicht |
+| --- | --- |
+| `0–12 u` | `1,00` |
+| `12–24 u` | `0,85` |
+| `24–48 u` | `0,60` |
+| `48–72 u` | `0,35` |
+| `72–120 u` | `0,28 × coldFactor` |
+| `120–168 u` | `0,16 × coldFactor` |
+
+`coldFactor = clamp(1 − (ET₀_72u − 2) / 8, 0,25, 1,0)`. Oudere regen blijft dus langer hangen in koud, somber winterweer (72u ET₀ van 2 mm of minder) en verdwijnt snel in warm, zonnig weer (8 mm of meer).
+
+Voor toekomstige uren gebruikt de index de samengevoegde voorspelde neerslag.
+
+### 3.1 Grondfactor
+
+| Context | Grondfactor |
+| --- | --- |
+| Standaard (*zandleem*) | `1,00` |
+| Binnen 4 km van Grimbergen | `1,02` |
+| GPX-modderprofiel: *zandgrond* | `0,80` |
+| GPX-modderprofiel: *leem* | `1,12` |
+
+De zand- en leemfactoren komen uit een tabel van Vlaams-Brabantse gemeenten (sectie 8.4).
+
+### 3.2 Vorst en opdooi
+
+- **Bevroren / ijskans**: temperatuur `<= 0,5 °C` en modderscore `>= 35`.
+- **Opdooimodder (`+15 ptn`)**: minimumtemperatuur van de voorbije 12u `<= 0 °C`, huidige temperatuur `>= 1,5 °C`, en gewogen `0–9 cm` bodemvocht `>= 0,30`. Deze toeslag wordt ná de grondfactor opgeteld.
+
+### 3.3 Modderniveaus
+
+| Score | Label |
+| --- | --- |
+| `0–19` | Droog & snel |
+| `20–39` | Licht vochtig |
+| `40–59` | Vochtig / plassen |
+| `60–79` | Modderig |
+| `80–100` | Doorweekt / zware modder |
+
+Bevroren grond en opdooi overschrijven deze labels.
+
+### 3.4 Moddertrend en ondergrondschattingen
+
+De moddertrend vergelijkt vandaag met morgen: vanaf `10` punten verschil toont de app *Droogt op* of *Wordt natter* (anders *Blijft stabiel tot morgen*). De schattingen per ondergrond zijn veelvouden van de huidige modderscore (gecorrigeerd voor grondsoort): gravel `× 0,55`, zand `× 0,80`, zandleem `× 1,00`, leem/bos `× 1,12`.
+
+---
+
+## 4. Offroad / Gravel-score (`0–100`)
+
+Berekend over het ritvenster `[start, start + uren)`, vertrekkend vanaf **`100`**:
+
+| Factor | Aftrek |
+| --- | --- |
+| Hoogste modder-index in venster (`max_mud`) | `−round(max_mud × 0,62)` |
+| Extra drempelaftrek zware modder (enkel hoogste telt) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
+| Minstens één uur bevroren met modder `>= 35` | `−18` |
+| Totale regen tijdens de rit (mm) | `−min(30, round(regen_totaal × 12))` |
+| Max. windsnelheid `> 22 km/u` | `−min(18, round((max_wind − 22) × 0,7))` |
+| Minstens één windstoot `>= 45 km/u` | `−10` |
+| Minimumtemperatuur `< 2 °C` | `−10` |
+| Start voor zonsopgang of eindigt na zonsondergang | `−10` |
+| Ontbrekende temperatuurdata in een uur | `−25` |
+| Ontbrekende neerslagdata in een uur | `−15` |
+
+De Offroad-score heeft geen model-onzekerheidsaftrek.
+
+---
+
+## 5. Onroad / Wegfiets-score (`0–100`)
+
+Wegfietsen is veel gevoeliger voor **nat asfalt**, **ijzel**, **mist** en **wind** dan voor bosmodder.
+
+### 5.1 Asfalt-droogmodel
+
+```
+dry_rate = (zon + wind) × temperatuurfactor × vochtigheidsfactor
+eff_r3   = max(0, regen_3u − 0,5 × dry_rate)
+eff_r6   = max(0, regen_6u − dry_rate)
+```
+
+| Invoer | Waarden |
+| --- | --- |
+| Zon | `0,9` (`>= 220 W/m²`), `0,45` (`>= 100 W/m²`), anders `0` |
+| Wind | `0,5` (`>= 18 km/u`), `0,25` (`>= 10 km/u`), anders `0` |
+| Temperatuurfactor | `0,25` (`< 5 °C`), `0,45` (`< 10 °C`), `0,75` (`< 16 °C`), anders `1,0` |
+| Vochtigheidsfactor | `0,15` (`>= 90%`), `0,40` (`>= 82%`), `0,70` (`>= 72%`), anders `1,0` |
+
+### 5.2 Wegdek-aftrek per uur
+
+De eerste passende rij geldt. `P` is neerslag in dat uur, `T` temperatuur (°C), `H` relatieve luchtvochtigheid, `rN` regen in de voorbije N uur in mm. Lichte motregen is WMO `51`; zwaardere motregen is `53`, `55`, `56` of `57`.
+
+| Aftrek | Status | Voorwaarden (één is voldoende) |
+| --- | --- | --- |
+| `−55` | Glad / ijzelkans | `T <= 1` en (`P >= 0,05`, `eff_r3 >= 0,15`, `eff_r6 >= 0,3`, `H >= 90` of motregen) |
+| `−40` | Nat / plassen | `P >= 0,5`; `eff_r3 >= 1,5`; `eff_r6 >= 3,0` |
+| `−28` | Nat wegdek | `P >= 0,1`; `eff_r3 >= 0,3`; `eff_r6 >= 1,0`; zware motregen en `H >= 85`; `H >= 93`, `T < 10` en (`r6 >= 0,4` of `r12 >= 1,0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
+| `−14` | Overal licht vochtig | `eff_r6 >= 0,35`; zware motregen; lichte motregen en `H >= 88`; `r6 >= 0,4`, `H >= 82`, `T < 12`; `r12 >= 0,8`, `T < 10`, `H >= 85` |
+| `−10` | Restvocht / schaduw | `P >= 0,05`; `eff_r3 >= 0,1`; `eff_r6 >= 0,2`; lichte motregen; `r12 >= 0,4`, `T < 12`, `H >= 78`; `r24 >= 0,8`, `T < 10`, `H >= 85`; `r24 >= 1,5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10` |
+
+Mist wordt bij het uur opgeteld: `−12` bij zicht onder `500 m`, `−6` onder `1000 m`. Het ritvenster neemt het **slechtste** uur.
+
+### 5.3 Venster-aftrekken (vanaf `100`)
+
+| Factor | Aftrek |
+| --- | --- |
+| Slechtste uurlijkse wegdek + mist | zie 5.2 |
+| Totale regen tijdens de rit (mm) | `−min(35, round(regen_totaal × 14))` |
+| Model-onzekerheid | `0` tot `−14` (zie 2.3) |
+| Max. windsnelheid `> 18 km/u` | `−min(22, round((max_wind − 18) × 0,9))` |
+| Minstens één windstoot `>= 45 km/u` | `−12` |
+| Minimumtemperatuur `< 2 °C` | `−10` |
+| Klamme koude lucht: minstens één uur met `H >= 93` en `T < 10` | `−5` |
+| Start voor zonsopgang of eindigt na zonsondergang | `−10` |
+| Ontbrekende temperatuurdata in een uur | `−25` |
+| Ontbrekende neerslagdata in een uur | `−15` |
+
+### 5.4 Regenplafonds
+
+| Voorwaarde | Maximumscore |
+| --- | --- |
+| Totale regen tijdens de rit `>= 0,2 mm` | `58` (hoogstens *Matig*) |
+| Dagregen op de vertrekdatum `>= 1,0 mm` | `85` |
+| Dagregen op de vertrekdatum `>= 0,5 mm` | `90` |
+
+### 5.5 Kwalificatieschaal
+
+| Score | Kwalificatie |
+| --- | --- |
+| `90–100` | Uitstekend |
+| `80–89` | Zeer goed |
+| `60–79` | Goed |
+| `40–59` | Matig |
+| `20–39` | Slecht |
+| `0–19` | Zeer slecht |
+
+De scorekleuren hanteren eigen drempels: groen `>= 75`, lichtgroen `>= 55`, geel `>= 40`, rood daaronder.
+
+---
+
+## 6. Wind- & Rugwindadviseur
+
+De adviseur raadt aan om **tegen** de verwachte terugwegwind in te vertrekken, zodat je op de terugweg rugwind hebt.
+
+- **Terugkeermoment**: `start + max(1, round(uren / 2))`.
+- **Vertrekrichting**: de herkomstrichting van de wind op het terugkeermoment; de terugkeerrichting ligt `180°` verder.
+- **Rustige terugweg**: als de terugwegwind `< 8 km/u` is terwijl de startwind `>= 8 km/u` is, bepaalt de startwind de richting.
+- **Geen voorspelling voor terugkeermoment**: de startwind bepaalt de richting.
+- **Weinig wind**: start `< 8 km/u` en terug `< 10 km/u` betekent dat elke richting prima is.
+- Een winddraai van **`>= 35°`** geeft een melding; een windstoot **`>= 45 km/u`** in het venster geeft een waarschuwing.
+
+De engine bewaart ook een uurlijks windadvies voor de 5-daagse voorspelling (kijkt **2 uur** vooruit en vereist `>= 10 km/u` bij start voor de rustige-terugweg-regel).
+
+---
+
+## 7. Keuze van vertrekmomenten
+
+### 7.1 Slimme ritplanner en beste fietsmoment van de dag
+
+Kandidaatvensters zijn aaneengesloten uren op één datum die:
+
+- niet vroeger starten dan `07:00` en `zonsopgang − 30 min` (vandaag: vanaf het volgende volle uur);
+- starten vóór `18:00` en vóór zonsondergang;
+- eindigen uiterlijk `zonsondergang + 15 min`.
+
+Kandidaten worden gerangschikt op: **droog eerst** (`< 0,2 mm`, volledige data), daarna hoogste score, minste regen en vroegste tijd. In *best*-modus telt het maximum van Offroad en Onroad.
+
+- De **ritplanner** toont de top 3, op dezelfde dag minstens 2 uur uit elkaar.
+- **Beste fietsmoment van de dag** kiest het langste droge venster tot aan je ingestelde ritduur. Is er geen droog venster, dan het best gerangschikte venster van de langste passende ritduur.
+
+### 7.2 5-daagse voorspelling
+
+De dagkaarten gebruiken een eenvoudigere **2-uursberekening**. Uren starten vanaf `07:00` of `zonsopgang − 30 min` (wat het laatste is), vóór `18:00`, eindigend uiterlijk `zonsondergang + 15 min`; past geen 2 uur, dan 1 uur, dan alle resterende uren.
+
+Verschillen met de vensterscores in secties 4 en 5:
+
+- geen duisternis-aftrek;
+- motregencodes worden niet meegewogen in de wegdek-aftrek;
+- Onroad is de laagste van de twee uurlijkse scores, elk met de gecombineerde 2-uursregen en -wind.
+
+De kaart toont het uur met de hoogste `max(Offroad, Onroad)` plus het aantal opeenvolgende droge uren (`< 0,05 mm`) vanaf dat moment tot zonsondergang (max. 12).
+
+---
+
+## 8. GPX Route-analyse
+
+### 8.1 Ritduur
+
+De gemiddelde snelheid uit de GPX wordt gebruikt als die tussen `8` en `45 km/u` ligt. Anders: gravel `21`, MTB `17`, wegfiets `25 km/u`. De scores gebruiken de duur naar boven afgerond op hele uren.
+
+### 8.2 Tegenwind en rugwind
+
+Elk routesegment wordt vergeleken met de wind op het geschatte passagetijdstip via de hoek tussen rijrichting en windherkomst:
+
+| Hoek | Classificatie |
+| --- | --- |
+| `<= 60°` | Tegenwind |
+| `60–120°` | Zijwind |
+| `>= 120°` | Rugwind |
+
+Resultaten worden gegroepeerd in stukken van 5, 10 of 20 km (kortere routes in vier kwartieren). Zodra het modderprofiel geladen is, worden lokale wind en temperatuur langs de route gebruikt, en de hoogste van de lokale en hoofdlocatie-neerslag.
+
+### 8.3 Beste vertrekmomenten (top 3)
+
+RideCheck scant tot 72 uur vooruit voor vertrekken tussen `07:00` en `17:00` die niet vóór `zonsopgang − 30 min` starten en uiterlijk `zonsondergang + 30 min` aankomen.
+
+1. Start vanaf de Offroad- (gravel/MTB) of Onroad- (wegfiets) vensterscore.
+2. Is de gemiddelde wind `>= 12 km/u`, trek `round((tegen% − rug%) / 100 × min(12, 0,4 × gem_wind))` af. Een route met veel rugwind wint punten.
+3. Trek `10` af bij vertrek vóór zonsopgang of aankomst na zonsondergang (bovenop de eventuele duisternis-aftrek in de vensterscore).
+
+Rangschikking: volledige neerslagdata eerst, dan score, minste regen, minste tegenwind, vroegste tijd. De drie suggesties liggen waar mogelijk minstens 2 uur uit elkaar. De tegenwind-aanpassing geldt enkel voor deze top 3, niet voor de hoofdscorekaart van de route.
+
+### 8.4 Modderprofiel langs de route
+
+Voor gravel- en MTB-routes kiest RideCheck `round(afstand_km / 15) + 1` ankerpunten (minimaal 3, maximaal 6) in één gebundelde Open-Meteo-aanvraag, gecachet per route. Voor elk punt wordt de Modder-Index op het geschatte passagetijdstip berekend met het volledige 7-dagenmodel uit sectie 3.
+
+De grondfactor komt van de dichtstbijzijnde Vlaams-Brabantse gemeente binnen 12 km; daarbuiten geldt standaard zandleem (`1,00`). Het modderigste stuk wordt uitgelicht bij een score `>= 55` of minstens `12` punten hoger dan het droogste stuk.
+
+Op publieke hosts gebruikt het profiel standaard Open-Meteo-data, zonder modelconsensus, radar of KMI-calibratie. Het wijzigt de routescore niet.
+
+### 8.5 Wegdekverdeling
+
+Ongeveer 250 bemonsterde routepunten worden naar `/api/surface` (OSM/Valhalla) gestuurd om het aandeel verhard/onverhard en de wegdektypes te bepalen. De rest van de route-analyse draait volledig lokaal in de browser.
+
+---
+
+## 9. Ritchecks & Advies
+
+Deze meldingen begeleiden een ritvenster en veranderen de score niet.
+
+| Check | Drempels |
+| --- | --- |
+| Regen | Droog `< 0,2 mm`; waarschuwing `< 1,5 mm`; alarm vanaf `1,5 mm` |
+| Daglicht | Waarschuwing vóór zonsopgang, na zonsondergang of einde binnen 30 min van zonsondergang |
+| Gevoelstemp. (windchill) | Enkel uren met `T <= 10` en wind `>= 12 km/u`, berekend met wind `+ 20 km/u` fietssnelheid. Waarschuwing `<= 4 °C`, alarm `<= −3 °C` |
+| Luchtkwaliteit | Waarschuwing vanaf Europese AQI `60`, alarm vanaf `80` |
+| Pollen | Waarschuwing bij *hoog*, alarm bij *zeer hoog* |
+
+Het kledingadvies volgt de laagste gevoelstemperatuur in banden `< 2`, `< 8`, `< 13`, `< 18` en `>= 18 °C`, plus regen en verlichting waar nodig. Uitrustings- en bandendruktips volgen de modderscore (`20`, `45`, `75`) en wegdeknatheid; eten en drinken volgen ritduur en temperatuur.
+
+### Luchtkwaliteitsklassen
+
+| Europese AQI | Klasse |
+| --- | --- |
+| `< 20` | Goed |
+| `20–39` | Redelijk |
+| `40–59` | Matig |
+| `60–79` | Slecht |
+| `>= 80` | Zeer slecht |
+
+### Pollenniveaus (korrels/m³, ondergrenzen)
+
+| Soort | Laag | Matig | Hoog | Zeer hoog |
+| --- | --- | --- | --- | --- |
+| Gras | `1` | `10` | `50` | `150` |
+| Berk, els | `1` | `20` | `80` | `200` |
+| Bijvoet, ambrosia | `1` | `10` | `30` | `100` |
