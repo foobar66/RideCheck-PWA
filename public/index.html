@@ -1644,7 +1644,7 @@
     </div>
 
     <div id="beaufortModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="beaufortTitle">
-      <div class="modal-box" style="max-width:740px;">
+      <div class="modal-box" style="max-width:960px;">
         <div class="modal-head">
           <div id="beaufortTitle" class="modal-title">💨 Schaal van Beaufort</div>
           <button id="beaufortClose" type="button" class="modal-close" aria-label="Sluiten">✕</button>
@@ -4226,9 +4226,8 @@
              return `
                <tr class="${isCur ? "in-ride" : ""}">
                  <td style="text-align:center;font-weight:700;white-space:nowrap;">${r.bft}${isCur ? " 🚴" : ""}</td>
-                 <td style="text-align:left;font-weight:${isCur ? "700" : "500"};color:var(--text-primary);">${escapeHtml(tr(r.fullNl, r.fullEn))}</td>
+                 <td style="text-align:left;font-weight:${isCur ? "700" : "500"};color:var(--text-primary);white-space:nowrap;">${escapeHtml(tr(r.fullNl, r.fullEn))}</td>
                  <td style="white-space:nowrap;">${escapeHtml(r.kmh)}</td>
-                 <td style="white-space:nowrap;">${escapeHtml(r.ms)}</td>
                  <td style="text-align:left;color:var(--text-secondary);">${escapeHtml(tr(r.landNl, r.landEn))}</td>
                </tr>
              `;
@@ -4240,8 +4239,7 @@
                    <tr>
                      <th style="text-align:center;">Beaufort</th>
                      <th style="text-align:left;">${tr("Benaming (KMI/KNMI)", "Description")}</th>
-                     <th>${tr("Snelheid (km/u)", "Speed (km/h)")}</th>
-                     <th>${tr("Snelheid (m/s)", "Speed (m/s)")}</th>
+                     <th style="white-space:nowrap;">${tr("Snelheid (km/u)", "Speed (km/h)")}</th>
                      <th style="text-align:left;">${tr("Uitwerking op land", "Land conditions")}</th>
                    </tr>
                  </thead>
