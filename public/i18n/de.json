@@ -742,24 +742,24 @@
       "Taumatsch auf $1 ($2% Bodenfeuchte): Oberschicht nach Nachtfrost rutschig — besser fester Schotter oder Asphalt."
     ],
     [
-      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation\\) — stick to tarmac or towpaths\\.$",
-      "Gesättigter Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm/7T, $5 mm Verdunstung) — besser Asphalt oder Treidelpfade."
+      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation/48h\\) — stick to tarmac or towpaths\\.$",
+      "Gesättigter Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm/7T, $5 mm Verdunstung/48h) — besser Asphalt oder Treidelpfade."
     ],
     [
-      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation\\.$",
-      "Schwerer Boden ($1) und Matsch durch $2 mm in 48h ($3 mm/7T), $4% Bodenfeuchte und $5 mm Verdunstung."
+      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation/48h\\.$",
+      "Schwerer Boden ($1) und Matsch durch $2 mm in 48h ($3 mm/7T), $4% Bodenfeuchte und $5 mm Verdunstung/48h."
     ],
     [
-      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation\\); mudguards or knobs handy\\.$",
-      "Feuchter Boden ($1) mit Pfützen auf Waldwegen ($2 mm/48h, $3% Bodenfeuchte, $4 mm Verdunstung); Schutzblech/Profil sinnvoll."
+      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation/48h\\); mudguards or knobs handy\\.$",
+      "Feuchter Boden ($1) mit Pfützen auf Waldwegen ($2 mm/48h, $3% Bodenfeuchte, $4 mm Verdunstung/48h); Schutzblech/Profil sinnvoll."
     ],
     [
       "^Good grip on (.+) \\((.+)% soil moisture, (.+) mm/48h\\) with at most a few damp spots in the woods\\.$",
       "Guter Grip auf $1 ($2% Bodenfeuchte, $3 mm/48h), höchstens einzelne feuchte Stellen im Wald."
     ],
     [
-      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation\\) — ideal gravel and MTB conditions\\.$",
-      "Trockener, schneller Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm Verdunstung) — ideale Gravel- & MTB-Bedingungen."
+      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation/48h\\) — ideal gravel and MTB conditions\\.$",
+      "Trockener, schneller Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm Verdunstung/48h) — ideale Gravel- & MTB-Bedingungen."
     ],
     [
       "^(.+) mm rain during ride \\(capped at 58\\)$",

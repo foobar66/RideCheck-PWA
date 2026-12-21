@@ -1347,18 +1347,18 @@
          );
        } else if (mudView.score >= 80) {
          base = tr(
-           `Verzadigde ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm in 48u / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm verdamping) — kies liever asfalt of jaagpaden.`,
-           `Saturated ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm in 48h / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm evaporation) — stick to tarmac or towpaths.`
+           `Verzadigde ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm in 48u / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm verdamping/48u) — kies liever asfalt of jaagpaden.`,
+           `Saturated ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm in 48h / ${r7d.toFixed(1)} mm in 7d, ${et48.toFixed(1)} mm evaporation/48h) — stick to tarmac or towpaths.`
          );
        } else if (mudView.score >= 60) {
          base = tr(
-           `Zware ${soil} en modder door ${r48.toFixed(1)} mm regen in 48u (${r7d.toFixed(1)} mm/7d), ${smPct}% bodemvocht en ${et48.toFixed(1)} mm verdamping.`,
-           `Heavy ${soil} and mud from ${r48.toFixed(1)} mm rain in 48h (${r7d.toFixed(1)} mm/7d), ${smPct}% soil moisture and ${et48.toFixed(1)} mm evaporation.`
+           `Zware ${soil} en modder door ${r48.toFixed(1)} mm regen in 48u (${r7d.toFixed(1)} mm/7d), ${smPct}% bodemvocht en ${et48.toFixed(1)} mm verdamping/48u.`,
+           `Heavy ${soil} and mud from ${r48.toFixed(1)} mm rain in 48h (${r7d.toFixed(1)} mm/7d), ${smPct}% soil moisture and ${et48.toFixed(1)} mm evaporation/48h.`
          );
        } else if (mudView.score >= 40) {
          base = tr(
-           `Vochtige ${soil} met plassen in boswegen (${r48.toFixed(1)} mm/48u, ${smPct}% bodemvocht, ${et48.toFixed(1)} mm verdamping); spatborden of profiel handig.`,
-           `Damp ${soil} with puddles on forest tracks (${r48.toFixed(1)} mm/48h, ${smPct}% soil moisture, ${et48.toFixed(1)} mm evaporation); mudguards or knobs handy.`
+           `Vochtige ${soil} met plassen in boswegen (${r48.toFixed(1)} mm/48u, ${smPct}% bodemvocht, ${et48.toFixed(1)} mm verdamping/48u); spatborden of profiel handig.`,
+           `Damp ${soil} with puddles on forest tracks (${r48.toFixed(1)} mm/48h, ${smPct}% soil moisture, ${et48.toFixed(1)} mm evaporation/48h); mudguards or knobs handy.`
          );
        } else if (mudView.score >= 20) {
          base = tr(
@@ -1367,8 +1367,8 @@
          );
        } else {
          base = tr(
-           `Droge, snelle ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm/48u, ${et48.toFixed(1)} mm verdamping) — ideaal gravel- en MTB-weer.`,
-           `Dry, fast ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm/48h, ${et48.toFixed(1)} mm evaporation) — ideal gravel and MTB conditions.`
+           `Droge, snelle ${soil} (${smPct}% bodemvocht, ${r48.toFixed(1)} mm/48u, ${et48.toFixed(1)} mm verdamping/48u) — ideaal gravel- en MTB-weer.`,
+           `Dry, fast ${soil} (${smPct}% soil moisture, ${r48.toFixed(1)} mm/48h, ${et48.toFixed(1)} mm evaporation/48h) — ideal gravel and MTB conditions.`
          );
        }
        const extras = [];

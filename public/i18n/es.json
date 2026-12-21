@@ -742,24 +742,24 @@
       "Barro por deshielo en $1 ($2% humedad del suelo): capa resbaladiza tras helada nocturna — mejor grava firme o asfalto."
     ],
     [
-      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation\\) — stick to tarmac or towpaths\\.$",
-      "Terreno $1 saturado ($2% humedad, $3 mm en 48h / $4 mm en 7d, $5 mm evaporación) — mejor asfalto o caminos firmes."
+      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation/48h\\) — stick to tarmac or towpaths\\.$",
+      "Terreno $1 saturado ($2% humedad, $3 mm en 48h / $4 mm en 7d, $5 mm evaporación/48h) — mejor asfalto o caminos firmes."
     ],
     [
-      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation\\.$",
-      "Terreno $1 pesado y barro por $2 mm en 48h ($3 mm/7d), $4% humedad del suelo y $5 mm evaporación."
+      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation/48h\\.$",
+      "Terreno $1 pesado y barro por $2 mm en 48h ($3 mm/7d), $4% humedad del suelo y $5 mm evaporación/48h."
     ],
     [
-      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation\\); mudguards or knobs handy\\.$",
-      "Terreno $1 húmedo con charcos en pistas ($2 mm/48h, $3% humedad, $4 mm evaporación); guardabarros o tacos útiles."
+      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation/48h\\); mudguards or knobs handy\\.$",
+      "Terreno $1 húmedo con charcos en pistas ($2 mm/48h, $3% humedad, $4 mm evaporación/48h); guardabarros o tacos útiles."
     ],
     [
       "^Good grip on (.+) \\((.+)% soil moisture, (.+) mm/48h\\) with at most a few damp spots in the woods\\.$",
       "Buen agarre en $1 ($2% humedad del suelo, $3 mm/48h), como mucho alguna zona húmeda en el bosque."
     ],
     [
-      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation\\) — ideal gravel and MTB conditions\\.$",
-      "Terreno $1 seco y rápido ($2% humedad, $3 mm/48h, $4 mm evaporación) — condiciones ideales para gravel y MTB."
+      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation/48h\\) — ideal gravel and MTB conditions\\.$",
+      "Terreno $1 seco y rápido ($2% humedad, $3 mm/48h, $4 mm evaporación/48h) — condiciones ideales para gravel y MTB."
     ],
     [
       "^(.+) mm rain during ride \\(capped at 58\\)$",

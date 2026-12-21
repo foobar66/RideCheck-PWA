@@ -742,24 +742,24 @@
       "Boue de dégel sur $1 ($2% d'humidité du sol) : couche glissante après le gel nocturne — privilégiez gravier ferme ou asphalte."
     ],
     [
-      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation\\) — stick to tarmac or towpaths\\.$",
-      "Sol $1 saturé ($2% d'humidité, $3 mm en 48h / $4 mm en 7j, $5 mm d'évaporation) — privilégiez l'asphalte ou les halages."
+      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation/48h\\) — stick to tarmac or towpaths\\.$",
+      "Sol $1 saturé ($2% d'humidité, $3 mm en 48h / $4 mm en 7j, $5 mm d'évaporation/48h) — privilégiez l'asphalte ou les halages."
     ],
     [
-      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation\\.$",
-      "Sol $1 lourd et boueux suite à $2 mm en 48h ($3 mm/7j), $4% d'humidité du sol et $5 mm d'évaporation."
+      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation/48h\\.$",
+      "Sol $1 lourd et boueux suite à $2 mm en 48h ($3 mm/7j), $4% d'humidité du sol et $5 mm d'évaporation/48h."
     ],
     [
-      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation\\); mudguards or knobs handy\\.$",
-      "Sol $1 humide avec flaques en forêt ($2 mm/48h, $3% d'humidité, $4 mm d'évaporation) ; garde-boue ou crampons utiles."
+      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation/48h\\); mudguards or knobs handy\\.$",
+      "Sol $1 humide avec flaques en forêt ($2 mm/48h, $3% d'humidité, $4 mm d'évaporation/48h) ; garde-boue ou crampons utiles."
     ],
     [
       "^Good grip on (.+) \\((.+)% soil moisture, (.+) mm/48h\\) with at most a few damp spots in the woods\\.$",
       "Bonne accroche sur $1 ($2% d'humidité du sol, $3 mm/48h) avec tout au plus quelques zones humides en forêt."
     ],
     [
-      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation\\) — ideal gravel and MTB conditions\\.$",
-      "Sol $1 sec et rapide ($2% d'humidité, $3 mm/48h, $4 mm d'évaporation) — conditions idéales gravel et VTT."
+      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation/48h\\) — ideal gravel and MTB conditions\\.$",
+      "Sol $1 sec et rapide ($2% d'humidité, $3 mm/48h, $4 mm d'évaporation/48h) — conditions idéales gravel et VTT."
     ],
     [
       "^(.+) mm rain during ride \\(capped at 58\\)$",
