@@ -3551,13 +3551,13 @@
                 ${checks.rideAq ? `
                 <div class="stat-box">
                   <div class="stat-label">
-                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqAirPanel" data-aq-label="${escapeHtml(tr("Luchtkwaliteit", "Air quality"))}" aria-expanded="false" style="font-size:inherit;text-transform:uppercase;letter-spacing:0.03em;">${tr("Luchtkwaliteit", "Air quality")} ▾</button>
+                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqAirPanel" aria-expanded="false" style="font-size:inherit;text-transform:uppercase;letter-spacing:0.03em;">${tr("Luchtkwaliteit", "Air quality")}</button>
                   </div>
                   <div class="stat-value"><span style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</span> <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">
-                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqPollenPanel" data-aq-label="${escapeHtml(tr("Pollen", "Pollen"))}" aria-expanded="false" style="font-size:inherit;text-transform:uppercase;letter-spacing:0.03em;">${tr("Pollen", "Pollen")} ▾</button>
+                    <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqPollenPanel" aria-expanded="false" style="font-size:inherit;text-transform:uppercase;letter-spacing:0.03em;">${tr("Pollen", "Pollen")}</button>
                   </div>
                   <div class="stat-value"><span style="color:${escapeHtml(checks.rideAq.pollen_color)}">${escapeHtml(trPollenLvl(checks.rideAq.pollen_label))}${checks.rideAq.pollen_dominant ? ` (${escapeHtml(trPollenName(checks.rideAq.pollen_dominant))})` : ""}</span></div>
                 </div>
@@ -3871,7 +3871,6 @@
              const willOpen = panel.hidden;
              panel.hidden = !willOpen;
              btn.setAttribute("aria-expanded", String(willOpen));
-             btn.textContent = `${btn.dataset.aqLabel || ""} ${willOpen ? "▴" : "▾"}`;
            });
          });
 
