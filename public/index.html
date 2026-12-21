@@ -4935,12 +4935,16 @@
              quality = tr("Opgelet: ijzelkans op het wegdek — wees extra voorzichtig.", "Caution: icy road risk — ride with extra care.");
            } else if (opt.effMode === "onroad" && (opt.asphalt?.level === "puddles" || opt.asphalt?.level === "wet")) {
              quality = tr("Nat wegdek — spatbordje is aangenaam.", "Wet road surface — a mudguard is recommended.");
-           } else if (opt.primaryScore >= 75) {
+           } else if (opt.primaryScore >= 90) {
              quality = tr(`Uitstekende omstandigheden voor een ${modeName}.`, `Excellent conditions for a ${modeName}.`);
-           } else if (opt.primaryScore >= 55) {
+           } else if (opt.primaryScore >= 80) {
+             quality = tr(`Zeer goede omstandigheden voor een ${modeName}.`, `Very good conditions for a ${modeName}.`);
+           } else if (opt.primaryScore >= 60) {
              quality = tr(`Goede omstandigheden voor een ${modeName}.`, `Good conditions for a ${modeName}.`);
-           } else {
+           } else if (opt.primaryScore >= 40) {
              quality = tr(`Matige omstandigheden voor een ${modeName} — houd rekening met weer of ondergrond.`, `Fair conditions for a ${modeName} — mind the weather or surface.`);
+           } else {
+             quality = tr(`Slechte omstandigheden voor een ${modeName} — overweeg een ander moment.`, `Poor conditions for a ${modeName} — consider another time.`);
            }
            const dir = trCompass(opt.wind.depart_compass);
            const windPart = opt.wind.speed_kmh < 8
