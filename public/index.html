@@ -3146,9 +3146,12 @@
            const effMode = determineRecommendedRideType(off, on, rideType);
            const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
            const isDry = Boolean(c.rainComplete && (c.rainTotal ?? 0) < 0.2);
-           return { ...c, effMode, primaryScore, isDry };
+           // Droog weer krijgt +10 rangschikkingsbonus: binnen 10 ptn wint droog, bij >10 ptn verschil wint hoogste score.
+           const rankScore = primaryScore + (isDry ? 10 : 0);
+           return { ...c, effMode, primaryScore, isDry, rankScore };
          })
          .sort((a, b) =>
+           (b.rankScore - a.rankScore) ||
            (Number(b.isDry) - Number(a.isDry)) ||
            (b.primaryScore - a.primaryScore) ||
            ((a.rainTotal ?? 0) - (b.rainTotal ?? 0)) ||
@@ -3459,19 +3462,11 @@
          const tryDurs = [];
          for (let d = Math.max(1, rideHours); d >= 1; d--) tryDurs.push(d);
 
-         // Gebruik dezelfde centrale rangschikking als de Slimme ritplanner:
-         // eerst langste ritduur met volledig droog venster, anders langste ritduur gerangschikt via rankRideCandidates.
+         // Gebruik dezelfde centrale rangschikking als de Slimme ritplanner (+10 bonus voor droog; >10 ptn verschil wint hoogste score).
          let chosen = null;
          for (const dur of tryDurs) {
            const ranked = rankRideCandidates(dIndices.map(i => evalCand(i, dur)), "best");
-           const bestDry = ranked.find(c => c.isDry);
-           if (bestDry) { chosen = bestDry; break; }
-         }
-         if (!chosen) {
-           for (const dur of tryDurs) {
-             const ranked = rankRideCandidates(dIndices.map(i => evalCand(i, dur)), "best");
-             if (ranked.length) { chosen = ranked[0]; break; }
-           }
+           if (ranked.length) { chosen = ranked[0]; break; }
          }
          return chosen;
        }
