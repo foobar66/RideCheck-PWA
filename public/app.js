@@ -5661,6 +5661,7 @@
              gpxData = parseGpxText(xmlText, `${cleanId}.gpx`);
            gpxBikeUserChosen = false;
            gpxAutoRoadNote = false;
+           gpxAutoLocNote = null;
            gpxSurfaceState = { key: null, loading: false, data: null, error: false };
            gpxResetMapView();
            if (cleanName) gpxData.routeName = cleanName;
@@ -5668,6 +5669,7 @@
            gpxError = null;
            gpxLoadingRemote = false;
            renderGpxModal();
+           syncLocationToGpxStart(gpxData, mySeq);
      } catch (err) {
        if (mySeq !== gpxLoadSeq) return;
        gpxLoadingRemote = false;
