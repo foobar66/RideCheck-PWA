@@ -4210,6 +4210,10 @@
                </table>
              </div>
              <p class="modal-note" style="margin-top:0;">${escapeHtml(howText)}</p>
+             <p class="modal-note" style="margin-top:0.5rem;">${escapeHtml(tr(
+               "In de praktijk kom je op 0/100 uit bij extreme combinaties: bv. Offroad met zware modder + flinke regen + harde wind/stoten, of Onroad bij ijzel (−55) of nat/plassen (−40) + regen + harde wind/stoten + koude/donker.",
+               "In practice, 0/100 is reached under extreme combinations: e.g. Offroad with heavy mud + significant rain + strong wind/gusts, or Onroad with ice (−55) or puddles (−40) + rain + strong wind/gusts + cold/darkness."
+             ))}</p>
                    `;
            bodyEl.querySelectorAll(".score-tab-btn").forEach(btn => {
              btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours));
