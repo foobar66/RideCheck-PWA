@@ -6355,15 +6355,9 @@
              ["road", tr("🛣️ Weg", "🛣️ Road")]
            ];
 
-           // Geen GPX geladen: toon fietstype + upload-zone
+           // Geen GPX geladen: toon enkel upload-zone
            if (!gpxData) {
              bodyEl.innerHTML = `
-               <div class="planner-group">
-                 <div class="loc-section-lbl" style="margin-top:0;">${tr("Fietstype", "Bike type")}</div>
-                 <div class="planner-pills">
-                   ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
-                 </div>
-               </div>
                <div id="gpxDropzone" class="gpx-dropzone" role="button" tabindex="0">
                  <div style="font-size:1.8rem;">📂</div>
                  <div style="font-weight:700;font-size:0.95rem;">${tr("Kies een GPX-bestand of sleep het hierheen", "Choose a GPX file or drag & drop it here")}</div>
