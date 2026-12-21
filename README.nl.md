@@ -97,7 +97,7 @@
 
 ## 🏗️ Architectuur & Documentatie
 
-RideCheck PWA draait op een **hybride serverless architectuur** binnen de **Cloudflare Workers Free Tier (€0/maand)**:
+RideCheck PWA draait op een **hybride serverless architectuur** binnen de **Cloudflare Workers Free Tier**:
 
 - **Overzicht van alle bestanden**: zie [`docs/ARCHITECTURE.nl.md`](docs/ARCHITECTURE.nl.md) *(Engels: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md))*.
 - **Volledige scorings- & weermethodologie**: zie [`docs/SCORING.nl.md`](docs/SCORING.nl.md) *(Engels: [`docs/SCORING.md`](docs/SCORING.md))*.
