@@ -1966,6 +1966,7 @@
        } catch (_) {}
        return null;
      })();
+     let lastLoadedCustomLocation = customLocation;
      let recentLocations = (() => {
        try {
          const raw = safeGetStorage(RECENT_LOCS_KEY);
@@ -4520,6 +4521,7 @@
                selectedSlotIdx = firstVisibleSlotIdx(curLoc);
              }
              render();
+             lastLoadedCustomLocation = customLocation ? { ...customLocation } : null;
              updateStaticHeader();
              if (document.getElementById("plannerModal")?.classList.contains("open")) renderPlannerModal();
              if (pendingGpxAction) {
@@ -4550,6 +4552,28 @@
                }
              } else if (!appData) {
                app.innerHTML = `<div class="error-box">${tr("Kon RideCheck-gegevens niet laden", "Could not load RideCheck data")} (${escapeHtml(err.message)}). ${tr("Controleer je internetverbinding en probeer opnieuw.", "Check your internet connection and try again.")}</div>`;
+             } else {
+               const failedName = customLocation?.name || target?.name || "";
+               const switchedLoc = (customLocation?.name !== lastLoadedCustomLocation?.name)
+                 || (customLocation?.lat !== lastLoadedCustomLocation?.lat)
+                 || (customLocation?.lon !== lastLoadedCustomLocation?.lon);
+               if (switchedLoc) {
+                 customLocation = lastLoadedCustomLocation ? { ...lastLoadedCustomLocation } : null;
+                 if (customLocation) safeSetStorage(CUSTOM_LOC_KEY, JSON.stringify(customLocation));
+                 else try { localStorage.removeItem(CUSTOM_LOC_KEY); } catch (_) {}
+                 updateStaticHeader();
+               }
+               const existingErr = document.getElementById("transientLoadError");
+               if (existingErr) existingErr.remove();
+               const banner = document.createElement("div");
+               banner.id = "transientLoadError";
+               banner.className = "error-box";
+               banner.style.marginBottom = "0.75rem";
+               banner.textContent = switchedLoc
+                 ? tr(`⚠️ Kon weergegevens voor ${failedName} niet laden (${err.message}). Vorige locatie blijft actief.`, `⚠️ Could not load weather for ${failedName} (${err.message}). Previous location restored.`)
+                 : tr(`⚠️ Vernieuwen mislukt (${err.message}). Vorige gegevens blijven zichtbaar.`, `⚠️ Refresh failed (${err.message}). Showing previous data.`);
+               app.prepend(banner);
+               setTimeout(() => { banner.remove(); }, 7000);
              }
              if (refBtn && showButtonFeedback) {
                refBtn.textContent = tr("⚠ Mislukt", "⚠ Failed");
@@ -4577,6 +4601,7 @@
            } else {
              selectedSlotIdx = appData ? firstVisibleSlotIdx(appData.locations[selectedLoc]) : 0;
              render();
+             lastLoadedCustomLocation = customLocation ? { ...customLocation } : null;
              updateStaticHeader();
              if (document.getElementById("plannerModal")?.classList.contains("open")) renderPlannerModal();
              if (document.getElementById("gpxModal")?.classList.contains("open")) renderGpxModal();
@@ -5018,12 +5043,17 @@
                      "Next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'."
                    );
                  }
-                 if (plannerDur > 1 && !computeSmartPlan(loc, plannerType, 1, "weekend").length) {
+                 const nowBrStr = brusselsNow().dateStr;
+                 if (wkDates.length === 1 && wkDates[0] === nowBrStr && !computeSmartPlan(loc, plannerType, 1, "weekend").length) {
                    return tr(
                      "Voor vandaag is er geen daglicht meer over en het volgende weekend valt buiten de 5-daagse voorspelling. Kies 'Morgen' of '5 dagen'.",
                      "No daylight remains today and next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'."
                    );
                  }
+                 return tr(
+                   `Er zijn wel weekenduren beschikbaar, maar geen volledig daglicht-ritvenster van ${plannerDur}u. Probeer een kortere ritduur of kies '5 dagen'.`,
+                   `Weekend hours are available, but no full ${plannerDur}h daylight window fits. Try a shorter duration or choose '5 days'.`
+                 );
                }
                return tr(
                  "Geen volledig daglicht-ritvenster gevonden voor deze keuze. Probeer een kortere ritduur of kies 'Morgen' / '5 dagen'.",
@@ -5570,6 +5600,9 @@
            }
            gpxData = nextGpx;
            renderGpxModal();
+           if (!gpxData.isLoop && typeof syncLocationToGpxStart === "function") {
+             syncLocationToGpxStart(gpxData, ++gpxLoadSeq);
+           }
          }
 
          function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
@@ -5951,9 +5984,12 @@
            const plotH = h - padTop - padBottom;
            const minE = gpx.minEle, maxE = Math.max(gpx.maxEle, minE + 5);
            const span = maxE - minE;
+           const totKm = gpx.totalDistKm > 0 ? gpx.totalDistKm : 1;
            const ptXY = (idx) => {
-             const x = padX + (idx / (gpx.profile.length - 1)) * plotW;
-             const y = padTop + (1 - (gpx.profile[idx].ele - minE) / span) * plotH;
+             const p = gpx.profile[idx];
+             const frac = Number.isFinite(p.km) ? Math.max(0, Math.min(1, p.km / totKm)) : (idx / (gpx.profile.length - 1));
+             const x = padX + frac * plotW;
+             const y = padTop + (1 - (p.ele - minE) / span) * plotH;
              return { x, y };
            };
            const coords = gpx.profile.map((_, idx) => {
@@ -5961,7 +5997,9 @@
              return `${x.toFixed(1)},${y.toFixed(1)}`;
            });
            const baseY = h - padBottom;
-           const area = `${padX},${baseY} ${coords.join(" ")} ${w - padX},${baseY}`;
+           const startX = ptXY(0).x.toFixed(1);
+           const endX = ptXY(gpx.profile.length - 1).x.toFixed(1);
+           const area = `${startX},${baseY} ${coords.join(" ")} ${endX},${baseY}`;
 
            // Segment-scheidingslijnen & km-aslabels op exacte segmentgrenzen (5/10/20 km)
            const segList = (wb && Array.isArray(wb.quarters) && wb.quarters.length >= 4) ? wb.quarters : null;
