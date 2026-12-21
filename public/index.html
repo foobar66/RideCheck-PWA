@@ -4389,9 +4389,10 @@
            try {
              let candidate = null;
              if (IS_PRIVATE_HOST) {
-               const dataUrl = customLocation
-                 ? `/api/ridecheck?lat=${encodeURIComponent(customLocation.lat)}&lon=${encodeURIComponent(customLocation.lon)}&name=${encodeURIComponent(customLocation.name)}`
-                 : `/data/ridecheck.json?_=${Date.now()}`;
+               const isDefaultHome = !customLocation || (Math.abs(customLocation.lat - DEFAULT_PUBLIC_LOC.lat) < 0.02 && Math.abs(customLocation.lon - DEFAULT_PUBLIC_LOC.lon) < 0.02);
+               const dataUrl = isDefaultHome
+                 ? `/data/ridecheck.json?_=${Date.now()}`
+                 : `/api/ridecheck?lat=${encodeURIComponent(customLocation.lat)}&lon=${encodeURIComponent(customLocation.lon)}&name=${encodeURIComponent(customLocation.name)}`;
                const res = await fetch(dataUrl, {
                  cache: "no-store",
                  credentials: "same-origin",
@@ -4555,13 +4556,11 @@
          function renderSavedLocations() {
            const box = document.getElementById("locSavedSection");
            if (!box) return;
+           if (!recentLocations.length) {
+             box.innerHTML = "";
+             return;
+           }
            const items = [];
-           items.push(`
-        <button type="button" class="loc-item" data-loc-default="1">
-          <span><strong>🏠 Grimbergen</strong> <span class="loc-item-sub">(${tr("standaard", "default")})</span></span>
-          <span class="loc-item-sub">${!customLocation ? "✓" : ""}</span>
-        </button>
-           `);
            for (let i = 0; i < recentLocations.length; i++) {
              const r = recentLocations[i];
              const isActive = customLocation && Math.abs(customLocation.lat - r.lat) < 0.01 && Math.abs(customLocation.lon - r.lon) < 0.01;
@@ -4572,12 +4571,7 @@
           </button>
             `);
            }
-           box.innerHTML = `<div class="loc-section-lbl">${tr("Standaard & recent", "Default & recent")}</div><div class="loc-list">${items.join("")}</div>`;
-           box.querySelector("[data-loc-default]")?.addEventListener("click", () => {
-             setActiveCustomLocation(null);
-             closeLocationModal();
-             loadData({ fromButton: true, force: true });
-           });
+           box.innerHTML = `<div class="loc-section-lbl">${tr("Recent", "Recent")}</div><div class="loc-list">${items.join("")}</div>`;
            box.querySelectorAll("[data-recent-idx]").forEach(btn => {
              btn.addEventListener("click", () => {
                const r = recentLocations[Number(btn.dataset.recentIdx)];
