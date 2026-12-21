@@ -3148,14 +3148,27 @@
 
          let swReg = null;
          if ("serviceWorker" in navigator) {
+           const SW_RELOAD_KEY = "ridecheck_sw_reload_ts";
            const hadController = !!navigator.serviceWorker.controller;
            let swReloaded = false;
            navigator.serviceWorker.addEventListener("controllerchange", () => {
              if (hadController && !swReloaded) {
-               if (document.getElementById("gpxModal")?.classList.contains("open")) {
+               if (
+                 document.getElementById("gpxModal")?.classList.contains("open") ||
+                 document.getElementById("locationModal")?.classList.contains("open") ||
+                 document.getElementById("plannerModal")?.classList.contains("open")
+               ) {
                  pendingSwReload = true;
                  return;
                }
+               // Prevent infinite Safari/iOS WebKit controllerchange reload loops (max 1 reload / 60s).
+               try {
+                 const lastTs = Number(sessionStorage.getItem(SW_RELOAD_KEY) || 0);
+                 if (Date.now() - lastTs < 60 * 1000) {
+                   return;
+                 }
+                 sessionStorage.setItem(SW_RELOAD_KEY, String(Date.now()));
+               } catch (_) {}
                swReloaded = true;
                window.location.reload();
              }
