@@ -2616,7 +2616,7 @@
 
        const diff = days.length >= 2 ? (days[1].score - days[0].score) : 0;
        let trendIcon = "➡️";
-       let trendText = tr("Stabiel t.o.v. morgen", "Stable vs tomorrow");
+       let trendText = tr("Blijft stabiel tot morgen", "Steady until tomorrow");
        if (diff <= -10) {
          trendIcon = "📉";
          trendText = tr(`Droogt op (morgen ${diff} ptn)`, `Drying out (tomorrow ${diff} pts)`);
