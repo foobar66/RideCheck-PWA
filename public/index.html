@@ -3711,7 +3711,7 @@
                         const rideSlots = (loc.slots || []).slice(selectedSlotIdx, selectedSlotIdx + Math.max(1, rideHours));
                         const hasDrizzleHint = rideSlots.some(s => {
                           const code = Number(s?.weather?.code);
-                          if ([51, 53, 55, 56, 57].includes(code) || /motregen|drizzle/i.test(s?.weather?.text || "")) return true;
+                          if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle/i.test(s?.weather?.text || "")) return true;
                           const pm = s?.precip_models;
                           return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
                         });
