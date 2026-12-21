@@ -4215,6 +4215,8 @@
              if (gustWarn) rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]);
              if (minTemp < 2) rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]);
              if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
+             if (winSlots.some(s => typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c))) rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]);
+             if (winSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm))) rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]);
            } else {
              const asphalt = computeWorstAsphaltStatus(loc, startIdx, hours);
              if (asphalt.penalty > 0) rows.push([`${tr("Wegdek / mist", "Road surface / fog")} (${asphalt.label})`, `−${asphalt.penalty}`]);
@@ -4229,6 +4231,8 @@
                rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]);
              }
              if (darkWin) rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]);
+             if (winSlots.some(s => typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c))) rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]);
+             if (winSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm))) rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]);
              const dStr = slot?.time ? slot.time.slice(0, 10) : "";
              const dayRain = getDayPrecipSum(loc, dStr);
              if (rainTot >= 0.2) rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
@@ -4855,7 +4859,7 @@
          });
 
          // --- Slimme ritplanner modal ---
-         let plannerType = "offroad";   // "offroad" | "onroad" | "best"
+         let plannerType = "best";      // "offroad" | "onroad" | "best"
          let plannerDur = null;         // null -> neemt rideHours over bij openen
          let plannerWhen = "tomorrow";  // "today" | "tomorrow" | "day_after" | "weekend" | "week"
 
