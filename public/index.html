@@ -1169,6 +1169,36 @@
        font-weight: 700;
        border-left: 1px solid #3a3a3a;
      }
+     .beaufort-table {
+       width: 100%;
+       border-collapse: collapse;
+       font-size: 0.82rem;
+       border: 1px solid rgba(255, 255, 255, 0.10);
+     }
+     .beaufort-table th, .beaufort-table td {
+       padding: 0.46rem 0.65rem;
+       border: 1px solid rgba(255, 255, 255, 0.08);
+       vertical-align: middle;
+     }
+     .beaufort-table th {
+       text-align: center;
+       font-size: 0.86rem;
+       font-weight: 700;
+       color: var(--text-primary);
+       background: rgba(255, 255, 255, 0.04);
+       white-space: nowrap;
+     }
+     .beaufort-table tr.in-ride-row {
+       background: rgba(74, 222, 128, 0.10);
+     }
+     html[data-theme="light"] .beaufort-table,
+     html[data-theme="light"] .beaufort-table th,
+     html[data-theme="light"] .beaufort-table td {
+       border-color: rgba(15, 23, 42, 0.12);
+     }
+     html[data-theme="light"] .beaufort-table th {
+       background: rgba(15, 23, 42, 0.04);
+     }
      .modal-note {
        margin-top: 0.7rem;
        font-size: 0.88rem;
@@ -4224,23 +4254,23 @@
            const rowsHtml = BEAUFORT_SCALE.map(r => {
              const isCur = r.bft === curIdx;
              return `
-               <tr class="${isCur ? "in-ride" : ""}">
+               <tr class="${isCur ? "in-ride-row" : ""}">
                  <td style="text-align:center;font-weight:700;white-space:nowrap;">${r.bft}${isCur ? " 🚴" : ""}</td>
                  <td style="text-align:left;font-weight:${isCur ? "700" : "500"};color:var(--text-primary);white-space:nowrap;">${escapeHtml(tr(r.fullNl, r.fullEn))}</td>
-                 <td style="white-space:nowrap;">${escapeHtml(r.kmh)}</td>
+                 <td style="text-align:center;white-space:nowrap;">${escapeHtml(r.kmh)}</td>
                  <td style="text-align:left;color:var(--text-secondary);">${escapeHtml(tr(r.landNl, r.landEn))}</td>
                </tr>
              `;
            }).join("");
            bodyEl.innerHTML = `
              <div style="overflow-x:auto;">
-               <table class="model-table" style="font-size:0.8rem;">
+               <table class="beaufort-table">
                  <thead>
                    <tr>
-                     <th style="text-align:center;">Beaufort</th>
-                     <th style="text-align:left;">${tr("Benaming (KMI/KNMI)", "Description")}</th>
-                     <th style="white-space:nowrap;">${tr("Snelheid (km/u)", "Speed (km/h)")}</th>
-                     <th style="text-align:left;">${tr("Uitwerking op land", "Land conditions")}</th>
+                     <th>Beaufort</th>
+                     <th>${tr("Benaming (KMI/KNMI)", "Description")}</th>
+                     <th>${tr("Snelheid (km/u)", "Speed (km/h)")}</th>
+                     <th>${tr("Uitwerking op land", "Land conditions")}</th>
                    </tr>
                  </thead>
                  <tbody>${rowsHtml}</tbody>
