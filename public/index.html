@@ -4127,7 +4127,12 @@
              <div class="modal-radar-links">
                <span class="modal-radar-label">${tr("Externe neerslagradars:", "External rain radars:")}</span>
                ${(hasCoords && loc.lat >= 49.45 && loc.lat <= 51.55 && loc.lon >= 2.50 && loc.lon <= 6.45) ? `<a href="https://www.meteo.be/nl/weer/waarnemingen/neerslagradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:var(--accent);">📡 KMI ↗</a>` : ""}
-               ${(hasCoords && loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? `<a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>` : ""}
+               ${(hasCoords && loc.lat >= 49.4 && loc.lat <= 53.6 && loc.lon >= 2.5 && loc.lon <= 7.3) ? (() => {
+                 const isBe = loc.lat <= 51.55 && loc.lon <= 6.45;
+                 const nearGrim = Math.abs(loc.lat - 50.934) < 0.04 && Math.abs(loc.lon - 4.372) < 0.06;
+                 const brUrl = nearGrim ? "https://www.buienradar.be/weer/Grimbergen/BE/2797114" : (isBe ? "https://www.buienradar.be/" : "https://www.buienradar.nl/");
+                 return `<a href="${brUrl}" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#60a5fa;">🌤️ Buienradar ↗</a><a href="https://www.buienradar.nl/neerslag/motregenradar" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#a78bfa;">🌦️ ${tr("Motregen", "Drizzle")} ↗</a>`;
+               })() : ""}
                <a href="https://www.rainviewer.com/map.html${hasCoords ? `?loc=${encodeURIComponent(String(loc.lat))},${encodeURIComponent(String(loc.lon))},10&oC=1&oF=1&c=3&o=83&layer=radar` : ""}" target="_blank" rel="noopener noreferrer" class="action-chip-btn" style="color:#38bdf8;">🌧️ Radar ↗</a>
              </div>
                `;
