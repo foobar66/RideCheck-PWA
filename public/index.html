@@ -56,15 +56,32 @@
        color: var(--text-primary);
      }
      html[data-theme="light"] .loc-gps-btn,
-     html[data-theme="light"] .loc-search-btn {
-       background: #1d4ed8;
-       border-color: #1e40af;
+     html[data-theme="light"] .loc-search-btn,
+     html[data-theme="light"] .planner-pill.active {
+       background: #1e40af;
+       border-color: #1e3a8a;
        color: #ffffff;
      }
      html[data-theme="light"] .loc-gps-btn:hover,
-     html[data-theme="light"] .loc-search-btn:hover {
-       background: #1e40af;
+     html[data-theme="light"] .loc-search-btn:hover,
+     html[data-theme="light"] .planner-pill.active:hover {
+       background: #1e3a8a;
        color: #ffffff;
+     }
+     html[data-theme="light"] .dur-select {
+       background: var(--bg-card);
+       color: var(--text-primary);
+       border-color: var(--accent);
+     }
+     html[data-theme="light"] .aq-details[open] .aq-summary,
+     html[data-theme="light"] .day-card.clickable.active {
+       background: rgba(30, 64, 175, 0.16);
+       border-color: var(--accent);
+       color: var(--text-primary);
+     }
+     html[data-theme="light"] .planner-advice {
+       color: var(--text-secondary);
+       border-top-color: rgba(15, 23, 42, 0.14);
      }
      html[data-theme="light"] .models-table th {
        background: var(--bg-subtle);
