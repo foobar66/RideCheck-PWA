@@ -24,7 +24,7 @@
 - **Wind & Tailwind Advisor**: Calculates the optimal departure compass direction so you ride out into a headwind and return with a tailwind, including wind-shift and gust warnings.
 - **Smart Ride Planner**: Finds the top ride windows across today, tomorrow, the weekend, or the next 5 days for your chosen ride type and duration (**1h–8h**).
 - **GPX Route Check**: Drop any `.gpx` file to analyze distance, elevation profile, **250-point OSM/Valhalla surface breakdown** (dedicated grayscale **Road Surface Types** card with km & % per surface type, plus auto-switch to Road at `≥ 90%` paved), **wind direction arrows** on the OpenStreetMap view, configurable **5 km / 10 km / 20 km** wind & climb segments, **route-dependent mud profile**, **Top 3 best departure times** ranked for your exact route, and multi-day suitability.
-- **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration (including long 5h–8h day rides).
+- **Clothing, Gear & Nutrition Advice**: Automatically tailored to feels-like temperature, rain, darkness, mud, and ride duration (including long 5h–8h day rides), with an interactive **Tyre pressure ↗** modal showing front/rear bar tables (**50–90 kg**) for Road (`25 / 28 / 30 mm`), Gravel (`40 / 45 / 50 mm`), and 29" MTB (`2.25" / 2.35" / 2.40"`) dynamically adjusted to the selected ride slot's surface wetness and mud index.
 - **Air Quality (EAQI) & Pollen**: Compact 1-line summary on the dashboard (expandable for PM2.5, PM10, O₃ worldwide and 5 pollen species in Europe).
 - **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
 - **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
@@ -73,7 +73,7 @@
   - **Left (🌲)**: Offroad / Gravel score (`0–100`)
   - **Right (🛣️)**: Onroad / Road bike score (`0–100`)
 - Click any hour (or click **Pick this slot** on the top *Best ride window* banner) to inspect the detailed forecast, mud index, wind compass, and clothing/gear/nutrition advice for that exact ride window.
-- Click the **Air quality & Pollen** summary bar under the ride forecast to expand full PM2.5/PM10/O₃ and pollen details.
+- Click the **Air quality & Pollen** summary bar under the ride forecast to expand full PM2.5/PM10/O₃ and pollen details, or click **🛞 Tyre pressure ↗** under **Gear** to open the slot-adjusted Road, Gravel, and 29" MTB tyre pressure tables.
 
 ### 4. Using the Smart Ride Planner
 - Click **🎯 Plan ride** in the top bar.

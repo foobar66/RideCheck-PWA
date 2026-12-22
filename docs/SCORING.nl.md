@@ -355,3 +355,32 @@ Het kledingadvies volgt de laagste gevoelstemperatuur in banden `< 2`, `< 8`, `<
 | Gras | `1` | `10` | `50` | `150` |
 | Berk, els | `1` | `20` | `80` | `200` |
 | Bijvoet, ambrosia | `1` | `10` | `30` | `100` |
+
+### Bandendruk-richtwaarden (`public/app.js`)
+
+Via **🛞 Bandendruk ↗** onder **Uitrusting** opent een venster met drie bandendruktabellen (**voor / achter in bar**) voor fietsergewichten van `50 / 60 / 70 / 80 / 90 kg`. De basisdruk achteraan wordt berekend op basis van het totaalgewicht (`W_totaal = W_fietser + fiets/uitrusting`) en een omgekeerde machtsverhouding met de bandbreedte (gebaseerd op het 15%-indrukkingsprincipe):
+
+| Categorie | Breedtes | Fiets + uitrusting | Basisformule achter (bar) | Verschil voor | Afronding / grenzen |
+| --- | --- | --- | --- | --- | --- |
+| **Koersfiets (binnenband)** | `25 / 28 / 30 mm` | `+9 kg` | `(1,8 + 0,05 * W_totaal) * (28 / b)^1,65` | `achter − 0,30` | `0,1 bar` (`3,0–8,5` achter, min `2,8` voor) |
+| **Gravel 700c (tubeless)** | `40 / 45 / 50 mm` | `+10 kg` | `(0,85 + 0,022 * W_totaal) * (45 / b)^1,5` | `achter − 0,20` | `0,05 bar` (min `1,30` achter / `1,15` voor) |
+| **MTB 29" (tubeless)** | `2.25" / 2.35" / 2.40"` | `+12 kg` | `(0,55 + 0,014 * W_totaal) * (2,35 / b_inch)^1,4` | `achter − 0,15` | `0,05 bar` (min `1,00` achter / `0,90` voor) |
+
+#### Automatische correcties op basis van het gekozen rijslot
+
+Elke tabel past de waarden automatisch aan op basis van de wegdekstatus (`asphalt.level`), regen tijdens de rit (`rainTotal`) en modder-index (`mudView.score`) van het geselecteerde rijslot:
+
+| Categorie | Voorwaarde | Toegepaste correctie |
+| --- | --- | --- |
+| **Koersfiets** | IJzelkans (`icy`) | `−0,5 bar` |
+| **Koersfiets** | Nat wegdek / plassen of ritregen `>= 0,2 mm` | `−0,3 bar` |
+| **Koersfiets** | Licht vochtig wegdek (`damp`) | `−0,2 bar` |
+| **Koersfiets** | Droog asfalt | `0,0 bar` |
+| **Gravel 700c** | Modder-index `>= 60` | `−0,25 bar` |
+| **Gravel 700c** | Modder-index `>= 40` | `−0,15 bar` |
+| **Gravel 700c** | Modder-index `< 20` en droog asfalt | `+0,15 bar` |
+| **MTB 29"** | Modder-index `>= 60` | `−0,15 bar` |
+| **MTB 29"** | Modder-index `>= 40` | `−0,10 bar` |
+| **MTB 29"** | Modder-index `< 20` | `+0,10 bar` |
+
+Onder elke tabel staan aanvullende praktijktips (koersfiets tubeless `−0,3 tot −0,5 bar`, slecht asfalt/kasseien `−0,3 tot −0,5 bar`, hookless max `5,0 bar`; gravel binnenband `+0,3 bar`, vooral asfalt/harde gravel `+0,2 tot +0,3 bar`, bikepacking-bagage bijtellen; MTB binnenband `+0,2 tot +0,3 bar`, veel asfalt/veldwegen `+0,15 tot +0,2 bar`, stevig trail-karkas/tire insert `−0,1 bar` of lichte XC-band/stenen `+0,1 bar`).

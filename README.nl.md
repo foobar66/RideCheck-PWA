@@ -24,7 +24,7 @@
 - **Wind- & Rugwindadviseur**: Berekent de optimale vertrekrichting zodat je tegen de wind in vertrekt en met rugwind terugkeert, inclusief winddraai- en windstootwaarschuwingen én de volledige **Schaal van Beaufort**.
 - **Slimme ritplanner**: Vindt de beste ritvensters voor vandaag, morgen, overmorgen, het weekend of de komende 5 dagen voor je gekozen rittype en ritduur (**1u–8u**).
 - **GPX Route Check**: Sleep een `.gpx`-bestand om afstand, hoogteprofiel, **250-punts OSM/Valhalla-wegdekanalyse** (*Wegdektypes* met km & % per type, automatische omschakeling naar Wegfiets bij `≥ 90%` verhard, én **Moddergevoeligheid per wegdek**), **windpijlen** op de OpenStreetMap-kaart, instelbare **5 km / 10 km / 20 km** wind- & klimsegmenten, **route-afhankelijk modderprofiel**, **Top 3 beste vertrekmomenten** en meerdaagse geschiktheid te bekijken.
-- **Kleding-, Uitrustings- & Voedingsadvies**: Automatisch afgestemd op gevoelstemperatuur (incl. laagjestip bij ≥ 5°C temperatuurschommeling), regen, duisternis, modder en ritduur (ook voor lange dagtochten van 5u–8u).
+- **Kleding-, Uitrustings- & Voedingsadvies**: Automatisch afgestemd op gevoelstemperatuur (incl. laagjestip bij ≥ 5°C temperatuurschommeling), regen, duisternis, modder en ritduur (ook voor lange dagtochten van 5u–8u), inclusief een klikbare **Bandendruk ↗**-gids met tabellen (**50–90 kg**) voor Koersfiets (`25 / 28 / 30 mm`), Gravel (`40 / 45 / 50 mm`) en 29" MTB (`2.25" / 2.35" / 2.40"`), automatisch aangepast aan het wegdek en de modder-index van het gekozen rijslot.
 - **Luchtkwaliteit (EAQI) & Pollen**: Compacte velden op het dashboard (klik op *Luchtkwaliteit* of *Pollen* voor PM2.5, PM10, O₃ wereldwijd en 5 pollensoorten in Europa).
 - **Installeerbare PWA & Offline fallback**: Installeerbaar op Android, iOS en desktop, met lokale `localStorage`-cache en zonder account of tracking.
 
@@ -71,7 +71,7 @@
   - **Links (🌲)**: Offroad / Gravel score (`0–100`)
   - **Rechts (🛣️)**: Onroad / Wegfiets score (`0–100`)
 - Klik op een uur (of op **Kies dit moment** in de bovenste balk) om de volledige voorspelling, modder-index, windkompas en kleding-/uitrustingsadvies voor dat venster te zien.
-- Klik op **Uitleg ↗** bij Offroad of Onroad voor de volledige berekening per factor en de kwalificatieschaal; klik op **Luchtkwaliteit** of **Pollen** voor de detailwaarden.
+- Klik op **Uitleg ↗** bij Offroad of Onroad voor de volledige berekening per factor en de kwalificatieschaal; klik op **Luchtkwaliteit** of **Pollen** voor de detailwaarden, en op **🛞 Bandendruk ↗** onder **Uitrusting** voor de 3 bandendruktabellen (Koersfiets, Gravel, MTB 29") aangepast aan het gekozen rijslot.
 
 ### 4. Slimme ritplanner gebruiken
 - Klik op **🎯 Plan rit** bovenaan.

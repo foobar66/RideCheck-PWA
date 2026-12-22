@@ -357,3 +357,32 @@ Clothing advice follows the lowest apparent temperature in bands `< 2`, `< 8`, `
 | Grass | `1` | `10` | `50` | `150` |
 | Birch, alder | `1` | `20` | `80` | `200` |
 | Mugwort, ragweed | `1` | `10` | `30` | `100` |
+
+### Tyre pressure guide (`public/app.js`)
+
+Clicking **🛞 Tyre pressure ↗** under **Gear** opens a modal with front/rear bar tables for rider weights `50 / 60 / 70 / 80 / 90 kg` across three bike categories. Base rear pressure uses total system weight (`W_total = W_rider + bike/gear`) and inverse power-law scaling with tyre width (approximating the 15% tyre-drop principle):
+
+| Category | Widths | Bike + gear | Base rear formula (bar) | Front offset | Rounding / clamp |
+| --- | --- | --- | --- | --- | --- |
+| **Road bike (inner tube)** | `25 / 28 / 30 mm` | `+9 kg` | `(1.8 + 0.05 * W_total) * (28 / b)^1.65` | `rear - 0.30` | `0.1 bar` (`3.0–8.5` rear, min `2.8` front) |
+| **Gravel 700c (tubeless)** | `40 / 45 / 50 mm` | `+10 kg` | `(0.85 + 0.022 * W_total) * (45 / b)^1.5` | `rear - 0.20` | `0.05 bar` (min `1.30` rear / `1.15` front) |
+| **MTB 29" (tubeless)** | `2.25" / 2.35" / 2.40"` | `+12 kg` | `(0.55 + 0.014 * W_total) * (2.35 / b_inch)^1.4` | `rear - 0.15` | `0.05 bar` (min `1.00` rear / `0.90` front) |
+
+#### Automatic slot-based adjustments
+
+Each table automatically applies a pressure delta based on the selected ride slot's road surface (`asphalt.level`), ride rain (`rainTotal`), and mud index (`mudView.score`):
+
+| Category | Condition | Applied delta |
+| --- | --- | --- |
+| **Road bike** | Icy road risk (`icy`) | `−0.5 bar` |
+| **Road bike** | Wet / puddles or ride rain `>= 0.2 mm` | `−0.3 bar` |
+| **Road bike** | Damp road (`damp`) | `−0.2 bar` |
+| **Road bike** | Dry asphalt | `0.0 bar` |
+| **Gravel 700c** | Mud index `>= 60` | `−0.25 bar` |
+| **Gravel 700c** | Mud index `>= 40` | `−0.15 bar` |
+| **Gravel 700c** | Mud index `< 20` and dry asphalt | `+0.15 bar` |
+| **MTB 29"** | Mud index `>= 60` | `−0.15 bar` |
+| **MTB 29"** | Mud index `>= 40` | `−0.10 bar` |
+| **MTB 29"** | Mud index `< 20` | `+0.10 bar` |
+
+Manual correction hints are shown beneath each table (road tubeless `−0.3 to −0.5 bar`, rough tarmac/cobbles `−0.3 to −0.5 bar`, hookless rim `5.0 bar` max; gravel inner tubes `+0.3 bar`, tarmac/hardpack `+0.2 to +0.3 bar`, bikepacking luggage weight; MTB inner tubes `+0.2 to +0.3 bar`, firm tracks/tarmac `+0.15 to +0.2 bar`, trail casing/insert `−0.1 bar` or light XC/rocks `+0.1 bar`).
