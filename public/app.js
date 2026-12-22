@@ -638,12 +638,13 @@
        const firstRainSlot = windowSlots.find(s => (s.precip_mm || 0) > 0) || windowSlots[0];
 
        const rainComplete = hasFullCoverage && windowSlots.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
+       const displayedRain = Number(rainTotal.toFixed(1));
        let rainCheck;
        if (!rainComplete) {
          rainCheck = { cls: "warn", text: tr("⚠️ Neerslagvoorspelling onvolledig", "⚠️ Incomplete precipitation forecast") };
-       } else if (rainTotal < 0.2) {
+       } else if (displayedRain < 0.2) {
          rainCheck = { cls: "ok", text: tr(`✅ Droog tijdens je rit (${hours}u)`, `✅ Dry during your ride (${hours}h)`) };
-       } else if (rainTotal < 1.5) {
+       } else if (displayedRain < 1.5) {
          rainCheck = {
            cls: "warn",
            text: tr(
@@ -1903,7 +1904,7 @@
        <div class="best-banner">
        <div>
        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (primaryBestBanner.data.rainTotal < 0.2 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (Number(primaryBestBanner.data.rainTotal.toFixed(1)) === 0 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
        </div>
        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
