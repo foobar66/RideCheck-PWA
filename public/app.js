@@ -1602,7 +1602,7 @@
        if (maxUv >= 3) {
          equipment.push(tr("🕶️ Zonnebril + zonnecrème", "🕶️ Sunglasses + sunscreen"));
        } else {
-         equipment.push(tr("🕶️ Fietsbril (wind/opspritzend vuil)", "🕶️ Cycling glasses (wind/spray)"));
+         equipment.push(tr("🕶️ Fietsbril (wind/opspattend vuil)", "🕶️ Cycling glasses (wind/spray)"));
        }
 
        // 3) Eten & drinken op basis van ritduur & temperatuur
