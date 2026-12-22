@@ -831,10 +831,11 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
  *   (`72–168h`) carry an ET0-dependent cold-persistence weight so multi-day winter rain
  *   lingers on slow-drying loam while drying quickly in warm/sunny weather.
  * - **Multi-layer soil moisture (`0–1 / 1–3 / 3–9 cm`)** weighted `45% / 35% / 20%` and
- *   normalized over `0.18..0.46 m³/m³` (max 30 pts) so subsurface saturation persists even
+ *   normalized over `0.18..0.40 m³/m³` (max 30 pts) so subsurface saturation persists even
  *   when the top 1 cm crusts over.
  * - **Persistence / drizzle wet hours** in the last 36h (max 12 pts)
  * - **Fresh rain boost** over the last 6h (max 8 pts)
+ * - **Low-evaporation winter saturation boost** (+6 pts when `soil >= 0.35`, `ET0_48h < 1.5 mm`, and `rain_48h >= 2 mm`)
  * - Plus a **+15 pt thaw-mud penalty** when overnight frost (`<= 0°C`) thaws (`>= 1.5°C`) on wet soil.
  *
  * @param {object} hourly - Open-Meteo `hourly` object (with unmutated historical precipitation).
@@ -891,7 +892,7 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const effectiveRain = Math.max(0.0, weightedRain - et0_48h * 0.75);
   const rainScore = Math.min(48.0, (effectiveRain / 15.0) * 48.0);
 
-  const soilNorm = Math.max(0.0, Math.min(1.0, (soilNow - 0.18) / (0.46 - 0.18)));
+  const soilNorm = Math.max(0.0, Math.min(1.0, (soilNow - 0.18) / (0.40 - 0.18)));
   const soilScore = soilNorm * 30.0;
 
   const wetStart = Math.max(0, idx - 35);
@@ -905,8 +906,9 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const rain3h = sumRange(precip, idx - 2, idx + 1);
   const rain6h = sumRange(precip, idx - 5, idx + 1);
   const freshBoost = Math.min(8.0, rain6h * 2.5);
+  const winterWetBoost = soilNow >= 0.35 && et0_48h < 1.5 && rain48h >= 2.0 ? 6.0 : 0.0;
 
-  const rawScore = (rainScore + soilScore + drizzleScore + freshBoost) * soilFactor + (thawMud ? 15.0 : 0.0);
+  const rawScore = (rainScore + soilScore + drizzleScore + freshBoost + winterWetBoost) * soilFactor + (thawMud ? 15.0 : 0.0);
   const score = roundInt(Math.max(0.0, Math.min(100.0, rawScore)));
   const frozen = tempNow <= 0.5;
 

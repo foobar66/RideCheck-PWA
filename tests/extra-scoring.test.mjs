@@ -56,7 +56,7 @@ test("modder: opdooi na nachtvorst", () => {
   h.temperature_2m[IDX - 6] = -2;
   const m = mud(h);
   assert.equal(m.thaw_mud, true);
-  assert.equal(m.score, 33);
+  assert.equal(m.score, 38);
   assert.equal(m.level, "muddy");
 });
 
@@ -68,7 +68,7 @@ test("modder: nat en vriezend geeft 'frozen'", () => {
 
 test("modder: leeg object gebruikt standaardwaarden", () => {
   const m = computeMudAtIndex({}, 0, 1, "zandleem");
-  assert.equal(m.score, 8);
+  assert.equal(m.score, 10);
   assert.equal(m.soil_moisture, 0.25);
 });
 

@@ -93,7 +93,7 @@ mud = clamp((rain + soil + drizzle + fresh) × soil_factor + thaw, 0, 100)
 | Component | Range | Formula / physical basis |
 | --- | --- | --- |
 | **1. Effective 7-day rain** | `0–48` | Weighted rain windows minus `0.75 × ET₀` of the last 48 h. Maximum reached at `15 mm` effective rain. |
-| **2. Soil moisture (`0–9 cm`)** | `0–30` | `0–1 cm` (45 %), `1–3 cm` (35 %), `3–9 cm` (20 %), scaled linearly from `0.18` (dry) to `0.46 m³/m³` (saturated). |
+| **2. Soil moisture (`0–9 cm`)** | `0–30` | `0–1 cm` (45 %), `1–3 cm` (35 %), `3–9 cm` (20 %), scaled linearly from `0.18` (dry) to `0.40 m³/m³` (saturated), plus a `+6` winter low-evaporation boost when `soil ≥ 0.35`, `ET₀ 48h < 1.5 mm`, and `rain 48h ≥ 2 mm`. |
 | **3. Sustained drizzle / wet hours** | `0–12` | `0.85 pts` per hour with `>= 0.1 mm` in the last 36 h. |
 | **4. Fresh rain boost** | `0–8` | `2.5 pts` per mm in the last 6 h. |
 

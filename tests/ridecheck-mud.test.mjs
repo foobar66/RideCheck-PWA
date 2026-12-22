@@ -17,7 +17,7 @@ test('modder: toekomstregen mag historische score niet wijzigen', () => {
 });
 test('modder: diepere natte bodem telt mee bij droge bovenlaag', () => {
   const h = hourly(); h.soil_moisture_1_to_3cm.fill(0.46); h.soil_moisture_3_to_9cm.fill(0.46);
-  const result = mud(h); assert.equal(result.soil_moisture,0.334); assert.equal(result.score,17);
+  const result = mud(h); assert.equal(result.soil_moisture,0.334); assert.equal(result.score,21);
 });
 test('modder: verdamping verlaagt de score en brondata blijft intact', () => {
   const wet = hourly(168, { precipitation: Array(168).fill(0.2) });

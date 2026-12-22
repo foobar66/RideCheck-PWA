@@ -63,7 +63,7 @@ const SCENARIOS = [
     name: "2. Light recent rain (zandleem)",
     soilFactor: 1.0,
     soilType: "zandleem",
-    expected: { score: 32, color: "#a3e635", frozen: false, thawMud: false },
+    expected: { score: 36, color: "#a3e635", frozen: false, thawMud: false },
     h: makeHourly({
       precipitation: (i) => (i >= 175 && i <= 180 ? 0.6 : 0),
       soil_moisture_0_to_1cm: () => 0.32,
@@ -75,7 +75,7 @@ const SCENARIOS = [
     name: "3. Multi-day cold winter rain (leem 1.2)",
     soilFactor: 1.2,
     soilType: "leem",
-    expected: { score: 92, color: "#f87171", frozen: false, thawMud: false },
+    expected: { score: 100, color: "#f87171", frozen: false, thawMud: false },
     h: makeHourly({
       precipitation: (i) => (i >= 60 && i <= 120 ? 0.5 : i >= 168 && i <= 180 ? 0.2 : 0),
       et0_fao_evapotranspiration: () => 0.01,
@@ -89,7 +89,7 @@ const SCENARIOS = [
     name: "4. Multi-day warm summer rain (leem 1.2)",
     soilFactor: 1.2,
     soilType: "leem",
-    expected: { score: 18, color: "#4ade80", frozen: false, thawMud: false },
+    expected: { score: 22, color: "#a3e635", frozen: false, thawMud: false },
     h: makeHourly({
       precipitation: (i) => (i >= 60 && i <= 120 ? 0.5 : 0),
       et0_fao_evapotranspiration: () => 0.25,
@@ -103,7 +103,7 @@ const SCENARIOS = [
     name: "5. Thaw mud after night frost",
     soilFactor: 1.0,
     soilType: "zandleem",
-    expected: { score: 55, color: "#fb923c", frozen: false, thawMud: true },
+    expected: { score: 60, color: "#fb923c", frozen: false, thawMud: true },
     h: makeHourly({
       precipitation: (i) => (i >= 150 && i <= 165 ? 0.4 : 0),
       soil_moisture_0_to_1cm: () => 0.36,
@@ -116,7 +116,7 @@ const SCENARIOS = [
     name: "6. Frozen wet ground",
     soilFactor: 1.0,
     soilType: "zandleem",
-    expected: { score: 72, color: "#38bdf8", frozen: true, thawMud: false },
+    expected: { score: 79, color: "#38bdf8", frozen: true, thawMud: false },
     h: makeHourly({
       precipitation: (i) => (i >= 150 && i <= 175 ? 0.6 : 0),
       soil_moisture_0_to_1cm: () => 0.4,
@@ -129,7 +129,7 @@ const SCENARIOS = [
     name: "7. Missing soil & temp (nulls)",
     soilFactor: 1.0,
     soilType: "zandleem",
-    expected: { score: 36, color: "#a3e635", frozen: false, thawMud: false },
+    expected: { score: 38, color: "#a3e635", frozen: false, thawMud: false },
     h: makeHourly({
       precipitation: (i) => (i >= 170 && i <= 180 ? 0.5 : 0),
       soil_moisture_0_to_1cm: () => null,
