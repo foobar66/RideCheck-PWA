@@ -351,6 +351,15 @@
        color: var(--text-primary);
        flex-shrink: 0;
      }
+     html[data-mode="private"] .brand::after {
+       content: "private";
+       font-size: 0.62rem;
+       font-weight: 600;
+       color: var(--text-muted);
+       letter-spacing: 0.03em;
+       align-self: flex-end;
+       margin-bottom: 0.14rem;
+     }
      .header-meta {
        flex: 1 1 auto;
        display: flex;
