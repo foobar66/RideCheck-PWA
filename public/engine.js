@@ -54,7 +54,7 @@ const CONSENSUS_SHORT_NAMES = {
 
 /**
  * `true` if `(lat, lon)` falls within the European high-resolution domain
- * (`35..72 N`, `-15..40 E`), selecting `EUROPE_CONSENSUS_MODELS` instead of global models.
+ * (`34..72 N`, `-15..35 E`), selecting `EUROPE_CONSENSUS_MODELS` instead of global models.
  */
 function inEuropeConsensusZone(lat, lon) {
   return lat >= 34.0 && lat <= 72.0 && lon >= -15.0 && lon <= 35.0;
