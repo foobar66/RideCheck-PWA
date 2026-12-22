@@ -31,13 +31,13 @@
        --err: #f87171;
      }
      html[data-theme="light"] {
-       --bg-primary: #a9b6c7;
-       --bg-card: #bcc7d6;
-       --bg-subtle: #9dabbe;
-       --border: #6e819a;
-       --text-primary: #070c16;
-       --text-secondary: #111a2b;
-       --text-muted: #243245;
+       --bg-primary: #f8fafc;
+       --bg-card: #ffffff;
+       --bg-subtle: #f1f5f9;
+       --border: #cbd5e1;
+       --text-primary: #0f172a;
+       --text-secondary: #1e293b;
+       --text-muted: #475569;
        --accent: #1e40af;
        --ok: #166534;
        --warn: #854d0e;
@@ -45,7 +45,7 @@
        --err: #991b1b;
      }
      html[data-theme="light"] header {
-       background: rgba(169, 182, 199, 0.96);
+       background: rgba(248, 250, 252, 0.96);
        border-bottom-color: var(--border);
      }
      html[data-theme="light"] select:hover,
@@ -123,8 +123,11 @@
        background: rgba(15, 23, 42, 0.045);
        border-color: rgba(15, 23, 42, 0.16);
      }
-     html[data-theme="light"] .day-card:hover {
+     html[data-theme="light"] .day-card:hover,
+     html[data-theme="light"] .day-card.clickable:hover {
+       background: rgba(30, 64, 175, 0.12);
        border-color: rgba(29, 78, 216, 0.45);
+       color: var(--text-primary);
      }
      html[data-theme="light"] .day-card.active {
        background: rgba(29, 78, 216, 0.14);
@@ -165,7 +168,8 @@
        border: 1px solid rgba(185, 28, 28, 0.40);
        color: #7f1d1d;
      }
-     html[data-theme="light"] .gust-box {
+     html[data-theme="light"] .gust-box,
+     html[data-theme="light"] .alert-note {
        background: rgba(254, 243, 199, 0.92);
        border-color: rgba(180, 83, 9, 0.45);
        color: #713f12;
@@ -220,9 +224,18 @@
      html[data-theme="light"] .gpx-kpi,
      html[data-theme="light"] .gpx-dropzone,
      html[data-theme="light"] .gpx-best-card {
-       background: #c5cfdc;
+       background: var(--bg-card);
        border-color: var(--border);
        color: var(--text-primary);
+     }
+     html[data-theme="light"] button[data-gpx-dep-idx] {
+       background: var(--bg-card) !important;
+       border-color: var(--border) !important;
+       transition: background 0.15s ease, border-color 0.15s ease;
+     }
+     html[data-theme="light"] button[data-gpx-dep-idx]:hover {
+       background: rgba(30, 64, 175, 0.10) !important;
+       border-color: var(--accent) !important;
      }
      html[data-theme="light"] .planner-opt.top {
        background: rgba(22, 163, 74, 0.09);
