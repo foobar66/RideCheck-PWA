@@ -1948,7 +1948,8 @@
                : mudSc >= 20
                  ? tr("licht vochtige paden", "slightly damp trails")
                  : tr("droge paden", "dry trails");
-           parts.push(`${tr("Vandaag", "Today")} ${qual} (${dryTxt}, ${roadTxt}, ${surfTxt}).`);
+           const qualCap = qual ? (qual.charAt(0).toUpperCase() + qual.slice(1)) : qual;
+           parts.push(`${qualCap} (${dryTxt}, ${roadTxt}, ${surfTxt}).`);
          } else {
            parts.push(`${tr("Geen geschikt daglichtvenster meer vandaag", "No suitable daylight window left today")}.`);
          }
@@ -1981,7 +1982,7 @@
        const briefingText = appData.ai_briefing || buildLocalRideBriefing(loc, bestTodayEntry?.data, bestTomorrowEntry?.data);
        const briefingTitle = appData.ai_briefing
          ? tr("AI fietsbriefing", "AI ride briefing")
-         : tr("Ritbriefing", "Ride briefing");
+         : tr("Ritbriefing vandaag", "Today's ride briefing");
 
        app.innerHTML = `
         ${isStaleData ? `
