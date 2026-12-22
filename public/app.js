@@ -1055,6 +1055,10 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       if (mudScore >= 40 && score > 59) {
+         score = 59;
+         rows.push([tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)"), "max 59"]);
+       }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
 

@@ -1054,6 +1054,7 @@ export function computeOffroadScore(mudScore, frozen, precipH, windSpeed, gustWa
   if (windSpeed > 22.0) score -= Math.min(18, roundInt((windSpeed - 22.0) * 0.7));
   if (gustWarning) score -= 10;
   if (temp < 2.0) score -= 10;
+  if (mudScore >= 40) score = Math.min(score, 59);
   return Math.max(0, Math.min(100, score));
 }
 
@@ -1300,6 +1301,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
+  if (maxMud >= 40) score = Math.min(score, 59);
   return Math.max(0, Math.min(100, score));
 }
 
