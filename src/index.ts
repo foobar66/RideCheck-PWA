@@ -12,6 +12,7 @@
  *   - `GET /api/kmi-obs`    — Belgium KMI/RMI AWS hourly ground observations proxy (10 min Edge cache).
  *   - `GET /api/reverse`    — OpenStreetMap Nominatim reverse geocoder (24 h Edge cache).
  *   - `GET /api/surface`    — OpenStreetMap Valhalla `trace_attributes` paved/offroad breakdown (24 h Edge cache).
+ *   - `GET /api/pois`       — OpenStreetMap Overpass midpoint coffee/bakery & drinking-water lookup (24 h Edge cache).
  *
  * Caching & Security:
  * - Responses are cached per Cloudflare PoP via `caches.default` using rounded/canonical keys
@@ -664,6 +665,110 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
   }
 }
 
+/**
+ * `GET /api/pois?lat=<lat>&lon=<lon>&radius=<meters>`
+ *
+ * Queries OpenStreetMap Overpass for cafes, bakeries, and drinking-water points
+ * around a GPX route's midpoint. Coordinates are rounded to 3 decimals (~110 m)
+ * and radius to the nearest 500 m (clamped to 500..4000 m) for 24 h Edge caching.
+ */
+async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
+  const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
+  const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
+  if (lat === null || lon === null) {
+    return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
+  }
+  const rawRadius = Number(url.searchParams.get("radius") || 2500);
+  const clamped = Number.isFinite(rawRadius) ? Math.max(500, Math.min(4000, rawRadius)) : 2500;
+  const radius = Math.round(clamped / 500) * 500;
+
+  const latKey = lat.toFixed(3);
+  const lonKey = lon.toFixed(3);
+  const cacheKeyUrl = `${url.origin}/api/pois?lat=${latKey}&lon=${lonKey}&radius=${radius}`;
+
+  return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const dLat = radius / 111320;
+    const dLon = radius / (111320 * Math.max(0.15, Math.cos((lat * Math.PI) / 180)));
+    const sLat = Math.max(-90, lat - dLat).toFixed(4);
+    const nLat = Math.min(90, lat + dLat).toFixed(4);
+    const wLon = Math.max(-180, lon - dLon).toFixed(4);
+    const eLon = Math.min(180, lon + dLon).toFixed(4);
+    const query = `[out:json][timeout:10][bbox:${sLat},${wLon},${nLat},${eLon}];(nw["amenity"~"^(cafe|drinking_water|water_point)$"];nw["shop"="bakery"];);out center 60;`;
+    const endpoints = [
+      "https://overpass.openstreetmap.fr/api/interpreter",
+      "https://overpass-api.de/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter",
+    ];
+    let rawJson: { elements?: Array<Record<string, unknown>> } | null = null;
+    for (const endpoint of endpoints) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "user-agent": USER_AGENT,
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal,
+        });
+        if (resp.ok) {
+          rawJson = (await resp.json()) as { elements?: Array<Record<string, unknown>> };
+          break;
+        }
+      } catch {
+        // Try fallback Overpass mirror
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    if (!rawJson || !Array.isArray(rawJson.elements)) {
+      return {
+        response: jsonResponse({ pois: [], error: "Overpass tijdelijk niet beschikbaar" }, 200, "no-store", "MISS"),
+        cacheable: false,
+      };
+    }
+
+    const seen = new Set<string>();
+    const pois: Array<{ kind: "cafe" | "bakery" | "water"; name: string; lat: number; lon: number; hours?: string }> = [];
+    for (const el of rawJson.elements) {
+      const pLat = typeof el.lat === "number" ? el.lat : (el.center as { lat?: number } | undefined)?.lat;
+      const pLon = typeof el.lon === "number" ? el.lon : (el.center as { lon?: number } | undefined)?.lon;
+      if (typeof pLat !== "number" || typeof pLon !== "number" || !Number.isFinite(pLat) || !Number.isFinite(pLon)) {
+        continue;
+      }
+      const tags = (el.tags || {}) as Record<string, unknown>;
+      let kind: "cafe" | "bakery" | "water" | null = null;
+      if (tags.amenity === "drinking_water" || tags.amenity === "water_point") kind = "water";
+      else if (tags.shop === "bakery") kind = "bakery";
+      else if (tags.amenity === "cafe") kind = "cafe";
+      if (!kind) continue;
+
+      const name = typeof tags.name === "string" ? tags.name.trim().slice(0, 80) : "";
+      const hours = typeof tags.opening_hours === "string" ? tags.opening_hours.trim().slice(0, 60) : undefined;
+      const dedupeKey = `${kind}:${name.toLowerCase()}:${pLat.toFixed(4)}:${pLon.toFixed(4)}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const item: { kind: "cafe" | "bakery" | "water"; name: string; lat: number; lon: number; hours?: string } = {
+        kind,
+        name,
+        lat: Number(pLat.toFixed(5)),
+        lon: Number(pLon.toFixed(5)),
+      };
+      if (hours) item.hours = hours;
+      pois.push(item);
+    }
+
+    return {
+      response: jsonResponse({ pois }, 200, "public, max-age=86400", "MISS"),
+      cacheable: true,
+    };
+  });
+}
+
 // ============================================================================
 // Worker Entrypoint
 // ============================================================================
@@ -706,10 +811,10 @@ export default {
           return jsonResponse({ error: "Te veel verzoeken, probeer het over een minuut opnieuw." }, 429);
         }
       }
-      if (url.pathname === "/api/surface" && env.SURFACE_LIMITER) {
+      if ((url.pathname === "/api/surface" || url.pathname === "/api/pois") && env.SURFACE_LIMITER) {
         const { success } = await env.SURFACE_LIMITER.limit({ key: `surface:${clientIp}` });
         if (!success) {
-          return jsonResponse({ error: "Te veel wegdekanalyses, probeer het over een minuut opnieuw." }, 429);
+          return jsonResponse({ error: "Te veel route-analyses, probeer het over een minuut opnieuw." }, 429);
         }
       }
     }
@@ -725,6 +830,8 @@ export default {
         return handleReverse(url, ctx);
       case "/api/surface":
         return handleSurface(url, ctx);
+      case "/api/pois":
+        return handlePois(url, ctx);
       default:
         return jsonResponse({ error: "Not found" }, 404);
     }

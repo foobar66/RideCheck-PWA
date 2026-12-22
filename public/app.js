@@ -3858,6 +3858,8 @@
          let gpxLastWind = null;
          let gpxSegStepKm = 10;
          let gpxSurfaceState = { key: null, loading: false, data: null };
+        let gpxPoisState = { key: null, loading: false, pois: null, error: false };
+        let gpxSelectedPoi = null;
          let gpxLoadSeq = 0;
          let gpxLoadingRemote = false;
          let pendingGpxAction = null;
@@ -4590,6 +4592,37 @@
              </div>`;
            }
 
+           // Koffie- & waterpunten rond halverwege de route (indien opgevraagd)
+           let poiMarkers = "";
+           const renderedPois = [];
+           const matchedPois = matchPoisToGpxMiddle(gpx);
+           if (matchedPois) {
+             const allPins = [...matchedPois.coffee, ...matchedPois.water];
+             for (const poi of allPins) {
+               const pr = gpxProject(poi.lat, poi.lon, zoom);
+               const px = pr.x - originX;
+               const py = pr.y - originY;
+               if (px < -12 || px > W + 12 || py < -12 || py > H + 12) continue;
+               const idx = renderedPois.length;
+               renderedPois.push({ ...poi, px, py });
+               const isSel = gpxSelectedPoi && Math.abs(gpxSelectedPoi.lat - poi.lat) < 1e-5 && Math.abs(gpxSelectedPoi.lon - poi.lon) < 1e-5 && gpxSelectedPoi.kind === poi.kind;
+               const strokeCol = isSel ? "#facc15" : (poi.kind === "water" ? "#38bdf8" : "#f59e0b");
+               const icon = poi.kind === "water" ? "💧" : (poi.kind === "bakery" ? "🥐" : "☕");
+               const lbl = poi.name || (poi.kind === "water" ? tr("Drinkwaterpunt", "Drinking water") : tr("Koffiestop", "Coffee stop"));
+               const shortLbl = lbl.length > 26 ? `${lbl.slice(0, 25)}…` : lbl;
+               const labelW = Math.max(70, shortLbl.length * 6.8 + 16);
+               const labelX = Math.max(6, Math.min(W - labelW - 6, px - labelW / 2));
+               const labelY = py > 44 ? py - 34 : py + 18;
+               poiMarkers += `<g class="gpx-poi-pin" data-poi-idx="${idx}" style="pointer-events:auto;cursor:pointer;">
+                 ${isSel ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="16" fill="rgba(250,204,21,0.28)" stroke="#facc15" stroke-width="2"/>` : ""}
+                 <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isSel ? 12 : 10}" fill="rgba(15,23,42,0.92)" stroke="${strokeCol}" stroke-width="${isSel ? 2.4 : 1.8}"/>
+                 <text x="${px.toFixed(1)}" y="${(py + 0.5).toFixed(1)}" font-size="${isSel ? 13 : 11}" text-anchor="middle" dominant-baseline="central">${icon}</text>
+                 ${isSel ? `<rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="${labelW.toFixed(1)}" height="20" rx="6" fill="rgba(15,23,42,0.94)" stroke="#facc15" stroke-width="1.2"/>
+                 <text x="${(labelX + labelW / 2).toFixed(1)}" y="${(labelY + 10.5).toFixed(1)}" font-size="11" font-weight="600" fill="#f8fafc" text-anchor="middle" dominant-baseline="central">${escapeHtml(shortLbl)}</text>` : ""}
+               </g>`;
+             }
+           }
+
            box.innerHTML = `
              <div class="gpx-map-tiles ${gpxMapStyle === "dark" ? "is-dark" : ""}">${tilesHtml}</div>
              <svg class="gpx-map-svg" viewBox="0 0 ${W} ${H}">
@@ -4599,6 +4632,7 @@
                <circle cx="${startP.x.toFixed(1)}" cy="${startP.y.toFixed(1)}" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>
                ${!gpx.isLoop ? `<circle cx="${endP.x.toFixed(1)}" cy="${endP.y.toFixed(1)}" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="2"/>` : ""}
                ${qMarkers}
+               ${poiMarkers}
                <g id="gpxHoverMapDot" style="display:none;pointer-events:none;">
                  <circle r="11" fill="rgba(250,204,21,0.28)" stroke="#facc15" stroke-width="2"/>
                  <circle r="4.5" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
@@ -4610,7 +4644,43 @@
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="out" title="${tr("Uitzoomen", "Zoom out")}">−</button>
                <button type="button" class="gpx-map-ctrl-btn" data-mzoom="reset" title="${tr("Passend weergeven", "Fit route")}">⟲</button>
              </div>
-             <div class="gpx-map-attr">${attrText}</div>`;
+             <div class="gpx-map-attr">${attrText}</div>
+             <div id="gpxPoiTooltip" style="display:none;position:absolute;z-index:6;pointer-events:none;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid rgba(250,204,21,0.65);border-radius:10px;padding:0.42rem 0.62rem;font-size:0.78rem;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,0.45);max-width:240px;backdrop-filter:blur(4px);"></div>`;
+
+           const poiTip = document.getElementById("gpxPoiTooltip");
+           if (poiTip && renderedPois.length) {
+             const showPoiTip = (poi) => {
+               const icon = poi.kind === "water" ? "💧" : (poi.kind === "bakery" ? "🥐" : "☕");
+               const kindLbl = poi.kind === "water" ? tr("Drinkwaterpunt", "Drinking water") : (poi.kind === "bakery" ? tr("Bakkerij", "Bakery") : tr("Café", "Cafe"));
+               const name = poi.name || kindLbl;
+               const offTxt = poi.offRouteM < 1000 ? `${Math.round(poi.offRouteM)} m` : `${(poi.offRouteM / 1000).toFixed(1)} km`;
+               poiTip.innerHTML = `<div style="font-weight:700;margin-bottom:0.12rem;">${icon} ${escapeHtml(name)}</div>
+                 <div style="color:#cbd5e1;font-size:0.74rem;">${escapeHtml(kindLbl)} · <strong>km ${poi.routeKm.toFixed(1)}</strong> (${offTxt} ${tr("van route", "off route")})</div>
+                 ${poi.hours ? `<div style="color:#94a3b8;font-size:0.72rem;margin-top:0.12rem;">🕒 ${escapeHtml(poi.hours)}</div>` : ""}`;
+               poiTip.style.display = "block";
+               const tw = poiTip.offsetWidth || 180;
+               const th = poiTip.offsetHeight || 56;
+               const left = Math.max(8, Math.min(W - tw - 8, poi.px - tw / 2));
+               const top = poi.py > th + 20 ? (poi.py - th - 16) : Math.min(H - th - 8, poi.py + 18);
+               poiTip.style.left = `${Math.round(left)}px`;
+               poiTip.style.top = `${Math.round(top)}px`;
+             };
+             box.querySelectorAll(".gpx-poi-pin").forEach(el => {
+               const poi = renderedPois[Number(el.dataset.poiIdx)];
+               if (!poi) return;
+               el.addEventListener("pointerenter", () => showPoiTip(poi));
+               el.addEventListener("pointerleave", () => { poiTip.style.display = "none"; });
+               el.addEventListener("pointerdown", (e) => e.stopPropagation());
+               el.addEventListener("click", (e) => {
+                 e.stopPropagation();
+                 gpxSelectedPoi = { lat: poi.lat, lon: poi.lon, kind: poi.kind };
+                 gpxMapView.zoom = Math.max(gpxMapView.zoom, 15);
+                 gpxMapView.centerLat = poi.lat;
+                 gpxMapView.centerLon = poi.lon;
+                 renderGpxMap(gpxData, gpxLastWb);
+               });
+             });
+           }
 
            box.querySelectorAll("[data-mzoom]").forEach(btn => {
              btn.addEventListener("click", (e) => {
@@ -4619,6 +4689,7 @@
                if (act === "in" && gpxMapView.zoom < 16) gpxMapView.zoom += 1;
                else if (act === "out" && gpxMapView.zoom > 6) gpxMapView.zoom -= 1;
                else if (act === "reset") {
+                 gpxSelectedPoi = null;
                  gpxMapView.zoom = gpxMapView.fitZoom;
                  gpxMapView.centerLat = gpxMapView.fitLat;
                  gpxMapView.centerLon = gpxMapView.fitLon;
@@ -4892,6 +4963,176 @@
            if (kpi) kpi.innerHTML = renderGpxOffroadKpiHtml();
            const riskBox = document.getElementById("gpxMudRiskBox");
            if (riskBox) riskBox.innerHTML = renderGpxMudRiskSummaryHtml(Number(riskBox.dataset.mudScore || 0));
+         }
+
+         function getGpxMidpoint(gpx) {
+           if (!gpx || !Array.isArray(gpx.rawPts) || gpx.rawPts.length < 2) return null;
+           const halfM = (gpx.totalDistM || 0) * 0.5;
+           let acc = 0;
+           for (let i = 1; i < gpx.rawPts.length; i++) {
+             const a = gpx.rawPts[i - 1], b = gpx.rawPts[i];
+             if (b.newSeg) continue;
+             const seg = gpxHaversine(a.lat, a.lon, b.lat, b.lon);
+             if (acc + seg >= halfM) {
+               const t = seg > 0 ? (halfM - acc) / seg : 0;
+               return {
+                 lat: a.lat + (b.lat - a.lat) * t,
+                 lon: a.lon + (b.lon - a.lon) * t,
+                 km: halfM / 1000
+               };
+             }
+             acc += seg;
+           }
+           const mid = gpx.rawPts[Math.floor(gpx.rawPts.length / 2)];
+           return { lat: mid.lat, lon: mid.lon, km: halfM / 1000 };
+         }
+
+         function gpxPoisKey(gpx) {
+           const mp = getGpxMidpoint(gpx);
+           if (!mp) return null;
+           const radius = Math.min(4000, Math.max(1500, Math.round((gpx.totalDistM || 0) * 0.08)));
+           const rRounded = Math.round(radius / 500) * 500;
+           return `${mp.lat.toFixed(3)},${mp.lon.toFixed(3)},${rRounded}`;
+         }
+
+         function matchPoisToGpxMiddle(gpx) {
+           const key = gpxPoisKey(gpx);
+           if (!key || gpxPoisState.key !== key || !Array.isArray(gpxPoisState.pois)) return null;
+           const totM = gpx.totalDistM || 1;
+           const minM = totM * 0.30;
+           const maxM = totM * 0.70;
+           const samplePts = [];
+           let acc = 0, lastKept = -1e9;
+           for (let i = 0; i < gpx.rawPts.length; i++) {
+             const p = gpx.rawPts[i];
+             if (i > 0 && !p.newSeg) acc += gpxHaversine(gpx.rawPts[i - 1].lat, gpx.rawPts[i - 1].lon, p.lat, p.lon);
+             if (acc >= minM && acc <= maxM && (acc - lastKept >= 150 || i === gpx.rawPts.length - 1)) {
+               samplePts.push({ lat: p.lat, lon: p.lon, km: acc / 1000 });
+               lastKept = acc;
+             }
+           }
+           if (!samplePts.length) {
+             const mp = getGpxMidpoint(gpx);
+             if (mp) samplePts.push(mp);
+           }
+           const scored = [];
+           for (const poi of gpxPoisState.pois) {
+             let bestD = Infinity, bestKm = totM / 2000;
+             for (const sp of samplePts) {
+               const d = gpxHaversine(poi.lat, poi.lon, sp.lat, sp.lon);
+               if (d < bestD) { bestD = d; bestKm = sp.km; }
+             }
+             scored.push({ ...poi, offRouteM: bestD, routeKm: bestKm });
+           }
+           const pickGroup = (list) => {
+             const near = list.filter(p => p.offRouteM <= 800);
+             const pool = near.length ? near : list.filter(p => p.offRouteM <= 2000);
+             return pool
+               .sort((a, b) => (a.offRouteM - b.offRouteM) || (Math.abs(a.routeKm - totM / 2000) - Math.abs(b.routeKm - totM / 2000)))
+               .slice(0, 5);
+           };
+           return {
+             coffee: pickGroup(scored.filter(p => p.kind === "cafe" || p.kind === "bakery")),
+             water: pickGroup(scored.filter(p => p.kind === "water")),
+           };
+         }
+
+         async function fetchGpxMidpointPois(gpx) {
+           const mp = getGpxMidpoint(gpx);
+           const key = gpxPoisKey(gpx);
+           if (!mp || !key) return;
+           const radius = Math.round(Math.min(4000, Math.max(1500, Math.round((gpx.totalDistM || 0) * 0.08))) / 500) * 500;
+           gpxPoisState = { key, loading: true, pois: null, error: false };
+           const box = document.getElementById("gpxPoisBox");
+           if (box) box.innerHTML = renderGpxPoisInnerHtml(gpx);
+           try {
+             const resp = await fetch(`/api/pois?lat=${mp.lat.toFixed(4)}&lon=${mp.lon.toFixed(4)}&radius=${radius}`, { cache: "no-store", credentials: "same-origin" });
+             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+             const json = await resp.json();
+             if (gpxPoisState.key !== key) return;
+             if (json.error && (!Array.isArray(json.pois) || !json.pois.length)) throw new Error(json.error);
+             gpxPoisState = { key, loading: false, pois: Array.isArray(json.pois) ? json.pois : [], error: false };
+           } catch (_) {
+             if (gpxPoisState.key !== key) return;
+             gpxPoisState = { key, loading: false, pois: null, error: true };
+           }
+           const boxAfter = document.getElementById("gpxPoisBox");
+           if (boxAfter) {
+             boxAfter.innerHTML = renderGpxPoisInnerHtml(gpx);
+             bindGpxPoisEvents();
+           }
+           if (gpxData && gpxLastWb) renderGpxMap(gpxData, gpxLastWb);
+         }
+
+         function focusGpxPoi(lat, lon, kind) {
+           if (!gpxData || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+           gpxSelectedPoi = { lat, lon, kind };
+           gpxMapView.zoom = 15;
+           gpxMapView.centerLat = lat;
+           gpxMapView.centerLon = lon;
+           renderGpxMap(gpxData, gpxLastWb);
+           const mapEl = document.getElementById("gpxMapWrap");
+           if (mapEl) mapEl.scrollIntoView({ behavior: "smooth", block: "center" });
+         }
+
+         function bindGpxPoisEvents() {
+           const retryBtn = document.getElementById("gpxLoadPoisBtn");
+           if (retryBtn) retryBtn.addEventListener("click", () => fetchGpxMidpointPois(gpxData));
+           document.querySelectorAll("[data-gpx-poi-lat]").forEach(btn => {
+             btn.addEventListener("click", () => {
+               const lat = Number(btn.dataset.gpxPoiLat);
+               const lon = Number(btn.dataset.gpxPoiLon);
+               const kind = btn.dataset.gpxPoiKind || "cafe";
+               focusGpxPoi(lat, lon, kind);
+             });
+           });
+         }
+
+         function renderGpxPoisInnerHtml(gpx) {
+           const mp = getGpxMidpoint(gpx);
+           const key = gpxPoisKey(gpx);
+           if (!mp || !key) return "";
+           const loaded = gpxPoisState.key === key && Array.isArray(gpxPoisState.pois);
+           const loading = gpxPoisState.key === key && gpxPoisState.loading;
+           const errored = gpxPoisState.key === key && gpxPoisState.error;
+           if (loading) {
+             return `<div style="font-size:0.82rem;color:var(--text-muted);">⏳ ${tr("Koffiestops & drinkwaterpunten rond halverwege zoeken via OpenStreetMap...", "Searching cafes & drinking water around the midpoint via OpenStreetMap...")}</div>`;
+           }
+           if (!loaded) {
+             return `<div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+               <button type="button" id="gpxLoadPoisBtn" class="ghost-ctrl" style="padding:0.35rem 0.7rem;border-radius:8px;font-size:0.8rem;cursor:pointer;">🔍 ${tr("Zoek koffie & drinkwater", "Find coffee & drinking water")}</button>
+               <span style="font-size:0.78rem;color:var(--text-muted);">${errored ? `⚠️ ${tr("OpenStreetMap (Overpass) tijdelijk niet bereikbaar — probeer opnieuw.", "OpenStreetMap (Overpass) temporarily unavailable — try again.")}` : tr(`Zoekt rond km ${Math.round(mp.km * 0.6)}–${Math.round(mp.km * 1.4)} (30–70% van de route) via OpenStreetMap.`, `Searches around km ${Math.round(mp.km * 0.6)}–${Math.round(mp.km * 1.4)} (30–70% of the route) via OpenStreetMap.`)}</span>
+             </div>`;
+           }
+           const matched = matchPoisToGpxMiddle(gpx) || { coffee: [], water: [] };
+           const renderRow = (poi) => {
+             const icon = poi.kind === "water" ? "💧" : (poi.kind === "bakery" ? "🥐" : "☕");
+             const fallbackName = poi.kind === "water" ? tr("Drinkwaterpunt", "Drinking water") : (poi.kind === "bakery" ? tr("Bakkerij", "Bakery") : tr("Café", "Cafe"));
+             const name = poi.name || fallbackName;
+             const offTxt = poi.offRouteM < 1000 ? `${Math.round(poi.offRouteM)} m` : `${(poi.offRouteM / 1000).toFixed(1)} km`;
+             const osmUrl = `https://www.openstreetmap.org/?mlat=${poi.lat}&mlon=${poi.lon}#map=17/${poi.lat}/${poi.lon}`;
+             return `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.5rem;padding:0.28rem 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:0.82rem;flex-wrap:wrap;">
+               <span>${icon} <button type="button" data-gpx-poi-lat="${poi.lat}" data-gpx-poi-lon="${poi.lon}" data-gpx-poi-kind="${poi.kind}" title="${escapeHtml(tr("Toon op de GPX-kaart hierboven", "Show on the GPX map above"))}" style="background:none;border:none;padding:0;margin:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;text-align:left;">${escapeHtml(name)}</button>${poi.hours ? ` <span style="font-size:0.74rem;color:var(--text-muted);">(${escapeHtml(poi.hours)})</span>` : ""} <a href="${osmUrl}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tr("Open in OpenStreetMap", "Open in OpenStreetMap"))}" style="font-size:0.72rem;color:var(--text-muted);text-decoration:none;">↗</a></span>
+               <span style="font-size:0.76rem;color:var(--text-muted);white-space:nowrap;">km ${poi.routeKm.toFixed(1)} · ${offTxt} ${tr("van route", "off route")}</span>
+             </div>`;
+           };
+           const coffeeHtml = matched.coffee.length
+             ? matched.coffee.map(renderRow).join("")
+             : `<div style="font-size:0.8rem;color:var(--text-muted);">${tr("Geen cafés of bakkerijen gevonden dicht bij het middenstuk.", "No cafes or bakeries found near the midpoint section.")}</div>`;
+           const waterHtml = matched.water.length
+             ? matched.water.map(renderRow).join("")
+             : `<div style="font-size:0.8rem;color:var(--text-muted);">${tr("Geen drinkwaterpunten bekend in OSM dicht bij het middenstuk.", "No OSM drinking-water points found near the midpoint section.")}</div>`;
+           return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.85rem;">
+             <div>
+               <div style="font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.25rem;">☕ ${tr("Koffie & bakkerij", "Coffee & bakery")} (${matched.coffee.length})</div>
+               ${coffeeHtml}
+             </div>
+             <div>
+               <div style="font-size:0.76rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.25rem;">💧 ${tr("Bidon bijvullen (drinkwater)", "Refill bottle (drinking water)")} (${matched.water.length})</div>
+               ${waterHtml}
+             </div>
+           </div>
+           <div style="font-size:0.73rem;color:var(--text-muted);margin-top:0.45rem;">${tr("Bron: OpenStreetMap · Klik op een naam om in te zoomen op de GPX-kaart (met track) · ↗ opent in OpenStreetMap.", "Source: OpenStreetMap · Click a name to zoom in on the GPX map (with track) · ↗ opens in OpenStreetMap.")}</div>`;
          }
 
          function renderGpxMudRiskSummaryHtml(mudScore) {
@@ -5639,6 +5880,15 @@
            </div>
            </div>
 
+           ${(() => {
+             const mp = getGpxMidpoint(gpxData);
+             if (!mp) return "";
+             return `<div class="gpx-section">
+               <div class="gpx-section-title">☕ ${tr(`Koffie & water rond halverwege (~km ${Math.round(mp.km)})`, `Coffee & water near midpoint (~km ${Math.round(mp.km)})`)}</div>
+               <div id="gpxPoisBox">${renderGpxPoisInnerHtml(gpxData)}</div>
+             </div>`;
+           })()}
+
            ${days.length ? `
                <div class="gpx-section">
                  <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
@@ -5761,6 +6011,8 @@
                gpxBikeUserChosen = false;
                gpxAutoRoadNote = false;
                gpxSurfaceState = { key: null, loading: false, data: null, error: false };
+               gpxPoisState = { key: null, loading: false, pois: null, error: false };
+               gpxSelectedPoi = null;
                gpxResetMapView();
                gpxSlotIdx = selectedSlotIdx || 0;
                renderGpxModal();
@@ -5794,6 +6046,7 @@
            });
            const revBtn = document.getElementById("gpxReverseBtn");
            if (revBtn) revBtn.addEventListener("click", () => reverseGpxRoute());
+           bindGpxPoisEvents();
            bodyEl.querySelectorAll("[data-gpx-dep-idx]").forEach(btn => {
              btn.addEventListener("click", () => {
                const idx = Number(btn.dataset.gpxDepIdx);
@@ -6006,6 +6259,7 @@
            gpxAutoRoadNote = false;
            gpxAutoLocNote = null;
            gpxSurfaceState = { key: null, loading: false, data: null, error: false };
+          gpxPoisState = { key: null, loading: false, pois: null, error: false };
            gpxResetMapView();
            if (cleanName) gpxData.routeName = cleanName;
            gpxSlotIdx = selectedSlotIdx || 0;
