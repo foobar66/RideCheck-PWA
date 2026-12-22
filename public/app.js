@@ -2757,6 +2757,14 @@
                </tr>
              `;
            }).join("");
+           const wikiUrls = {
+             nl: "https://nl.wikipedia.org/wiki/Schaal_van_Beaufort",
+             en: "https://en.wikipedia.org/wiki/Beaufort_scale",
+             fr: "https://fr.wikipedia.org/wiki/%C3%89chelle_de_Beaufort",
+             de: "https://de.wikipedia.org/wiki/Beaufortskala",
+             es: "https://es.wikipedia.org/wiki/Escala_de_Beaufort"
+           };
+           const wikiUrl = wikiUrls[lang] || wikiUrls.en;
            bodyEl.innerHTML = `
              <div style="overflow-x:auto;">
                <table class="beaufort-table">
@@ -2771,6 +2779,9 @@
                  <tbody>${rowsHtml}</tbody>
                </table>
              </div>
+             <p class="modal-note" style="margin-top:0.65rem;margin-bottom:0;text-align:right;font-size:0.82rem;">
+               <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;">Wikipedia: ${escapeHtml(tr("Schaal van Beaufort", "Beaufort Wind Scale"))} ↗</a>
+             </p>
            `;
            modal.classList.add("open");
          }
