@@ -232,6 +232,7 @@ function geoDistKm(lat1, lon1, lat2, lon2) {
 
 function slugifyLocId(name, lat, lon) {
   const clean = String(name || "")
+    .trim()
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
