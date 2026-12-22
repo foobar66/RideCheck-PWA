@@ -30,6 +30,7 @@
 - **Air Quality (EAQI) & Pollen**: Compact 1-line summary on the dashboard (expandable for PM2.5, PM10, O₃ worldwide and 5 pollen species in Europe).
 - **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
 - **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
+- **Dark / Light Mode**: Instant theme toggle in the header (persisted in `localStorage`) with high-contrast colors tuned for both dark and bright daylight viewing.
 
 ---
 

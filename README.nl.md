@@ -29,6 +29,7 @@
 - **Interactieve Bandendruk-gids**: Klik op **🛞 Bandendruk ↗** onder *Uitrusting* voor tabellen (**voor / achter in bar**, **50–90 kg**) voor Koersfiets (`25 / 28 / 30 mm`), Gravel 700c (`40 / 45 / 50 mm`) en 29" MTB (`2.25" / 2.35" / 2.40"`), automatisch aangepast aan de wegdekstatus, regen en modder-index van het gekozen rijslot met extra correctietips.
 - **Luchtkwaliteit (EAQI) & Pollen**: Compacte velden op het dashboard (klik op *Luchtkwaliteit* of *Pollen* voor PM2.5, PM10, O₃ wereldwijd en 5 pollensoorten in Europa).
 - **Installeerbare PWA & Offline fallback**: Installeerbaar op Android, iOS en desktop, met lokale `localStorage`-cache en zonder account of tracking.
+- **Donkere & Lichte modus (Dark/Light Mode)**: Directe themaknop in de header (opgeslagen in `localStorage`) met contrastrijke kleuren voor zowel donker als fel daglicht.
 
 ---
 
