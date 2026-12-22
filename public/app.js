@@ -2256,8 +2256,7 @@
                   const colonIdx = item.indexOf(":");
                   if (item.startsWith("🛞 ") && colonIdx > 3) {
                     const lbl = item.slice("🛞 ".length, colonIdx).trim();
-                    const rest = item.slice(colonIdx);
-                    return `<li class="gear-item">🛞 <button id="tyrePressureBtn" type="button" class="subtle-link-btn" style="font-size:inherit;font-weight:600;">${escapeHtml(lbl)} ↗</button>${escapeHtml(rest)}</li>`;
+                    return `<li class="gear-item">🛞 <button id="tyrePressureBtn" type="button" class="subtle-link-btn" style="font-size:inherit;font-weight:600;">${escapeHtml(lbl)} ↗</button></li>`;
                   }
                   return `<li class="gear-item">${item}</li>`;
                 }).join("")}
@@ -2779,17 +2778,17 @@
            const pillColor = (delta) => delta < 0 ? "#38bdf8" : delta > 0 ? "#4ade80" : "var(--text-muted)";
 
            bodyEl.innerHTML = `
-             <p class="modal-note" style="margin-top:0;margin-bottom:0.75rem;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.5rem;">
                ${tr("Waarden zijn aangepast aan het gekozen rijslot", "Values are adapted to the selected ride slot")}
                (${escapeHtml(tr("Wegdek", "Road surface"))}: <strong>${escapeHtml(asphalt?.label || "")}</strong> · ${escapeHtml(tr("Modder-index", "Mud index"))}: <strong>${mudScore}/100</strong>).
                ${tr("Elke cel toont", "Each cell shows")} <strong>${tr("voor / achter in bar", "front / rear in bar")}</strong>.
              </p>
 
-             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
                <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🛣️ ${tr("Koersfiets (binnenband)", "Road bike (inner tube)")}</div>
                <div style="font-size:0.76rem;font-weight:600;color:${pillColor(roadDelta)};">${escapeHtml(roadReason)}</div>
              </div>
-             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+             <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
                  <thead>
                    <tr>
@@ -2802,16 +2801,16 @@
                  <tbody>${roadRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0.85rem;font-size:0.78rem;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.55rem;font-size:0.76rem;line-height:1.35;">
                • ${tr("Tubeless: −0,3 tot −0,5 bar · Slecht asfalt / kasseien: −0,3 tot −0,5 bar", "Tubeless: −0.3 to −0.5 bar · Rough tarmac / cobbles: −0.3 to −0.5 bar")}<br>
                • ${tr("Hookless velgen: maximaal 5,0 bar · Respecteer altijd het maximum op band en velg.", "Hookless rims: max 5.0 bar · Always stay below tyre and rim maximums.")}
              </p>
 
-             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
                <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🚲 ${tr("Gravel 700c (tubeless)", "Gravel 700c (tubeless)")}</div>
                <div style="font-size:0.76rem;font-weight:600;color:${pillColor(gravelDelta)};">${escapeHtml(gravelReason)}</div>
              </div>
-             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+             <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
                  <thead>
                    <tr>
@@ -2824,16 +2823,16 @@
                  <tbody>${gravelRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0.85rem;font-size:0.78rem;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.55rem;font-size:0.76rem;line-height:1.35;">
                • ${tr("Met binnenband: +0,3 bar · Vooral asfalt / harde gravel: +0,2 tot +0,3 bar", "With inner tubes: +0.3 bar · Mostly tarmac / hardpack: +0.2 to +0.3 bar")}<br>
                • ${tr("Bikepacking / tassen: tel het extra bagagegewicht bij je lichaamsgewicht op.", "Bikepacking / bags: add luggage weight to your rider weight.")}
              </p>
 
-             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
                <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🌲 ${tr("MTB 29 inch (tubeless)", "MTB 29 inch (tubeless)")}</div>
                <div style="font-size:0.76rem;font-weight:600;color:${pillColor(mtbDelta)};">${escapeHtml(mtbReason)}</div>
              </div>
-             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+             <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
                  <thead>
                    <tr>
@@ -2846,7 +2845,7 @@
                  <tbody>${mtbRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0;font-size:0.78rem;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0;font-size:0.76rem;line-height:1.35;">
                • ${tr("Met binnenband: +0,2 tot +0,3 bar · Veel asfalt / veldwegen: +0,15 tot +0,2 bar", "With inner tubes: +0.2 to +0.3 bar · Mostly tarmac / firm tracks: +0.15 to +0.2 bar")}<br>
                • ${tr("Stevig trail-karkas of tire insert: −0,1 bar · Lichte XC-band / stenen: +0,1 bar.", "Reinforced trail casing or tyre insert: −0.1 bar · Light XC tyre / rocks: +0.1 bar.")}
              </p>
