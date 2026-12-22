@@ -1467,7 +1467,7 @@ const BE_ANCHOR_TOWNS = [
   ["Clervaux", 50.055, 6.031], ["Luxemburg", 49.612, 6.132],
 ];
 
-function computeDirectionAnchors(lat, lon, locName = "") {
+export function computeDirectionAnchors(lat, lon, locName = "") {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return {};
   if (lat < 49.2 || lat > 51.8 || lon < 2.2 || lon > 6.8) return {};
   const cleanName = String(locName || "").trim().toLowerCase();

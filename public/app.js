@@ -6,7 +6,11 @@
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
      let engineMod = null;
-     const enginePromise = import("/engine.js?v=98").then(m => { engineMod = m; return m; });
+     const enginePromise = import("/engine.js?v=99").then(m => {
+       engineMod = m;
+       if (IS_PRIVATE_HOST && appData && typeof render === "function") render();
+       return m;
+     });
      if (IS_PRIVATE_HOST) enginePromise.catch(() => {});
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
@@ -514,7 +518,7 @@
        const hasCustomAnchors = loc.direction_anchors && Object.keys(loc.direction_anchors).length > 0;
        const effectiveAnchors = hasCustomAnchors
          ? loc.direction_anchors
-         : (typeof computeDirectionAnchors === "function" ? computeDirectionAnchors(loc.lat, loc.lon, loc.name) : {});
+         : (typeof engineMod?.computeDirectionAnchors === "function" ? engineMod.computeDirectionAnchors(loc.lat, loc.lon, loc.name) : {});
        const anchor = effectiveAnchors[departCompass];
        let summary = "";
        if (speedNow < 8 && (!hasReturnForecast || speedRet < 10)) {
