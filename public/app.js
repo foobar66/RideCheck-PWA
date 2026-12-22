@@ -1726,8 +1726,9 @@
 
        function findBestForDate(dateStr, title) {
          const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
-         const dSrMin = hmToMinutes(dSun.sunrise) ?? 480;
-         const dSsMin = hmToMinutes(dSun.sunset) ?? 1020;
+         const dSrMin = hmToMinutes(dSun.sunrise);
+         const dSsMin = hmToMinutes(dSun.sunset);
+         if (dSrMin === null || dSsMin === null) return null;
          const minStartMin = dateStr === todayStr
                            ? Math.max(dSrMin - 30, 7 * 60, (nowBr.hour + 1) * 60)
                            : Math.max(dSrMin - 30, 7 * 60);
@@ -3282,8 +3283,9 @@
 
            for (const dateStr of dates) {
              const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
-             const dSrMin = hmToMinutes(dSun.sunrise) ?? 480;
-             const dSsMin = hmToMinutes(dSun.sunset) ?? 1020;
+             const dSrMin = hmToMinutes(dSun.sunrise);
+             const dSsMin = hmToMinutes(dSun.sunset);
+             if (dSrMin === null || dSsMin === null) continue;
              const minStartMin = dateStr === todayStr
                                ? Math.max(dSrMin - 30, 7 * 60, (nowBr.hour + 1) * 60)
                                : Math.max(dSrMin - 30, 7 * 60);
@@ -3402,6 +3404,13 @@
            const options = computeSmartPlan(loc, plannerType, plannerDur, plannerWhen);
            if (!options.length) {
              const emptyMsg = (() => {
+               const matchDates = getPlannerMatchingDates(loc, plannerWhen);
+               if (matchDates.length && matchDates.every((d) => {
+                 const s = (loc.daily_sun && loc.daily_sun[d]) || { sunrise: loc.sunrise, sunset: loc.sunset };
+                 return hmToMinutes(s.sunrise) === null || hmToMinutes(s.sunset) === null;
+               })) {
+                 return tr("⚠️ Daglichtgegevens ontbreken", "⚠️ Daylight data missing");
+               }
                if (plannerWhen === "weekend") {
                  const wkDates = getPlannerMatchingDates(loc, "weekend");
                  if (!wkDates.length) {
@@ -4863,10 +4872,10 @@
            const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
            const ssMin = hmToMinutes(dSun.sunset);
            const srMin = hmToMinutes(dSun.sunrise);
-           let lightChipCls = "ok", lightMsg = "";
-           if (ssMin !== null) {
+           let lightChipCls = "warn", lightMsg = tr("⚠️ Daglichtgegevens ontbreken", "⚠️ Daylight data missing");
+           if (srMin !== null && ssMin !== null) {
              const latestDepMin = ssMin - Math.round((estHours + 0.25) * 60);
-             if (startMin < (srMin ?? 0)) {
+             if (startMin < srMin) {
                lightChipCls = "warn";
                lightMsg = tr(`🔦 Vertrek voor zonsopgang (${dSun.sunrise})`, `🔦 Departing before sunrise (${dSun.sunrise})`);
              } else if (endMinNet > ssMin) {
@@ -5000,7 +5009,7 @@
            if ((isOffroad && (mudSc >= 20 || gpxData.loamPct >= 45)) || (!isOffroad && rainTotal >= 0.2)) {
              gearTips.push(tr("🛡️ Spatbordje / overschoenen handig", "🛡️ Mudguard / overshoes handy"));
            }
-           if (lightChipCls !== "ok") gearTips.push(tr("🔦 Voor- en achterlicht", "🔦 Front & rear lights"));
+           if (lightChipCls !== "ok" && srMin !== null && ssMin !== null) gearTips.push(tr("🔦 Voor- en achterlicht", "🔦 Front & rear lights"));
            const aqi = startSlot.air_quality;
            if (aqi) {
              gearTips.push(`🌬️ AQI ${aqi.eaqi} (${escapeHtml(aqi.eaqi_label || "")})`);
@@ -5023,8 +5032,9 @@
                if (!s || !isVisibleTimelineSlot(s, nowBr)) continue;
                const dateStr = s.time.slice(0, 10);
                const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
-               const srMin = hmToMinutes(dSun.sunrise) ?? 480;
-               const ssMin = hmToMinutes(dSun.sunset) ?? 1020;
+               const srMin = hmToMinutes(dSun.sunrise);
+               const ssMin = hmToMinutes(dSun.sunset);
+               if (srMin === null || ssMin === null) continue;
                const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
                const arrMin = depMin + Math.round(estHours * 60);
                if (depMin < srMin - 30 || arrMin > ssMin + 30) continue;
