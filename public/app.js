@@ -1895,6 +1895,67 @@
            `;
        }
 
+       function buildLocalRideBriefing(locObj, todayObj, tomorrowObj) {
+         if (!locObj) return "";
+         const anchors = (locObj.direction_anchors && Object.keys(locObj.direction_anchors).length > 0)
+           ? locObj.direction_anchors
+           : (typeof engineMod?.computeDirectionAnchors === "function" ? engineMod.computeDirectionAnchors(locObj.lat, locObj.lon, locObj.name) : {});
+         const dirTxt = (compass) => {
+           const d = trCompass(compass);
+           const a = anchors[compass];
+           return a ? `${d} (${a})` : d;
+         };
+         const todaySc = todayObj ? Math.max(todayObj.offroad_score ?? 0, todayObj.onroad_score ?? 0) : -1;
+         const tomSc = tomorrowObj ? Math.max(tomorrowObj.offroad_score ?? 0, tomorrowObj.onroad_score ?? 0) : -1;
+         const parts = [];
+
+         if (todayObj) {
+           const qual = scoreLabel(todaySc).toLowerCase();
+           const dryTxt = todayObj.rainComplete
+             ? (Number(todayObj.rainTotal.toFixed(1)) === 0 ? tr("droog", "dry") : `${todayObj.rainTotal.toFixed(1)} mm ${tr("regen", "rain")}`)
+             : tr("onzekere neerslag", "uncertain rain");
+           const asph = computeWorstAsphaltStatus(locObj, todayObj.idx, todayObj.dur);
+           const mudSc = locObj.slots?.[todayObj.idx]?.mud?.score ?? 0;
+           const surfTxt = mudSc >= 60
+             ? tr("modderige bospaden", "muddy trails")
+             : mudSc >= 40
+               ? tr("vochtige ondergrond", "damp trails")
+               : tr("droge paden", "dry trails");
+           parts.push(`${tr("Vandaag", "Today")} ${qual} (${dryTxt}, ${asph.label.toLowerCase()} ${tr("wegdek", "roads")}, ${surfTxt}).`);
+         } else {
+           parts.push(`${tr("Geen geschikt daglichtvenster meer vandaag", "No suitable daylight window left today")}.`);
+         }
+
+         if (todayObj && tomorrowObj && tomSc >= todaySc + 15) {
+           parts.push(
+             `${tr("Morgen wordt duidelijk beter", "Tomorrow looks noticeably better")} (${tomorrowObj.startHm}, ${tr("richting", "towards")} ${dirTxt(tomorrowObj.depart_compass)}), ` +
+             `${tr("of vertrek vandaag om", "or head out today at")} ${todayObj.startHm} ${tr("richting", "towards")} ${dirTxt(todayObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+           );
+         } else if (todayObj) {
+           const modeLbl = (todayObj.offroad_score ?? 0) >= (todayObj.onroad_score ?? 0)
+             ? tr("offroad/gravel", "offroad/gravel")
+             : tr("wegfiets", "road bike");
+           parts.push(
+             `${tr("Beste venster vandaag", "Best window today")}: ${todayObj.startHm}–${todayObj.endHm} (${modeLbl}), ` +
+             `${tr("vertrek richting", "depart towards")} ${dirTxt(todayObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+           );
+         } else if (tomorrowObj) {
+           const tomDry = tomorrowObj.rainComplete
+             ? (Number(tomorrowObj.rainTotal.toFixed(1)) === 0 ? tr("droog", "dry") : `${tomorrowObj.rainTotal.toFixed(1)} mm`)
+             : tr("onzekere neerslag", "uncertain rain");
+           parts.push(
+             `${tr("Beste optie morgen", "Best option tomorrow")}: ${tomorrowObj.startHm}–${tomorrowObj.endHm} (${tomDry}), ` +
+             `${tr("vertrek richting", "depart towards")} ${dirTxt(tomorrowObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+           );
+         }
+         return parts.join(" ");
+       }
+
+       const briefingText = appData.ai_briefing || buildLocalRideBriefing(loc, bestTodayEntry?.data, bestTomorrowEntry?.data);
+       const briefingTitle = appData.ai_briefing
+         ? tr("AI fietsbriefing", "AI ride briefing")
+         : tr("Ritbriefing", "Ride briefing");
+
        app.innerHTML = `
         ${isStaleData ? `
        <div style="background:rgba(251,146,60,0.14);border:1px solid rgba(251,146,60,0.45);color:#fed7aa;border-radius:10px;padding:0.45rem 0.75rem;margin-bottom:0.65rem;font-size:0.82rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
@@ -1902,9 +1963,9 @@
        </div>
        ` : ""}
 
-        ${appData.ai_briefing ? `
-       <div style="background:linear-gradient(135deg,rgba(96,165,250,0.12),rgba(74,222,128,0.08));border:1px solid rgba(96,165,250,0.35);color:#e4e4e7;border-radius:12px;padding:0.55rem 0.85rem;margin-bottom:0.65rem;font-size:0.88rem;line-height:1.42;">
-       <strong style="color:#93c5fd;margin-right:0.35rem;">✨ ${tr("AI fietsbriefing", "AI ride briefing")}:</strong>${escapeHtml(appData.ai_briefing)}
+        ${briefingText ? `
+       <div style="background:linear-gradient(135deg,rgba(96,165,250,0.12),rgba(74,222,128,0.08));border:1px solid rgba(96,165,250,0.35);color:var(--text-primary);border-radius:12px;padding:0.55rem 0.85rem;margin-bottom:0.65rem;font-size:0.88rem;line-height:1.42;">
+       <strong style="color:var(--accent);margin-right:0.35rem;">✨ ${briefingTitle}:</strong>${escapeHtml(briefingText)}
        </div>
        ` : ""}
 
