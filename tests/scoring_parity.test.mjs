@@ -100,6 +100,7 @@ vm.runInContext(
     "roundInt",
     "hmStrToMins",
     "countWetModels",
+    "computeOnroadScore",
     "slotAsphaltPenalty",
     "hasContiguousWindow",
     "slotWindowDark",
@@ -108,7 +109,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { computeOnroadScore, slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -319,5 +320,46 @@ for (const target of targets) {
     assert.equal(fe.computeOffroadRideScore(loc, 0, 8), null);
     assert.equal(fe.computeOnroadRideScore(loc, 0, 8), null);
     assert.equal(en.slotWindowDark(oneSlot, 0, 1, {}, null, null), null);
+  });
+
+  test(`[${target.name}] computeOnroadScore and damp-road max-79 cap (dry+fog stays 88, damp <= 79)`, () => {
+    // Single-slot engine computeOnroadScore (catches ReferenceError regressions like undefined roadPenalty)
+    assert.equal(en.computeOnroadScore(0, 0, 0, 0, 0, 18, 60, 300, 10, false, 10000, 0, 0), 100);
+    // Dry road + dense fog (<500m) = 100 - 12 = 88 (NOT capped at 79 because road is dry)
+    assert.equal(en.computeOnroadScore(0, 0, 0, 0, 0, 18, 60, 300, 10, false, 300, 0, 0), 88);
+    // Damp road (0.6mm in 6h, 76% RH, 8C, 19 km/h wind) capped at 79
+    assert.equal(en.computeOnroadScore(0, 0, 0.6, 0.6, 0.6, 8, 76, 50, 19, false, 10000, 0, 0.6), 79);
+    // Active rain >= 0.2mm capped at <= 58
+    assert.ok(en.computeOnroadScore(0.3, 0.3, 0.3, 0.3, 0.3, 18, 60, 300, 10, false, 10000, 0, 0.3) <= 58);
+
+    // Frontend vs engine parity for damp road cap vs dry+fog
+    const dampSlot = {
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 8,
+      humidity_pct: 76,
+      solar_wm2: 50,
+      visibility_m: 10000,
+      wind: { speed_kmh: 19, gusts_kmh: 25 },
+      weather: { code: 2 },
+      mud: { score: 25, rain_3h_mm: 0, rain_6h_mm: 0.6, rain_12h_mm: 0.6, rain_24h_mm: 0.6 },
+    };
+    const fogDrySlot = {
+      ...dampSlot,
+      temp_c: 18,
+      humidity_pct: 60,
+      solar_wm2: 300,
+      visibility_m: 300,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      mud: { score: 5, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    };
+    const sun = { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } };
+    const dampLoc = { slots: [dampSlot], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0.6 }] };
+    const fogLoc = { slots: [fogDrySlot], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }] };
+
+    assert.equal(fe.computeOnroadRideScore(dampLoc, 0, 1), 79);
+    assert.equal(en.computeWindowOnroadScore([dampSlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0.6]])), 79);
+    assert.equal(fe.computeOnroadRideScore(fogLoc, 0, 1), 88);
+    assert.equal(en.computeWindowOnroadScore([fogDrySlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0]])), 88);
   });
 }
