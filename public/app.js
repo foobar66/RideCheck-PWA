@@ -511,7 +511,11 @@
                            )
                            : null;
 
-       const anchor = loc.direction_anchors && loc.direction_anchors[departCompass];
+       const hasCustomAnchors = loc.direction_anchors && Object.keys(loc.direction_anchors).length > 0;
+       const effectiveAnchors = hasCustomAnchors
+         ? loc.direction_anchors
+         : (typeof computeDirectionAnchors === "function" ? computeDirectionAnchors(loc.lat, loc.lon, loc.name) : {});
+       const anchor = effectiveAnchors[departCompass];
        let summary = "";
        if (speedNow < 8 && (!hasReturnForecast || speedRet < 10)) {
          summary = tr(

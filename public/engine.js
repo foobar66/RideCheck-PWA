@@ -1406,6 +1406,94 @@ function pickDaytimeWeather(hourly, dayIndices) {
  * - 48-hour historical rain timeline (`rain_history_48h`)
  * - 5-day aggregated `daily_forecast` and overall `best_slot`
  */
+const BE_ANCHOR_TOWNS = [
+  // Vlaams-Brabant & Brussel
+  ["Brussel", 50.850, 4.352], ["Ukkel", 50.803, 4.334], ["Grimbergen", 50.934, 4.372],
+  ["Vilvoorde", 50.928, 4.429], ["Meise", 50.938, 4.327], ["Londerzeel", 51.004, 4.303],
+  ["Zemst", 50.983, 4.462], ["Kampenhout", 50.942, 4.550], ["Haacht", 50.976, 4.636],
+  ["Zaventem", 50.884, 4.472], ["Tervuren", 50.824, 4.513], ["Overijse", 50.774, 4.535],
+  ["Halle", 50.734, 4.234], ["Dilbeek", 50.848, 4.259], ["Asse", 50.910, 4.197],
+  ["Merchtem", 50.958, 4.233], ["Opwijk", 50.967, 4.185], ["Lennik", 50.807, 4.155],
+  ["Leuven", 50.879, 4.701], ["Aarschot", 50.986, 4.836], ["Diest", 50.985, 5.051],
+  ["Tienen", 50.807, 4.938], ["Landen", 50.754, 5.081], ["Zoutleeuw", 50.833, 5.103],
+  ["Scherpenheuvel", 50.980, 4.977], ["Bierbeek", 50.828, 4.760], ["Oud-Heverlee", 50.836, 4.661],
+  // Antwerpen
+  ["Antwerpen", 51.219, 4.402], ["Mechelen", 51.026, 4.478], ["Lier", 51.131, 4.570],
+  ["Boom", 51.092, 4.366], ["Puurs", 51.076, 4.287], ["Bornem", 51.097, 4.234],
+  ["Willebroek", 51.060, 4.360], ["Heist-op-den-Berg", 51.076, 4.728], ["Herentals", 51.177, 4.836],
+  ["Geel", 51.163, 4.991], ["Mol", 51.192, 5.116], ["Turnhout", 51.323, 4.945],
+  ["Hoogstraten", 51.401, 4.761], ["Kalmthout", 51.383, 4.477], ["Brasschaat", 51.292, 4.492],
+  ["Malle", 51.299, 4.700], ["Westerlo", 51.090, 4.915], ["Balen", 51.170, 5.170],
+  // Limburg
+  ["Hasselt", 50.931, 5.338], ["Genk", 50.965, 5.500], ["Peer", 51.133, 5.453],
+  ["Lommel", 51.230, 5.313], ["Pelt", 51.211, 5.424], ["Bree", 51.142, 5.597],
+  ["Maaseik", 51.098, 5.792], ["Maasmechelen", 50.964, 5.696], ["Lanaken", 50.893, 5.647],
+  ["Bilzen", 50.871, 5.518], ["Tongeren", 50.781, 5.465], ["Sint-Truiden", 50.816, 5.186],
+  ["Beringen", 51.049, 5.226], ["Leopoldsburg", 51.119, 5.262], ["Hechtel-Eksel", 51.125, 5.367],
+  ["Houthalen", 51.033, 5.374], ["Zonhoven", 50.991, 5.367], ["Oudsbergen", 51.069, 5.565],
+  ["Kinrooi", 51.145, 5.741], ["Hamont-Achel", 51.251, 5.544], ["Borgloon", 50.802, 5.344],
+  // Oost-Vlaanderen
+  ["Gent", 51.054, 3.717], ["Aalst", 50.938, 4.039], ["Dendermonde", 51.028, 4.101],
+  ["Sint-Niklaas", 51.165, 4.143], ["Lokeren", 51.104, 3.993], ["Wetteren", 51.007, 3.888],
+  ["Zottegem", 50.870, 3.811], ["Geraardsbergen", 50.773, 3.882], ["Ninove", 50.835, 4.027],
+  ["Oudenaarde", 50.843, 3.608], ["Ronse", 50.746, 3.599], ["Deinze", 50.984, 3.527],
+  ["Aalter", 51.087, 3.449], ["Eeklo", 51.185, 3.565], ["Zelzate", 51.199, 3.809],
+  ["Beveren", 51.213, 4.257], ["Buggenhout", 51.016, 4.202], ["Gavere", 50.929, 3.660],
+  // West-Vlaanderen
+  ["Brugge", 51.209, 3.225], ["Oostende", 51.215, 2.927], ["Knokke-Heist", 51.346, 3.287],
+  ["Blankenberge", 51.313, 3.132], ["Nieuwpoort", 51.130, 2.752], ["Veurne", 51.073, 2.662],
+  ["Diksmuide", 51.033, 2.865], ["Ieper", 50.851, 2.886], ["Poperinge", 50.855, 2.727],
+  ["Kortrijk", 50.828, 3.265], ["Roeselare", 50.945, 3.123], ["Tielt", 50.999, 3.327],
+  ["Torhout", 51.066, 3.101], ["Waregem", 50.889, 3.428], ["Menen", 50.796, 3.122],
+  // Wallonië
+  ["Waver", 50.717, 4.611], ["Nijvel", 50.598, 4.328], ["Waterloo", 50.715, 4.399],
+  ["Geldenaken", 50.725, 4.868], ["Bergen", 50.454, 3.952], ["Doornik", 50.606, 3.388],
+  ["Aat", 50.630, 3.778], ["Zinnik", 50.579, 4.071], ["La Louvière", 50.479, 4.188],
+  ["Charleroi", 50.411, 4.444], ["Chimay", 50.049, 4.316], ["Namen", 50.467, 4.872],
+  ["Gembloers", 50.561, 4.696], ["Dinant", 50.261, 4.912], ["Ciney", 50.296, 5.100],
+  ["Rochefort", 50.162, 5.222], ["Couvin", 50.052, 4.496], ["Luik", 50.633, 5.567],
+  ["Hoei", 50.519, 5.233], ["Borgworm", 50.698, 5.255], ["Verviers", 50.591, 5.864],
+  ["Spa", 50.492, 5.864], ["Malmedy", 50.427, 6.028], ["Eupen", 50.628, 6.036],
+  ["Aywaille", 50.474, 5.675], ["Sankt Vith", 50.281, 6.127], ["Durbuy", 50.352, 5.456],
+  ["Marche-en-Famenne", 50.227, 5.344], ["La Roche-en-Ardenne", 50.183, 5.576],
+  ["Bastenaken", 50.003, 5.721], ["Houffalize", 50.133, 5.789], ["Libramont", 49.919, 5.376],
+  ["Bouillon", 49.794, 5.068], ["Aarlen", 49.683, 5.817], ["Virton", 49.568, 5.533],
+  // Grenssteden (NL / FR / DE / LU)
+  ["Eindhoven", 51.442, 5.470], ["Weert", 51.252, 5.707], ["Roermond", 51.194, 5.988],
+  ["Sittard", 50.998, 5.869], ["Maastricht", 50.851, 5.691], ["Breda", 51.572, 4.768],
+  ["Tilburg", 51.555, 5.091], ["Bergen op Zoom", 51.495, 4.292], ["Terneuzen", 51.336, 3.828],
+  ["Sluis", 51.308, 3.388], ["Rijsel", 50.629, 3.057], ["Duinkerke", 51.034, 2.377],
+  ["Valenciennes", 50.358, 3.523], ["Maubeuge", 50.277, 3.973], ["Aken", 50.775, 6.084],
+  ["Clervaux", 50.055, 6.031], ["Luxemburg", 49.612, 6.132],
+];
+
+function computeDirectionAnchors(lat, lon, locName = "") {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return {};
+  if (lat < 49.2 || lat > 51.8 || lon < 2.2 || lon > 6.8) return {};
+  const cleanName = String(locName || "").trim().toLowerCase();
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  const buckets = {};
+  for (const [name, tLat, tLon] of BE_ANCHOR_TOWNS) {
+    if (name.toLowerCase() === cleanName) continue;
+    const dLat = (tLat - lat) * 111.32;
+    const dLon = (tLon - lon) * 111.32 * cosLat;
+    const dist = Math.hypot(dLat, dLon);
+    if (dist < 4.0 || dist > 42.0) continue;
+    const bearing = ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360;
+    const dir = COMPASS_16[Math.round(bearing / 22.5) % 16];
+    if (!buckets[dir]) buckets[dir] = [];
+    buckets[dir].push({ name, dist });
+  }
+  const out = {};
+  for (const dir of COMPASS_16) {
+    const list = buckets[dir];
+    if (!list || !list.length) continue;
+    list.sort((a, b) => a.dist - b.dist);
+    out[dir] = list.slice(0, 2).map((x) => x.name).join(" / ");
+  }
+  return out;
+}
+
 function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw = null) {
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
@@ -1715,7 +1803,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     lon: loc.lon,
     timezone: nowParts.timeZone,
     soil_type: loc.soilType,
-    direction_anchors: {},
+    direction_anchors: computeDirectionAnchors(loc.lat, loc.lon, loc.name),
     sunrise,
     sunset,
     daily_sun: dailySun,
