@@ -2177,7 +2177,7 @@
                   <div class="stat-label">
                     <button type="button" class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqAirPanel" aria-expanded="false" style="font-size:inherit;text-transform:uppercase;letter-spacing:0.03em;">${tr("Luchtkwaliteit", "Air quality")}</button>
                   </div>
-                  <div class="stat-value"><span style="color:${escapeHtml(checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</span> <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></div>
+                  <div class="stat-value"><span style="color:${escapeHtml((isLightTheme() ? { "#4ade80": "#166534", "#a3e635": "#3f6212", "#facc15": "#854d0e", "#fb923c": "#9a3412", "#f87171": "#991b1b" }[checks.rideAq.eaqi_color] : null) || checks.rideAq.eaqi_color)}">${escapeHtml(trEaqi(checks.rideAq.eaqi_label))}</span> <span style="font-size:0.78rem;font-weight:500;color:var(--text-muted);">(EAQI ${checks.rideAq.eaqi ?? "—"})</span></div>
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">
