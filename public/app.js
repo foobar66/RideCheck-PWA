@@ -1897,7 +1897,7 @@
        if (headerMeta) {
          headerMeta.innerHTML = `
            <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${nowPrefixLbl} ${nowHm} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${(typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—"}, ${tr("gevoel", "feels like")} ${(typeof nowSlot.apparent_c === "number" && Number.isFinite(nowSlot.apparent_c)) ? `${nowSlot.apparent_c}°C` : ((typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—")})</span>
-           <span>☀️ ${escapeHtml(loc.sunrise || "--:--")} – 🌙 ${escapeHtml(loc.sunset || "--:--")} · ${tr("Bijgewerkt", "Updated")}: ${escapeHtml(updatedStr)}</span>
+           <span>☀️ ${escapeHtml(loc.sunrise || "--:--")} – 🌙 ${escapeHtml(loc.sunset || "--:--")} · ${tr("Bijgewerkt", "Updated")}: <strong>${escapeHtml(updatedStr)}</strong></span>
            `;
        }
 
