@@ -1904,7 +1904,7 @@
        <div class="best-banner">
        <div>
        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (Number(primaryBestBanner.data.rainTotal.toFixed(1)) === 0 ? tr(", droog", ", dry") : `, ${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (Number(primaryBestBanner.data.rainTotal.toFixed(1)) === 0 ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
        </div>
        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
