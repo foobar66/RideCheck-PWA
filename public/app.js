@@ -2774,7 +2774,7 @@
                bdRows.push([tr("Opdooimodder na nachtvorst", "Thaw mud after overnight frost"), `+${mudBd.thaw_pts}`, tr("vorst ≤0°C → dooi ≥1.5°C op natte bodem", "frost ≤0°C → thaw ≥1.5°C on wet soil")]);
              }
              return `<details style="margin-bottom:0.8rem;border:1px solid var(--border);border-radius:10px;padding:0.45rem 0.65rem;background:rgba(148,163,184,0.06);">
-               <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--text);">▸ ${tr(`Opbouw Modder-index (${m.score}/100)`, `Mud Index breakdown (${m.score}/100)`)}</summary>
+               <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--text);">▸ ${tr(`Opbouw Modder-index (${m.score}/100) - hoger is slechter`, `Mud Index breakdown (${m.score}/100) - higher is worse`)}</summary>
                <div style="overflow-x:auto;margin-top:0.45rem;">
                  <table class="beaufort-table">
                    <tbody>
