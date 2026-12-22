@@ -1037,37 +1037,72 @@
        let score = 100;
        const mudPen = Math.round(mudScore * 0.62);
        score -= mudPen;
-       if (mudPen > 0) rows.push([`${tr("Modder-index", "Mud index")} (${mudScore}/100)`, `−${mudPen}`]);
+       if (mudPen > 0) rows.push([
+         `${tr("Modder-index", "Mud index")} (${mudScore}/100)`,
+         `−${mudPen}`,
+         `${mudScore} × 0.62 = ${(mudScore * 0.62).toFixed(1)} → −${mudPen}`
+       ]);
        const mudExtra = mudScore >= 75 ? 12 : mudScore >= 60 ? 8 : mudScore >= 45 ? 4 : 0;
        score -= mudExtra;
-       if (mudExtra > 0) rows.push([tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"), `−${mudExtra}`]);
-       if (frozenWet) { score -= 18; rows.push([tr("Bevroren natte sporen", "Frozen wet ruts"), "−18"]); }
+       if (mudExtra > 0) {
+         const thr = mudScore >= 75 ? "≥75" : mudScore >= 60 ? "≥60" : "≥45";
+         rows.push([
+           tr("Extra drempelaftrek zware modder", "Heavy mud threshold penalty"),
+           `−${mudExtra}`,
+           tr(`modder ${thr} → −${mudExtra} (≥45: −4 · ≥60: −8 · ≥75: −12)`, `mud ${thr} → −${mudExtra} (≥45: −4 · ≥60: −8 · ≥75: −12)`)
+         ]);
+       }
+       if (frozenWet) {
+         score -= 18;
+         rows.push([
+           tr("Bevroren natte sporen", "Frozen wet ruts"),
+           "−18",
+           tr("temperatuur ≤0.5°C met modder ≥35", "temperature ≤0.5°C with mud ≥35")
+         ]);
+       }
        const rPen = Math.min(30, Math.round(rainTotal * 12));
        score -= rPen;
-       if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`, `−${rPen}`]);
+       if (rPen > 0) rows.push([
+         `${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`,
+         `−${rPen}`,
+         `${rainTotal.toFixed(1)} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
+       ]);
        if ((mudScore >= 40 || rainTotal >= 0.2) && score > 59) {
          score = 59;
          rows.push([
            mudScore >= 40
              ? tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)")
              : tr("Plafond regen tijdens rit (≥0,2 mm)", "Active ride rain cap (≥0.2 mm)"),
-           "max 59"
+           "max 59",
+           tr("Vochtig/plassen of regen kan nooit 'Goed' zijn", "Wet/puddles or active rain cannot rate 'Good'")
          ]);
        } else if (mudScore >= 20 && score > 79) {
          score = 79;
-         rows.push([tr("Plafond licht vochtige ondergrond (modder ≥20)", "Slightly damp trail cap (mud ≥20)"), "max 79"]);
+         rows.push([
+           tr("Plafond licht vochtige ondergrond (modder ≥20)", "Slightly damp trail cap (mud ≥20)"),
+           "max 79",
+           tr("Enkel volledig droge paden (<20) scoren 'Zeer goed'", "Only fully dry trails (<20) rate 'Very good'")
+         ]);
        } else if (mudScore >= 10 && score > 89) {
          score = 89;
-         rows.push([tr("Plafond niet langdurig kurkdroog (modder ≥10)", "Not prolonged bone-dry cap (mud ≥10)"), "max 89"]);
+         rows.push([
+           tr("Plafond niet langdurig kurkdroog (modder ≥10)", "Not prolonged bone-dry cap (mud ≥10)"),
+           "max 89",
+           tr("Enkel langdurig 100% droge paden (<10) scoren 'Uitstekend'", "Only prolonged 100% dry trails (<10) rate 'Excellent'")
+         ]);
        }
        if (maxWind > 22) {
          const wPen = Math.min(18, Math.round((maxWind - 22) * 0.7));
          score -= wPen;
-         if (wPen > 0) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${wPen}`]);
+         if (wPen > 0) rows.push([
+           `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
+           `−${wPen}`,
+           `(${Math.round(maxWind)} − 22) × 0.7 = ${((maxWind - 22) * 0.7).toFixed(1)} → −${wPen} (max −18)`
+         ]);
        }
        if (gustWarn) { score -= 10; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]); }
-       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
-       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
+       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
        return { score: Math.max(0, Math.min(100, score)), rows };
@@ -1339,22 +1374,38 @@
 
        let score = 100;
        score -= worstRoad.penalty;
-       if (worstRoad.penalty > 0) rows.push([`${tr("Wegdek / mist", "Road surface / fog")} (${worstRoad.label})`, `−${worstRoad.penalty}`]);
+       if (worstRoad.penalty > 0) rows.push([
+         `${tr("Wegdek / mist", "Road surface / fog")} (${worstRoad.label})`,
+         `−${worstRoad.penalty}`,
+         tr("Droog 0 · Licht vochtig −10/−14 · Nat −28 · Plassen −40 · IJzel −55 (+mist −6/−12)", "Dry 0 · Damp −10/−14 · Wet −28 · Puddles −40 · Icy −55 (+fog −6/−12)")
+       ]);
        const rPen = Math.min(35, Math.round(rainTotal * 14));
        score -= rPen;
-       if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`, `−${rPen}`]);
+       if (rPen > 0) rows.push([
+         `${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`,
+         `−${rPen}`,
+         `${rainTotal.toFixed(1)} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
+       ]);
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
        score -= uncPen;
-       if (uncPen > 0) rows.push([tr("Model-onzekerheid (regen in ander model)", "Model uncertainty (rain in another model)"), `−${uncPen}`]);
+       if (uncPen > 0) rows.push([
+         tr("Model-onzekerheid (regen in ander model)", "Model uncertainty (rain in another model)"),
+         `−${uncPen}`,
+         tr("1 nat model: −8 · ≥2 natte modellen: −14 (afgebouwd bij reeds meegewogen regen)", "1 wet model: −8 · ≥2 wet models: −14 (tapered if rain already counted)")
+       ]);
        if (maxWind > 18) {
          const wPen = Math.min(22, Math.round((maxWind - 18) * 0.9));
          score -= wPen;
-         if (wPen > 0) rows.push([`${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`, `−${wPen}`]);
+         if (wPen > 0) rows.push([
+           `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
+           `−${wPen}`,
+           `(${Math.round(maxWind)} − 18) × 0.9 = ${((maxWind - 18) * 0.9).toFixed(1)} → −${wPen} (max −22)`
+         ]);
        }
        if (gustWarn) { score -= 12; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]); }
-       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
+       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
-       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
        if (worstRoad.level !== "dry") {
@@ -2698,6 +2749,46 @@
                            "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −28, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations (past hour, 24h total and current humidity) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
                          );
 
+           const worstMudSlot = isOff && winSlots.length
+             ? winSlots.reduce((best, s) => ((s?.mud?.score ?? 0) > (best?.mud?.score ?? -1) ? s : best), winSlots[0])
+             : null;
+           const mudBd = worstMudSlot?.mud?.breakdown || null;
+           const mudBdHtml = (isOff && mudBd && worstMudSlot?.mud) ? (() => {
+             const m = worstMudSlot.mud;
+             const smPct = Math.round((m.soil_moisture ?? 0.25) * 100);
+             const r48 = Number(m.rain_48h_mm || 0).toFixed(1);
+             const r7d = Number(m.rain_7d_mm ?? m.rain_72h_mm ?? 0).toFixed(1);
+             const et48 = Number(m.et0_48h_mm || 0).toFixed(1);
+             const soilLbl = trSoil(m.soil_type || "zandleem");
+             const subSum = (Number(mudBd.rain_pts || 0) + Number(mudBd.soil_pts || 0) + Number(mudBd.drizzle_pts || 0) + Number(mudBd.fresh_pts || 0) + Number(mudBd.winter_pts || 0)).toFixed(1);
+             const bdRows = [
+               [tr("Gewogen regen (7d) − 0.75×ET₀", "Weighted rain (7d) − 0.75×ET₀"), `+${mudBd.rain_pts} / 48`, `${r48} mm/48u · ${r7d} mm/7d · ${et48} mm ${tr("verdamping/48u", "evap/48h")}`],
+               [tr("Bodemvocht 0–9 cm", "Soil moisture 0–9 cm"), `+${mudBd.soil_pts} / 30`, `${smPct}% (${tr("schaal 18–40%", "scale 18–40%")})`],
+               [tr("Natte uren / miezer (36u)", "Wet hours / drizzle (36h)"), `+${mudBd.drizzle_pts} / 12`, `${mudBd.wet_hours_36h ?? 0} × 0.85`],
+               [tr("Verse regen (6u)", "Fresh rain (6h)"), `+${mudBd.fresh_pts} / 8`, `${Number(m.rain_6h_mm || 0).toFixed(1)} mm × 2.5`],
+             ];
+             if (Number(mudBd.winter_pts || 0) > 0) {
+               bdRows.push([tr("Winter-verzadigingsbonus", "Winter saturation boost"), `+${mudBd.winter_pts}`, tr("bodem ≥35%, verdamping <1.5 mm, regen 48u ≥2 mm", "soil ≥35%, evap <1.5 mm, rain 48h ≥2 mm")]);
+             }
+             if (Number(mudBd.thaw_pts || 0) > 0) {
+               bdRows.push([tr("Opdooimodder na nachtvorst", "Thaw mud after overnight frost"), `+${mudBd.thaw_pts}`, tr("vorst ≤0°C → dooi ≥1.5°C op natte bodem", "frost ≤0°C → thaw ≥1.5°C on wet soil")]);
+             }
+             return `<details style="margin-bottom:0.8rem;border:1px solid var(--border);border-radius:10px;padding:0.45rem 0.65rem;background:rgba(148,163,184,0.06);">
+               <summary style="cursor:pointer;font-size:0.8rem;font-weight:600;color:var(--text);">▸ ${tr(`Opbouw Modder-index (${m.score}/100)`, `Mud Index breakdown (${m.score}/100)`)}</summary>
+               <div style="overflow-x:auto;margin-top:0.45rem;">
+                 <table class="beaufort-table">
+                   <tbody>
+                     ${bdRows.map(([l, v, d]) => `<tr><td style="text-align:left;"><div>${escapeHtml(l)}</div><div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(d)}</div></td><td style="text-align:right;font-weight:600;white-space:nowrap;vertical-align:top;">${escapeHtml(v)}</td></tr>`).join("")}
+                     <tr>
+                       <td style="text-align:left;font-weight:700;">${tr(`Totaal × grondfactor (${soilLbl})`, `Total × soil factor (${soilLbl})`)}</td>
+                       <td style="text-align:right;font-weight:700;white-space:nowrap;">${subSum} × ${Number(mudBd.soil_factor ?? 1).toFixed(2)}${Number(mudBd.thaw_pts || 0) > 0 ? ` + ${mudBd.thaw_pts}` : ""} → ${m.score} / 100</td>
+                     </tr>
+                   </tbody>
+                 </table>
+               </div>
+             </details>`;
+           })() : "";
+
            bodyEl.innerHTML = `
              <div style="display:flex;gap:0.45rem;margin-bottom:0.7rem;">
                <button type="button" class="score-tab-btn" data-mode="offroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${isOff ? "var(--accent)" : "var(--border)"};background:${isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🌲 Offroad (${offScore !== null ? `${offScore}/100` : "—"})</button>
@@ -2707,7 +2798,7 @@
              <div style="overflow-x:auto;margin-bottom:0.8rem;">
                <table class="beaufort-table">
                  <tbody>
-                   ${rows.map(([lbl, val]) => `<tr><td style="text-align:left;">${escapeHtml(lbl)}</td><td style="text-align:right;font-weight:600;white-space:nowrap;">${escapeHtml(val)}</td></tr>`).join("")}
+                   ${rows.map(([lbl, val, detail]) => `<tr><td style="text-align:left;"><div>${escapeHtml(lbl)}</div>${detail ? `<div style="font-size:0.73rem;color:var(--text-muted);margin-top:0.08rem;">${escapeHtml(detail)}</div>` : ""}</td><td style="text-align:right;font-weight:600;white-space:nowrap;vertical-align:top;">${escapeHtml(val)}</td></tr>`).join("")}
                    <tr>
                      <td style="text-align:left;font-weight:700;">${tr("Eindscore", "Final score")}</td>
                      <td style="text-align:right;font-weight:700;white-space:nowrap;color:${scoreColor(activeScore)};">${activeScore !== null ? `${activeScore} / 100 · ` : ""}${escapeHtml(scoreLabel(activeScore))}</td>
@@ -2715,6 +2806,7 @@
                  </tbody>
                </table>
              </div>
+             ${mudBdHtml}
              <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Kwalificatieschaal", "Rating scale")}</div>
              <div style="overflow-x:auto;margin-bottom:0.75rem;">
                <table class="beaufort-table">

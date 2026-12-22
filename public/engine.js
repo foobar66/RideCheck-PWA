@@ -968,6 +968,16 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
     rain_7d_mm: roundDec(rain7d, 1),
     et0_48h_mm: roundDec(et0_48h, 1),
     soil_moisture: roundDec(soilNow, 3),
+    breakdown: {
+      rain_pts: roundDec(rainScore, 1),
+      soil_pts: roundDec(soilScore, 1),
+      drizzle_pts: roundDec(drizzleScore, 1),
+      wet_hours_36h: wetHours36h,
+      fresh_pts: roundDec(freshBoost, 1),
+      winter_pts: roundDec(winterWetBoost, 1),
+      thaw_pts: thawMud ? 15 : 0,
+      soil_factor: roundDec(soilFactor, 2),
+    },
   };
 }
 
