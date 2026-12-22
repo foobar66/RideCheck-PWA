@@ -453,8 +453,8 @@
 
      function scoreColor(score) {
        if (score === null || score === undefined || !Number.isFinite(score)) return "#64748b";
-       if (score >= 75) return "#4ade80";
-       if (score >= 55) return "#a3e635";
+       if (score >= 80) return "#4ade80";
+       if (score >= 60) return "#a3e635";
        if (score >= 40) return "#facc15";
        return "#f87171";
      }
