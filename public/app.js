@@ -2252,7 +2252,15 @@
                 <span>🚲 ${tr("Uitrusting", "Gear")}</span>
               </div>
               <ul class="gear-list">
-                ${gearSections.equipment.map(item => `<li class="gear-item">${item}</li>`).join("")}
+                ${gearSections.equipment.map(item => {
+                  const colonIdx = item.indexOf(":");
+                  if (item.startsWith("🛞 ") && colonIdx > 3) {
+                    const lbl = item.slice("🛞 ".length, colonIdx).trim();
+                    const rest = item.slice(colonIdx);
+                    return `<li class="gear-item">🛞 <button id="tyrePressureBtn" type="button" class="subtle-link-btn" style="font-size:inherit;font-weight:600;">${escapeHtml(lbl)} ↗</button>${escapeHtml(rest)}</li>`;
+                  }
+                  return `<li class="gear-item">${item}</li>`;
+                }).join("")}
               </ul>
             </div>
             <div class="gear-group">
@@ -2385,6 +2393,9 @@
          }
          document.getElementById("beaufortInfoBtn")?.addEventListener("click", () => {
            openBeaufortModal(wind.bft);
+         });
+         document.getElementById("tyrePressureBtn")?.addEventListener("click", () => {
+           openTyrePressureModal(loc, selectedSlotIdx, rideHours, asphalt, mudView, checks);
          });
          document.getElementById("offroadInfoBtn")?.addEventListener("click", () => {
            openScoreInfoModal("offroad", loc, selectedSlotIdx, rideHours);
@@ -2667,6 +2678,182 @@
            modal.classList.add("open");
          }
 
+         function closeTyrePressureModal() {
+           const modal = document.getElementById("tyrePressureModal");
+           if (modal) modal.classList.remove("open");
+         }
+
+         function openTyrePressureModal(loc, startIdx, hours, asphalt, mudView, checks) {
+           const modal = document.getElementById("tyrePressureModal");
+           const titleEl = document.getElementById("tyrePressureTitle");
+           const bodyEl = document.getElementById("tyrePressureBody");
+           if (!modal || !bodyEl) return;
+
+           const slot = loc?.slots?.[startIdx];
+           const hm = slot?.time ? slot.time.slice(11, 16) : "";
+           const hU = isEn() ? "h" : "u";
+           const mudScore = mudView?.score ?? 0;
+           const asphaltLvl = asphalt?.level || "dry";
+           const rainTot = checks?.rainTotal ?? 0;
+           const weights = [50, 60, 70, 80, 90];
+
+           const fmtBar = (val, step, decimals) => {
+             const rounded = Math.round(val / step) * step;
+             const s = rounded.toFixed(decimals);
+             return isEn() ? s : s.replace(".", ",");
+           };
+
+           // Automatische correcties op basis van gekozen rijslot
+           let roadDelta = 0;
+           let roadReason = tr("Standaarddruk (droog asfalt)", "Standard pressure (dry asphalt)");
+           if (asphaltLvl === "icy") {
+             roadDelta = -0.5;
+             roadReason = tr("−0,5 bar toegepast (ijzelkans)", "−0.5 bar applied (ice risk)");
+           } else if (asphaltLvl === "wet" || asphaltLvl === "puddles" || rainTot >= 0.2) {
+             roadDelta = -0.3;
+             roadReason = tr("−0,3 bar toegepast (nat wegdek / regen)", "−0.3 bar applied (wet road / rain)");
+           } else if (asphaltLvl === "damp") {
+             roadDelta = -0.2;
+             roadReason = tr("−0,2 bar toegepast (licht vochtig wegdek)", "−0.2 bar applied (damp road)");
+           }
+
+           let gravelDelta = 0;
+           let gravelReason = tr("Standaarddruk (gemengde gravel)", "Standard pressure (mixed gravel)");
+           if (mudScore >= 60) {
+             gravelDelta = -0.25;
+             gravelReason = tr("−0,25 bar toegepast (modder / zware ondergrond)", "−0.25 bar applied (mud / heavy surface)");
+           } else if (mudScore >= 40) {
+             gravelDelta = -0.15;
+             gravelReason = tr("−0,15 bar toegepast (vochtige paden)", "−0.15 bar applied (damp trails)");
+           } else if (mudScore < 20 && asphaltLvl === "dry") {
+             gravelDelta = 0.15;
+             gravelReason = tr("+0,15 bar toegepast (droog & snel)", "+0.15 bar applied (dry & fast)");
+           }
+
+           let mtbDelta = 0;
+           let mtbReason = tr("Standaarddruk (gemiddelde XC-rit)", "Standard pressure (average XC ride)");
+           if (mudScore >= 60) {
+             mtbDelta = -0.15;
+             mtbReason = tr("−0,15 bar toegepast (modder / gladde wortels)", "−0.15 bar applied (mud / slick roots)");
+           } else if (mudScore >= 40) {
+             mtbDelta = -0.10;
+             mtbReason = tr("−0,10 bar toegepast (vochtige bospaden)", "−0.10 bar applied (damp forest trails)");
+           } else if (mudScore < 20) {
+             mtbDelta = 0.10;
+             mtbReason = tr("+0,10 bar toegepast (droge, snelle trails)", "+0.10 bar applied (dry, fast trails)");
+           }
+
+           const buildRows = (cols, calcFn, step, decimals) => weights.map((w) => {
+             const cells = cols.map((c) => {
+               const [front, rear] = calcFn(w, c);
+               return `<td style="text-align:center;white-space:nowrap;">${fmtBar(front, step, decimals)} / ${fmtBar(rear, step, decimals)}</td>`;
+             }).join("");
+             return `<tr><td style="text-align:center;font-weight:700;white-space:nowrap;">${w} kg</td>${cells}</tr>`;
+           }).join("");
+
+           const roadRows = buildRows([25, 28, 30], (w, b) => {
+             const baseRear = (1.8 + 0.05 * (w + 9)) * Math.pow(28 / b, 1.65);
+             const rear = Math.max(3.0, Math.min(8.5, baseRear + roadDelta));
+             const front = Math.max(2.8, rear - 0.3);
+             return [front, rear];
+           }, 0.1, 1);
+
+           const gravelRows = buildRows([40, 45, 50], (w, b) => {
+             const baseRear = (0.85 + 0.022 * (w + 10)) * Math.pow(45 / b, 1.5);
+             const rear = Math.max(1.3, baseRear + gravelDelta);
+             const front = Math.max(1.15, rear - 0.2);
+             return [front, rear];
+           }, 0.05, 2);
+
+           const mtbRows = buildRows([2.25, 2.35, 2.40], (w, bInch) => {
+             const baseRear = (0.55 + 0.014 * (w + 12)) * Math.pow(2.35 / bInch, 1.4);
+             const rear = Math.max(1.0, baseRear + mtbDelta);
+             const front = Math.max(0.9, rear - 0.15);
+             return [front, rear];
+           }, 0.05, 2);
+
+           if (titleEl) {
+             titleEl.textContent = `🛞 ${tr("Bandendruk-richtwaarden", "Tyre pressure guide")}${hm ? ` · ${hm} (${hours}${hU})` : ""}`;
+           }
+
+           const pillColor = (delta) => delta < 0 ? "#38bdf8" : delta > 0 ? "#4ade80" : "var(--text-muted)";
+
+           bodyEl.innerHTML = `
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.75rem;">
+               ${tr("Waarden zijn aangepast aan het gekozen rijslot", "Values are adapted to the selected ride slot")}
+               (${escapeHtml(tr("Wegdek", "Road surface"))}: <strong>${escapeHtml(asphalt?.label || "")}</strong> · ${escapeHtml(tr("Modder-index", "Mud index"))}: <strong>${mudScore}/100</strong>).
+               ${tr("Elke cel toont", "Each cell shows")} <strong>${tr("voor / achter in bar", "front / rear in bar")}</strong>.
+             </p>
+
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🛣️ ${tr("Koersfiets (binnenband)", "Road bike (inner tube)")}</div>
+               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(roadDelta)};">${escapeHtml(roadReason)}</div>
+             </div>
+             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+               <table class="beaufort-table">
+                 <thead>
+                   <tr>
+                     <th style="text-align:center;">${tr("Gewicht", "Weight")}</th>
+                     <th style="text-align:center;">25 mm</th>
+                     <th style="text-align:center;">28 mm</th>
+                     <th style="text-align:center;">30 mm</th>
+                   </tr>
+                 </thead>
+                 <tbody>${roadRows}</tbody>
+               </table>
+             </div>
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.85rem;font-size:0.78rem;">
+               • ${tr("Tubeless: −0,3 tot −0,5 bar · Slecht asfalt / kasseien: −0,3 tot −0,5 bar", "Tubeless: −0.3 to −0.5 bar · Rough tarmac / cobbles: −0.3 to −0.5 bar")}<br>
+               • ${tr("Hookless velgen: maximaal 5,0 bar · Respecteer altijd het maximum op band en velg.", "Hookless rims: max 5.0 bar · Always stay below tyre and rim maximums.")}
+             </p>
+
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🚲 ${tr("Gravel 700c (tubeless)", "Gravel 700c (tubeless)")}</div>
+               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(gravelDelta)};">${escapeHtml(gravelReason)}</div>
+             </div>
+             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+               <table class="beaufort-table">
+                 <thead>
+                   <tr>
+                     <th style="text-align:center;">${tr("Gewicht", "Weight")}</th>
+                     <th style="text-align:center;">40 mm</th>
+                     <th style="text-align:center;">45 mm</th>
+                     <th style="text-align:center;">50 mm</th>
+                   </tr>
+                 </thead>
+                 <tbody>${gravelRows}</tbody>
+               </table>
+             </div>
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.85rem;font-size:0.78rem;">
+               • ${tr("Met binnenband: +0,3 bar · Vooral asfalt / harde gravel: +0,2 tot +0,3 bar", "With inner tubes: +0.3 bar · Mostly tarmac / hardpack: +0.2 to +0.3 bar")}<br>
+               • ${tr("Bikepacking / tassen: tel het extra bagagegewicht bij je lichaamsgewicht op.", "Bikepacking / bags: add luggage weight to your rider weight.")}
+             </p>
+
+             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
+               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🌲 ${tr("MTB 29 inch (tubeless)", "MTB 29 inch (tubeless)")}</div>
+               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(mtbDelta)};">${escapeHtml(mtbReason)}</div>
+             </div>
+             <div style="overflow-x:auto;margin-bottom:0.35rem;">
+               <table class="beaufort-table">
+                 <thead>
+                   <tr>
+                     <th style="text-align:center;">${tr("Gewicht", "Weight")}</th>
+                     <th style="text-align:center;">2.25" (57 mm)</th>
+                     <th style="text-align:center;">2.35" (60 mm)</th>
+                     <th style="text-align:center;">2.40" (62 mm)</th>
+                   </tr>
+                 </thead>
+                 <tbody>${mtbRows}</tbody>
+               </table>
+             </div>
+             <p class="modal-note" style="margin-top:0;margin-bottom:0;font-size:0.78rem;">
+               • ${tr("Met binnenband: +0,2 tot +0,3 bar · Veel asfalt / veldwegen: +0,15 tot +0,2 bar", "With inner tubes: +0.2 to +0.3 bar · Mostly tarmac / firm tracks: +0.15 to +0.2 bar")}<br>
+               • ${tr("Stevig trail-karkas of tire insert: −0,1 bar · Lichte XC-band / stenen: +0,1 bar.", "Reinforced trail casing or tyre insert: −0.1 bar · Light XC tyre / rocks: +0.1 bar.")}
+             </p>
+           `;
+           modal.classList.add("open");
+         }
+
          document.getElementById("rainModelsClose")?.addEventListener("click", closeRainModelsModal);
          document.getElementById("rainModelsModal")?.addEventListener("click", (e) => {
            if (e.target.id === "rainModelsModal") closeRainModelsModal();
@@ -2679,8 +2866,12 @@
          document.getElementById("beaufortModal")?.addEventListener("click", (e) => {
            if (e.target.id === "beaufortModal") closeBeaufortModal();
          });
+         document.getElementById("tyrePressureClose")?.addEventListener("click", closeTyrePressureModal);
+         document.getElementById("tyrePressureModal")?.addEventListener("click", (e) => {
+           if (e.target.id === "tyrePressureModal") closeTyrePressureModal();
+         });
          document.addEventListener("keydown", (e) => {
-           if (e.key === "Escape") { closeRainModelsModal(); closeScoreInfoModal(); closeBeaufortModal(); }
+           if (e.key === "Escape") { closeRainModelsModal(); closeScoreInfoModal(); closeBeaufortModal(); closeTyrePressureModal(); }
          });
 
          window.addEventListener("error", (e) => {
