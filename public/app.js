@@ -1045,6 +1045,21 @@
        const rPen = Math.min(30, Math.round(rainTotal * 12));
        score -= rPen;
        if (rPen > 0) rows.push([`${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`, `−${rPen}`]);
+       if ((mudScore >= 40 || rainTotal >= 0.2) && score > 59) {
+         score = 59;
+         rows.push([
+           mudScore >= 40
+             ? tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)")
+             : tr("Plafond regen tijdens rit (≥0,2 mm)", "Active ride rain cap (≥0.2 mm)"),
+           "max 59"
+         ]);
+       } else if (mudScore >= 20 && score > 79) {
+         score = 79;
+         rows.push([tr("Plafond licht vochtige ondergrond (modder ≥20)", "Slightly damp trail cap (mud ≥20)"), "max 79"]);
+       } else if (mudScore >= 10 && score > 89) {
+         score = 89;
+         rows.push([tr("Plafond niet langdurig kurkdroog (modder ≥10)", "Not prolonged bone-dry cap (mud ≥10)"), "max 89"]);
+       }
        if (maxWind > 22) {
          const wPen = Math.min(18, Math.round((maxWind - 22) * 0.7));
          score -= wPen;
@@ -1055,10 +1070,6 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       if (mudScore >= 40 && score > 59) {
-         score = 59;
-         rows.push([tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)"), "max 59"]);
-       }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
 
@@ -2661,12 +2672,19 @@
              rows.push([tr("Backend-afstemming (cached dataset)", "Backend calibration (cached dataset)"), `${activeScore - details.score >= 0 ? "+" : "−"}${Math.abs(activeScore - details.score)}`]);
            }
 
-           const scaleRows = [
+           const scaleRows = isOff ? [
+             ["90–100", tr("Uitstekend", "Excellent"), scoreColor(95), tr("Ondergrond al een periode 100% droog; rustig en ideaal offroad-weer.", "Trails 100% dry for an extended period; calm and ideal offroad weather.")],
+             ["80–89", tr("Zeer goed", "Very good"), scoreColor(85), tr("Heel mooi weer, volledig droge ondergrond, met hoogstens een kleine kanttekening.", "Great weather, completely dry trails, with at most a minor caveat.")],
+             ["60–79", tr("Goed", "Good"), scoreColor(70), tr("Droog weer, ondergrond bijna opgedroogd, hier en daar een plas waar je makkelijk omheen kan.", "Dry weather, trails nearly dried out, an occasional puddle easy to ride around.")],
+             ["40–59", tr("Matig", "Fair"), scoreColor(50), tr("Actieve regen, modder/plassen of stevige wind; regenjas/spatbord aanbevolen.", "Active rain, mud/puddles or strong wind; shell/mudguards recommended.")],
+             ["20–39", tr("Slecht", "Poor"), scoreColor(30), tr("Zware modder, veel regen, harde windstoten of ijzelkans.", "Heavy mud, significant rain, strong gusts or ice risk.")],
+             ["0–19", tr("Zeer slecht", "Very poor"), scoreColor(10), tr("Afgeraden om te fietsen.", "Not recommended for riding.")],
+           ] : [
              ["90–100", tr("Uitstekend", "Excellent"), scoreColor(95), tr("Droog, rustig en ideaal fietsweer.", "Dry, calm and ideal cycling conditions.")],
              ["80–89", tr("Zeer goed", "Very good"), scoreColor(85), tr("Heel mooi weer met hoogstens een kleine kanttekening.", "Great conditions with at most a minor caveat.")],
-             ["60–79", tr("Goed", "Good"), scoreColor(70), tr("Goed fietsbaar; let op nat/vochtig wegdek, paden of wind.", "Good to ride; mind damp/wet surfaces, trails or wind.")],
-             ["40–59", tr("Matig", "Fair"), scoreColor(50), tr("Actieve regen, modder of stevige wind; regenjas/spatbord aanbevolen.", "Active rain, mud or strong wind; shell/mudguards recommended.")],
-             ["20–39", tr("Slecht", "Poor"), scoreColor(30), tr("Zware modder, veel regen, harde windstoten of ijzelkans.", "Heavy mud, significant rain, strong gusts or ice risk.")],
+             ["60–79", tr("Goed", "Good"), scoreColor(70), tr("Goed fietsbaar; let op nat/vochtig wegdek of wind.", "Good to ride; mind damp/wet roads or wind.")],
+             ["40–59", tr("Matig", "Fair"), scoreColor(50), tr("Actieve regen, nat wegdek of stevige wind; regenjas/spatbord aanbevolen.", "Active rain, wet roads or strong wind; shell/mudguards recommended.")],
+             ["20–39", tr("Slecht", "Poor"), scoreColor(30), tr("Veel regen, harde windstoten of ijzelkans.", "Significant rain, strong gusts or ice risk.")],
              ["0–19", tr("Zeer slecht", "Very poor"), scoreColor(10), tr("Afgeraden om te fietsen.", "Not recommended for riding.")],
            ];
 

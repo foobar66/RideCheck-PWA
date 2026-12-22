@@ -78,8 +78,9 @@ const off = (o = {}) => {
 };
 
 test("offroad: drempels en aftrek", () => {
-  const cases = [[{}, 100], [{ mud: 39 }, 76], [{ mud: 40 }, 59], [{ mud: 45 }, 59], [{ mud: 60 }, 55], [{ mud: 75 }, 41],
-    [{ mud: 34, frozen: true }, 79], [{ mud: 35, frozen: true }, 60], [{ rain: 1 }, 88], [{ rain: 10 }, 70],
+  const cases = [[{}, 100], [{ mud: 9 }, 94], [{ mud: 10 }, 89], [{ mud: 19 }, 88], [{ mud: 20 }, 79],
+    [{ mud: 39 }, 76], [{ mud: 40 }, 59], [{ mud: 45 }, 59], [{ mud: 60 }, 55], [{ mud: 75 }, 41],
+    [{ mud: 34, frozen: true }, 79], [{ mud: 35, frozen: true }, 60], [{ rain: 1 }, 59], [{ rain: 10 }, 59],
     [{ wind: 22 }, 100], [{ wind: 32 }, 93], [{ wind: 100 }, 82], [{ gust: true }, 90],
     [{ temp: 2 }, 100], [{ temp: 1.9 }, 90],
     [{ mud: 100, frozen: true, rain: 10, wind: 100, gust: true, temp: -5 }, 0]];

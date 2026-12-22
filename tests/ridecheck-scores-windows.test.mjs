@@ -12,7 +12,7 @@ test('offroad: ideale rit 100; onafhankelijke straf voor windstoten en koude', (
   assert.equal(computeOffroadScore(0,false,0,10,false,1.9),90);
 });
 test('offroad: modderdrempels 45, 60 en 75', () => {
-  for (const [m,expected] of [[39,76],[40,59],[45,59],[59,59],[60,55],[74,46],[75,41]]) assert.equal(computeOffroadScore(m,false,0,10,false,15),expected);
+  for (const [m,expected] of [[9,94],[10,89],[19,88],[20,79],[39,76],[40,59],[45,59],[59,59],[60,55],[74,46],[75,41]]) assert.equal(computeOffroadScore(m,false,0,10,false,15),expected);
 });
 test('offroad: natte vorst kost 18 punten vanaf modderscore 35', () => {
   assert.equal(computeOffroadScore(35,false,0,10,false,15)-computeOffroadScore(35,true,0,10,false,15),18);
@@ -50,7 +50,7 @@ test('vensters: ontbrekende temperatuur en regen zijn niet hetzelfde als goed we
 });
 test('vensters: regen en windstoten aan het einde tellen mee', () => {
   const s=slots(); s[1].precip_mm=1; s[1].wind.gusts_kmh=45;
-  assert.equal(off(s),78); assert.ok(on(s) <= 58);
+  assert.equal(off(s),49); assert.ok(on(s) <= 58);
 });
 test('daglicht: vertrek bij zonsopgang en einde bij zonsondergang toegestaan', () => {
   const s=slots(1); s[0].time='2026-06-01T06:00'; assert.equal(e.slotWindowDark(s,0,1,sun,'06:00','20:00'),false);
