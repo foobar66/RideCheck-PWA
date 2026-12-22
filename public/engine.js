@@ -1141,7 +1141,7 @@ export function computeOnroadScore(
   if (gustWarning) score -= 12;
   if (temp < 2.0) score -= 10;
   if (hum >= 93.0 && temp < 10.0) score -= 5;
-  if (roadPen >= 10) score = Math.min(score, 79);
+  if (roadPenalty >= 10) score = Math.min(score, 79);
   if (precipH >= 0.2) score = Math.min(score, 58);
   if (dayRainMm >= 1.0) score = Math.min(score, 85);
   else if (dayRainMm >= 0.5) score = Math.min(score, 90);
