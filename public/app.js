@@ -66,7 +66,7 @@
        "Onbekend": "Unknown"
      };
      const EAQI_EN_MAP = { "Goed": "Good", "Redelijk": "Fair", "Matig": "Moderate", "Slecht": "Poor", "Zeer slecht": "Very poor", "Onbekend": "Unknown" };
-     const POLLEN_LVL_EN_MAP = { "Geen": "None", "Laag": "Low", "Matig": "Moderate", "Hoog": "High", "Zeer hoog": "Very high" };
+     const POLLEN_LVL_EN_MAP = { "Geen": "None", "Laag": "Low", "Matig": "Moderate", "Hoog": "High", "Zeer hoog": "Very high", "Onbekend": "Unknown" };
      const POLLEN_NAME_EN_MAP = { "Gras": "Grass", "Berk": "Birch", "Els": "Alder", "Bijvoet": "Mugwort", "Ambrosia": "Ragweed" };
      const SOIL_EN_MAP = { "leem": "loam", "zandleem": "sandy loam", "zandgrond": "sandy soil" };
      const DAY_NAMES_NL = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
@@ -448,6 +448,7 @@
      }
 
      function scoreColor(score) {
+       if (score === null || score === undefined || !Number.isFinite(score)) return "#64748b";
        if (score >= 75) return "#4ade80";
        if (score >= 55) return "#a3e635";
        if (score >= 40) return "#facc15";
@@ -455,6 +456,7 @@
      }
 
      function scoreLabel(score) {
+       if (score === null || score === undefined || !Number.isFinite(score)) return tr("Onvolledig", "Incomplete");
        if (score >= 90) return tr("Uitstekend", "Excellent");
        if (score >= 80) return tr("Zeer goed", "Very good");
        if (score >= 60) return tr("Goed", "Good");
@@ -608,13 +610,34 @@
        return cands[0];
      }
 
+     function hasContiguousWindow(slots, startIdx, hours) {
+       if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
+       if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
+       let prevTs = null;
+       for (let i = startIdx; i < startIdx + hours; i++) {
+         const t = slots[i]?.time;
+         if (typeof t !== "string" || t.length < 16) return false;
+         const y = Number(t.slice(0, 4));
+         const mo = Number(t.slice(5, 7));
+         const d = Number(t.slice(8, 10));
+         const hh = Number(t.slice(11, 13));
+         const mm = Number(t.slice(14, 16));
+         if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
+         const ts = Date.UTC(y, mo - 1, d, hh, mm);
+         if (prevTs !== null && ts - prevTs !== 3600000) return false;
+         prevTs = ts;
+       }
+       return true;
+     }
+
      function computeRideWindowChecks(loc, startIdx, hours) {
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
+       const hasFullCoverage = hasContiguousWindow(loc.slots, startIdx, hours);
        const rainTotal = windowSlots.reduce((acc, s) => acc + (s.precip_mm || 0), 0);
        const firstRainSlot = windowSlots.find(s => (s.precip_mm || 0) > 0) || windowSlots[0];
 
-       const rainComplete = windowSlots.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
+       const rainComplete = hasFullCoverage && windowSlots.every(s => typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
        let rainCheck;
        if (!rainComplete) {
          rainCheck = { cls: "warn", text: tr("⚠️ Neerslagvoorspelling onvolledig", "⚠️ Incomplete precipitation forecast") };
@@ -651,14 +674,16 @@
        const ssMin = hmToMinutes(sun.sunset);
 
        let lightCheck;
-       if (srMin !== null && startMin < srMin) {
+       if (srMin === null || ssMin === null) {
+         lightCheck = { cls: "warn", missing: true, text: tr("⚠️ Daglichtgegevens ontbreken", "⚠️ Daylight data missing") };
+       } else if (startMin < srMin) {
          lightCheck = { cls: "warn", text: tr(`🔦 Vertrek vóór zonsopgang (${sun.sunrise})`, `🔦 Departure before sunrise (${sun.sunrise})`) };
-       } else if (ssMin !== null && endMin > ssMin) {
+       } else if (endMin > ssMin) {
          lightCheck = { cls: "warn", text: tr(`🔦 Na zonsondergang (${sun.sunset})`, `🔦 After sunset (${sun.sunset})`) };
-       } else if (ssMin !== null && endMin > ssMin - 30) {
+       } else if (endMin > ssMin - 30) {
          lightCheck = { cls: "warn", text: tr(`🌅 Rond schemering (zon onder ${sun.sunset})`, `🌅 Around dusk (sunset ${sun.sunset})`) };
        } else {
-         lightCheck = { cls: "ok", text: tr(`☀️ Volledig bij daglicht (zon onder ${sun.sunset || "--:--"})`, `☀️ Full daylight (sunset ${sun.sunset || "--:--"})`) };
+         lightCheck = { cls: "ok", text: tr(`☀️ Volledig bij daglicht (zon onder ${sun.sunset})`, `☀️ Full daylight (sunset ${sun.sunset})`) };
        }
 
        const apparentValues = windowSlots
@@ -712,11 +737,11 @@
          const maxPm10 = maxFinite(aqSlots.map(a => a.pm10));
          const maxOzone = maxFinite(aqSlots.map(a => a.ozone));
 
-         const pollenRanks = { none: 0, low: 1, moderate: 2, high: 3, very_high: 4 };
+         const pollenRanks = { unknown: -1, none: 0, low: 1, moderate: 2, high: 3, very_high: 4 };
          let worstPollenAq = aqSlots[0];
          for (const a of aqSlots) {
-           const rA = pollenRanks[a.pollen_level] || 0;
-           const rW = pollenRanks[worstPollenAq.pollen_level] || 0;
+           const rA = pollenRanks[a.pollen_level] ?? -1;
+           const rW = pollenRanks[worstPollenAq.pollen_level] ?? -1;
            if (rA > rW || (rA === rW && (a.pollen_max ?? -1) > (worstPollenAq.pollen_max ?? -1))) {
              worstPollenAq = a;
            }
@@ -751,7 +776,7 @@
              text: tr(`😷 Slechte luchtkwaliteit (EAQI ${maxEaqi}) — matig intensiteit`, `😷 Poor air quality (EAQI ${maxEaqi}) — ease intensity`)
            };
          }
-         if ((pollenRanks[worstPollenAq.pollen_level] || 0) >= 3) {
+         if ((pollenRanks[worstPollenAq.pollen_level] ?? -1) >= 3) {
            const dom = worstPollenAq.pollen_dominant ? ` (${trPollenName(worstPollenAq.pollen_dominant)}: ${worstPollenAq.pollen_max}/m³)` : "";
            pollenCheck = {
              cls: worstPollenAq.pollen_level === "very_high" ? "err" : "warn",
@@ -900,15 +925,16 @@
 
      function isWindowDark(loc, startIdx, hours) {
        const startSlot = loc.slots[startIdx];
-       if (!startSlot) return false;
+       if (!startSlot) return null;
        const dateStr = startSlot.time.slice(0, 10);
        const startMin = hmToMinutes(startSlot.time.slice(11, 16));
-       if (startMin === null) return false;
+       if (startMin === null) return null;
        const endMin = startMin + hours * 60;
        const sun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
        const srMin = hmToMinutes(sun.sunrise);
        const ssMin = hmToMinutes(sun.sunset);
-       return (srMin !== null && startMin < srMin) || (ssMin !== null && endMin > ssMin);
+       if (srMin === null || ssMin === null) return null;
+       return startMin < srMin || endMin > ssMin;
      }
 
      function mudColor(score) {
@@ -981,10 +1007,12 @@
 
      function computeOffroadScoreDetails(loc, startIdx, hours) {
        const kmhU = isEn() ? "km/h" : "km/u";
-       const endIdx = Math.min(loc.slots.length, startIdx + hours);
+       if (!hasContiguousWindow(loc.slots, startIdx, hours)) {
+         return { score: null, rows: [[tr("Onvoldoende voorspellingsdekking", "Insufficient forecast coverage"), "—"]], incomplete: true };
+       }
+       const endIdx = startIdx + hours;
        const windowSlots = loc.slots.slice(startIdx, endIdx);
        const rows = [[tr("Basisscore", "Base score"), "100"]];
-       if (!windowSlots.length) return { score: 0, rows };
 
        const mudScore = Math.max(...windowSlots.map(s => s.mud?.score ?? 0));
        const frozenWet = windowSlots.some(s => Boolean(s.mud?.frozen) && (s.mud?.score ?? 0) >= 35);
@@ -1015,13 +1043,14 @@
        }
        if (gustWarn) { score -= 10; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]); }
        if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
-       if (darkWin) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
 
      function computeOffroadRideScore(loc, startIdx, hours) {
+       if (!hasContiguousWindow(loc.slots, startIdx, hours)) return null;
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.offroad_scores;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
@@ -1266,10 +1295,12 @@
 
      function computeOnroadScoreDetails(loc, startIdx, hours) {
        const kmhU = isEn() ? "km/h" : "km/u";
-       const endIdx = Math.min(loc.slots.length, startIdx + hours);
+       if (!hasContiguousWindow(loc.slots, startIdx, hours)) {
+         return { score: null, rows: [[tr("Onvoldoende voorspellingsdekking", "Insufficient forecast coverage"), "—"]], incomplete: true };
+       }
+       const endIdx = startIdx + hours;
        const windowSlots = loc.slots.slice(startIdx, endIdx);
        const rows = [[tr("Basisscore", "Base score"), "100"]];
-       if (!windowSlots.length) return { score: 0, rows };
 
        const worstRoad = computeWorstAsphaltStatus(loc, startIdx, hours);
        const missingPrecip = windowSlots.some(s => typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
@@ -1299,7 +1330,7 @@
        if (gustWarn) { score -= 12; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]); }
        if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10"]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
-       if (darkWin) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
+       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
        if (rainTotal >= 0.2) {
@@ -1319,6 +1350,7 @@
      }
 
      function computeOnroadRideScore(loc, startIdx, hours) {
+       if (!hasContiguousWindow(loc.slots, startIdx, hours)) return null;
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.onroad_scores;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
@@ -1657,7 +1689,7 @@
        const domWindDeg = computeDominantWindDeg(loc, selectedSlotIdx, rideHours);
        const rideWeather = computeRideWeather(loc, selectedSlotIdx, rideHours);
        const checks = computeRideWindowChecks(loc, selectedSlotIdx, rideHours);
-       const needsLights = checks.lightCheck.cls !== "ok";
+       const needsLights = checks.lightCheck.cls !== "ok" && !checks.lightCheck.missing;
        const rideWindowSlots = loc.slots.slice(selectedSlotIdx, Math.min(loc.slots.length, selectedSlotIdx + rideHours));
        const worstMudSlot = rideWindowSlots.reduce(
          (w, s) => ((s.mud?.score ?? 0) > (w.mud?.score ?? 0) ? s : w), slot
@@ -1731,7 +1763,7 @@
            const inDaylight = (sMin + dur * 60) <= dSsMin + 15;
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
-           return { dateStr, startIdx, startMin: sMin, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: Math.max(off, on), title };
+           return { dateStr, startIdx, startMin: sMin, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: (off !== null || on !== null) ? Math.max(off ?? -1, on ?? -1) : null, title };
          }
 
          const tryDurs = [];
@@ -1924,8 +1956,8 @@
        <span class="slot-time">${t.hm}</span>
        <span>${escapeHtml(s.weather.icon)} ${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${Math.round(s.temp_c)}°` : "—"}</span>
        <span class="slot-scores">
-       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOff)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${slotDurLbl}): ${sOff}/100${partialNote}">${sOff}</span>
-       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOn)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${slotDurLbl}): ${sOn}/100${partialNote}">${sOn}</span>
+       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOff)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${slotDurLbl}): ${sOff !== null ? `${sOff}/100` : tr("onvolledig", "incomplete")}${partialNote}">${sOff ?? "—"}</span>
+       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOn)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${slotDurLbl}): ${sOn !== null ? `${sOn}/100` : tr("onvolledig", "incomplete")}${partialNote}">${sOn ?? "—"}</span>
        </span>
        ${isPartialSlot ? `<span class="slot-partial-tag" title="${tr("Onvolledig ritvenster aan het einde van de voorspelling", "Incomplete ride window at the end of the forecast")}">${slotDurLbl}</span>` : ""}
        </button>
@@ -2109,9 +2141,9 @@
                     <span style="display:inline-flex;align-items:center;gap:0.45rem;"><span>🌲 Offroad</span><button id="offroadInfoBtn" type="button" class="subtle-link-btn">${tr("Uitleg", "How it's scored")} ↗</button></span>
                     <span class="badge" style="background:${escapeHtml(mudView.color)}">${escapeHtml(mudTr.label)}</span>
                   </h2>
-                  <div class="big-score">${offroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
+                  <div class="big-score">${offroadScore !== null ? offroadScore : "—"}<span>${offroadScore !== null ? ` / 100` : ""} (${durLabel}) · <strong style="color:${scoreColor(offroadScore)};font-weight:700;">${scoreLabel(offroadScore)}</strong></span></div>
                   <div class="meter-track">
-                    <div class="meter-fill" style="width:${offroadScore}%;background:${scoreColor(offroadScore)};"></div>
+                    <div class="meter-fill" style="width:${offroadScore ?? 0}%;background:${scoreColor(offroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Modder-index", "Mud index")}: <strong style="color:${escapeHtml(mudView.color)}">${mudView.score}/100</strong></div>
                   <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOffroadExplanation(mudView, checks, wind, needsLights, loc, selectedSlotIdx))}</p>
@@ -2122,9 +2154,9 @@
                     <span style="display:inline-flex;align-items:center;gap:0.45rem;"><span>🛣️ Onroad</span><button id="onroadInfoBtn" type="button" class="subtle-link-btn">${tr("Uitleg", "How it's scored")} ↗</button></span>
                     <span class="badge" style="background:${asphalt.color}">${asphalt.label}</span>
                   </h2>
-                  <div class="big-score">${onroadScore}<span> / 100 (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
+                  <div class="big-score">${onroadScore !== null ? onroadScore : "—"}<span>${onroadScore !== null ? ` / 100` : ""} (${durLabel}) · <strong style="color:${scoreColor(onroadScore)};font-weight:700;">${scoreLabel(onroadScore)}</strong></span></div>
                   <div class="meter-track">
-                    <div class="meter-fill" style="width:${onroadScore}%;background:${scoreColor(onroadScore)};"></div>
+                    <div class="meter-fill" style="width:${onroadScore ?? 0}%;background:${scoreColor(onroadScore)};"></div>
                   </div>
                   <div class="sub-metric">${tr("Wegdek", "Road surface")}: <strong style="color:${asphalt.color}">${asphalt.label}</strong></div>
                   <p class="advice-text" style="margin-bottom:0;">${escapeHtml(buildOnroadExplanation(loc, selectedSlotIdx, rideHours, asphalt, checks, wind, needsLights))}</p>
@@ -2504,7 +2536,7 @@
              ? computeOffroadScoreDetails(loc, startIdx, hours)
              : computeOnroadScoreDetails(loc, startIdx, hours);
            const rows = [...details.rows];
-           if (details.score !== activeScore) {
+           if (activeScore !== null && details.score !== null && details.score !== activeScore) {
              rows.push([tr("Backend-afstemming (cached dataset)", "Backend calibration (cached dataset)"), `${activeScore - details.score >= 0 ? "+" : "−"}${Math.abs(activeScore - details.score)}`]);
            }
 
@@ -2529,8 +2561,8 @@
 
            bodyEl.innerHTML = `
              <div style="display:flex;gap:0.45rem;margin-bottom:0.7rem;">
-               <button type="button" class="score-tab-btn" data-mode="offroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${isOff ? "var(--accent)" : "var(--border)"};background:${isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🌲 Offroad (${offScore}/100)</button>
-               <button type="button" class="score-tab-btn" data-mode="onroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${!isOff ? "var(--accent)" : "var(--border)"};background:${!isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🛣️ Onroad (${onScore}/100)</button>
+               <button type="button" class="score-tab-btn" data-mode="offroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${isOff ? "var(--accent)" : "var(--border)"};background:${isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🌲 Offroad (${offScore !== null ? `${offScore}/100` : "—"})</button>
+               <button type="button" class="score-tab-btn" data-mode="onroad" style="flex:1;padding:0.42rem 0.6rem;border-radius:8px;border:1px solid ${!isOff ? "var(--accent)" : "var(--border)"};background:${!isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🛣️ Onroad (${onScore !== null ? `${onScore}/100` : "—"})</button>
              </div>
              <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:0.35rem;">${tr("Berekening voor deze rit", "Breakdown for this ride")}</div>
              <div style="overflow-x:auto;margin-bottom:0.8rem;">
@@ -2539,7 +2571,7 @@
                    ${rows.map(([lbl, val]) => `<tr><td style="text-align:left;">${escapeHtml(lbl)}</td><td style="text-align:right;font-weight:600;white-space:nowrap;">${escapeHtml(val)}</td></tr>`).join("")}
                    <tr>
                      <td style="text-align:left;font-weight:700;">${tr("Eindscore", "Final score")}</td>
-                     <td style="text-align:right;font-weight:700;white-space:nowrap;color:${scoreColor(activeScore)};">${activeScore} / 100 · ${escapeHtml(scoreLabel(activeScore))}</td>
+                     <td style="text-align:right;font-weight:700;white-space:nowrap;color:${scoreColor(activeScore)};">${activeScore !== null ? `${activeScore} / 100 · ` : ""}${escapeHtml(scoreLabel(activeScore))}</td>
                    </tr>
                  </tbody>
                </table>
@@ -5146,7 +5178,7 @@
                <div id="gpxOffroadKpi" class="gpx-kpi">${renderGpxOffroadKpiHtml()}</div>
                <div class="gpx-kpi">
                  <div class="gpx-kpi-lbl">${isOffroad ? tr("Offroad-score", "Offroad score") : tr("Onroad-score", "Onroad score")}${forecastIncomplete ? ` (${tr("deels", "partial")})` : ""}</div>
-                 <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore}/100${forecastIncomplete ? "*" : ""} <span style="font-size:0.84rem;font-weight:600;">· ${scoreLabel(rideScore)}</span></div>
+                 <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore !== null ? `${rideScore}/100${forecastIncomplete ? "*" : ""}` : "—"} <span style="font-size:0.84rem;font-weight:600;">· ${scoreLabel(rideScore)}</span></div>
                  <div class="gpx-kpi-sub">${forecastIncomplete ? `⚠️ ${winSlots.length}/${windowHours}${isEn() ? "h" : "u"} ${tr("voorsp.", "fcst")}` : `${escapeHtml(weather.icon)} ${(minTemp !== null && maxTemp !== null) ? `${minTemp.toFixed(1)}–${maxTemp.toFixed(1)}°C` : "—"}`}</div>
            </div>
            </div>

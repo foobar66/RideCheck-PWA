@@ -70,7 +70,8 @@
     "Low": "Faible",
     "Moderate": "Modéré",
     "High": "Élevé",
-    "Very high": "Très élevé"
+    "Very high": "Très élevé",
+    "Unknown": "Inconnu"
   },
   "pollenName": {
     "Grass": "Graminées",
@@ -101,6 +102,9 @@
     "soakedAdvice": "Les chemins ({soil}) sont saturés. Mieux vaut rester sur l'asphalte ou les voies vertes aujourd'hui."
   },
   "strings": {
+    "⚠️ Daylight data missing": "⚠️ Données de lumière du jour manquantes",
+    "Incomplete": "Incomplet",
+    "Insufficient forecast coverage": "Couverture de prévision insuffisante",
     " Light wind: head out in any direction.": " Vent faible : partez dans la direction de votre choix.",
     " — incomplete window, not directly comparable to full duration": " — créneau incomplet, non directement comparable à la durée complète",
     " 🌫️ Dense fog (<500 m) — turn on your bike lights!": " 🌫️ Brouillard dense (<500 m) — allumez vos feux !",

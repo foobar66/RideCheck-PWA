@@ -318,7 +318,11 @@ function resolveRadarDate(hh, nowH, yesterdayStr, todayStr, tomorrowStr) {
  */
 async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   const onAbort = () => controller.abort();
   if (externalSignal) {
     if (externalSignal.aborted) {
@@ -331,6 +335,13 @@ async function fetchJsonWithTimeout(url, timeoutMs, externalSignal) {
     const resp = await fetch(url, { signal: controller.signal, cache: "no-store" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return await resp.json();
+  } catch (err) {
+    if (timedOut && !externalSignal?.aborted) {
+      const timeoutErr = new Error(`Request timed out after ${timeoutMs}ms`);
+      timeoutErr.name = "TimeoutError";
+      throw timeoutErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
     if (externalSignal) externalSignal.removeEventListener("abort", onAbort);
@@ -388,7 +399,7 @@ async function fetchMultiModelConsensus(lat, lon, models, signal) {
     });
     return await fetchJsonWithTimeout(`${OPEN_METEO_URL}?${params.toString()}`, 12000, signal);
   } catch (err) {
-    if (err?.name === "AbortError") throw err;
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
@@ -418,7 +429,7 @@ async function fetchAirQuality(lat, lon, signal) {
     });
     return await fetchJsonWithTimeout(`${OPEN_METEO_AQ_URL}?${params.toString()}`, 10000, signal);
   } catch (err) {
-    if (err?.name === "AbortError") throw err;
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
@@ -446,7 +457,7 @@ async function fetchOpenMeteoMinutely15(lat, lon, signal) {
     }
     return tbl.size > 0 ? tbl : null;
   } catch (err) {
-    if (err?.name === "AbortError") throw err;
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
@@ -480,7 +491,7 @@ async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
     }
     return tbl.size > 0 ? tbl : null;
   } catch (err) {
-    if (err?.name === "AbortError") throw err;
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
@@ -518,7 +529,8 @@ async function fetchKmiObservations(lat, lon, signal) {
       return null;
     }
     return data;
-  } catch {
+  } catch (err) {
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
@@ -670,7 +682,9 @@ function buildAirQualityMap(aqRaw) {
     if (eaqiVal !== null || pm25Raw !== null || pm10Raw !== null || o3Raw !== null || hasPollen) {
       const eaqiInt = eaqiVal !== null ? roundInt(safeFloat(eaqiVal, 0.0)) : null;
       const [eaqiLabel, eaqiColor] = eaqiInt !== null ? classifyEaqi(eaqiInt) : ["Onbekend", "#9ca3af"];
-      const [pollenLevel, pollenLabel, pollenColor] = POLLEN_LEVEL_META[worstRank];
+      const [pollenLevel, pollenLabel, pollenColor] = hasPollen
+        ? POLLEN_LEVEL_META[worstRank]
+        : ["unknown", "Onbekend", "#9ca3af"];
       tbl.set(times[i], {
         eaqi: eaqiInt,
         eaqi_label: eaqiLabel,
@@ -681,8 +695,8 @@ function buildAirQualityMap(aqRaw) {
         pollen_level: pollenLevel,
         pollen_label: pollenLabel,
         pollen_color: pollenColor,
-        pollen_dominant: domName,
-        pollen_max: domVal,
+        pollen_dominant: hasPollen ? domName : null,
+        pollen_max: hasPollen ? domVal : null,
         pollen: pollenVals,
       });
     }
@@ -771,16 +785,23 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     }
 
     if (wVals.length > 0) {
+      const isSevereWmo = (c) =>
+        c >= 95 || c === 56 || c === 57 || c === 66 || c === 67 || (c >= 71 && c <= 77) || c === 85 || c === 86;
+      const severeCodes = wVals.filter(isSevereWmo);
       const drizzleCodes = wVals.filter((c) => c >= 51 && c <= 57);
-      if (blendedP < 0.15 && drizzleCodes.length >= 2) {
+      if (severeCodes.length >= 2 || (severeCodes.length > 0 && severeCodes.length * 2 >= wVals.length)) {
+        severeCodes.sort((a, b) => a - b);
+        forecastWmo[idx] = severeCodes[Math.floor(severeCodes.length / 2)];
+      } else if (blendedP < 0.15 && drizzleCodes.length >= 2) {
         drizzleCodes.sort((a, b) => a - b);
         forecastWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
       } else if (blendedP < 0.15) {
         const dryCodes = wVals.filter((c) => c < 51);
+        const curCode = roundInt(safeFloat(vecRefSafe(forecastWmo, idx), 0.0));
         if (dryCodes.length > 0) {
           dryCodes.sort((a, b) => a - b);
           forecastWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
-        } else if (safeFloat(vecRefSafe(forecastWmo, idx), 0.0) >= 51.0) {
+        } else if (curCode >= 51 && !isSevereWmo(curCode)) {
           forecastWmo[idx] = 2;
         }
       } else {
@@ -1198,28 +1219,49 @@ function slotAsphaltPenalty(slot) {
   return roadPen + fogPen;
 }
 
+function hasContiguousWindow(slots, startIdx, hours) {
+  if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
+  if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
+  let prevTs = null;
+  for (let i = startIdx; i < startIdx + hours; i++) {
+    const t = slots[i]?.time;
+    if (typeof t !== "string" || t.length < 16) return false;
+    const y = Number(t.slice(0, 4));
+    const mo = Number(t.slice(5, 7));
+    const d = Number(t.slice(8, 10));
+    const hh = Number(t.slice(11, 13));
+    const mm = Number(t.slice(14, 16));
+    if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
+    const ts = Date.UTC(y, mo - 1, d, hh, mm);
+    if (prevTs !== null && ts - prevTs !== 3600000) return false;
+    prevTs = ts;
+  }
+  return true;
+}
+
 function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
-  if (startIdx < 0 || startIdx >= slots.length) return false;
+  if (startIdx < 0 || startIdx >= slots.length) return null;
   const tStr = slots[startIdx].time || "";
-  if (tStr.length < 16) return false;
+  if (tStr.length < 16) return null;
   const dateStr = tStr.slice(0, 10);
   const startMin = hmStrToMins(tStr.slice(11, 16));
-  if (startMin === null) return false;
+  if (startMin === null) return null;
   const endMin = startMin + hours * 60;
   const sun = dailySun[dateStr];
   const srMin = hmStrToMins(sun?.sunrise || fallbackSr);
   const ssMin = hmStrToMins(sun?.sunset || fallbackSs);
-  return (srMin !== null && startMin < srMin) || (ssMin !== null && endMin > ssMin);
+  if (srMin === null || ssMin === null) return null;
+  return startMin < srMin || endMin > ssMin;
 }
 
 /**
  * Compute the Offroad / Gravel score (`0..100`) over a contiguous `hours`-long ride window
  * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
- * and model uncertainty. Returns `null` if temperature data is missing across the window.
+ * and model uncertainty. Returns `null` if the window is not fully covered by contiguous hourly slots.
  */
 function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
-  const endIdx = Math.min(slots.length, startIdx + hours);
-  if (startIdx >= endIdx) return 0;
+  if (!hasContiguousWindow(slots, startIdx, hours)) return null;
+  const endIdx = startIdx + hours;
   let maxMud = 0;
   let frozenWet = false;
   let rainTot = 0.0;
@@ -1253,18 +1295,18 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (minTemp < 2.0) score -= 10;
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
-  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
   return Math.max(0, Math.min(100, score));
 }
 
 /**
  * Compute the Onroad / Road score (`0..100`) over a contiguous `hours`-long ride window
  * starting at `startIdx`, combining worst asphalt/drizzle/fog penalty, window rain,
- * wind/gusts, cold, darkness, and model uncertainty. Returns `null` if temperature is missing.
+ * wind/gusts, cold, darkness, and model uncertainty. Returns `null` if the window is not fully covered.
  */
 function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, dayRainMap) {
-  const endIdx = Math.min(slots.length, startIdx + hours);
-  if (startIdx >= endIdx) return 0;
+  if (!hasContiguousWindow(slots, startIdx, hours)) return null;
+  const endIdx = startIdx + hours;
 
   let maxWetModels = 0;
   for (let i = Math.max(0, startIdx - 1); i < endIdx; i++) {
@@ -1308,7 +1350,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (anyClammy) score -= 5;
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
-  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs)) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
   if (rainTot >= 0.2) score = Math.min(score, 58);
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
@@ -1536,8 +1578,13 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const wind0 = computeWindAdvice(hourly, idx, 2);
           const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
 
-          const t0 = roundDec(safeFloat(vecRefSafe(tempsArr, idx), 10.0), 1);
-          const t1 = hasH2 ? roundDec(safeFloat(vecRefSafe(tempsArr, idx2), 10.0), 1) : t0;
+          const t0Raw = vecRefSafe(tempsArr, idx);
+          const t1Raw = hasH2 ? vecRefSafe(tempsArr, idx2) : t0Raw;
+          const t0Valid = typeof t0Raw === "number" && Number.isFinite(t0Raw);
+          const t1Valid = !hasH2 || (typeof t1Raw === "number" && Number.isFinite(t1Raw));
+          const missingT = !t0Valid || !t1Valid;
+          const t0 = t0Valid ? roundDec(t0Raw, 1) : 10.0;
+          const t1 = hasH2 ? (t1Valid ? roundDec(t1Raw, 1) : 10.0) : t0;
           const p0Raw = vecRefSafe(precipArr, idx);
           const p1Raw = hasH2 ? vecRefSafe(precipArr, idx2) : 0.0;
           const p0Valid = typeof p0Raw === "number" && Number.isFinite(p0Raw);
@@ -1564,16 +1611,17 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const minT = Math.min(t0, t1);
 
           const dayRainNum = blendedPrecipSum ?? 0.0;
-          const offSc = Math.max(0, computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT) - (missingP ? 15 : 0));
+          const missingPen = (missingP ? 15 : 0) + (missingT ? 25 : 0);
+          const offSc = Math.max(0, computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT) - missingPen);
           const onSc0 = Math.max(0, computeOnroadScore(
             pWin, mud0.rain_3h_mm, mud0.rain_6h_mm, mud0.rain_12h_mm, mud0.rain_24h_mm,
             minT, h0, s0, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
-          ) - (missingP ? 15 : 0));
+          ) - missingPen);
           const onSc1 = hasH2
             ? Math.max(0, computeOnroadScore(
                 pWin, mud1.rain_3h_mm, mud1.rain_6h_mm, mud1.rain_12h_mm, mud1.rain_24h_mm,
                 minT, h1, s1, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
-              ) - (missingP ? 15 : 0))
+              ) - missingPen)
             : onSc0;
           const onSc = Math.min(onSc0, onSc1);
           const combSc = Math.max(offSc, onSc);
@@ -1650,7 +1698,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const nFirst28 = Math.min(28, slots.length);
   const daylightSlots = [];
   for (let i = 0; i < nFirst28; i++) {
-    if (!slotWindowDark(slots, i, 1, dailySun, sunrise, sunset)) {
+    if (slotWindowDark(slots, i, 1, dailySun, sunrise, sunset) === false) {
       daylightSlots.push(slots[i]);
     }
   }

@@ -70,7 +70,8 @@
     "Low": "Bajo",
     "Moderate": "Moderado",
     "High": "Alto",
-    "Very high": "Muy alto"
+    "Very high": "Muy alto",
+    "Unknown": "Desconocido"
   },
   "pollenName": {
     "Grass": "Gramíneas",
@@ -101,6 +102,9 @@
     "soakedAdvice": "Los caminos ({soil}) están saturados. Hoy conviene rodar por asfalto o carriles bici."
   },
   "strings": {
+    "⚠️ Daylight data missing": "⚠️ Faltan datos de luz diurna",
+    "Incomplete": "Incompleto",
+    "Insufficient forecast coverage": "Cobertura de previsión insuficiente",
     " Light wind: head out in any direction.": " Viento flojo: sal en cualquier dirección.",
     " — incomplete window, not directly comparable to full duration": " — ventana incompleta, no comparable directamente",
     " 🌫️ Dense fog (<500 m) — turn on your bike lights!": " 🌫️ Niebla densa (<500 m) — ¡enciende las luces!",

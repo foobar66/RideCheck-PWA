@@ -70,7 +70,8 @@
     "Low": "Niedrig",
     "Moderate": "Mäßig",
     "High": "Hoch",
-    "Very high": "Sehr hoch"
+    "Very high": "Sehr hoch",
+    "Unknown": "Unbekannt"
   },
   "pollenName": {
     "Grass": "Gräser",
@@ -101,6 +102,9 @@
     "soakedAdvice": "Die Wege ({soil}) sind völlig durchnässt. Heute besser auf Asphalt oder Radwegen bleiben."
   },
   "strings": {
+    "⚠️ Daylight data missing": "⚠️ Tageslichtdaten fehlen",
+    "Incomplete": "Unvollständig",
+    "Insufficient forecast coverage": "Unzureichende Vorhersageabdeckung",
     " Light wind: head out in any direction.": " Schwacher Wind: freie Richtungswahl.",
     " — incomplete window, not directly comparable to full duration": " — unvollständiges Zeitfenster, nicht direkt vergleichbar",
     " 🌫️ Dense fog (<500 m) — turn on your bike lights!": " 🌫️ Dichter Nebel (<500 m) — Licht einschalten!",

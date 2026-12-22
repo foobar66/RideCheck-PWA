@@ -49,6 +49,7 @@ function loadFrontendHarness(htmlPath) {
     ${[
       "scoreLabel",
       "hmToMinutes",
+      "hasContiguousWindow",
       "computeAsphaltStatus",
       "computeWorstAsphaltStatus",
       "computeOffroadScoreDetails",
@@ -56,6 +57,7 @@ function loadFrontendHarness(htmlPath) {
       "computeModelUncertaintyPenalty",
       "isWindowDark",
       "getDayPrecipSum",
+      "computeOffroadRideScore",
       "computeOnroadRideScore",
       "buildTempSwingTip",
       "determineRecommendedRideType",
@@ -65,7 +67,9 @@ function loadFrontendHarness(htmlPath) {
       .join("\n")}
     globalThis.__fe = {
       scoreLabel,
+      hasContiguousWindow,
       computeAsphaltStatus,
+      computeOffroadRideScore,
       computeOnroadRideScore,
       buildTempSwingTip,
       rankRideCandidates,
@@ -97,12 +101,14 @@ vm.runInContext(
     "hmStrToMins",
     "countWetModels",
     "slotAsphaltPenalty",
+    "hasContiguousWindow",
     "slotWindowDark",
+    "computeWindowOffroadScore",
     "computeWindowOnroadScore",
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { slotAsphaltPenalty, computeWindowOnroadScore };
+  globalThis.__en = { slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -287,5 +293,31 @@ for (const target of targets) {
     ], "best");
     assert.equal(filtered.length, 1);
     assert.equal(filtered[0].id, "ok");
+  });
+
+  test(`[${target.name}] Incomplete or non-contiguous window returns null score and missing sun returns null`, () => {
+    const oneSlot = [{
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 20,
+      humidity_pct: 55,
+      solar_wm2: 400,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 18 },
+      weather: { code: 1 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    }];
+    const loc = {
+      slots: oneSlot,
+      sunrise: "05:30",
+      sunset: "21:55",
+      daily_sun: { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } },
+      daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }],
+    };
+    assert.equal(en.computeWindowOffroadScore(oneSlot, 0, 8, loc.daily_sun, "05:30", "21:55"), null);
+    assert.equal(en.computeWindowOnroadScore(oneSlot, 0, 8, loc.daily_sun, "05:30", "21:55", new Map()), null);
+    assert.equal(fe.computeOffroadRideScore(loc, 0, 8), null);
+    assert.equal(fe.computeOnroadRideScore(loc, 0, 8), null);
+    assert.equal(en.slotWindowDark(oneSlot, 0, 1, {}, null, null), null);
   });
 }
