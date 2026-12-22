@@ -452,11 +452,12 @@
      }
 
      function scoreColor(score) {
-       if (score === null || score === undefined || !Number.isFinite(score)) return "#64748b";
-       if (score >= 80) return "#4ade80";
-       if (score >= 60) return "#a3e635";
-       if (score >= 40) return "#facc15";
-       return "#f87171";
+       const light = typeof isLightTheme === "function" && isLightTheme();
+       if (score === null || score === undefined || !Number.isFinite(score)) return light ? "#475569" : "#64748b";
+       if (score >= 80) return light ? "#166534" : "#4ade80";
+       if (score >= 60) return light ? "#3f6212" : "#a3e635";
+       if (score >= 40) return light ? "#854d0e" : "#facc15";
+       return light ? "#991b1b" : "#f87171";
      }
 
      function scoreLabel(score) {
@@ -883,10 +884,11 @@
      }
 
      function uvColor(uv) {
-       if (uv < 3) return "#4ade80";
-       if (uv < 6) return "#facc15";
-       if (uv < 8) return "#fb923c";
-       return "#f87171";
+       const light = typeof isLightTheme === "function" && isLightTheme();
+       if (uv < 3) return light ? "#166534" : "#4ade80";
+       if (uv < 6) return light ? "#854d0e" : "#facc15";
+       if (uv < 8) return light ? "#9a3412" : "#fb923c";
+       return light ? "#991b1b" : "#f87171";
      }
 
      function pm25Label(val) {
@@ -917,19 +919,21 @@
      }
 
      function aqLevelColor(val, lowMax, modMax, elevMax) {
-       if (!Number.isFinite(val)) return "#52525b";
-       if (val < lowMax) return "#4ade80";
-       if (val < modMax) return "#facc15";
-       if (val < elevMax) return "#fb923c";
-       return "#f87171";
+       const light = typeof isLightTheme === "function" && isLightTheme();
+       if (!Number.isFinite(val)) return light ? "#475569" : "#52525b";
+       if (val < lowMax) return light ? "#166534" : "#4ade80";
+       if (val < modMax) return light ? "#854d0e" : "#facc15";
+       if (val < elevMax) return light ? "#9a3412" : "#fb923c";
+       return light ? "#991b1b" : "#f87171";
      }
 
      function pollenLevelColor(val) {
-       if (!Number.isFinite(val) || val <= 0) return "#52525b";
-       if (val < 20) return "#4ade80";
-       if (val < 80) return "#facc15";
-       if (val < 200) return "#fb923c";
-       return "#f87171";
+       const light = typeof isLightTheme === "function" && isLightTheme();
+       if (!Number.isFinite(val) || val <= 0) return light ? "#475569" : "#52525b";
+       if (val < 20) return light ? "#166534" : "#4ade80";
+       if (val < 80) return light ? "#854d0e" : "#facc15";
+       if (val < 200) return light ? "#9a3412" : "#fb923c";
+       return light ? "#991b1b" : "#f87171";
      }
 
      function isWindowDark(loc, startIdx, hours) {
@@ -947,11 +951,12 @@
      }
 
      function mudColor(score) {
-       if (score < 20) return "#4ade80";
-       if (score < 40) return "#a3e635";
-       if (score < 60) return "#facc15";
-       if (score < 80) return "#fb923c";
-       return "#f87171";
+       const light = typeof isLightTheme === "function" && isLightTheme();
+       if (score < 20) return light ? "#166534" : "#4ade80";
+       if (score < 40) return light ? "#3f6212" : "#a3e635";
+       if (score < 60) return light ? "#854d0e" : "#facc15";
+       if (score < 80) return light ? "#9a3412" : "#fb923c";
+       return light ? "#991b1b" : "#f87171";
      }
 
      function computeMudTrend(loc, currentMudScore) {
@@ -1162,7 +1167,7 @@
            penalty: 55 + fogPenalty,
            wetness: 90,
            label: tr("Glad / ijzelkans", "Icy / slippery"),
-           color: "#38bdf8",
+           color: (typeof isLightTheme === "function" && isLightTheme()) ? "#0369a1" : "#38bdf8",
            note: tr(
              `IJzelkans bij ${tRnd}°C (${icyCause}) — let op bruggen, bochten en schaduwstroken.`,
              `Ice risk at ${tRnd}°C (${icyCause}) — watch out on bridges, corners and shaded roads.`
@@ -1245,7 +1250,7 @@
            penalty: 14 + fogPenalty,
            wetness: 42,
            label: tr("Licht vochtig", "Damp"),
-           color: "#facc15",
+           color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
            note: dampHeavyNote + fogSuffix
          };
        }
@@ -1294,7 +1299,7 @@
            penalty: 10 + fogPenalty,
            wetness: 30,
            label: tr("Licht vochtig", "Slightly damp"),
-           color: "#facc15",
+           color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
            note: dampNote + fogSuffix
          };
        }
@@ -1303,7 +1308,9 @@
          penalty: fogPenalty,
          wetness: 8,
          label: vis < 500 ? tr("Droog (mist)", "Dry (fog)") : tr("Droog", "Dry"),
-         color: vis < 500 ? "#facc15" : "#4ade80",
+         color: vis < 500
+           ? ((typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15")
+           : ((typeof isLightTheme === "function" && isLightTheme()) ? "#166534" : "#4ade80"),
          note: (r6 > 0
                    ? tr(
                      `Droog en snel asfalt (${r6.toFixed(1)} mm in 6u opgedroogd bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
