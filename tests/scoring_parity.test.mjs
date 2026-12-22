@@ -73,6 +73,7 @@ function loadFrontendHarness(htmlPath) {
       computeOffroadRideScore,
       computeOnroadRideScore,
       buildTempSwingTip,
+      buildGearSections,
       rankRideCandidates,
       setLang: (l) => { lang = l; },
     };
