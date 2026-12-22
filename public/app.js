@@ -2892,7 +2892,7 @@
              <p class="modal-note" style="margin-top:0;margin-bottom:0.5rem;">
                ${tr("Waarden zijn aangepast aan het gekozen rijslot", "Values are adapted to the selected ride slot")}
                (${escapeHtml(tr("Wegdek", "Road surface"))}: <strong>${escapeHtml(asphalt?.label || "")}</strong> · ${escapeHtml(tr("Modder-index", "Mud index"))}: <strong>${mudScore}/100</strong>).
-               ${tr("Elke cel toont", "Each cell shows")} <strong>${tr("voor / achter in bar", "front / rear in bar")}</strong>.
+               ${tr("Elke cel toont", "Each cell shows")} <strong>${tr("voor / achter (in bar)", "front / rear in bar")}</strong>.
              </p>
 
              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
