@@ -94,6 +94,7 @@
 - In the **💨 Wind Analysis** card, switch between **`5 km`**, **`10 km`** *(default)*, and **`20 km`** segments (minimum 4 segments) — the table, elevation profile markers, and map markers all update together.
 - Use the **🏆 Best departure times for this route** cards to compare the top 3 daylight departure windows over the next 72 hours (scored on rain, route-specific headwind, temperature, mud/asphalt, and daylight) — click any card to switch the entire GPX analysis (indicated by a **✓ Active** badge).
 - For offroad Gravel & MTB routes (`< 90%` paved), RideCheck also fetches a **route-dependent mud profile** across 3–6 segments along your GPX track (7-day weighted rainfall, ET₀, and `0–9 cm` soil moisture per segment) to highlight the muddiest section.
+- **☕ Coffee & Water near Midpoint**: Click **🔍 Find coffee & drinking water** inside GPX Route Check to search OpenStreetMap (via `/api/pois`, 7-day Edge cache) for cafes, bakeries, and drinking-water points around **30–70% of your route**. Pins appear directly on the GPX map with instant hover popups; clicking any item zooms the map straight onto that stop alongside your GPX track.
 
 ### 6. Installing as a PWA (App)
 - **Android (Chrome/Edge)**: Tap **⬇ Install** in the top bar, or open the browser menu → *Add to Home screen / Install app*.
@@ -117,6 +118,7 @@ Browser (PWA: public/index.html + public/theme.js + public/app.js + public/engin
                                    ├── /api/kmi-obs     ──▶ KMI/RMI AWS hourly ground stations (Belgium, 10 min cache)
                                    ├── /api/reverse     ──▶ Nominatim reverse geocoding
                                    ├── /api/surface     ──▶ Valhalla OSM surface map-matching
+                                   ├── /api/pois        ──▶ Overpass OSM midpoint cafes, bakeries & drinking water (7d cache)
                                    └── /api/health      ──▶ Health check
 ```
 

@@ -10,7 +10,7 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 
 | Bestand | Doel |
 | --- | --- |
-| [`src/index.ts`](../src/index.ts) | Entrypoint van de Cloudflare Worker. Serveert de statische PWA-bestanden uit `public/` en biedt lichte, read-only (`GET`), origin-/Sec-Fetch-Site-gecontroleerde en rate-limited proxy-endpoints (`/api/buienradar`, `/api/kmi-obs`, `/api/reverse`, `/api/surface` met 250-punts polyline6 & wegdekverdeling per km) plus `/api/health`, met Cloudflare Edge Caching (`caches.default`). |
+| [`src/index.ts`](../src/index.ts) | Entrypoint van de Cloudflare Worker. Serveert de statische PWA-bestanden uit `public/` en biedt lichte, read-only (`GET`), origin-/Sec-Fetch-Site-gecontroleerde en rate-limited proxy-endpoints (`/api/buienradar`, `/api/kmi-obs`, `/api/reverse`, `/api/surface` met 250-punts polyline6 & wegdekverdeling per km, `/api/pois` voor Overpass koffie-/bakkerij- & drinkwaterpunten rond het middelpunt met 7 dagen cache) plus `/api/health`, met Cloudflare Edge Caching (`caches.default`). |
 | [`wrangler.jsonc`](../wrangler.jsonc) | Cloudflare Workers-configuratie: Worker-naam (`ridecheck-pwa`), statische assets-map (`./public`), domeinroute, `workers_dev: false`, rate-limiter bindings (`API_LIMITER`, `SURFACE_LIMITER`), observability (logs met `redact_query_string: true` & traces) en de `ENABLE_BUIENRADAR`-flag. |
 | [`package.json`](../package.json) | Projectmetadata (MIT-licentie, links), `test`-script (`node --test tests/*.test.mjs`) en `wrangler` devDependency met `dev` / `deploy`-scripts voor Cloudflare Git Builds. |
 

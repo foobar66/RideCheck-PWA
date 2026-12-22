@@ -89,6 +89,7 @@
   - In **🟤 Ondergrond & Modder** combineert RideCheck de OSM-wegdektypes met de modder-index tot een balk **Moddergevoeligheid per wegdek (langs de route)** (**🟢 goede omstandigheden / 🟠 mogelijk modderig / 🔴 hoog risico op zware modder** in `km`).
   - Bij **`≥ 90%` verhard** schakelt RideCheck automatisch over op **Wegfiets** en toont asfalt-/opspattend-water-advies in plaats van het bosmodderprofiel.
 - Voor onverharde Gravel- & MTB-routes berekent RideCheck ook het **Modderprofiel (langs de route)** over 3–6 segmenten om het modderigste stuk aan te wijzen.
+- **☕ Koffie & water rond halverwege**: Klik in GPX Route Check op **🔍 Zoek koffie & drinkwater** om via OpenStreetMap (`/api/pois`, 7 dagen Edge-cache) cafés, bakkerijen en drinkwaterpunten rond **30–70% van de route** te vinden. De punten verschijnen als pins op de GPX-kaart met hover-popup; klikken op een naam zoomt direct in op dat punt mét je GPX-track zichtbaar.
 
 ### 6. Installeren als PWA (App)
 - **Android (Chrome/Edge)**: Tik op **⬇ Installeer** bovenaan of browsermenu → *Toevoegen aan startscherm / App installeren*.

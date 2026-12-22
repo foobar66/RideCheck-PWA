@@ -12,7 +12,7 @@
  *   - `GET /api/kmi-obs`    — Belgium KMI/RMI AWS hourly ground observations proxy (10 min Edge cache).
  *   - `GET /api/reverse`    — OpenStreetMap Nominatim reverse geocoder (24 h Edge cache).
  *   - `GET /api/surface`    — OpenStreetMap Valhalla `trace_attributes` paved/offroad breakdown (24 h Edge cache).
- *   - `GET /api/pois`       — OpenStreetMap Overpass midpoint coffee/bakery & drinking-water lookup (24 h Edge cache).
+ *   - `GET /api/pois`       — OpenStreetMap Overpass midpoint coffee/bakery & drinking-water lookup (7 d Edge cache).
  *
  * Caching & Security:
  * - Responses are cached per Cloudflare PoP via `caches.default` using rounded/canonical keys
@@ -763,7 +763,7 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
     }
 
     return {
-      response: jsonResponse({ pois }, 200, "public, max-age=86400", "MISS"),
+      response: jsonResponse({ pois }, 200, "public, max-age=604800", "MISS"),
       cacheable: true,
     };
   });

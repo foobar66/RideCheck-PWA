@@ -10,7 +10,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 
 | File | Purpose |
 | --- | --- |
-| [`src/index.ts`](../src/index.ts) | Cloudflare Worker entrypoint. Serves static PWA assets from `public/` and exposes lightweight, read-only (`GET`), origin/Sec-Fetch-Site-checked, rate-limited proxy endpoints (`/api/buienradar`, `/api/kmi-obs`, `/api/reverse`, `/api/surface` with 250-point polyline6 & per-surface km breakdown) plus `/api/health`, with Cloudflare Edge Caching (`caches.default`). |
+| [`src/index.ts`](../src/index.ts) | Cloudflare Worker entrypoint. Serves static PWA assets from `public/` and exposes lightweight, read-only (`GET`), origin/Sec-Fetch-Site-checked, rate-limited proxy endpoints (`/api/buienradar`, `/api/kmi-obs`, `/api/reverse`, `/api/surface` with 250-point polyline6 & per-surface km breakdown, `/api/pois` for Overpass midpoint cafes/bakeries/drinking water with 7-day cache) plus `/api/health`, with Cloudflare Edge Caching (`caches.default`). |
 | [`wrangler.jsonc`](../wrangler.jsonc) | Cloudflare Workers configuration: Worker name (`ridecheck-pwa`), static assets directory (`./public`), custom domain route, `workers_dev: false`, rate-limiter bindings (`API_LIMITER`, `SURFACE_LIMITER`), observability (logs with `redact_query_string: true` & traces), and the `ENABLE_BUIENRADAR` feature flag. |
 | [`package.json`](../package.json) | Project metadata (MIT license, repository/homepage links), `test` script (`node --test tests/*.test.mjs`), and `wrangler` devDependency with `dev` / `deploy` scripts for Cloudflare Git Builds. |
 
