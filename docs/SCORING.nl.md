@@ -220,6 +220,7 @@ Mist wordt bij het uur opgeteld: `−12` bij zicht onder `500 m`, `−6` onder `
 | Voorwaarde | Maximumscore |
 | --- | --- |
 | Totale regen tijdens de rit `>= 0,2 mm` | `58` (hoogstens *Matig*) |
+| Wegdek licht vochtig of natter (`roadPen >= 10`) | `79` (hoogstens *Goed*) |
 | Dagregen op de vertrekdatum `>= 1,0 mm` | `85` |
 | Dagregen op de vertrekdatum `>= 0,5 mm` | `90` |
 

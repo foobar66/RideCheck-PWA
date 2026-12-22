@@ -220,6 +220,7 @@ Fog is added to the hour's penalty: `−12` below `500 m` visibility, `−6` bel
 | Condition | Maximum score |
 | --- | --- |
 | Total rain during ride `>= 0.2 mm` | `58` (*Fair* at best) |
+| Road surface damp or worse (`roadPen >= 10`) | `79` (*Good* at best) |
 | Rain on the departure date `>= 1.0 mm` | `85` |
 | Rain on the departure date `>= 0.5 mm` | `90` |
 

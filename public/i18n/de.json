@@ -103,6 +103,13 @@
   },
   "strings": {
     "Ride briefing": "Tourbriefing",
+    "fairly good": "recht gut",
+    "not ideal": "nicht ideal",
+    "decent": "ordentlich",
+    "slightly damp trails": "leicht feuchte Wege",
+    "wet roads with puddles": "nasse Straßen mit Pfützen",
+    "icy road risk": "Glättegefahr auf der Straße",
+    "Damp road cap": "Deckel bei leicht feuchter Straße",
     "uncertain rain": "unsicherer Regen",
     "muddy trails": "matschige Wege",
     "damp trails": "feuchte Wege",

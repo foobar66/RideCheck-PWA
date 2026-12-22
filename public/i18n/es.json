@@ -103,6 +103,13 @@
   },
   "strings": {
     "Ride briefing": "Resumen de ruta",
+    "fairly good": "bastante bien",
+    "not ideal": "no ideal",
+    "decent": "aceptable",
+    "slightly damp trails": "caminos ligeramente húmedos",
+    "wet roads with puddles": "carreteras mojadas con charcos",
+    "icy road risk": "riesgo de hielo en carretera",
+    "Damp road cap": "Tope por carretera ligeramente húmeda",
     "uncertain rain": "lluvia incierta",
     "muddy trails": "caminos embarrados",
     "damp trails": "caminos húmedos",

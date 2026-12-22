@@ -103,6 +103,13 @@
   },
   "strings": {
     "Ride briefing": "Briefing vélo",
+    "fairly good": "plutôt bon",
+    "not ideal": "pas idéal",
+    "decent": "correct",
+    "slightly damp trails": "chemins légèrement humides",
+    "wet roads with puddles": "routes mouillées avec flaques",
+    "icy road risk": "risque de verglas sur la route",
+    "Damp road cap": "Plafond route légèrement humide",
     "uncertain rain": "pluie incertaine",
     "muddy trails": "chemins boueux",
     "damp trails": "chemins humides",

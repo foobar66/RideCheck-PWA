@@ -1342,6 +1342,12 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10"]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       if (worstRoad.level !== "dry") {
+         if (score > 79) {
+           score = 79;
+           rows.push([tr("Plafond bij licht vochtig wegdek", "Damp road cap"), "max 79"]);
+         }
+       }
        if (rainTotal >= 0.2) {
          score = Math.min(score, 58);
          rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
@@ -1910,18 +1916,39 @@
          const parts = [];
 
          if (todayObj) {
-           const qual = scoreLabel(todaySc).toLowerCase();
-           const dryTxt = todayObj.rainComplete
-             ? (Number(todayObj.rainTotal.toFixed(1)) === 0 ? tr("droog", "dry") : `${todayObj.rainTotal.toFixed(1)} mm ${tr("regen", "rain")}`)
+           const isSelToday = Boolean(slot?.time?.startsWith(todayStr)) && (offroadScore !== null || onroadScore !== null);
+           const refRain = isSelToday ? checks.rainTotal : todayObj.rainTotal;
+           const refRainComplete = isSelToday ? checks.rainComplete : todayObj.rainComplete;
+           const dispRain = Number(refRain.toFixed(1));
+           const dayRain = getDayPrecipSum(locObj, todayStr);
+           const dryTxt = refRainComplete
+             ? (dispRain === 0 ? tr("droog", "dry") : `${refRain.toFixed(1)} mm ${tr("regen", "rain")}`)
              : tr("onzekere neerslag", "uncertain rain");
-           const asph = computeWorstAsphaltStatus(locObj, todayObj.idx, todayObj.dur);
-           const mudSc = locObj.slots?.[todayObj.idx]?.mud?.score ?? 0;
+           const asph = isSelToday ? asphalt : computeWorstAsphaltStatus(locObj, todayObj.idx, todayObj.dur);
+           const mudSc = isSelToday ? (mudView?.score ?? 0) : (locObj.slots?.[todayObj.idx]?.mud?.score ?? 0);
+           const effSc = isSelToday ? Math.max(offroadScore ?? 0, onroadScore ?? 0) : todaySc;
+           const hasWetCond = dispRain > 0 || dayRain >= 1.0 || asph.level === "wet" || asph.level === "puddles" || asph.level === "icy" || mudSc >= 60;
+           const hasDampCond = dayRain >= 0.5 || asph.level === "damp" || mudSc >= 20;
+           const qual = effSc < 40
+             ? scoreLabel(effSc).toLowerCase()
+             : hasWetCond
+               ? (effSc >= 60 ? tr("niet ideaal", "not ideal") : scoreLabel(effSc).toLowerCase())
+               : hasDampCond
+                 ? (effSc >= 60 ? tr("redelijk", "decent") : scoreLabel(effSc).toLowerCase())
+                 : scoreLabel(effSc).toLowerCase();
+           const roadTxt = asph.level === "puddles"
+             ? tr("nat wegdek met plassen", "wet roads with puddles")
+             : asph.level === "icy"
+               ? tr("ijzelkans op het wegdek", "icy road risk")
+               : `${asph.label.toLowerCase()} ${tr("wegdek", "roads")}`;
            const surfTxt = mudSc >= 60
              ? tr("modderige bospaden", "muddy trails")
              : mudSc >= 40
                ? tr("vochtige ondergrond", "damp trails")
-               : tr("droge paden", "dry trails");
-           parts.push(`${tr("Vandaag", "Today")} ${qual} (${dryTxt}, ${asph.label.toLowerCase()} ${tr("wegdek", "roads")}, ${surfTxt}).`);
+               : mudSc >= 20
+                 ? tr("licht vochtige paden", "slightly damp trails")
+                 : tr("droge paden", "dry trails");
+           parts.push(`${tr("Vandaag", "Today")} ${qual} (${dryTxt}, ${roadTxt}, ${surfTxt}).`);
          } else {
            parts.push(`${tr("Geen geschikt daglichtvenster meer vandaag", "No suitable daylight window left today")}.`);
          }

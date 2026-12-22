@@ -1141,6 +1141,7 @@ export function computeOnroadScore(
   if (gustWarning) score -= 12;
   if (temp < 2.0) score -= 10;
   if (hum >= 93.0 && temp < 10.0) score -= 5;
+  if (roadPen >= 10) score = Math.min(score, 79);
   if (precipH >= 0.2) score = Math.min(score, 58);
   if (dayRainMm >= 1.0) score = Math.min(score, 85);
   else if (dayRainMm >= 0.5) score = Math.min(score, 90);
@@ -1314,6 +1315,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   }
 
   let worstPen = 0;
+  let anyDampRoad = false;
   let rainTot = 0.0;
   let maxWind = 0.0;
   let gust = false;
@@ -1324,7 +1326,11 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
 
   for (let i = startIdx; i < endIdx; i++) {
     const s = slots[i];
-    worstPen = Math.max(worstPen, slotAsphaltPenalty(s));
+    const pen = slotAsphaltPenalty(s);
+    worstPen = Math.max(worstPen, pen);
+    const vis = safeFloat(s.visibility_m, 10000.0);
+    const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
+    if (pen - fogPen >= 10) anyDampRoad = true;
     if (typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm)) missingPrecip = true;
     else rainTot += s.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
@@ -1351,6 +1357,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
+  if (anyDampRoad) score = Math.min(score, 79);
   if (rainTot >= 0.2) score = Math.min(score, 58);
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
