@@ -60,6 +60,7 @@ function loadFrontendHarness(htmlPath) {
       "computeOffroadRideScore",
       "computeOnroadRideScore",
       "buildTempSwingTip",
+      "buildGearSections",
       "determineRecommendedRideType",
       "rankRideCandidates",
     ]
@@ -361,5 +362,19 @@ for (const target of targets) {
     assert.equal(en.computeWindowOnroadScore([dampSlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0.6]])), 79);
     assert.equal(fe.computeOnroadRideScore(fogLoc, 0, 1), 88);
     assert.equal(en.computeWindowOnroadScore([fogDrySlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0]])), 88);
+  });
+
+  test(`[${target.name}] buildGearSections accounts for damp air (>=85% RH) and wet roads on leg/knee advice`, () => {
+    const dry15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "dry", null, 60);
+    assert.ok(dry15.clothing.some((c) => c.includes("Korte broek")), "15C dry should advise shorts");
+
+    const damp15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "dry", null, 90);
+    assert.ok(damp15.clothing.some((c) => c.includes("Knie- of beenstukken")), "15C at 90% RH should advise knee/leg warmers");
+
+    const wet15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "wet", null, 70);
+    assert.ok(wet15.clothing.some((c) => c.includes("Knie- of beenstukken")), "15C on wet road should advise knee/leg warmers");
+
+    const damp10 = fe.buildGearSections(10, 0, 12, 10, 2, 3, false, "dry", null, 88);
+    assert.ok(damp10.clothing.some((c) => c.includes("dunne lange broek")), "10C at 88% RH should advise light tights/leg warmers");
   });
 }

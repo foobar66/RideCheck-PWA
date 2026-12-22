@@ -1535,12 +1535,16 @@
        );
      }
 
-     function buildGearSections(minApparent, rainTotal, maxWind, mudScore, hours, maxUv, needsLights, asphaltLevel = "dry", tempRange = null) {
+     function buildGearSections(minApparent, rainTotal, maxWind, mudScore, hours, maxUv, needsLights, asphaltLevel = "dry", tempRange = null, avgHumidity = null) {
        const clothing = [];
        const equipment = [];
        const nutrition = [];
 
-       // 1) Kleding op basis van gevoelstemperatuur + regen
+       const wetRoad = asphaltLevel === "wet" || asphaltLevel === "puddles" || asphaltLevel === "icy";
+       const dampAir = typeof avgHumidity === "number" && Number.isFinite(avgHumidity) && avgHumidity >= 85;
+       const dampColdLegs = dampAir || wetRoad;
+
+       // 1) Kleding op basis van gevoelstemperatuur + luchtvochtigheid + wegdek + regen
        if (minApparent !== null) {
          if (minApparent < 2) {
            clothing.push(tr("🧥 Winterjas + thermisch ondershirt", "🧥 Winter jacket + thermal base layer"));
@@ -1552,11 +1556,15 @@
            clothing.push(tr("🧤 Lange handschoenen + buff", "🧤 Full-finger gloves + neck warmer"));
          } else if (minApparent < 13) {
            clothing.push(tr("👕 Lange mouwen + windvest", "👕 Long-sleeve jersey + gilet"));
-           clothing.push(tr("🦵 Beenstukken of 3/4 broek", "🦵 Leg warmers or 3/4 bibs"));
+           clothing.push(dampColdLegs
+             ? tr("🦵 Beenstukken of dunne lange broek (klamme lucht / nat wegdek)", "🦵 Leg warmers or light tights (damp air / wet roads)")
+             : tr("🦵 Beenstukken of 3/4 broek", "🦵 Leg warmers or 3/4 bibs"));
            clothing.push(tr("🧤 Dunne handschoenen", "🧤 Light gloves"));
          } else if (minApparent < 18) {
            clothing.push(tr("👕 Kort shirt + armstukken", "👕 Short-sleeve jersey + arm warmers"));
-           clothing.push(tr("🩳 Korte broek", "🩳 Bib shorts"));
+           clothing.push(minApparent < 17 && dampColdLegs
+             ? tr("🦵 Knie- of beenstukken (klamme lucht / opspattend water koelt knieën af)", "🦵 Knee or leg warmers (damp air / road spray cools knees)")
+             : tr("🩳 Korte broek", "🩳 Bib shorts"));
            if (maxWind >= 20) clothing.push(tr("🦺 Licht windvest", "🦺 Light wind gilet"));
          } else {
            clothing.push(tr("👕 Kort-kort (luchtig)", "👕 Short-sleeve & shorts (breathable)"));
@@ -1576,7 +1584,6 @@
        }
 
        // 2) Uitrusting op basis van ondergrond, bandendruk, licht & UV
-       const wetRoad = asphaltLevel === "wet" || asphaltLevel === "puddles" || asphaltLevel === "icy";
        if (mudScore >= 75) {
          equipment.push(tr("🛣️ Wegfiets / verharde route aanbevolen", "🛣️ Road bike / paved route recommended"));
          equipment.push(wetRoad
@@ -1725,7 +1732,8 @@
        const asphalt = computeWorstAsphaltStatus(loc, selectedSlotIdx, rideHours);
        const gearSections = buildGearSections(
          checks.minApparent, checks.rainTotal, checks.maxWind, mudView.score, rideHours, checks.maxUv, needsLights, asphalt.level,
-         { maxApparent: checks.maxApparent, startApparent: checks.startApparent, endApparent: checks.endApparent }
+         { maxApparent: checks.maxApparent, startApparent: checks.startApparent, endApparent: checks.endApparent },
+         rideAvgHum
        );
        const offroadScore = computeOffroadRideScore(loc, selectedSlotIdx, rideHours);
        const onroadScore = computeOnroadRideScore(loc, selectedSlotIdx, rideHours);
@@ -5540,6 +5548,12 @@
              else if (minFeel <= 8) gearTips.push(tr("🧥 Lange broek, winddicht jack & handschoenen", "🧥 Long tights, windproof jacket & gloves"));
              else if (minFeel <= 14) gearTips.push(tr("🦺 Armstukken of windgilet", "🦺 Arm warmers or wind gilet"));
              else gearTips.push(tr("👕 Korte mouwen voldoende", "👕 Short sleeves sufficient"));
+             const gpxHums = winSlots.map(s => s.humidity_pct).filter(Number.isFinite);
+             const gpxAvgHum = gpxHums.length ? gpxHums.reduce((a, b) => a + b, 0) / gpxHums.length : null;
+             const gpxWetRoad = worstAsphalt && (worstAsphalt.level === "wet" || worstAsphalt.level === "puddles" || worstAsphalt.level === "icy");
+             if (minFeel > 8 && minFeel < 17 && ((gpxAvgHum !== null && gpxAvgHum >= 85) || gpxWetRoad)) {
+               gearTips.push(tr("🦵 Knie- of beenstukken (klamme lucht / opspattend water koelt knieën af)", "🦵 Knee or leg warmers (damp air / road spray cools knees)"));
+             }
              const gpxMaxFeel = gpxValidFeels.length ? Math.max(...gpxValidFeels) : null;
              const gpxStartFeel = gpxValidFeels.length >= 2 ? gpxValidFeels[0] : null;
              const gpxEndFeel = gpxValidFeels.length >= 2 ? gpxValidFeels[gpxValidFeels.length - 1] : null;
