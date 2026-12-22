@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadGpx } from './gpx.mjs';
+const e=loadGpx();
+const route=segs=>({segs,totalDistM:segs.reduce((n,s)=>n+s.d,0),totalDistKm:segs.reduce((n,s)=>n+s.d,0)/1000});
+const slot=(from=0,speed=20)=>({time:'2026-06-01T10:00',wind:{from_deg:from,speed_kmh:speed},temp_c:15,precip_mm:0});
+test('GPX: Haversine afstand in meters, symmetrie en nulafstand',()=>{
+  assert.equal(e.gpxHaversine(50,4,50,4),0);assert.ok(Math.abs(e.gpxHaversine(0,0,0,1)-111194.9266)<0.1);
+  assert.ok(Math.abs(e.gpxHaversine(50,4,51,5)-e.gpxHaversine(51,5,50,4))<1e-8);
+});
+test('GPX: hoofdwindrichtingen en passage over datumgrens',()=>{
+  for(const [lat,lon,expected] of [[1,0,0],[0,1,90],[-1,0,180],[0,-1,270]]) assert.equal(e.gpxBearing(0,0,lat,lon),expected);
+  assert.equal(e.gpxBearing(0,179,0,-179),90);
+});
+test('GPX: kompas en klok normaliseren negatieve waarden',()=>{
+  assert.equal(e.gpxDegToCompass(-90),'W');assert.equal(e.gpxDegToCompass(360),'N');assert.equal(e.formatHmMinutes(-1),'23:59');assert.equal(e.formatHmMinutes(1440),'00:00');
+});
+for(const [bearing,kind] of [[0,'head'],[60,'head'],[61,'cross'],[119,'cross'],[120,'tail'],[180,'tail'],[359,'head']]) test(`GPX: windhoek ${bearing} correct geclassificeerd`,()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:bearing,gain:0}]),0,[slot()],1);
+  assert.equal(result[kind+'Km'],1);assert.equal(result[kind+'Pct'],100);assert.equal(result.unknownKm,0);
+});
+test('GPX: ontbrekende wind is onbekend, niet fictieve tegen- of rugwind',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0}]),0,[],1);
+  assert.equal(result.unknownKm,1);assert.equal(result.hasWindCoverage,false);assert.equal(result.headPct,null);assert.ok(result.quarters.every(q=>!q.hasWind&&q.windDeg===null));
+});
+test('GPX: nul km/h is bekende wind, geen ontbrekende meting',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0}]),0,[slot(0,0)],1);assert.equal(result.hasWindCoverage,true);assert.equal(result.headBft,0);
+});
+test('GPX: afstand en hoogtemeters blijven behouden bij kwartgrenzen',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:4000,b:0,gain:100}]),0,[slot()],1);
+  assert.equal(result.quarters.length,4);for(const q of result.quarters){assert.equal(q.dist,1000);assert.equal(q.gain,25);}
+  assert.equal(result.quarters.reduce((sum,q)=>sum+q.dist,0),4000);
+});
+test('GPX: wind wordt per rit-uur geselecteerd, niet overal uit vertrek genomen',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0},{d:1000,b:0,gain:0}]),0,[slot(0),slot(180)],2);
+  assert.equal(result.headKm,1);assert.equal(result.tailKm,1);assert.equal(result.headPct,50);assert.equal(result.tailPct,50);
+});
+test('GPX: lang parcours krijgt 10-km-vakken zonder afstandsverlies',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:45000,b:0,gain:90}]),0,[slot()],1);
+  assert.equal(result.quarters.length,5);assert.equal(result.quarters.at(-1).dist,5000);assert.equal(result.quarters.reduce((n,q)=>n+q.dist,0),45000);
+});
