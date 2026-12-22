@@ -240,6 +240,56 @@
        background: rgba(255, 255, 255, 0.82);
        color: var(--text-secondary);
      }
+     html[data-theme="light"] .gpx-note {
+       color: var(--text-secondary);
+     }
+     html[data-theme="light"] .gpx-chip {
+       background: rgba(255, 255, 255, 0.45);
+       border-color: var(--border);
+       color: var(--text-primary);
+     }
+     html[data-theme="light"] .gpx-chip.ok {
+       background: rgba(220, 252, 231, 0.92);
+       border-color: rgba(22, 101, 52, 0.45);
+       color: #14532d;
+     }
+     html[data-theme="light"] .gpx-chip.warn {
+       background: rgba(254, 243, 199, 0.92);
+       border-color: rgba(180, 83, 9, 0.45);
+       color: #713f12;
+     }
+     html[data-theme="light"] .gpx-chip.bad {
+       background: rgba(254, 226, 226, 0.92);
+       border-color: rgba(185, 28, 28, 0.45);
+       color: #7f1d1d;
+     }
+     /* Vang alle resterende inline dark-mode pastelkleuren af in light mode (o.a. GPX-tabel, modderprofiel, modals) */
+     html[data-theme="light"] [style*="color:#38bdf8"],
+     html[data-theme="light"] [style*="color: #38bdf8"],
+     html[data-theme="light"] [style*="color:#7dd3fc"],
+     html[data-theme="light"] [style*="color: #7dd3fc"] { color: #0369a1 !important; }
+     html[data-theme="light"] [style*="color:#4ade80"],
+     html[data-theme="light"] [style*="color: #4ade80"],
+     html[data-theme="light"] [style*="color:#86efac"],
+     html[data-theme="light"] [style*="color: #86efac"] { color: #166534 !important; }
+     html[data-theme="light"] [style*="color:#a3e635"],
+     html[data-theme="light"] [style*="color: #a3e635"],
+     html[data-theme="light"] [style*="color:#bef264"],
+     html[data-theme="light"] [style*="color: #bef264"] { color: #3f6212 !important; }
+     html[data-theme="light"] [style*="color:#facc15"],
+     html[data-theme="light"] [style*="color: #facc15"],
+     html[data-theme="light"] [style*="color:#fde047"],
+     html[data-theme="light"] [style*="color: #fde047"],
+     html[data-theme="light"] [style*="color:#fde68a"],
+     html[data-theme="light"] [style*="color: #fde68a"] { color: #713f12 !important; }
+     html[data-theme="light"] [style*="color:#fb923c"],
+     html[data-theme="light"] [style*="color: #fb923c"],
+     html[data-theme="light"] [style*="color:#fdba74"],
+     html[data-theme="light"] [style*="color: #fdba74"] { color: #9a3412 !important; }
+     html[data-theme="light"] [style*="color:#f87171"],
+     html[data-theme="light"] [style*="color: #f87171"],
+     html[data-theme="light"] [style*="color:#fca5a5"],
+     html[data-theme="light"] [style*="color: #fca5a5"] { color: #991b1b !important; }
      * { box-sizing: border-box; }
      html, body {
        margin: 0;
