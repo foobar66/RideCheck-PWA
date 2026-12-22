@@ -358,7 +358,7 @@ Het kledingadvies volgt de laagste gevoelstemperatuur in banden `< 2`, `< 8`, `<
 
 ### Bandendruk-richtwaarden (`public/app.js`)
 
-Via **🛞 Bandendruk ↗** onder **Uitrusting** opent een venster met drie bandendruktabellen (**voor / achter in bar**) voor fietsergewichten van `50 / 60 / 70 / 80 / 90 kg`. De basisdruk achteraan wordt berekend op basis van het totaalgewicht (`W_totaal = W_fietser + fiets/uitrusting`) en een omgekeerde machtsverhouding met de bandbreedte (gebaseerd op het 15%-indrukkingsprincipe):
+Via **🛞 Bandendruk ↗** onder **Uitrusting** opent een venster met drie bandendruktabellen (**voor / achter in bar**, weergegeven als `V … · A …`, en gelokaliseerd als `F / R`, `AV / AR`, `V / H`, `D / T`) voor fietsergewichten van `50 / 60 / 70 / 80 / 90 kg`. De basisdruk achteraan wordt berekend op basis van het totaalgewicht (`W_totaal = W_fietser + fiets/uitrusting`) en een omgekeerde machtsverhouding met de bandbreedte (gebaseerd op het 15%-indrukkingsprincipe):
 
 | Categorie | Breedtes | Fiets + uitrusting | Basisformule achter (bar) | Verschil voor | Afronding / grenzen |
 | --- | --- | --- | --- | --- | --- |

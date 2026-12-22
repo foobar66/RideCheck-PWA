@@ -102,6 +102,8 @@
     "soakedAdvice": "Die Wege ({soil}) sind völlig durchnässt. Heute besser auf Asphalt oder Radwegen bleiben."
   },
   "strings": {
+    "F": "V",
+    "R": "H",
     "Tyre pressure guide": "Reifendruck-Richtwerte",
     "Standard pressure (dry asphalt)": "Standarddruck (trockener Asphalt)",
     "−0.5 bar applied (ice risk)": "−0,5 bar angewendet (Glättegefahr)",

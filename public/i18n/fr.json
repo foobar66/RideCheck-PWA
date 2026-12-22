@@ -102,6 +102,8 @@
     "soakedAdvice": "Les chemins ({soil}) sont saturés. Mieux vaut rester sur l'asphalte ou les voies vertes aujourd'hui."
   },
   "strings": {
+    "F": "AV",
+    "R": "AR",
     "Tyre pressure guide": "Guide de pression des pneus",
     "Standard pressure (dry asphalt)": "Pression standard (asphalte sec)",
     "−0.5 bar applied (ice risk)": "−0,5 bar appliqué (risque de verglas)",

@@ -2742,10 +2742,12 @@
              mtbReason = tr("+0,10 bar toegepast (droge, snelle trails)", "+0.10 bar applied (dry, fast trails)");
            }
 
+           const fLbl = tr("V", "F");
+           const rLbl = tr("A", "R");
            const buildRows = (cols, calcFn, step, decimals) => weights.map((w) => {
              const cells = cols.map((c) => {
                const [front, rear] = calcFn(w, c);
-               return `<td style="text-align:center;white-space:nowrap;">${fmtBar(front, step, decimals)} / ${fmtBar(rear, step, decimals)}</td>`;
+               return `<td style="text-align:center;white-space:nowrap;"><span style="color:var(--text-muted);font-size:0.84rem;font-weight:600;">${escapeHtml(fLbl)}</span> ${fmtBar(front, step, decimals)} <span style="color:var(--text-muted);">·</span> <span style="color:var(--text-muted);font-size:0.84rem;font-weight:600;">${escapeHtml(rLbl)}</span> ${fmtBar(rear, step, decimals)}</td>`;
              }).join("");
              return `<tr><td style="text-align:center;font-weight:700;white-space:nowrap;">${w} kg</td>${cells}</tr>`;
            }).join("");
@@ -2785,8 +2787,8 @@
              </p>
 
              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
-               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🛣️ ${tr("Koersfiets (binnenband)", "Road bike (inner tube)")}</div>
-               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(roadDelta)};">${escapeHtml(roadReason)}</div>
+               <div style="font-size:0.94rem;font-weight:700;color:var(--text-primary);">🛣️ ${tr("Koersfiets (binnenband)", "Road bike (inner tube)")}</div>
+               <div style="font-size:0.85rem;font-weight:600;color:${pillColor(roadDelta)};">${escapeHtml(roadReason)}</div>
              </div>
              <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
@@ -2801,14 +2803,14 @@
                  <tbody>${roadRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0.55rem;font-size:0.76rem;line-height:1.35;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.5rem;font-size:0.84rem;line-height:1.35;">
                • ${tr("Tubeless: −0,3 tot −0,5 bar · Slecht asfalt / kasseien: −0,3 tot −0,5 bar", "Tubeless: −0.3 to −0.5 bar · Rough tarmac / cobbles: −0.3 to −0.5 bar")}<br>
                • ${tr("Hookless velgen: maximaal 5,0 bar · Respecteer altijd het maximum op band en velg.", "Hookless rims: max 5.0 bar · Always stay below tyre and rim maximums.")}
              </p>
 
              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
-               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🚲 ${tr("Gravel 700c (tubeless)", "Gravel 700c (tubeless)")}</div>
-               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(gravelDelta)};">${escapeHtml(gravelReason)}</div>
+               <div style="font-size:0.94rem;font-weight:700;color:var(--text-primary);">🚲 ${tr("Gravel 700c (tubeless)", "Gravel 700c (tubeless)")}</div>
+               <div style="font-size:0.85rem;font-weight:600;color:${pillColor(gravelDelta)};">${escapeHtml(gravelReason)}</div>
              </div>
              <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
@@ -2823,14 +2825,14 @@
                  <tbody>${gravelRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0.55rem;font-size:0.76rem;line-height:1.35;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0.5rem;font-size:0.84rem;line-height:1.35;">
                • ${tr("Met binnenband: +0,3 bar · Vooral asfalt / harde gravel: +0,2 tot +0,3 bar", "With inner tubes: +0.3 bar · Mostly tarmac / hardpack: +0.2 to +0.3 bar")}<br>
                • ${tr("Bikepacking / tassen: tel het extra bagagegewicht bij je lichaamsgewicht op.", "Bikepacking / bags: add luggage weight to your rider weight.")}
              </p>
 
              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.2rem;">
-               <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);">🌲 ${tr("MTB 29 inch (tubeless)", "MTB 29 inch (tubeless)")}</div>
-               <div style="font-size:0.76rem;font-weight:600;color:${pillColor(mtbDelta)};">${escapeHtml(mtbReason)}</div>
+               <div style="font-size:0.94rem;font-weight:700;color:var(--text-primary);">🌲 ${tr("MTB 29 inch (tubeless)", "MTB 29 inch (tubeless)")}</div>
+               <div style="font-size:0.85rem;font-weight:600;color:${pillColor(mtbDelta)};">${escapeHtml(mtbReason)}</div>
              </div>
              <div style="overflow-x:auto;margin-bottom:0.25rem;">
                <table class="beaufort-table">
@@ -2845,7 +2847,7 @@
                  <tbody>${mtbRows}</tbody>
                </table>
              </div>
-             <p class="modal-note" style="margin-top:0;margin-bottom:0;font-size:0.76rem;line-height:1.35;">
+             <p class="modal-note" style="margin-top:0;margin-bottom:0;font-size:0.84rem;line-height:1.35;">
                • ${tr("Met binnenband: +0,2 tot +0,3 bar · Veel asfalt / veldwegen: +0,15 tot +0,2 bar", "With inner tubes: +0.2 to +0.3 bar · Mostly tarmac / firm tracks: +0.15 to +0.2 bar")}<br>
                • ${tr("Stevig trail-karkas of tire insert: −0,1 bar · Lichte XC-band / stenen: +0,1 bar.", "Reinforced trail casing or tyre insert: −0.1 bar · Light XC tyre / rocks: +0.1 bar.")}
              </p>

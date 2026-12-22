@@ -360,7 +360,7 @@ Clothing advice follows the lowest apparent temperature in bands `< 2`, `< 8`, `
 
 ### Tyre pressure guide (`public/app.js`)
 
-Clicking **🛞 Tyre pressure ↗** under **Gear** opens a modal with front/rear bar tables for rider weights `50 / 60 / 70 / 80 / 90 kg` across three bike categories. Base rear pressure uses total system weight (`W_total = W_rider + bike/gear`) and inverse power-law scaling with tyre width (approximating the 15% tyre-drop principle):
+Clicking **🛞 Tyre pressure ↗** under **Gear** opens a modal with front/rear bar tables (`F … · R …`, localized as `V / A`, `AV / AR`, `V / H`, `D / T`) for rider weights `50 / 60 / 70 / 80 / 90 kg` across three bike categories. Base rear pressure uses total system weight (`W_total = W_rider + bike/gear`) and inverse power-law scaling with tyre width (approximating the 15% tyre-drop principle):
 
 | Category | Widths | Bike + gear | Base rear formula (bar) | Front offset | Rounding / clamp |
 | --- | --- | --- | --- | --- | --- |
