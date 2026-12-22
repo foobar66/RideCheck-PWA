@@ -4895,7 +4895,7 @@
              const x = padX + frac * plotW;
              const kmVal = fmtKm(distM);
              if (qi > 0 && qi < nSegs) {
-               gridHtml += `<line x1="${x.toFixed(1)}" y1="${padTop - 4}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3,3" stroke-width="1"/>`;
+               gridHtml += `<line x1="${x.toFixed(1)}" y1="${padTop - 4}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="${isLightTheme() ? "rgba(15,23,42,0.28)" : "rgba(255,255,255,0.12)"}" stroke-dasharray="3,3" stroke-width="1"/>`;
              }
              if (qi === 0 || qi === nSegs || qi % lblStep === 0) {
                const anchor = qi === 0 ? "start" : qi === nSegs ? "end" : "middle";
@@ -4941,7 +4941,7 @@
                  <polygon points="${area}" fill="url(#gpxElevGrad)"/>
                  <polyline points="${coords.join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2"/>
                  ${markersHtml}
-                 <line id="gpxElevCrosshair" x1="0" y1="${padTop - 4}" x2="0" y2="${baseY}" stroke="rgba(250,204,21,0.75)" stroke-dasharray="3,2" stroke-width="1.5" style="display:none;pointer-events:none;"/>
+                 <line id="gpxElevCrosshair" x1="0" y1="${padTop - 4}" x2="0" y2="${baseY}" stroke="${isLightTheme() ? "rgba(180,83,9,0.9)" : "rgba(250,204,21,0.75)"}" stroke-dasharray="3,2" stroke-width="1.5" style="display:none;pointer-events:none;"/>
                  <circle id="gpxElevDot" cx="0" cy="0" r="5" fill="#facc15" stroke="#0f172a" stroke-width="1.8" style="display:none;pointer-events:none;"/>
                </svg>
              </div>`;
