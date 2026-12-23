@@ -4,6 +4,7 @@ const STATIC_ASSETS = [
   "/theme.js",
   "/app.js",
   "/engine.js",
+  "/engine.js?v=100",
   "/manifest.json",
   "/icon-192.png",
   "/icon-512.png",

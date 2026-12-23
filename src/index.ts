@@ -707,7 +707,7 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
       "https://overpass.kumi.systems/api/interpreter",
       "https://overpass.private.coffee/api/interpreter",
     ];
-    let rawJson: { elements?: Array<Record<string, unknown>> } | null = null;
+    let rawJson: { elements?: Array<Record<string, unknown>>; remark?: string } | null = null;
     for (const endpoint of endpoints) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 9000);
@@ -722,7 +722,11 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
           signal: controller.signal,
         });
         if (resp.ok) {
-          rawJson = (await resp.json()) as { elements?: Array<Record<string, unknown>> };
+          const parsed = (await resp.json()) as { elements?: Array<Record<string, unknown>>; remark?: string };
+          if (typeof parsed?.remark === "string" && parsed.remark.trim()) {
+            continue;
+          }
+          rawJson = parsed;
           break;
         }
       } catch {

@@ -20,14 +20,24 @@
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
      // Standaard startlocatie voor nieuwe publieke bezoekers.
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
-     // Laad de reken-engine (`engine.js`) asynchroon in en herteken zodra die beschikbaar is.
+     // Laad de reken-engine (`engine.js`) asynchroon in met retry bij mislukking.
      let engineMod = null;
-     const enginePromise = import("/engine.js?v=100").then(m => {
-       engineMod = m;
-       if (IS_PRIVATE_HOST && appData && typeof render === "function") render();
-       return m;
-     });
-     if (IS_PRIVATE_HOST) enginePromise.catch(() => {});
+     let enginePromise = null;
+     function getEngine() {
+       if (engineMod) return Promise.resolve(engineMod);
+       if (!enginePromise) {
+         enginePromise = import("/engine.js?v=100").then(m => {
+           engineMod = m;
+           if (IS_PRIVATE_HOST && appData && typeof render === "function") render();
+           return m;
+         }).catch(err => {
+           enginePromise = null;
+           throw err;
+         });
+       }
+       return enginePromise;
+     }
+     if (IS_PRIVATE_HOST) getEngine().catch(() => {});
      const DURATION_KEY = "ridecheck_duration_v1";
      const LANG_KEY = "ridecheck_lang_v1";
      const THEME_KEY = "ridecheck_theme_v1";
@@ -995,11 +1005,11 @@
        tonightRain = Math.round(tonightRain * 10) / 10;
 
        const dayNames = getDayNames();
-       const days = fc.map((d, i) => {
+       const days = fc.map((d) => {
          const dt = new Date(d.date + "T12:00:00");
          const shortDay = dayNames[dt.getDay()].toUpperCase();
-         const lbl = i === 0 ? tr("Vandaag", "Today")
-                   : i === 1 ? tr("Morgen", "Tomorrow")
+         const lbl = d.date === todayStr ? tr("Vandaag", "Today")
+                   : d.date === tomorrowStr ? tr("Morgen", "Tomorrow")
                    : shortDay;
          return { date: d.date, label: lbl, shortDay, score: Math.round(d.mud_score ?? 0) };
        });
@@ -3271,7 +3281,7 @@
                if (cachedEntry && (Date.now() - Number(cachedEntry.savedAt || 0)) < PAYLOAD_CACHE_TTL_MS) {
                  candidate = cachedEntry.payload;
                } else {
-                 const { buildRideCheckPayload } = await enginePromise;
+                 const { buildRideCheckPayload } = await getEngine();
                  candidate = await buildRideCheckPayload(target.lat, target.lon, target.name, {
                    signal: controller ? controller.signal : undefined
                  });
@@ -3489,6 +3499,7 @@
            const gpsBtn = document.getElementById("locGpsBtn");
            if (gpsBtn) gpsBtn.disabled = false;
            document.getElementById("locationModal")?.classList.remove("open");
+           flushPendingSwReload();
          }
          document.getElementById("locationBtn")?.addEventListener("click", openLocationModal);
          document.getElementById("locationModalClose")?.addEventListener("click", closeLocationModal);
@@ -4006,6 +4017,7 @@
          }
          function closePlannerModal() {
            document.getElementById("plannerModal")?.classList.remove("open");
+           flushPendingSwReload();
          }
          document.getElementById("plannerBtn")?.addEventListener("click", openPlannerModal);
          document.getElementById("plannerModalClose")?.addEventListener("click", closePlannerModal);
@@ -6305,6 +6317,7 @@
          function handleGpxFile(file) {
            if (!file) return;
            const mySeq = ++gpxLoadSeq;
+           gpxLoadingRemote = false;
            gpxError = null;
            gpxAutoLocNote = null;
            if (typeof file.size === "number" && file.size > MAX_GPX_BYTES) {
@@ -6512,12 +6525,21 @@
            }
            renderGpxModal();
          }
+         function flushPendingSwReload() {
+           if (!pendingSwReload) return;
+           if (
+             document.getElementById("gpxModal")?.classList.contains("open") ||
+             document.getElementById("locationModal")?.classList.contains("open") ||
+             document.getElementById("plannerModal")?.classList.contains("open")
+           ) {
+             return;
+           }
+           pendingSwReload = false;
+           window.location.reload();
+         }
          function closeGpxModal() {
            document.getElementById("gpxModal")?.classList.remove("open");
-           if (pendingSwReload) {
-             pendingSwReload = false;
-             window.location.reload();
-           }
+           flushPendingSwReload();
          }
          document.getElementById("gpxCheckBtn")?.addEventListener("click", openGpxModal);
          document.getElementById("gpxModalClose")?.addEventListener("click", closeGpxModal);
