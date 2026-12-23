@@ -2471,6 +2471,158 @@ test('wind: windstoten in tussenliggend uur tellen mee vanaf 45 km/h',()=>{
   const h=hourly(3,{wind_gusts_10m:[20,44.9,20]});assert.equal(e.computeWindAdvice(h,0,2).gust_warning,false);h.wind_gusts_10m[1]=45;assert.equal(e.computeWindAdvice(h,0,2).gust_warning,true);
 });
 
+FILE: tests/ridecheck-v10-gpx-horizon.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadAppRuntime,setupGpx} from "./_ridecheck-runtime-regression.mjs";
+
+const todo={};
+function renderDay(app,date){
+  app.ctx.__day=date;
+  const label=app.run('formatTimeLabel(__day+"T12:00").dayLbl');
+  app.run("renderGpxModal()");
+  const section=app.element("gpxModalBody").innerHTML.split("Komende dagen voor deze route")[1];
+  assert.ok(section,"GPX dagoverzicht ontbreekt");
+  const rows=[...section.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(m=>m[1]);
+  const row=rows.find(r=>r.includes("<strong>"+label+"</strong>"));
+  assert.ok(row,`GPX dagoverzicht mist ${label}`);
+  return row;
+}
+test("GPX horizon: gedeeltelijk gescande vierde dag kan later nog een ritvenster hebben",todo,()=>{
+  const app=loadAppRuntime(),loc=setupGpx(app);
+  const date=loc.slots[72].time.slice(0,10);
+  // Het 72-uurs scanvenster stopt om 09:00; vanaf 10:00 is er voldoende daglicht.
+  loc.daily_sun[date]={sunrise:"10:00",sunset:"21:00"};
+  const row=renderDay(app,date);
+  assert.ok(/\d+\/100/.test(row),"Dag met een passend later vertrekvenster krijgt ten onrechte geen routescore");
+});
+test("GPX horizon: vijfde dag zonder passend daglichtvenster heeft geen positief routeadvies",todo,()=>{
+  const app=loadAppRuntime(),loc=setupGpx(app);
+  const day=loc.daily_forecast[4];
+  loc.daily_sun[day.date]={sunrise:"12:00",sunset:"13:00"};
+  day.onroad_score=100;day.ride_score=100;
+  const row=renderDay(app,day.date);
+  assert.ok(!row.includes("👍")&&!row.includes("⭐"),"Dagscore mag de onhaalbare GPX-route niet als geschikt voorstellen");
+});
+
+FILE: tests/ridecheck-v10-i18n-regressions.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {loadAppRuntime} from "./_ridecheck-runtime-regression.mjs";
+const todo={};
+for(const lang of ["fr","de","es"]){
+  test(`i18n ${lang}: nieuwe waarschuwingen vallen niet terug op Engels`,todo,()=>{
+    const app=loadAppRuntime();
+    const dict=JSON.parse(readFileSync(new URL(`../public/i18n/${lang}.json`,import.meta.url),"utf8"));
+    app.set("lang",lang);
+    app.set("activeDict",dict);
+    app.ctx.__dict=dict;
+    app.run("activePatterns=__dict.patterns.map(([s,r])=>[new RegExp(s),r])");
+    const cases=[
+      "Thunderstorm expected — unsafe to ride",
+      "Freezing rain/ice expected — hazardous roads",
+      "Insufficient data to evaluate your weather limits",
+      "No suitable daylight ride window for this route",
+      "Incomplete precipitation forecast"
+    ];
+    const missing=[];
+    for(const en of cases){
+      app.ctx.__en=en;
+      if(app.run('tr("",__en)')===en) missing.push(en);
+    }
+    assert.deepEqual(missing,[],"Ontbrekende waarschuwingvertalingen");
+  });
+}
+
+FILE: tests/ridecheck-v10-rain-integration.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadAppRuntime, installPayload } from "./_ridecheck-runtime-regression.mjs";
+
+const todo={};
+function setup(hours) {
+  const app=loadAppRuntime(), loc=installPayload(app);
+  // Startuur bevat oude regen, einduur nieuwe regen: niet verwisselen.
+  for(let i=0;i<=hours;i++){
+    const mm=i===0?5:i===hours?3:0;
+    loc.slots[i].precip_mm=mm;
+    loc.slots[i].precip_models={knmi:mm,arome:mm};
+  }
+  app.set("rideHours",hours);
+  app.run("render()");
+  const expected=Array.from(app.run("getRideRainSlots(appData.locations.grimbergen,selectedSlotIdx,rideHours)"),s=>s.time.slice(11,16));
+  return {app,expected};
+}
+for(const hours of [2,8]){
+  test(`regenintegratie: hoofdgrafiek markeert precies de ${hours} uren van de neerslagberekening`,todo,()=>{
+    const {app,expected}=setup(hours);
+    const html=app.element("app").innerHTML;
+    const displayed=[...html.matchAll(/class="rain-col in-ride" title="[^"]*?(\d\d:\d\d):/g)].map(m=>m[1]);
+    assert.deepEqual(displayed,expected);
+    assert.equal(app.run("computeRideWindowChecks(appData.locations.grimbergen,selectedSlotIdx,rideHours).rainTotal"),3);
+  });
+}
+for(const hours of [5,6,7,8]){
+  test(`regenintegratie: echte klik op modellenvenster toont alle ${hours} rituren`,hours>=6?todo:{},()=>{
+    const {app,expected}=setup(hours);
+    app.element("rainModelsBtn").dispatch("click");
+    const html=app.element("rainModelsBody").innerHTML;
+    const highlighted=[...html.matchAll(/<tr class="in-ride-row">\s*<td>(\d\d:\d\d)/g)].map(m=>m[1]);
+    assert.deepEqual(highlighted,expected);
+  });
+}
+
+FILE: tests/ridecheck-v10-safety-and-daylight.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadAppRuntime,installPayload,setupGpx} from "./_ridecheck-runtime-regression.mjs";
+
+const todo={};
+const warnThunder=/Onweer verwacht|niet veilig om te fietsen|onweer.*(?:afgeraden|gevaarlijk|vermijd)/i;
+const warnIce=/Aanvriezende regen|ijzel|gevaarlijk glad/i;
+function weather(loc,code,icon,text){
+  for(const s of loc.slots) s.weather={code,icon,text};
+}
+function planner(app){
+  app.run('plannerType="best";plannerDur=2;plannerWhen="tomorrow";renderPlannerModal()');
+  return app.element("plannerResults").innerHTML;
+}
+test("veiligheid: ritplanner koppelt onweerwaarschuwing niet aan een uitstekend ritadvies",todo,()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  weather(loc,95,"⛈️","Onweer");
+  const html=planner(app);
+  assert.ok(!/Uitstekend voor een (?:offroad\/gravelrit|wegrit)/i.test(html),
+    "Tegenstrijdig uitstekend advies bij onweer");
+});
+test("veiligheid: ritplanner waarschuwt ook expliciet voor aanvriezende regen",todo,()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  weather(loc,66,"🌧️","Aanvriezende regen");
+  const html=planner(app);
+  const cards=html.match(/<button[^>]*data-plan-idx[^>]*>[\s\S]*?<\/button>/g)||[];
+  // Geen aanbevolen vensters is toegestaan; indien wel getoond, waarschuw per venster.
+  assert.ok(cards.every(card=>warnIce.test(card)),"Gevaarlijke ritopties zonder ijzelwaarschuwing");
+});
+for(const [code,icon,label,warning] of [[95,"⛈️","Onweer",warnThunder],[66,"🌧️","Aanvriezende regen",warnIce]]){
+  test(`veiligheid: iedere getoonde GPX vertreksuggestie waarschuwt voor ${label}`,todo,()=>{
+    const app=loadAppRuntime(),loc=setupGpx(app);
+    weather(loc,code,icon,label);
+    app.run("renderGpxModal()");
+    const html=app.element("gpxModalBody").innerHTML;
+    const cards=html.match(/<button[^>]*data-gpx-dep-idx[^>]*>[\s\S]*?<\/button>/g)||[];
+    assert.ok(cards.every(card=>warning.test(card)),"GPX vertreksuggestie mist individuele waarschuwing");
+  });
+}
+test("weergrenzen: ontbrekend daglicht geeft geen groene bevestiging op hoofdscherm",todo,()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  loc.daily_sun[loc.slots[0].time.slice(0,10)]={sunrise:null,sunset:null};
+  app.run("render()");
+  const html=app.element("app").innerHTML;
+  assert.ok(/Daglichtgegevens ontbreken/.test(html),"Daglichtwaarschuwing ontbreekt");
+  assert.ok(!/Binnen jouw weergrenzen/.test(html),"Onbekend daglicht geaccepteerd als gunstig");
+  assert.ok(/Onvoldoende gegevens om je weergrenzen te beoordelen/.test(html),"Waarschuwing ontbrekende gegevens ontbreekt");
+});
+
 FILE: tests/ridecheck-weather-safety-regressions.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -2595,6 +2747,7 @@ function loadFrontendHarness(htmlPath) {
       "buildGearSections",
       "determineRecommendedRideType",
       "getRideRainSlots",
+      "applySevereWeatherCap",
       "rankRideCandidates",
     ]
       .map((n) => extractFn(frontendSrc, n))
