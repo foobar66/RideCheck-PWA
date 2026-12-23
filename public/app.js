@@ -2016,8 +2016,9 @@
            inRide: offset >= 1 && offset <= rideHours
          });
        }
-       const rainAheadTotal = Math.round(rainAhead.reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
-       const rainAheadComplete = rainAhead.every(b => b.rawMm !== null);
+       const rainAheadTotal = Math.round(rainAhead.slice(1).reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
+       const rainAheadSpan = Math.max(1, rainAhead.length - 1);
+       const rainAheadComplete = rainAhead.slice(1).every(b => b.rawMm !== null);
        const maxRain = Math.max(1.5, ...rainAhead.map(b => b.mm).filter(Number.isFinite));
        const generatedMs = appData.generated_at ? Date.parse(appData.generated_at) : NaN;
        const updatedStr = formatBrusselsDateTime(generatedMs, appData.generated_at);
@@ -2322,7 +2323,7 @@
                 <div class="card-subpanel">
                   <h2 style="margin-bottom:0.25rem;align-items:flex-start;flex-wrap:nowrap;gap:0.5rem;">
                     <span style="display:flex;flex-direction:column;gap:0.15rem;min-width:0;">
-                      <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, Math.max(1, rainAhead.length)).icon)} ${tr("Neerslag", "Rain")} (+${rainAhead.length}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
+                      <span>${rainAheadTotal >= 1.5 ? "🌧️" : rainAheadTotal >= 0.2 ? "🌦️" : escapeHtml(computeRideWeather(loc, selectedSlotIdx, rainAheadSpan).icon)} ${tr("Neerslag", "Rain")} (+${rainAheadSpan}${hUnit} ${tr("vanaf", "from")} ${hm})${rainAheadComplete ? "" : ` · ${tr("onvolledig", "incomplete")}`}</span>
                       <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;font-size:0.75rem;font-weight:500;color:var(--text-muted);text-transform:none;letter-spacing:0;">
                         ${loc.kmi_obs?.station ? `<span title="${escapeHtml(tr(`KMI-grondmeting (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24u`, `RMI ground station (${loc.kmi_obs.station}): ${loc.kmi_obs.precip_24h_mm ?? 0} mm/24h`))}" style="opacity:0.85;">${tr("KMI", "RMI")} ${escapeHtml(loc.kmi_obs.station)} ${tr("weerstation", "weather station")} ·</span>` : ""}
                         <button id="rainModelsBtn" type="button" class="subtle-link-btn">${tr("Modellen & radar", "Models & radar")} ↗</button>

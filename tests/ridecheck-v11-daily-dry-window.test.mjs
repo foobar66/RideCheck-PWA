@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import {loadEngine} from "./engine.mjs";
 import {loadAppRuntime,installPayload,NOW} from "./_ridecheck-runtime-regression.mjs";
 
-test("dagoverzicht: droog venster wordt berekend vanaf het weergegeven beste vertrekuur",
-  {todo:"Open regressie in deze versie; verwijder todo na fix"},()=>{
+test("dagoverzicht: droog venster wordt berekend vanaf het weergegeven beste vertrekuur",()=>{
   // Werkelijke payloadbouw met regen vanaf 12:00–13:00; nadien veel wind.
   const time=Array.from({length:312},(_,i)=>
     new Date(Date.parse("2026-06-08T00:00Z")+i*3600000).toISOString().slice(0,16));
