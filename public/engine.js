@@ -122,7 +122,6 @@ function getConsensusModelsForLocation(lat, lon) {
 }
 
 /** windrichtingen */
-
 const COMPASS_16 = [
   "N", "NNO", "NO", "ONO",
   "O", "OZO", "ZO", "ZZO",
