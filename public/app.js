@@ -4657,78 +4657,89 @@
              if (bi < 0) bi = tArr.findIndex(t => t >= startIso);
              return bi;
            }) : null;
+           const effHours = Math.max(1, estHours || (hasSlots ? winSlots.length : 1));
+           const totalDistM = gpx.totalDistM || 1;
            let cum = 0;
            for (const seg of gpx.segs) {
              if (seg.d <= 0) continue;
-             const routeFrac = Math.min(0.9999, Math.max(0, (cum + seg.d * 0.5) / (gpx.totalDistM || 1)));
-             const hourOff = Math.floor(routeFrac * Math.max(1, estHours || (hasSlots ? winSlots.length : 1)));
-             const slotIdx = (hasSlots && hourOff < winSlots.length) ? hourOff : -1;
-             const validSlot = slotIdx >= 0 ? winSlots[slotIdx] : null;
-             const validRainSlot = (Array.isArray(rainSlots) && hourOff < rainSlots.length) ? rainSlots[hourOff] : validSlot;
-             let segSpd = (validSlot && Number.isFinite(validSlot.wind?.speed_kmh)) ? validSlot.wind.speed_kmh : null;
-             let segFromDeg = (validSlot && Number.isFinite(validSlot.wind?.from_deg)) ? validSlot.wind.from_deg : null;
-             let segTemp = (validSlot && typeof validSlot.temp_c === "number" && Number.isFinite(validSlot.temp_c)) ? validSlot.temp_c : null;
-             let segRain = (validRainSlot && typeof validRainSlot.precip_mm === "number" && Number.isFinite(validRainSlot.precip_mm)) ? validRainSlot.precip_mm : null;
-             const segIcon = validSlot ? (validSlot.weather?.icon || null) : null;
-             if (routeHourly) {
-               const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
-               const hObj = routeHourly[aIdx]?.hourly;
-               const bi = routeBaseIdxs[aIdx];
-               if (hObj && bi >= 0) {
-                 const tLen = (hObj.time || []).length;
-                 const pIdx = bi + hourOff;
-                 if (pIdx < tLen) {
-                   const lDir = hObj.wind_direction_10m?.[pIdx];
-                   const lSpd = hObj.wind_speed_10m?.[pIdx];
-                   const lTmp = hObj.temperature_2m?.[pIdx];
-                   const lPrc = (pIdx + 1 < tLen) ? hObj.precipitation?.[pIdx + 1] : null;
-                   if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
-                   if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
-                   if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
-                   if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = segRain === null ? Number(lPrc) : Math.max(segRain, Number(lPrc));
+             let segRem = seg.d;
+             while (segRem > 1e-6) {
+               const startFrac = Math.min(0.9999, Math.max(0, (cum + 1e-6) / totalDistM));
+               const hourOff = Math.floor(startFrac * effHours);
+               const nextHourM = ((hourOff + 1) / effHours) * totalDistM;
+               const chunkD = Math.min(segRem, Math.max(1e-6, nextHourM - cum));
+               const chunkFrac = chunkD / seg.d;
+               const chunkGain = seg.gain * chunkFrac;
+               const routeFrac = Math.min(0.9999, Math.max(0, (cum + chunkD * 0.5) / totalDistM));
+               const slotIdx = (hasSlots && hourOff < winSlots.length) ? hourOff : -1;
+               const validSlot = slotIdx >= 0 ? winSlots[slotIdx] : null;
+               const validRainSlot = (Array.isArray(rainSlots) && hourOff < rainSlots.length) ? rainSlots[hourOff] : validSlot;
+               let segSpd = (validSlot && Number.isFinite(validSlot.wind?.speed_kmh)) ? validSlot.wind.speed_kmh : null;
+               let segFromDeg = (validSlot && Number.isFinite(validSlot.wind?.from_deg)) ? validSlot.wind.from_deg : null;
+               let segTemp = (validSlot && typeof validSlot.temp_c === "number" && Number.isFinite(validSlot.temp_c)) ? validSlot.temp_c : null;
+               let segRain = (validRainSlot && typeof validRainSlot.precip_mm === "number" && Number.isFinite(validRainSlot.precip_mm)) ? validRainSlot.precip_mm : null;
+               const segIcon = validSlot ? (validSlot.weather?.icon || null) : null;
+               if (routeHourly) {
+                 const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
+                 const hObj = routeHourly[aIdx]?.hourly;
+                 const bi = routeBaseIdxs[aIdx];
+                 if (hObj && bi >= 0) {
+                   const tLen = (hObj.time || []).length;
+                   const pIdx = bi + hourOff;
+                   if (pIdx < tLen) {
+                     const lDir = hObj.wind_direction_10m?.[pIdx];
+                     const lSpd = hObj.wind_speed_10m?.[pIdx];
+                     const lTmp = hObj.temperature_2m?.[pIdx];
+                     const lPrc = (pIdx + 1 < tLen) ? hObj.precipitation?.[pIdx + 1] : null;
+                     if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
+                     if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
+                     if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
+                     if (lPrc !== null && lPrc !== undefined && Number.isFinite(Number(lPrc))) segRain = segRain === null ? Number(lPrc) : Math.max(segRain, Number(lPrc));
+                   }
                  }
                }
-             }
-             const hasWind = segFromDeg !== null && segSpd !== null;
-             let kind = null, wSin = 0, wCos = 0;
-             if (hasWind) {
-               const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
-               kind = diff <= 60 ? "head" : diff >= 120 ? "tail" : "cross";
-               if (kind === "head") { head += seg.d; headSpdW += segSpd * seg.d; }
-               else if (kind === "tail") { tail += seg.d; tailSpdW += segSpd * seg.d; }
-               else { cross += seg.d; crossSpdW += segSpd * seg.d; }
-               const wRad = (segFromDeg * Math.PI) / 180;
-               wSin = Math.sin(wRad); wCos = Math.cos(wRad);
-             }
-
-             // Splits segment proportioneel over segmentgrenzen heen
-             let rem = seg.d;
-             let pos = cum;
-             while (rem > 1e-6) {
-               let qi = nSegs - 1;
-               for (let k = 0; k < nSegs; k++) {
-                 if (pos < quarters[k].endM - 1e-6) { qi = k; break; }
-               }
-               const qEnd = qi < nSegs - 1 ? quarters[qi].endM : Infinity;
-               const part = Math.min(rem, Math.max(0, qEnd - pos));
-               const frac = part / seg.d;
-               quarters[qi].dist += part;
-               quarters[qi].gain += seg.gain * frac;
+               const hasWind = segFromDeg !== null && segSpd !== null;
+               let kind = null, wSin = 0, wCos = 0;
                if (hasWind) {
-                 quarters[qi][kind] += part;
-                 quarters[qi].sinW += wSin * part;
-                 quarters[qi].cosW += wCos * part;
-                 quarters[qi].spdW += segSpd * part;
+                 const diff = Math.abs((((seg.b - segFromDeg) + 180) % 360 + 360) % 360 - 180);
+                 kind = diff <= 60 ? "head" : diff >= 120 ? "tail" : "cross";
+                 if (kind === "head") { head += chunkD; headSpdW += segSpd * chunkD; }
+                 else if (kind === "tail") { tail += chunkD; tailSpdW += segSpd * chunkD; }
+                 else { cross += chunkD; crossSpdW += segSpd * chunkD; }
+                 const wRad = (segFromDeg * Math.PI) / 180;
+                 wSin = Math.sin(wRad); wCos = Math.cos(wRad);
                }
-               if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
-               if (segRain !== null && (quarters[qi].rainMax === null || segRain > quarters[qi].rainMax)) quarters[qi].rainMax = segRain;
-               else if (segRain === null) quarters[qi].rainMissing = true;
-               if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
-               pos += part;
-               rem -= part;
-               if (part <= 0) break;
+
+               // Splits chunk proportioneel over segmentgrenzen heen
+               let rem = chunkD;
+               let pos = cum;
+               while (rem > 1e-6) {
+                 let qi = nSegs - 1;
+                 for (let k = 0; k < nSegs; k++) {
+                   if (pos < quarters[k].endM - 1e-6) { qi = k; break; }
+                 }
+                 const qEnd = qi < nSegs - 1 ? quarters[qi].endM : Infinity;
+                 const part = Math.min(rem, Math.max(0, qEnd - pos));
+                 const frac = part / chunkD;
+                 quarters[qi].dist += part;
+                 quarters[qi].gain += chunkGain * frac;
+                 if (hasWind) {
+                   quarters[qi][kind] += part;
+                   quarters[qi].sinW += wSin * part;
+                   quarters[qi].cosW += wCos * part;
+                   quarters[qi].spdW += segSpd * part;
+                 }
+                 if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
+                 if (segRain !== null && (quarters[qi].rainMax === null || segRain > quarters[qi].rainMax)) quarters[qi].rainMax = segRain;
+                 else if (segRain === null) quarters[qi].rainMissing = true;
+                 if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
+                 pos += part;
+                 rem -= part;
+                 if (part <= 0) break;
+               }
+               cum += chunkD;
+               segRem -= chunkD;
              }
-             cum += seg.d;
            }
            for (const q of quarters) {
              const wDist = q.head + q.cross + q.tail;

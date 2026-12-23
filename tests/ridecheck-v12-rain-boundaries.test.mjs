@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadAppRuntime,installPayload,setupGpx} from "./_ridecheck-runtime-regression.mjs";
 
-const todo={todo:"Randgeval in deze versie; verwijder todo na fix"};
+const todo={};
 test("GPX: een lang tracksegment wordt bij een weer-uurgrens verdeeld",todo,()=>{
   const app=loadAppRuntime(),loc=setupGpx(app);
   // Deze punten vormen een 2-uursrit met één lang segment dat de uurgrens kruist.
