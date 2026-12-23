@@ -40,7 +40,8 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Main project overview, live app link, screenshots, user guide, security summary, deployment instructions, and third-party data attributions / legal notices (English & Dutch). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | This repository structure and file reference page. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Detailed breakdown of the Mud Index, Offroad/Onroad scoring formulas, multi-model consensus, and wind/tailwind logic. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`): mud parity, 2,000-window Onroad parity, GPX route reversal, i18n coverage, and frontend/CSP/UI invariants, plus shared test helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`, 431 tests): mud parity, 2,000-window Onroad parity, GPX route reversal, i18n coverage, runtime/DOM integration regressions, and frontend/CSP/UI invariants, plus shared test helpers. |
+| [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Vulnerability reporting policy, weekly Dependabot config, and OpenSSF Scorecard workflow. |
 | [`docs/screenshots/`](screenshots/) | Application screenshots embedded in the README (`dashboard.jpg`, `ride-planner.png`, `gpx-map-elevation.jpg`, `gpx-analysis.jpg`). |
 | [`LICENSE`](../LICENSE) | Open-source MIT License text. |
 | [`.gitignore`](../.gitignore) | Excludes `node_modules/`, `.wrangler/`, and `dist/` from Git. |

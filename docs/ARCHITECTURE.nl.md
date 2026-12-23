@@ -40,7 +40,8 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Hoofdoverzicht, live app-link, screenshots, gebruikershandleiding, beveiligingsoverzicht, deploy-instructies en bronvermeldingen (Engels en Nederlands). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | Dit overzicht van de repository-structuur en bestanden. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Gedetailleerde uitleg van de Modder-Index, Offroad/Onroad-formules, multi-model consensus en wind-/rugwindlogica. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`): modder-pariteit, 2.000-venster Onroad-pariteit, GPX-omkering, i18n-validatie en UI/CSP-checks, plus gedeelde test-helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`, 431 tests): modder-pariteit, 2.000-venster Onroad-pariteit, GPX-omkering, i18n-validatie, runtime-/DOM-integratietests en UI/CSP-checks, plus gedeelde test-helpers. |
+| [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Beveiligingsbeleid (vulnerability reporting), wekelijkse Dependabot-configuratie en OpenSSF Scorecard-workflow. |
 | [`docs/screenshots/`](screenshots/) | Screenshots gebruikt in de README. |
 | [`LICENSE`](../LICENSE) | Open-source MIT-licentietekst. |
 | [`.gitignore`](../.gitignore) | Sluit `node_modules/`, `.wrangler/` en `dist/` uit van Git. |

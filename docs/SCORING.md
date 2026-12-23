@@ -400,6 +400,8 @@ In practice, however, you will notice **jumps** caused by hard upper caps (`Math
 
 - **Offroad**: `mud_score >= 10` caps at `89`; `>= 20` caps at `79`; `>= 40` or `precip >= 0.2 mm` caps at `59`. Additional step penalties apply at mud tiers `45` (`−4`), `60` (`−8`), `75` (`−12`) and frozen mud (`−18`).
 - **Onroad**: `day_rain >= 0.5 mm` caps at `90`; `>= 1.0 mm` caps at `85`; damp/wet asphalt (`road_penalty >= 10`) caps at `79`; active rain (`precip >= 0.2 mm`) caps at `58`.
+- **Severe weather safety caps (both modes, also after GPX wind adjustments)**: thunderstorm (`WMO >= 95` / `⛈️`) caps at **`25`**; freezing rain/drizzle (`WMO 56, 57, 66, 67`) caps at **`35`**.
+- **Temporal rain alignment**: because Open-Meteo `precipitation` at hour `t` represents the preceding hour (`t − 1` to `t`), ride windows `[start, start + hours)` evaluate precipitation at `slots[start + 1 .. start + hours]` (matching Buienradar/minutely-15 end-of-hour alignment), while temperature, wind, and mud history use `start .. start + hours − 1`.
 
 Because of these caps, a slightly damp road can never score `82` or `88` (everything is clamped to `79`), whereas dry conditions with varying wind can still produce those intermediate values.
 

@@ -398,6 +398,8 @@ In de praktijk merk je wél **sprongen** door de harde bovengrenzen (`Math.min(s
 
 - **Offroad**: `mud_score >= 10` begrenst op maximaal `89`; `>= 20` op `79`; `>= 40` of `precip >= 0,2 mm` op `59`. Extra drempelstappen gelden bij modderniveaus `45` (`−4`), `60` (`−8`), `75` (`−12`) en opgevroren modder (`−18`).
 - **Onroad**: `day_rain >= 0,5 mm` begrenst op maximaal `90`; `>= 1,0 mm` op `85`; licht vochtig/nat asfalt (`road_penalty >= 10`) op `79`; actieve regen (`precip >= 0,2 mm`) op `58`.
+- **Veiligheidsplafonds bij gevaarlijk weer (beide modes, ook na GPX-windcorrectie)**: onweer (`WMO >= 95` / `⛈️`) begrenst op maximaal **`25`**; aanvriezende regen/motregen (`WMO 56, 57, 66, 67`) begrenst op maximaal **`35`**.
+- **Temporele neerslaguitlijning**: omdat Open-Meteo `precipitation` op uur `t` de som over het voorgaande uur (`t − 1` tot `t`) is, gebruiken ritvensters `[start, start + hours)` de neerslag op `slots[start + 1 .. start + hours]` (gelijk aan Buienradar/minutely-15 einduur-uitlijning), terwijl temperatuur, wind en modderhistorie op `start .. start + hours − 1` blijven.
 
 Door die bovengrenzen zie je bij een licht vochtig wegdek bijvoorbeeld nooit een `82` of `88` (alles wordt afgekapt op `79`), terwijl bij droog weer met variërende wind die tussenliggende waarden wél kunnen voorkomen.
 
