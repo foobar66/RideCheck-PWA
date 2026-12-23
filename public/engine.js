@@ -1223,9 +1223,15 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
       ? `Let op: wind draait van ${fromCompass} naar ${degToCompass(dirFromRet)} over ${rideHours} uur.`
       : null;
 
-  // Stel de korte Nederlandse adviestekst voor de PWA op.
+  // Stel de korte Nederlandse adviestekst voor de PWA op (houd rekening met `hasReturnForecast`).
   let summary;
-  if (speedNow < 8.0 && speedRet < 10.0) {
+  if (!hasReturnForecast) {
+    if (speedNow < 8.0) {
+      summary = `Weinig wind bij vertrek (${bftNow} Bft · ${roundInt(speedNow)} km/u); terugkeermoment niet in voorspelling.`;
+    } else {
+      summary = `Vertrek richting ${departCompass} tegen de huidige wind; voor het terugkeermoment is nog geen windvoorspelling beschikbaar.`;
+    }
+  } else if (speedNow < 8.0 && speedRet < 10.0) {
     summary = `Weinig wind (${bftNow} Bft · ${roundInt(speedNow)} km/u) — je kunt vandaag vrij in elke richting vertrekken.`;
   } else if (calmReturn) {
     summary = `Vertrek richting ${departCompass} tegen de huidige wind; op de terugweg wordt weinig wind verwacht.`;

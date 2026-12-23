@@ -2186,9 +2186,9 @@
                   <div class="stat-label">${tr("Vochtigheid", "Humidity")}</div>
                   <div class="stat-value">${rideAvgHum}%</div>
                 </div>
-                <div class="stat-box">
+                <div class="stat-box" title="${mudView.soil_data_complete === false ? tr("Bodemvochtgegevens ontbreken of onvolledig (geschatte waarde)", "Soil moisture data incomplete (estimated fallback)") : ""}">
                   <div class="stat-label">${tr("Bodemvocht", "Soil moisture")}</div>
-                  <div class="stat-value">${Math.round(mudView.soil_moisture * 100)}%</div>
+                  <div class="stat-value">${mudView.soil_data_complete === false ? "~" : ""}${Math.round(mudView.soil_moisture * 100)}%${mudView.soil_data_complete === false ? ` <span style="font-size:0.74rem;font-weight:500;color:#f59e0b;">(${tr("schatting", "est.")})</span>` : ""}</div>
                 </div>
                 ${checks.rideAq ? `
                 <div class="stat-box">
@@ -5999,7 +5999,7 @@
              <span title="${c.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ ${c.rainComplete ? `${c.rainMm.toFixed(1)} mm` : `~${c.rainMm.toFixed(1)} mm*`}</span>
              <span>💨 ${c.headPct !== null ? `${c.headPct}% ${tr("tegenwind", "headwind")}` : tr("wind onbekend", "wind N/A")} (${c.bft} Bft)</span>
              <span>🌡️ ${tempTxt}</span>
-             <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering", "Dusk")}`}</span>
+             <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering (−10)", "Dusk (−10)")}`}</span>
              </div>
              </button>`;
                  }).join("")}
