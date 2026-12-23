@@ -1,27 +1,83 @@
 /**
  * @fileoverview RideCheck Client-Side Weather & Scoring Engine.
  *
- * Ported 1-to-1 from `ride_check.scm` for the hybrid Cloudflare Workers + PWA architecture.
- * Runs directly in the browser as an ES module (`public/engine.js`) and builds the complete
- * weather, mud, wind, air-quality, and ride-score payload consumed by `public/index.html`.
+ * 1-op-1 geport vanuit `ride_check.scm` voor de hybride Cloudflare Workers + PWA architectuur.
+ * Draait rechtstreeks in de browser als ES-module (`public/engine.js`) en bouwt de volledige
+ * payload met weer, modderindex, asfalt-droging, windadvies, luchtkwaliteit, pollen en
+ * ritscores (Offroad & Onroad) die door `public/app.js` / `public/index.html` wordt getoond.
  *
- * Pipeline overview:
- * 1. Constants & Weather Models** — Open-Meteo endpoints, European vs. Global consensus models,
- *    WMO weather code table, compass labels, and pollen severity metadata.
- * 2. Math, Geo & Timezone Utilities** — Safe float/rounding helpers, Beaufort & compass
- *    conversions, Haversine distance, and IANA timezone date/time resolution.
- * 3. Upstream Fetchers** — Open-Meteo hourly/daily forecast, multi-model consensus,
- *    air quality & pollen, Benelux Buienradar 5-min radar (via `/api/buienradar`), and
- *    global Open-Meteo 15-min nowcast fallback.
- * 4. Air Quality & Pollen** — European AQI classification and hourly allergen lookup map.
- * 5. Multi-Model Consensus** — Blends 4 NWP models with short-range radar nowcasts without
- *    mutating historical precipitation used by the mud model.
- * 6. Mud Index, Wind Advice & Ride Scores** — 72h weighted rain + ET0 + soil moisture +
- *    frost/thaw mud index, outbound-headwind/return-tailwind compass advice, asphalt drying
- *    model, and 1–4h window scoring for Offroad and Onroad.
- * 7. Location Payload Builder** — Assembles hourly slots, 5-day summary, 48h rain history,
- *    and best ride windows.
- * 8. Public API** — `geocodeLocations()` and `buildRideCheckPayload()`.
+ * ============================================================================
+ * GEDETAILLEERD OVERZICHT VAN DE PIPELINE (NEDERLANDS)
+ * ============================================================================
+ *
+ * 1. Constanten & Weermodellen (regels ~27–115)
+ *    - `OPEN_METEO_URL`, `OPEN_METEO_AQ_URL`, `OPEN_METEO_GEOCODE_URL`: directe endpoints.
+ *    - Binnen Europa (`34..72° N`, `-15..35° E`) gebruikt de engine `EUROPE_CONSENSUS_MODELS`
+ *      (KNMI Harmonie, Météo-France AROME, ICON-EU, ECMWF IFS 0.25°). Daarbuiten valt hij
+ *      terug op `GLOBAL_CONSENSUS_MODELS` (GFS, ICON-Global, ECMWF, GEM).
+ *    - `WMO_TABLE` vertaalt numerieke WMO-weercodes naar leesbare beschrijvingen/iconen.
+ *    - `POLLEN_LEVEL_META` koppelt pollenconcentraties aan ernst-niveaus en kleuren.
+ *
+ * 2. Wiskunde-, Geo- en Tijdzone-hulpfuncties (regels ~117–308)
+ *    - Veilige conversies en afrondingen (`safeFloat`, `roundDec`, `roundInt`, `vecRefSafe`).
+ *    - `geoDistKm` berekent hemelsbrede afstand (Haversine) in kilometer.
+ *    - `getNowPartsForTimeZone` bepaalt de actuele lokale datum en uur in de IANA-tijdzone
+ *      van de gekozen locatie (bv. `Europe/Brussels`), onafhankelijk van de systeemtijd.
+ *    - `resolveRadarDate` koppelt een Buienradar `HH:MM`-tijdstip aan gisteren/vandaag/morgen
+ *      rond middernacht.
+ *
+ * 3. Upstream Data Fetchers (regels ~310–510)
+ *    - Haalt parallel data op bij Open-Meteo (uur- & dagverwachting, multi-model neerslag,
+ *      luchtkwaliteit & pollen).
+ *    - Binnen de Benelux wordt 5-minuten radar opgehaald via de Worker-proxy `/api/buienradar`
+ *      (buiten de Benelux via Open-Meteo 15-minuten nowcast).
+ *    - Binnen België worden actuele KMI-waarnemingen opgehaald via `/api/kmi-obs`.
+ *
+ * 4. KMI-waarnemingen & Luchtkwaliteit (regels ~512–722)
+ *    - `applyKmiObservations` overschrijft het dichtstbijzijnde uurslot rond `nowStr` met
+ *      échte metingen (temperatuur, wind, neerslag) voor hogere nauwkeurigheid in België.
+ *    - `classifyEaqi` en `buildAirQualityMap` zetten de European Air Quality Index (EAQI)
+ *      en pollenwaarden (gras, berk, els, bijvoet, ambrosia, olijf) om in een lookup-map per uur.
+ *
+ * 5. Multi-Model Consensus (`applyMultiModelConsensus`, regels ~723–992)
+ *    - Combineert de 4 weermodellen per toekomstig uurslot tot een robuuste neerslag-
+ *      verwachting (mediaan/gewogen blend) en telt hoeveel modellen regen voorspellen.
+ *    - Voor de korte termijn (volgende 2 uur) wordt ook de radar-nowcast meegenomen.
+ *    - Belangrijk: historische neerslag (gebruikt voor de modderindex) wordt NIET overschreven.
+ *
+ * 6. Windadvies, Onzekerheid, Modderindex & Asfalt-droging (regels ~993–1389)
+ *    - `computeWindAdvice`: geeft advies voor de heen- en terugweg (tegenwind heen, rugwind
+ *      terug) op basis van de dominante windrichting tijdens het gekozen ritvenster.
+ *    - `computeModelUncertaintyPenalty`: geeft een lichte straf wanneer de 4 weermodellen het
+ *      sterk oneens zijn over neerslag.
+ *    - `slotAsphaltPenalty`: modelleert hoe nat asfalt blijft (regen in voorbije uren,
+ *      verdamping/ET0, temperatuur en luchtvochtigheid).
+ *    - `computeWindowOffroadScore` / `computeWindowOnroadScore`: berekenen een score (0–100)
+ *      voor aaneengesloten ritvensters van 1–4 uur, inclusief daglichtcheck (`slotWindowDark`).
+ *
+ * 7. Payload Builder & Publieke API (regels ~1390–einde)
+ *    - `pickDaytimeWeather` kiest een representatief weertype voor de 5-daagse samenvatting.
+ *    - `BE_ANCHOR_TOWNS` bevat Belgische referentieplaatsen voor snelle geo-matching.
+ *    - `buildLocationPayload` bundelt alle uurslots, 5-daags overzicht, 48u regenhistorie
+ *      en de beste ritvensters tot één gestructureerd object voor de UI.
+ *    - Publieke exports: `geocodeLocations()` en `buildRideCheckPayload()`.
+ *
+ * ============================================================================
+ * VERKLARENDE AFKORTINGENLIJST (NL)
+ * ============================================================================
+ * - AQI / EAQI: (European) Air Quality Index — luchtkwaliteitsindex (0–100+).
+ * - PM2.5 / PM10: fijnstofdeeltjes kleiner dan respectievelijk 2,5 µm en 10 µm.
+ * - ET0: referentie-verdamping (evapotranspiratie in mm), maat voor hoe snel de bodem droogt.
+ * - WMO: World Meteorological Organization — standaard weercode-tabel (bv. 0 = helder, 61 = regen).
+ * - NWP: Numerical Weather Prediction — computergestuurde weermodellen (bv. KNMI, ECMWF, ICON).
+ * - Bft: Beaufort — windkracht-schaal (0 = windstil, 12 = orkaan).
+ * - IANA: internationale tijdzone-naamgeving (bv. `Europe/Brussels`).
+ * - ISO: standaard datum/tijd-notatie (`YYYY-MM-DDTHH:MM`).
+ * - KMI: Koninklijk Meteorologisch Instituut van België.
+ * - KNMI: Koninklijk Nederlands Meteorologisch Instituut (Harmonie-model).
+ * - ECMWF: European Centre for Medium-Range Weather Forecasts (IFS-model).
+ * - ICON / GFS / GEM / AROME: internationale weermodellen (Duitsland, VS, Canada, Frankrijk).
+ * - PWA: Progressive Web App — installeerbare webapp die ook offline kan werken.
  */
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
@@ -158,6 +214,12 @@ export function degToCompass(deg) {
  * @param {number} kmh - Wind speed in km/h.
  * @returns {number} Beaufort force (`0..12`).
  */
+/*
+ * [NL] Windsnelheid omrekenen naar Beaufort (Bft)
+ * Vertaalt windsnelheid in km/u naar de klassieke Beaufort-schaal (0 = windstil
+ * tot 12 = orkaan) via de standaard drempelwaarden.
+ * - Meer lezen: https://nl.wikipedia.org/wiki/Schaal_van_Beaufort
+ */
 export function kmhToBft(kmh) {
   const v = safeFloat(kmh, 0);
   if (v < 1) return 0;
@@ -220,6 +282,12 @@ function inBeneluxRadarZone(lat, lon) {
 }
 
 /** Great-circle distance in kilometres between two WGS84 coordinates (Haversine). */
+/*
+ * [NL] Hemelsbrede afstand (Haversine-formule)
+ * Berekent de kortste afstand over het boloppervlak van de aarde (straal ≈ 6371 km)
+ * tussen twee coördinaten (lat1, lon1) en (lat2, lon2).
+ * - Meer lezen: https://nl.wikipedia.org/wiki/Haversine-formule
+ */
 function geoDistKm(lat1, lon1, lat2, lon2) {
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -385,6 +453,7 @@ async function fetchOpenMeteo(lat, lon, signal) {
 
 /**
  * Fetch hourly precipitation from the 4 selected NWP models (1 past day + 6 forecast days)
+ * [NL] NWP = Numerical Weather Prediction (computergestuurde weermodellen).
  * to compute multi-model consensus and forecast-confidence metrics.
  */
 async function fetchMultiModelConsensus(lat, lon, models, signal) {
@@ -408,6 +477,11 @@ async function fetchMultiModelConsensus(lat, lon, models, signal) {
 /**
  * Fetch hourly European AQI, PM2.5/PM10, ozone, and 6 pollen species from Open-Meteo.
  * Returns `null` on failure so air quality never blocks the core weather payload.
+ *
+ * [NL] Afkortingen:
+ * - AQI (Air Quality Index): luchtkwaliteitsindex (hoe lager, hoe schoner de lucht).
+ * - PM2.5 / PM10 (Particulate Matter): fijnstof met diameter ≤ 2,5 µm (zeer fijn, dringt diep
+ *   in de longen door) resp. ≤ 10 µm (grover fijnstof zoals stof en stuifmeel).
  */
 async function fetchAirQuality(lat, lon, signal) {
   try {
@@ -467,31 +541,61 @@ async function fetchOpenMeteoMinutely15(lat, lon, signal) {
  * Fetch 5-minute Benelux radar raintext via the Worker proxy (`/api/buienradar`), convert
  * radar intensity values (`10^((v - 109) / 32)` mm/h) into 5-minute accumulations, and
  * sum them into an hourly `Map<isoHour, mm>`.
+ *
+ * [NL] Berekening van neerslag uit Buienradar raintext:
+ * - Elke regel heeft het formaat `waarde|UU:MM`, waarbij `waarde` (0–255) een
+ *   logaritmische radar-intensiteit is.
+ * - Omrekening naar mm/uur: `mm/uur = 10^((waarde - 109) / 32)` (0 als waarde <= 0).
+ *   Omdat Buienradar per 5 minuten een waarde geeft (12 blokken per uur), delen we
+ *   door 12 om de neerslag in mm voor dat 5-minutenblok te krijgen, en tellen we
+ *   alle blokken van hetzelfde uur op.
+ * - Meer lezen:
+ *   - https://www.buienradar.nl/overbuienradar/gratis-weerdata
+ *   - https://nl.wikipedia.org/wiki/Neerslagradar
  */
 async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   try {
+    // Vraag de 5-minuten raintext op via onze eigen Worker-proxy (coördinaten afgerond op 2 decimalen voor betere cache-hit).
     const url = `/api/buienradar?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
+    // Voer het verzoek uit met een timeout van 7 seconden en ondersteuning voor annuleren via AbortSignal.
     const data = await fetchJsonWithTimeout(url, 7000, signal);
+    // Zorg dat `lines` altijd een array is (ook als de API iets onverwachts of leegs teruggeeft).
     const lines = Array.isArray(data?.lines) ? data.lines : [];
+    // Als er geen radarregels zijn, geef `null` terug zodat de engine kan terugvallen op het weermodel.
     if (!lines.length) return null;
+    // Maak een lege Map aan waarin we de totale neerslag (mm) per ISO-uur opslaan.
     const tbl = new Map();
+    // Bereken de ISO-datums van gisteren en morgen om tijdstippen rond middernacht correct te plaatsen.
     const yesterdayStr = addDaysIso(nowParts.dateStr, -1);
     const tomorrowStr = addDaysIso(nowParts.dateStr, 1);
+    // Loop over elke tekstregel uit de Buienradar-respons (formaat: `waarde|UU:MM`).
     for (const line of lines) {
+      // Zoek het scheidingsteken `|` tussen de intensiteitswaarde en het tijdstip.
       const bar = line.indexOf("|");
+      // Sla ongeldige of te korte regels over.
       if (bar < 0 || line.length < bar + 6) continue;
+      // Lees de numerieke intensiteitswaarde (0–255) vóór het `|`-teken.
       const val = Number(line.slice(0, bar));
+      // Lees de twee uur-cijfers (`UU`) direct na het `|`-teken.
       const hhStr = line.slice(bar + 1, bar + 3);
       const hh = Number(hhStr);
+      // Sla de regel over als waarde of uur geen geldig eindig getal is.
       if (!Number.isFinite(val) || !Number.isFinite(hh)) continue;
+      // Bepaal of dit uur bij gisteren, vandaag of morgen hoort (belangrijk rond 00:00).
       const dStr = resolveRadarDate(hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
+      // Stel de sleutel samen als `YYYY-MM-DDTUU:00`.
       const key = `${dStr}T${hhStr}:00`;
+      // Zet de logaritmische Buienradar-waarde om naar mm/uur via 10^((waarde - 109) / 32).
       const mmPerH = val <= 0 ? 0.0 : 10 ** ((val - 109.0) / 32.0);
+      // Deel door 12 omdat elke regel exact één blok van 5 minuten (1/12 uur) voorstelt.
       const mm5min = mmPerH / 12.0;
+      // Tel deze 5 minuten neerslag op bij het subtotaal van dat uur.
       tbl.set(key, (tbl.get(key) || 0) + mm5min);
     }
+    // Geef de gevulde Map terug, of `null` als geen enkele regel geldig was.
     return tbl.size > 0 ? tbl : null;
   } catch (err) {
+    // Gooi een bewuste annulering door; andere fouten vallen stil terug op `null`.
     if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
@@ -509,6 +613,11 @@ async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
   return fetchOpenMeteoMinutely15(lat, lon, signal);
 }
 
+/*
+ * [NL] KMI-waarnemingszone (België)
+ * Controleert of (lat, lon) binnen België valt zodat we echte KMI-stationmetingen
+ * mogen ophalen en gebruiken in plaats van alleen Open-Meteo modeldata.
+ */
 function inBelgiumKmiZone(lat, lon) {
   return lat >= 49.45 && lat <= 51.55 && lon >= 2.5 && lon <= 6.45;
 }
@@ -540,6 +649,12 @@ async function fetchKmiObservations(lat, lon, signal) {
  * Blend KMI ground-station hourly rainfall & current humidity into past/current
  * hourly arrays (`times[i] <= nowStr`) using a conservative max-blend so real
  * drizzle/showers missed by NWP models are reflected in mud & asphalt wetness.
+ */
+/*
+ * [NL] KMI-metingen toepassen op de uurlijkse forecast
+ * Overschrijft alleen het actuele/dichtstbijzijnde uurslot rond `nowStr` met
+ * echte metingen van het dichtstbijzijnde KMI-weerstation (temperatuur, wind,
+ * neerslag). Toekomstige uren blijven ongewijzigd.
  */
 function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
   if (!kmiRaw || !Array.isArray(kmiRaw.hours) || kmiRaw.hours.length === 0) return null;
@@ -633,6 +748,12 @@ function classifyEaqi(eaqi) {
  * Index raw Open-Meteo air-quality & pollen arrays into a `Map<isoHour, aqEntry>`
  * with per-species severity levels and dominant pollen summary.
  */
+/*
+ * [NL] Luchtkwaliteit & pollen lookup-map
+ * Zet de Open-Meteo Air Quality respons (EAQI, PM2.5/PM10, en pollentypes)
+ * om in een map geïndexeerd op ISO-uurtijdstip (`YYYY-MM-DDTHH:00`), zodat
+ * `buildLocationPayload` snel per uurslot de luchtkwaliteit kan opzoeken.
+ */
 function buildAirQualityMap(aqRaw) {
   const tbl = new Map();
   const h = aqRaw?.hourly;
@@ -720,15 +841,28 @@ function buildAirQualityMap(aqRaw) {
  *
  * @returns {{ modelsTbl: Map<string, object>, forecastPrecip: Array<number|null>, forecastWmo: Array<number|null> }}
  */
+/*
+ * [NL] Multi-model neerslagconsensus & radar-nowcast
+ * Combineert de 4 geconfigureerde weermodellen (bv. KNMI, AROME, ICON-EU, ECMWF)
+ * per toekomstig uurslot tot een robuuste neerslagverwachting en voegt voor de
+ * korte termijn (volgende ~2 uur) de radar-nowcast toe.
+ * Belangrijk: historische neerslag vóór `nowStr` wordt NIET overschreven, zodat
+ * de modderindex op de werkelijke voorbije regen blijft rekenen.
+ */
 function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
+  // Tabel met neerslag per model per uur (voor de UI-tooltip en onzekerheidsstraf).
   const modelsTbl = new Map();
+  // Basis-uurlijkse forecast uit de primaire Open-Meteo call.
   const baseH = raw.hourly || {};
   const baseTimes = baseH.time || [];
+  // Maak kopieën van neerslag en WMO-code zodat de originele historische arrays intact blijven (voor de modderindex).
   const forecastPrecip = [...(baseH.precipitation || [])];
   const forecastWmo = [...(baseH.weather_code || [])];
+  // Controleer of er überhaupt multi-model consensusdata of radardata aanwezig is.
   const hasCons = Boolean(consensusRaw?.hourly?.time);
   if (!hasCons && !radarMap) return { modelsTbl, forecastPrecip, forecastWmo };
 
+  // Bouw een snelle tijdstip -> index lookup-map voor de consensus-arrays.
   const consH = hasCons ? consensusRaw.hourly : null;
   const consTimeMap = new Map();
   if (consH && Array.isArray(consH.time)) {
@@ -739,11 +873,14 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
 
   for (let idx = 0; idx < baseTimes.length; idx++) {
     const t = baseTimes[idx];
+    // Sla alle uren vóór `nowStr` over: historische neerslag mag niet door modelconsensus worden overschreven.
     if (t < nowStr) continue;
     const ci = consTimeMap.has(t) ? consTimeMap.get(t) : null;
     const rmm = radarMap && radarMap.has(t) ? radarMap.get(t) : null;
+    // Geen consensusdata én geen radar voor dit uur? Laat de basisforecast ongewijzigd.
     if (ci === null && rmm === null) continue;
 
+    // Verzamel alle geldige neerslagwaarden (`pVals`) en WMO-weercodes (`wVals`) uit de 4 modellen.
     const pVals = [];
     const wVals = [];
     const mObj = {};
@@ -766,6 +903,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
       }
     }
 
+    // Voeg eventuele radarmeting (Buienradar of 15-min nowcast) toe aan het overzicht per bron.
     if (rmm !== null) {
       mObj.radar = roundDec(rmm, 2);
       hasModels = true;
@@ -832,6 +970,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
  *
  * Combines four physical components scaled by `soilFactor`:
  * - **Weighted 7-day rain minus 48h ET0 evaporation** (max 48 pts), where days 4–7
+ *   [NL] ET0 = referentie-verdamping (evapotranspiratie in mm): hoe hoger, hoe sneller de ondergrond droogt.
  *   (`72–168h`) carry an ET0-dependent cold-persistence weight so multi-day winter rain
  *   lingers on slow-drying loam while drying quickly in warm/sunny weather.
  * - **Multi-layer soil moisture (`0–1 / 1–3 / 3–9 cm`)** weighted `45% / 35% / 20%` and
@@ -848,21 +987,23 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
  * @param {string} soilType - Human-readable soil label (e.g. `"zandleem"`).
  */
 export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
+  // Lees de benodigde uurlijkse arrays uit het Open-Meteo `hourly`-object (met lege array als fallback).
   const precip = hourly.precipitation || [];
-  const et0 = hourly.et0_fao_evapotranspiration || [];
-  const soil = hourly.soil_moisture_0_to_1cm || [];
-  const soil1_3 = hourly.soil_moisture_1_to_3cm || [];
-  const soil3_9 = hourly.soil_moisture_3_to_9cm || [];
-  const temps = hourly.temperature_2m || [];
+  const et0 = hourly.et0_fao_evapotranspiration || []; // ET0 = referentie-verdamping (mm/u).
+  const soil = hourly.soil_moisture_0_to_1cm || [];    // Bodemvocht bovenste laag (0–1 cm).
+  const soil1_3 = hourly.soil_moisture_1_to_3cm || []; // Bodemvocht middenlaag (1–3 cm).
+  const soil3_9 = hourly.soil_moisture_3_to_9cm || []; // Bodemvocht diepere laag (3–9 cm).
+  const temps = hourly.temperature_2m || [];           // Luchttemperatuur op 2 m hoogte (°C).
 
-  const rain12h = sumRange(precip, idx - 11, idx + 1);
-  const rain12_24h = sumRange(precip, idx - 23, idx - 11);
-  const rain24_48h = sumRange(precip, idx - 47, idx - 23);
-  const rain48_72h = sumRange(precip, idx - 71, idx - 47);
-  const rain72_120h = sumRange(precip, idx - 119, idx - 71);
-  const rain120_168h = sumRange(precip, idx - 167, idx - 119);
-  const rain24h = rain12h + rain12_24h;
-  const rain48h = rain24h + rain24_48h;
+  // Tel de gevallen regen op per tijdvak in het verleden (recente regen telt zwaarder dan oude regen).
+  const rain12h = sumRange(precip, idx - 11, idx + 1);      // Laatste 12 uur.
+  const rain12_24h = sumRange(precip, idx - 23, idx - 11);  // 12 tot 24 uur geleden.
+  const rain24_48h = sumRange(precip, idx - 47, idx - 23);  // 24 tot 48 uur geleden.
+  const rain48_72h = sumRange(precip, idx - 71, idx - 47);  // 48 tot 72 uur geleden.
+  const rain72_120h = sumRange(precip, idx - 119, idx - 71);  // Dag 4–5 geleden.
+  const rain120_168h = sumRange(precip, idx - 167, idx - 119); // Dag 6–7 geleden.
+  const rain24h = rain12h + rain12_24h;   // Totale regen afgelopen 24 uur.
+  const rain48h = rain24h + rain24_48h;   // Totale regen afgelopen 48 uur.
   const rain72h = rain48h + rain48_72h;
   const rain7d = rain72h + rain72_120h + rain120_168h;
   const et0_48h = sumRange(et0, idx - 47, idx + 1);
@@ -990,36 +1131,52 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
  * starting at `idx` (`rideHours` later for return wind). Prefers departing into a headwind
  * so the rider enjoys a tailwind on the return leg.
  */
+/*
+ * [NL] Windadvies (heenweg / terugweg)
+ * Bepaalt op basis van de gemiddelde windrichting over `rideHours` vanaf `idx`
+ * in welke richting je best vertrekt (tegenwind heen, rugwind terug) zodat je
+ * aan het einde van je rit minder vermoeid naar huis fietst.
+ */
 function computeWindAdvice(hourly, idx, rideHours = 2) {
+  // Lees windsnelheid, windstoten en windrichting (allemaal op 10 m hoogte) uit het hourly-object.
   const speeds = hourly.wind_speed_10m || [];
   const gusts = hourly.wind_gusts_10m || [];
   const dirs = hourly.wind_direction_10m || [];
 
+  // Haal de windwaarden bij vertrek (`idx`) op; `fmod(..., 360)` normaliseert de hoek tussen 0° en 360°.
   const speedNow = safeFloat(vecRefSafe(speeds, idx), 0.0);
   const gustNow = safeFloat(vecRefSafe(gusts, idx), 0.0);
   const dirFromNow = fmod(safeFloat(vecRefSafe(dirs, idx), 0.0), 360.0);
 
+  // Bepaal het uurslot van de terugweg (`idx + rideHours`), begrensd tot de lengte van de array.
   const retIdx = Math.min(Math.max(0, speeds.length - 1), idx + rideHours);
+  // Haal de verwachte windwaarden voor de terugweg op.
   const speedRet = safeFloat(vecRefSafe(speeds, retIdx), 0.0);
   const gustRet = safeFloat(vecRefSafe(gusts, retIdx), 0.0);
   const dirFromRet = fmod(safeFloat(vecRefSafe(dirs, retIdx), 0.0), 360.0);
 
+  // Als de wind op de terugweg wegvalt (< 8 km/u) terwijl het nu waait (>= 10 km/u), richten we ons op de huidige wind.
   const calmReturn = speedRet < 8.0 && speedNow >= 10.0;
+  // Kies de vertrekrichting tegen de relevante wind in, zodat de terugweg (180° omgekeerd) rugwind geeft.
   const departDeg = calmReturn ? dirFromNow : dirFromRet;
   const returnDeg = fmod(departDeg + 180.0, 360.0);
 
+  // Vertaal graden naar kompasrichtingen (bv. ZW, NO) en km/u naar Beaufort (Bft).
   const fromCompass = degToCompass(dirFromNow);
   const departCompass = degToCompass(departDeg);
   const returnCompass = degToCompass(returnDeg);
   const bftNow = kmhToBft(speedNow);
   const bftRet = kmhToBft(speedRet);
 
+  // Bereken de kleinste hoekverschuiving tussen vertrek- en terugwegwind (0–180°).
   const shift = Math.abs(fmod(dirFromRet - dirFromNow + 180.0, 360.0) - 180.0);
+  // Geef een waarschuwing als de wind tijdens de rit 35° of meer draait.
   const windShiftNote =
     shift >= 35.0
       ? `Let op: wind draait van ${fromCompass} naar ${degToCompass(dirFromRet)} over ${rideHours} uur.`
       : null;
 
+  // Stel de korte Nederlandse adviestekst voor de PWA op.
   let summary;
   if (speedNow < 8.0 && speedRet < 10.0) {
     summary = `Weinig wind (${bftNow} Bft · ${roundInt(speedNow)} km/u) — je kunt vandaag vrij in elke richting vertrekken.`;
@@ -1058,19 +1215,29 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
 }
 
 export function computeOffroadScore(mudScore, frozen, precipH, windSpeed, gustWarning, temp) {
+  // Start met een perfecte score van 100 punten.
   let score = 100;
+  // Trek de basis-modderstraf af (62% van de modderindex).
   score -= roundInt(mudScore * 0.62);
+  // Extra drempelstraf bij zware modder zodat diep verzadigde trails duidelijk lager scoren.
   if (mudScore >= 75) score -= 12;
   else if (mudScore >= 60) score -= 8;
   else if (mudScore >= 45) score -= 4;
+  // Opgevroren modder (sporen/ijs) is verraderlijk op MTB/gravel: extra aftrek.
   if (frozen && mudScore >= 35) score -= 18;
+  // Trek actuele regen af (12 punten per mm/u, maximaal 30 punten).
   score -= Math.min(30, roundInt(precipH * 12.0));
+  // Harde bovengrenzen: bij veel modder of regen mag de score niet te rooskleurig zijn.
   if (mudScore >= 40 || precipH >= 0.2) score = Math.min(score, 59);
   else if (mudScore >= 20) score = Math.min(score, 79);
   else if (mudScore >= 10) score = Math.min(score, 89);
+  // Geleidelijke windstraf boven 22 km/u (maximaal 18 punten).
   if (windSpeed > 22.0) score -= Math.min(18, roundInt((windSpeed - 22.0) * 0.7));
+  // Extra aftrek bij gevaarlijke windstoten (bv. kans op vallende takken in het bos).
   if (gustWarning) score -= 10;
+  // Extra aftrek bij koude/vorstgevaar (< 2 °C).
   if (temp < 2.0) score -= 10;
+  // Klem de eindscore altijd netjes tussen 0 en 100.
   return Math.max(0, Math.min(100, score));
 }
 
@@ -1085,17 +1252,29 @@ function countWetModels(pm) {
 
 /**
  * Penalize ride scores (0–8 pts) when neighbouring NWP models disagree about rain around `idx`,
+ * [NL] NWP = Numerical Weather Prediction (de 4 aparte weermodellen die we vergelijken).
  * tapered down once rain is already reflected in `precipH`.
  */
+/*
+ * [NL] Modelonzekerheids-straf
+ * Geeft een kleine aftrek op de ritscore wanneer de 4 weermodellen het sterk
+ * oneens zijn over neerslag in hetzelfde uurslot (bv. 2 modellen droog, 2 nat).
+ */
 function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
+  // Bekijk een venster van 3 uur rond `idx`: het uur ervoor, het uur zelf en het uur erna.
   const start = Math.max(0, idx - 1);
   const end = Math.min(times.length, idx + 2);
+  // Houd bij hoeveel weermodellen maximaal regen voorspellen in één van die 3 uren.
   let maxWetModels = 0;
   for (let i = start; i < end; i++) {
+    // Haal de neerslagvoorspelling per model op voor tijdstip `times[i]`.
     const pm = precipModelsMap ? precipModelsMap.get(times[i]) : null;
+    // Update het maximum aantal "natte" modellen (regen >= 0.2 mm/u).
     maxWetModels = Math.max(maxWetModels, countWetModels(pm));
   }
+  // 2+ natte modellen = 14 punten onzekerheidsstraf; 1 nat model = 8 punten; 0 = geen straf.
   const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
+  // Bouw de straf af naarmate die regen al in `precipH` is verrekend (om dubbel straffen te voorkomen).
   return Math.max(0, rawPen - roundInt(precipH * 14.0));
 }
 
@@ -1154,17 +1333,27 @@ export function computeOnroadScore(
     roadPenalty = 10;
   }
 
+  // Begin met een maximale score van 100 en trek de weg-/asfaltstraf en miststraf af.
   let score = 100 - roadPenalty - fogPenalty;
+  // Trek actuele regen af (14 punten per mm/u, maximaal 35 punten aftrek).
   score -= Math.min(35, roundInt(precipH * 14.0));
+  // Trek eventuele modelonzekerheid af (wanneer de 4 weermodellen het oneens zijn).
   score -= Math.max(0, uncertaintyPenalty);
+  // Boven 18 km/u wind geven we een geleidelijke windstraf (maximaal 22 punten).
   if (windSpeed > 18.0) score -= Math.min(22, roundInt((windSpeed - 18.0) * 0.9));
+  // Extra straf bij gevaarlijke windstoten.
   if (gustWarning) score -= 12;
+  // Extra straf bij vorstgevaar / koud wegdek (< 2 °C).
   if (temp < 2.0) score -= 10;
+  // Extra straf bij koud en zeer vochtig weer (asfalt blijft lang nat en glad).
   if (hum >= 93.0 && temp < 10.0) score -= 5;
+  // Begrens de maximale score als het wegdek nog nat is (max 79) of als het regent (max 58).
   if (roadPenalty >= 10) score = Math.min(score, 79);
   if (precipH >= 0.2) score = Math.min(score, 58);
+  // Ook bij significante dagregen blijft de score begrensd om te optimistische scores te voorkomen.
   if (dayRainMm >= 1.0) score = Math.min(score, 85);
   else if (dayRainMm >= 0.5) score = Math.min(score, 90);
+  // Klem het eindresultaat altijd netjes tussen 0 en 100.
   return Math.max(0, Math.min(100, score));
 }
 
@@ -1172,22 +1361,32 @@ export function computeOnroadScore(
  * Estimate the asphalt wetness, black-ice, drizzle (WMO `51–57`), and fog penalty
  * for a single hourly slot, used when scoring multi-hour Onroad ride windows.
  */
+/*
+ * [NL] Asfalt-droging / natheidsstraf (Onroad)
+ * Schat in hoe nat en glad het asfalt is op basis van recente regen,
+ * luchtvochtigheid, temperatuur en verdamping, zodat de onroad-score niet
+ * meteen naar 100 springt zodra het stopt met regenen.
+ */
 function slotAsphaltPenalty(slot) {
+  // Lees actuele regen en recente neerslagtotalen (3u, 6u, 12u, 24u) uit het uurslot.
   const pNow = safeFloat(slot.precip_mm, 0.0);
   const mud = slot.mud || {};
   const r3 = safeFloat(mud.rain_3h_mm, 0.0);
   const r6 = safeFloat(mud.rain_6h_mm, 0.0);
   const r12 = safeFloat(mud.rain_12h_mm ?? mud.rain_24h_mm, 0.0);
   const r24 = safeFloat(mud.rain_24h_mm, 0.0);
+  // Lees temperatuur, luchtvochtigheid, zonnestraling (W/m²), wind, zicht en WMO-weercode.
   const temp = safeFloat(slot.temp_c, 10.0);
   const hum = safeFloat(slot.humidity_pct, 70.0);
   const solar = safeFloat(slot.solar_wm2, 0.0);
   const wind = safeFloat(slot.wind?.speed_kmh, 0.0);
   const vis = safeFloat(slot.visibility_m, 10000.0);
   const wmo = roundInt(safeFloat(slot.weather?.code, -1));
+  // Detecteer motregen op basis van WMO-codes (51 = licht, 53/55 = matig/zwaar, 56/57 = aanvriezend).
   const heavyDrizzle = wmo === 53 || wmo === 55 || wmo === 56 || wmo === 57;
   const lightDrizzle = wmo === 51;
 
+  // Bereken hoe snel het asfalt opdroogt: kouder en vochtiger weer vertraagt het drogen sterk.
   const tempFactor = temp < 5.0 ? 0.25 : temp < 10.0 ? 0.45 : temp < 16.0 ? 0.75 : 1.0;
   const humFactor = hum >= 90.0 ? 0.15 : hum >= 82.0 ? 0.4 : hum >= 72.0 ? 0.7 : 1.0;
   const dryRate =
@@ -1196,8 +1395,10 @@ function slotAsphaltPenalty(slot) {
     tempFactor *
     humFactor;
 
+  // Trek de geschatte verdamping af van de regen van de afgelopen 3 en 6 uur.
   const effR3 = Math.max(0.0, r3 - dryRate * 0.5);
   const effR6 = Math.max(0.0, r6 - dryRate);
+  // Extra straf bij beperkt zicht door mist (< 500 m = 12 pt, < 1000 m = 6 pt).
   const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
 
   let roadPen = 0;
@@ -1240,20 +1441,32 @@ function slotAsphaltPenalty(slot) {
   return roadPen + fogPen;
 }
 
+/*
+ * [NL] Controle op aaneengesloten uurvenster
+ * Verifieert dat er vanaf `startIdx` exact `hours` geldige uurslots achter elkaar
+ * zitten met precies 1 uur (3.600.000 ms) verschil tussen elke twee opeenvolgende slots.
+ */
 function hasContiguousWindow(slots, startIdx, hours) {
+  // Controleer dat de argumenten het juiste type hebben.
   if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
+  // Controleer dat het venster volledig binnen de arraygrenzen valt.
   if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
+  // Houd de vorige timestamp (in ms) bij om gaten van > 1 uur op te sporen.
   let prevTs = null;
   for (let i = startIdx; i < startIdx + hours; i++) {
     const t = slots[i]?.time;
+    // Vereis een geldige ISO-datum/tijdstring (`YYYY-MM-DDTHH:MM`).
     if (typeof t !== "string" || t.length < 16) return false;
+    // Parse jaar, maand, dag, uur en minuut uit de string.
     const y = Number(t.slice(0, 4));
     const mo = Number(t.slice(5, 7));
     const d = Number(t.slice(8, 10));
     const hh = Number(t.slice(11, 13));
     const mm = Number(t.slice(14, 16));
     if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
+    // Zet om naar een UTC-timestamp (ms) zodat zomertijd-/wintertijdsprongen geen valse fout geven.
     const ts = Date.UTC(y, mo - 1, d, hh, mm);
+    // Exact 3.600.000 ms (= 1 uur) verschil vereist ten opzichte van het vorige slot.
     if (prevTs !== null && ts - prevTs !== 3600000) return false;
     prevTs = ts;
   }
@@ -1261,17 +1474,23 @@ function hasContiguousWindow(slots, startIdx, hours) {
 }
 
 function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
+  // Controleer of `startIdx` binnen het geldige bereik van `slots` valt.
   if (startIdx < 0 || startIdx >= slots.length) return null;
   const tStr = slots[startIdx].time || "";
+  // Vereis een geldig ISO-tijdstip (`YYYY-MM-DDTHH:MM`).
   if (tStr.length < 16) return null;
+  // Splits de datum (`YYYY-MM-DD`) en zet het startuur (`HH:MM`) om naar minuten sinds middernacht.
   const dateStr = tStr.slice(0, 10);
   const startMin = hmStrToMins(tStr.slice(11, 16));
   if (startMin === null) return null;
+  // Bereken het eindtijdstip in minuten sinds middernacht.
   const endMin = startMin + hours * 60;
+  // Zoek zonsopgang en zonsondergang voor deze datum (of gebruik de fallback-tijden).
   const sun = dailySun[dateStr];
   const srMin = hmStrToMins(sun?.sunrise || fallbackSr);
   const ssMin = hmStrToMins(sun?.sunset || fallbackSs);
   if (srMin === null || ssMin === null) return null;
+  // Geef `true` terug als de rit vóór zonsopgang start of ná zonsondergang eindigt.
   return startMin < srMin || endMin > ssMin;
 }
 
@@ -1280,9 +1499,17 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
  * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
  * and model uncertainty. Returns `null` if the window is not fully covered by contiguous hourly slots.
  */
+/*
+ * [NL] Offroad-ritscore voor een tijdvenster (1–4 uur)
+ * Berekent de gemiddelde/gewogen score voor MTB/gravel over `hours`
+ * aaneengesloten uurslots, inclusief modderindex, regen, wind,
+ * gevoelstemperatuur en een daglichtcheck (`slotWindowDark`).
+ */
 function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
+  // Controleer of alle `hours` uren vanaf `startIdx` aaneengesloten aanwezig zijn.
   if (!hasContiguousWindow(slots, startIdx, hours)) return null;
   const endIdx = startIdx + hours;
+  // Verzamel de slechtste condities over het hele ritvenster (worst-case principe).
   let maxMud = 0;
   let frozenWet = false;
   let rainTot = 0.0;
@@ -1305,6 +1532,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
   }
 
+  // Bereken de eindscore met dezelfde strafpunten en bovengrenzen als `computeOffroadScore`.
   let score = 100 - roundInt(maxMud * 0.62);
   if (maxMud >= 75) score -= 12;
   else if (maxMud >= 60) score -= 8;
@@ -1317,8 +1545,10 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
   if (gust) score -= 10;
   if (minTemp < 2.0) score -= 10;
+  // Ontbrekende temperatuur of neerslag verlaagt de betrouwbaarheid van de score.
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
+  // Rijden in het donker krijgt 10 punten aftrek.
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
   return Math.max(0, Math.min(100, score));
 }
@@ -1328,15 +1558,24 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
  * starting at `startIdx`, combining worst asphalt/drizzle/fog penalty, window rain,
  * wind/gusts, cold, darkness, and model uncertainty. Returns `null` if the window is not fully covered.
  */
+/*
+ * [NL] Onroad-ritscore voor een tijdvenster (1–4 uur)
+ * Berekent de score voor racefiets/wegfiets over `hours` aaneengesloten uurslots.
+ * Weegt neerslag, nat asfalt (`slotAsphaltPenalty`), wind, gevoelstemperatuur
+ * en daglicht — maar niet de offroad-modderindex.
+ */
 function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, dayRainMap) {
+  // Controleer of alle `hours` uren vanaf `startIdx` aaneengesloten aanwezig zijn.
   if (!hasContiguousWindow(slots, startIdx, hours)) return null;
   const endIdx = startIdx + hours;
 
+  // Tel over het venster (incl. 1 uur ervoor) het hoogste aantal modellen dat regen voorspelt.
   let maxWetModels = 0;
   for (let i = Math.max(0, startIdx - 1); i < endIdx; i++) {
     maxWetModels = Math.max(maxWetModels, countWetModels(slots[i].precip_models));
   }
 
+  // Houd de zwaarste weg-/asfaltstraf en overige extremen binnen het venster bij.
   let worstPen = 0;
   let anyDampRoad = false;
   let rainTot = 0.0;
@@ -1365,11 +1604,13 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     if (hVal >= 93.0 && tVal < 10.0) anyClammy = true;
   }
 
+  // Bereken de resterende modelonzekerheidsstraf (gebouwd om dubbel straffen met `rainTot` te vermijden).
   const rawUnc = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
   const uncPen = Math.max(0, rawUnc - roundInt(rainTot * 14.0));
   const d0 = (slots[startIdx].time || "").slice(0, 10);
   const dayRain = safeFloat(dayRainMap.get(d0), 0.0);
 
+  // Stel de uiteindelijke onroad-score (0–100) samen met strafpunten en harde bovengrenzen.
   let score = 100 - worstPen;
   score -= Math.min(35, roundInt(rainTot * 14.0));
   score -= uncPen;
@@ -1388,9 +1629,11 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
 }
 
 function pickDaytimeWeather(hourly, dayIndices) {
+  // Geen daguren beschikbaar? Valt terug op WMO-code 2 (licht bewolkt).
   if (!dayIndices.length) return wmoInfo(2);
   const precipArr = hourly.precipitation || [];
   const wmoArr = hourly.weather_code || [];
+  // Houd de totale regen overdag, het aantal natte uren (>= 0.3 mm) en alle WMO-codes bij.
   let daytimeRain = 0.0;
   let rainyHours = 0;
   const codes = [];
@@ -1403,8 +1646,11 @@ function pickDaytimeWeather(hourly, dayIndices) {
     if (w !== null) codes.push(roundInt(safeFloat(w, 0.0)));
   }
 
+  // Geen geldige WMO-codes gevonden? Gebruik opnieuw licht bewolkt (2) als fallback.
   if (!codes.length) return wmoInfo(2);
+  // Filter alle neerslagcodes (WMO >= 51: motregen, regen, sneeuw, onweer).
   const rainCodes = codes.filter((c) => c >= 51);
+  // Als het overdag stevig regent (>= 1.5 mm) of minstens 3 uur nat is, toon de meest voorkomende regencode.
   if ((daytimeRain >= 1.5 || rainyHours >= 3) && rainCodes.length > 0) {
     const counts = new Map();
     for (const c of rainCodes) counts.set(c, (counts.get(c) || 0) + 1);
@@ -1416,6 +1662,7 @@ function pickDaytimeWeather(hourly, dayIndices) {
     return wmoInfo(uniq[0]);
   }
 
+  // Anders kiezen we de meest voorkomende luchtcode (en zetten losse neerslagcodes om naar 3 = bewolkt).
   const skyCodes = codes.map((c) => (c < 51 ? c : 3));
   const counts = new Map();
   for (const c of skyCodes) counts.set(c, (counts.get(c) || 0) + 1);
@@ -1497,24 +1744,40 @@ const BE_ANCHOR_TOWNS = [
   ["Clervaux", 50.055, 6.031], ["Luxemburg", 49.612, 6.132],
 ];
 
+/*
+ * [NL] Richtingsankers (referentiesteden per windrichting)
+ * Zoekt binnen België/grensstreek voor elke van de 16 kompasrichtingen (N, NNO, NO, ...)
+ * de 2 dichtstbijzijnde steden tussen 4 en 42 km afstand, zodat het windadvies concrete
+ * plaatsnamen kan tonen (bv. "vertrek richting Mechelen / Lier").
+ */
 export function computeDirectionAnchors(lat, lon, locName = "") {
+  // Alleen geldig voor eindige coördinaten.
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return {};
+  // Beperk tot België en directe grensstreek (de steden in `BE_ANCHOR_TOWNS`).
   if (lat < 49.2 || lat > 51.8 || lon < 2.2 || lon > 6.8) return {};
   const cleanName = String(locName || "").trim().toLowerCase();
+  // Correctiefactor voor breedtegraad: 1° lengtegraad is op 51° NB korter dan 1° breedtegraad.
   const cosLat = Math.cos((lat * Math.PI) / 180);
   const buckets = {};
   for (const [name, tLat, tLon] of BE_ANCHOR_TOWNS) {
+    // Sla de huidige woonplaats zelf over.
     if (name.toLowerCase() === cleanName) continue;
+    // Bereken noord-zuid (`dLat`) en oost-west (`dLon`) afstand in km (1° ≈ 111.32 km).
     const dLat = (tLat - lat) * 111.32;
     const dLon = (tLon - lon) * 111.32 * cosLat;
+    // Hemelsbrede afstand via Pythagoras.
     const dist = Math.hypot(dLat, dLon);
+    // Gebruik alleen steden tussen 4 km (niet te dicht) en 42 km (nog relevant voor een fietsrit).
     if (dist < 4.0 || dist > 42.0) continue;
+    // Bereken het kompas-azimut (0° = Noord, 90° = Oost, 180° = Zuid, 270° = West).
     const bearing = ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360;
+    // Rond af naar één van de 16 kompasrichtingen (360° / 16 = 22.5° per sector).
     const dir = COMPASS_16[Math.round(bearing / 22.5) % 16];
     if (!buckets[dir]) buckets[dir] = [];
     buckets[dir].push({ name, dist });
   }
   const out = {};
+  // Sorteer per richting op afstand en bewaar de 2 dichtstbijzijnde plaatsnamen.
   for (const dir of COMPASS_16) {
     const list = buckets[dir];
     if (!list || !list.length) continue;
@@ -1524,9 +1787,18 @@ export function computeDirectionAnchors(lat, lon, locName = "") {
   return out;
 }
 
+/*
+ * [NL] Hoofdbouwer voor één locatie (`buildLocationPayload`)
+ * Voegt alle ruwe bronnen (Open-Meteo forecast, KMI-obs, multi-model consensus,
+ * Buienradar/nowcast en luchtkwaliteit/pollen) samen tot het uiteindelijke
+ * payload-object met alle uurslots, 48u regenhistorie, 5-daagse samenvatting
+ * en de beste ritvensters voor Offroad en Onroad.
+ */
 function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw = null) {
+  // Huidige uur-sleutel (`YYYY-MM-DDTHH:00`) en huidige datum (`YYYY-MM-DD`) in de lokale tijdzone van de locatie.
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
+  // Combineer de 4 weermodellen en radar-nowcast tot één verbeterde neerslag- en weercode-verwachting.
   const { modelsTbl: precipModelsMap, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
     raw,
     consensusRaw,
@@ -1534,17 +1806,21 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     radarMap,
     consensusModels
   );
+  // Bouw een snelle lookup-map voor luchtkwaliteit (EAQI, fijnstof) en pollen per uur.
   const aqMap = buildAirQualityMap(aqRaw);
 
+  // Stel het werk-`hourly`-object samen met de nieuwe consensus-neerslag en -weercodes.
   const hourly = {
     ...(raw.hourly || {}),
     precipitation: forecastPrecip,
     weather_code: forecastWmo,
   };
   const times = hourly.time || [];
+  // Pas (alleen binnen België) het actuele uurslot aan met echte metingen van het dichtstbijzijnde KMI-station.
   const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw);
   const nTimes = times.length;
 
+  // Zoek de index van het huidige uur (`currentIdx`) in de `times`-array.
   let currentIdx = 0;
   for (let i = 0; i < nTimes; i++) {
     if (times[i] === nowStr) {
@@ -1556,7 +1832,9 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     }
   }
 
+  // Verwerk vanaf nu maximaal 121 uren vooruit (~5 dagen) tot uurslots voor de PWA.
   const endIdx = Math.min(nTimes, currentIdx + 121);
+  // Haal alle uurlijkse referentie-arrays één keer op vóór de lus (sneller en overzichtelijker).
   const tempsArr = hourly.temperature_2m || [];
   const appArr = hourly.apparent_temperature || [];
   const humArr = hourly.relative_humidity_2m || [];
@@ -1566,25 +1844,33 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const visArr = hourly.visibility || [];
   const wmoArr = hourly.weather_code || [];
 
+  // Bouw voor elk uur een compleet slot-object met modderindex, windadvies, scores en weerdata.
   const slots = [];
   for (let idx = currentIdx; idx < endIdx; idx++) {
     const tStr = times[idx];
+    // Bereken de offroad-modderindex (0–100) en het 2-uurs windadvies voor dit uur.
     const mud = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
     const wind = computeWindAdvice(hourly, idx, 2);
+    // Rond temperatuur af op 1 decimaal (of `null` als de meting ontbreekt).
     const tempRaw = vecRefSafe(tempsArr, idx);
     const temp = tempRaw !== null ? roundDec(safeFloat(tempRaw, 10.0), 1) : null;
+    // Gevoelstemperatuur (valt terug op gewone temperatuur of 10 °C als die ontbreekt).
     const appRaw = vecRefSafe(appArr, idx);
     const apparent = appRaw !== null ? roundDec(safeFloat(appRaw, temp ?? 10.0), 1) : temp;
+    // Relatieve luchtvochtigheid in procenten (afgerond op heel getal).
     const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
+    // Uurlijkse neerslag in mm (afgerond op 2 decimalen, of `null` als niet beschikbaar).
     const precipRaw = vecRefSafe(precipArr, idx);
     const precipH =
       typeof precipRaw === "number" && Number.isFinite(precipRaw)
         ? roundDec(precipRaw, 2)
         : null;
+    // UV-index, zonnestraling (W/m²), zicht (m) en vertaalde WMO-weercode.
     const uvVal = roundDec(safeFloat(vecRefSafe(uvArr, idx), 0.0), 1);
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
+    // Standaard `ride_score` voor dit uur (offroad) minus extra aftrek bij ontbrekende temp/neerslag.
     const rideScore = Math.max(
       0,
       computeOffroadScore(mud.score, Boolean(mud.frozen), precipH ?? 0.0, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
@@ -1592,6 +1878,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         (precipH === null ? 15 : 0)
     );
 
+    // Voeg het volledig opgebouwde uurslot toe aan de `slots`-array voor de PWA.
     slots.push({
       time: tStr,
       temp_c: temp,
@@ -1610,6 +1897,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     });
   }
 
+  // Bouw de 48-uurs regenhistorie op in 8 blokken van elk 6 uur (voor de grafiek in de UI).
   const rainHistory = [];
   for (let step = 0; step < 8; step++) {
     const bEnd = currentIdx - (7 - step) * 6 + 1;
@@ -1624,6 +1912,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     });
   }
 
+  // Lees de dagelijkse arrays (zonsopgang, zonsondergang, min/max temp en max wind) uit `raw.daily`.
   const daily = raw.daily || {};
   const dailyTimes = daily.time || [];
   const dailySr = daily.sunrise || [];
@@ -1632,6 +1921,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const dailyTmax = daily.temperature_2m_max || [];
   const dailyWmax = daily.wind_speed_10m_max || [];
 
+  // Lookup-map voor zonsopgang/zonsondergang per dag (`dailySun`) en de 6-daagse samenvatting.
   const dailySun = {};
   const dailyForecast = [];
 
@@ -1639,15 +1929,18 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const dStr = dailyTimes[i];
     const srRaw = vecRefSafe(dailySr, i);
     const ssRaw = vecRefSafe(dailySs, i);
+    // Extraheer `HH:MM` uit de ISO-tijdstippen van zonsopgang en zonsondergang.
     const sr = typeof srRaw === "string" && srRaw.length >= 16 ? srRaw.slice(11, 16) : null;
     const ss = typeof ssRaw === "string" && ssRaw.length >= 16 ? ssRaw.slice(11, 16) : null;
     dailySun[dStr] = { sunrise: sr, sunset: ss };
 
+    // Verwerk alleen vandaag en de volgende 5 dagen (maximaal 6 dagen in het overzicht).
     if (dStr >= todayDate && dailyForecast.length < 6) {
-      const srMin = hmStrToMins(sr) ?? 480;
-      const ssMin = hmStrToMins(ss) ?? 1020;
-      const minStart = Math.max(420, srMin - 30);
+      const srMin = hmStrToMins(sr) ?? 480;   // Fallback 08:00 (480 min).
+      const ssMin = hmStrToMins(ss) ?? 1020;  // Fallback 17:00 (1020 min).
+      const minStart = Math.max(420, srMin - 30); // Niet vroeger starten dan 07:00 of 30 min voor zonsopgang.
 
+      // Selecteer alle daguren op datum `dStr` waarin een rit van minstens `minRideMins` bij daglicht past.
       const filterDayHours = (minRideMins) => {
         const res = [];
         for (let idx = currentIdx; idx < nTimes; idx++) {
@@ -1662,6 +1955,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         return res;
       };
 
+      // Probeer eerst een rit van 2 uur (120 min), dan 1 uur (60 min), en anders alle resterende uren van die dag.
       let dayIndices = filterDayHours(120);
       if (!dayIndices.length) dayIndices = filterDayHours(60);
       if (!dayIndices.length) {
@@ -1674,6 +1968,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         let precipSum = 0.0;
         let precipDayComplete = true;
         let precipDayCount = 0;
+        // Tel de totale dagregen over alle 24 uren van deze datum (en hou bij of alle uren geldig waren).
         for (let idx = 0; idx < nTimes; idx++) {
           if (times[idx].startsWith(dStr)) {
             const pr = vecRefSafe(precipArr, idx);
@@ -1687,15 +1982,19 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         }
         const blendedPrecipSum = precipDayCount > 0 ? roundDec(precipSum, 1) : null;
 
+        // Zoek het beste 2-uurs ritvenster (`bestDay`) binnen de geselecteerde daglichturen.
         let bestDay = null;
         for (const idx of dayIndices) {
+          // Controleer of het tweede uur (`idx + 1`) nog op dezelfde dag valt.
           const hasH2 = idx + 1 < nTimes && times[idx + 1].startsWith(dStr);
           const idx2 = hasH2 ? idx + 1 : idx;
+          // Bereken modderindex en windadvies voor zowel uur 1 als uur 2 van het venster.
           const mud0 = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
           const mud1 = hasH2 ? computeMudAtIndex(hourly, idx2, loc.soilFactor, loc.soilType) : mud0;
           const wind0 = computeWindAdvice(hourly, idx, 2);
           const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
 
+          // Valideer temperatuur en neerslag voor beide uren; ontbrekende data levert strafpunten op.
           const t0Raw = vecRefSafe(tempsArr, idx);
           const t1Raw = hasH2 ? vecRefSafe(tempsArr, idx2) : t0Raw;
           const t0Valid = typeof t0Raw === "number" && Number.isFinite(t0Raw);
@@ -1712,6 +2011,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const p1 = hasH2 && p1Valid ? roundDec(p1Raw, 1) : 0.0;
           const pWin = roundDec(p0 + p1, 1);
 
+          // Haal luchtvochtigheid, zonnestraling en zicht op voor de asfalt-droging in beide uren.
           const h0 = safeFloat(vecRefSafe(humArr, idx), 70.0);
           const h1 = hasH2 ? safeFloat(vecRefSafe(humArr, idx2), 70.0) : h0;
           const s0 = safeFloat(vecRefSafe(solarArr, idx), 0.0);
@@ -1719,15 +2019,18 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const v0 = safeFloat(vecRefSafe(visArr, idx), 10000.0);
           const v1 = hasH2 ? safeFloat(vecRefSafe(visArr, idx2), 10000.0) : v0;
 
+          // Bereken modelonzekerheidsstraf voor beide uren.
           const unc0 = computeModelUncertaintyPenalty(precipModelsMap, times, idx, p0);
           const unc1 = hasH2 ? computeModelUncertaintyPenalty(precipModelsMap, times, idx2, p1) : 0;
 
+          // Neem de strengste (worst-case) waarden over de 2 uren.
           const worstMudSc = Math.max(mud0.score, mud1.score);
           const anyFrozen = Boolean(mud0.frozen || mud1.frozen);
           const maxWs = Math.max(wind0.speed_kmh, wind1.speed_kmh);
           const anyGust = Boolean(wind0.gust_warning || wind1.gust_warning);
           const minT = Math.min(t0, t1);
 
+          // Bereken zowel de Offroad- als de Onroad-score; de gecombineerde dagscore is de hoogste van de twee.
           const dayRainNum = blendedPrecipSum ?? 0.0;
           const missingPen = (missingP ? 15 : 0) + (missingT ? 25 : 0);
           const offSc = Math.max(0, computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT) - missingPen);
@@ -1749,6 +2052,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           }
         }
 
+        // Tel hoeveel aaneengesloten droge daglichturen (< 0.05 mm/u) er vanaf `bestDay.idx` nog volgen tot zonsondergang.
         const sunsetMins = hmStrToMins(ss) ?? 17 * 60;
         let dryHours = 0;
         for (let hOff = 0; hOff < 12; hOff++) {
@@ -1763,6 +2067,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           dryHours++;
         }
 
+        // Voeg de samenvatting voor deze dag toe aan `dailyForecast`.
         dailyForecast.push({
           date: dStr,
           sunrise: sr,
@@ -1795,15 +2100,18 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     }
   }
 
+  // Zonsopgang en -ondergang van vandaag (voor de snelle daglichtchecks hieronder).
   const todaySun = dailySun[todayDate] || {};
   const sunrise = todaySun.sunrise ?? null;
   const sunset = todaySun.sunset ?? null;
 
+  // Lookup-map van datum -> totale dagregen (gebruikt in `computeWindowOnroadScore`).
   const dayRainMap = new Map();
   for (const fc of dailyForecast) {
     dayRainMap.set(fc.date, safeFloat(fc.precip_sum_mm, 0.0));
   }
 
+  // Bereken voor elk uurslot de Offroad- en Onroad-score voor ritduren van 1 t.e.m. 8 uur.
   for (let i = 0; i < slots.length; i++) {
     slots[i].offroad_scores = [1, 2, 3, 4, 5, 6, 7, 8].map((h) =>
       computeWindowOffroadScore(slots, i, h, dailySun, sunrise, sunset)
@@ -1813,6 +2121,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     );
   }
 
+  // Zoek het beste startslot binnen de eerste 28 uur bij daglicht (of val terug op alle slots als er geen daglicht is).
   const nFirst28 = Math.min(28, slots.length);
   const daylightSlots = [];
   for (let i = 0; i < nFirst28; i++) {
@@ -1826,6 +2135,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     if (s.ride_score > bestSlot.ride_score) bestSlot = s;
   }
 
+  // Geef de complete, voor de PWA klaargemaakte locatie-payload terug.
   return {
     id: loc.id,
     name: loc.name,
