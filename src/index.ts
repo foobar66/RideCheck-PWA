@@ -150,7 +150,7 @@ async function cachedJsonHandler(
  * @returns Finite number if valid, otherwise `null`.
  */
 function parseCoord(raw: string | null, min: number, max: number): number | null {
-  if (!raw || raw.length > 32) return null;
+  if (!raw || !raw.trim() || raw.length > 32) return null;
   const n = Number(raw.trim());
   if (!Number.isFinite(n) || n < min || n > max) return null;
   return n;
@@ -238,14 +238,37 @@ function utcIsoToBrusselsHour(isoUtc: string): string | null {
  * @param url - Upstream endpoint URL.
  * @param timeoutMs - Request timeout in milliseconds.
  */
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+async function fetchTextWithTimeout(url: string, timeoutMs: number): Promise<{ ok: boolean; status: number; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, {
+    const resp = await fetch(url, {
       headers: { "user-agent": USER_AGENT },
       signal: controller.signal,
     });
+    if (!resp.ok) {
+      return { ok: false, status: resp.status, text: "" };
+    }
+    const text = await resp.text();
+    return { ok: true, status: resp.status, text };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchJsonWithTimeout<T = unknown>(url: string, timeoutMs: number): Promise<{ ok: boolean; status: number; data: T | null }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      headers: { "user-agent": USER_AGENT },
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      return { ok: false, status: resp.status, data: null };
+    }
+    const data = (await resp.json()) as T;
+    return { ok: true, status: resp.status, data };
   } finally {
     clearTimeout(timer);
   }
@@ -283,14 +306,14 @@ async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Res
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
     const upstream = `https://gadgets.buienradar.nl/data/raintext/?lat=${latKey}&lon=${lonKey}`;
     try {
-      const resp = await fetchWithTimeout(upstream, 6000);
+      const resp = await fetchTextWithTimeout(upstream, 6000);
       if (!resp.ok) {
         return {
           response: jsonResponse({ in_zone: true, lines: [], error: `Upstream HTTP ${resp.status}` }, 200, "no-store", "MISS"),
           cacheable: false,
         };
       }
-      const text = await resp.text();
+      const text = resp.text;
       const lines = text
         .split(/\r?\n/)
         .map((l) => l.trim())
@@ -339,14 +362,14 @@ async function handleReverse(url: URL, ctx: WorkerCtx): Promise<Response> {
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
     const upstream = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&zoom=12&addressdetails=1`;
     try {
-      const resp = await fetchWithTimeout(upstream, 8000);
-      if (!resp.ok) {
-        return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
-      }
-      const data = (await resp.json()) as {
+      const resp = await fetchJsonWithTimeout<{
         name?: string;
         address?: Record<string, string | undefined>;
-      };
+      }>(upstream, 8000);
+      if (!resp.ok || !resp.data) {
+        return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
+      }
+      const data = resp.data;
       const addr = data?.address || {};
       const name =
         addr.municipality ||
@@ -506,11 +529,11 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
 
       for (const payload of requests) {
         const upstream = `https://valhalla1.openstreetmap.de/trace_attributes?json=${encodeURIComponent(JSON.stringify(payload))}`;
-        const resp = await fetchWithTimeout(upstream, 12000);
-        if (!resp.ok) {
+        const resp = await fetchJsonWithTimeout<{ edges?: Array<{ surface?: string; length?: number }> }>(upstream, 12000);
+        if (!resp.ok || !resp.data) {
           throw new Error(`Valhalla HTTP ${resp.status}`);
         }
-        const data = (await resp.json()) as { edges?: Array<{ surface?: string; length?: number }> };
+        const data = resp.data;
         const edges = Array.isArray(data?.edges) ? data.edges : [];
         nEdges += edges.length;
         for (const e of edges) {
@@ -603,14 +626,14 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
       `&typenames=aws:aws_1hour&cql_filter=${cql}` +
       `&propertyName=timestamp,precip_quantity,temp_dry_shelter_avg,humidity_rel_shelter_avg,temp_soil_avg_5cm&outputFormat=application/json`;
     try {
-      const r = await fetchWithTimeout(upstream, 6500);
-      if (!r.ok) {
+      const r = await fetchJsonWithTimeout<{ features?: Array<{ properties?: Record<string, unknown> }> }>(upstream, 6500);
+      if (!r.ok || !r.data) {
         return {
           response: jsonResponse({ in_zone: true, station: nearest.name, code: nearest.code, hours: [], error: `HTTP ${r.status}` }, 200, "public, max-age=120", "MISS"),
           cacheable: false,
         };
       }
-      const data = (await r.json()) as { features?: Array<{ properties?: Record<string, unknown> }> };
+      const data = r.data;
       const feats = Array.isArray(data?.features) ? data.features : [];
       const hours: Array<{
         time: string;
