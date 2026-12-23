@@ -586,9 +586,13 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
 
   // If the latest KMI observation is for the immediately preceding hour (e.g. 10:00 at 11:05)
   // and no exact nowStr KMI row exists yet, still apply its humidity floor to nowStr.
-  if (!byTime.has(nowStr) && latest && typeof latest.humidity_pct === "number" && Number.isFinite(latest.humidity_pct)) {
+  if (!byTime.has(nowStr) && latest && typeof latest.time === "string" && typeof latest.humidity_pct === "number" && Number.isFinite(latest.humidity_pct)) {
     const curIdx = times.indexOf(nowStr);
-    if (curIdx >= 0) {
+    const latestMs = Date.parse(latest.time);
+    const nowMs = Date.parse(nowStr);
+    const diffMs = nowMs - latestMs;
+    const isPrevHour = Number.isFinite(latestMs) && Number.isFinite(nowMs) && diffMs > 0 && diffMs <= 3600000;
+    if (curIdx >= 0 && isPrevHour) {
       const prevH = humArr[curIdx];
       if (typeof prevH !== "number" || !Number.isFinite(prevH) || latest.humidity_pct > prevH) {
         humArr[curIdx] = latest.humidity_pct;
@@ -1873,7 +1877,13 @@ export async function geocodeLocations(query, lang = "nl", signal) {
   const data = await fetchJsonWithTimeout(`${OPEN_METEO_GEOCODE_URL}?${params.toString()}`, 10000, signal);
   const results = Array.isArray(data?.results) ? data.results : [];
   return results
-    .filter((r) => r?.name && Number.isFinite(Number(r.latitude)) && Number.isFinite(Number(r.longitude)))
+    .filter((r) => {
+      if (!r?.name) return false;
+      const validCoord = (v) =>
+        (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) &&
+        Number.isFinite(Number(v));
+      return validCoord(r.latitude) && validCoord(r.longitude);
+    })
     .map((r) => ({
       name: r.name,
       admin1: r.admin1 || "",
