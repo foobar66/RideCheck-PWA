@@ -435,9 +435,10 @@
        TZ_FMT_CACHE.set(key, fmt);
        return fmt;
      }
-     function brusselsNow() {
-       const parts = Object.fromEntries(getTzFormatter(getActiveTimeZone()).formatToParts(new Date()).map(p => [p.type, p.value]));
-       return { dateStr: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
+     function brusselsNow(timeZone = getActiveTimeZone()) {
+       const parts = Object.fromEntries(getTzFormatter(timeZone).formatToParts(new Date()).map(p => [p.type, p.value]));
+       const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
+       return { dateStr, hour: Number(parts.hour), nowHourIso: `${dateStr}T${parts.hour}:00` };
      }
      function formatBrusselsDateTime(ms, rawStr) {
        const hasOffset = typeof rawStr === "string" && /(Z|[+-]\d\d:?\d\d)$/.test(rawStr);
@@ -3372,7 +3373,8 @@
              const offlineEntry = !appData ? readLocalCache() : null;
              const offlineValidated = offlineEntry?.payload ? validateRideCheckPayload(offlineEntry.payload, selectedLoc) : null;
              const offlineAgeMs = offlineEntry ? (Date.now() - Number(offlineEntry.savedAt || 0)) : Infinity;
-             const offlineNowIso = brusselsNow().nowHourIso;
+             const offlineTz = offlineValidated?.targetLoc?.timezone || getActiveTimeZone();
+             const offlineNowIso = brusselsNow(offlineTz).nowHourIso;
              const offlineHasFuture = Boolean(offlineValidated?.targetLoc?.slots?.some(s => (s.time || "") >= offlineNowIso));
              if (offlineEntry && offlineValidated && offlineAgeMs <= 24 * 60 * 60 * 1000 && offlineHasFuture) {
                appData = offlineEntry.payload;
@@ -6432,6 +6434,7 @@
          function bindGpxModalEvents() {
            const bodyEl = document.getElementById("gpxModalBody");
            if (!bodyEl) return;
+           const loc = appData?.locations?.[selectedLoc] || appData?.locations?.[appData?.default_location];
            const fileInput = document.getElementById("gpxFileInput");
            bodyEl.querySelectorAll("[data-gbike]").forEach(btn => {
              btn.addEventListener("click", () => {
@@ -6449,7 +6452,7 @@
                const idx = Number(btn.dataset.gpxDepIdx);
                if (Number.isFinite(idx) && idx >= 0) {
                  gpxSlotIdx = idx;
-                 gpxStartTime = loc.slots[idx]?.time || null;
+                 gpxStartTime = loc?.slots?.[idx]?.time ?? null;
                  renderGpxModal();
                }
              });
@@ -6484,7 +6487,7 @@
            if (slotSel) {
              slotSel.addEventListener("change", () => {
                gpxSlotIdx = Number(slotSel.value);
-               gpxStartTime = loc.slots[gpxSlotIdx]?.time || null;
+               gpxStartTime = loc?.slots?.[gpxSlotIdx]?.time ?? null;
                renderGpxModal();
              });
            }
