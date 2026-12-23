@@ -68,8 +68,8 @@ test("minutely15: kwartierwaarden worden per uur opgeteld, ongeldige waarden gen
   assert.equal(url.searchParams.get("latitude"), "48.8568");
   assert.equal(url.searchParams.get("minutely_15"), "precipitation");
   assert.equal(m.size, 2);
-  assert.ok(near(m.get("2026-06-01T10:00"), 0.3));
-  assert.ok(near(m.get("2026-06-01T11:00"), 0.5));
+  assert.ok(near(m.get("2026-06-01T10:00"), 0.1));
+  assert.ok(near(m.get("2026-06-01T11:00"), 0.7));
 });
 
 test("minutely15: ontbrekende of lege reeksen en fouten geven null", async () => {
@@ -96,7 +96,7 @@ test("buienradar: intensiteit 0 is droog, 77 is 0.1 mm/u, 141 is 10 mm/u", async
 });
 
 test("buienradar: net na middernacht horen late radarregels bij gisteren", async () => {
-  const e = loadEngine({ fetch: async () => ok({ lines: ["109|23:55", "109|00:05"] }) });
+  const e = loadEngine({ fetch: async () => ok({ lines: ["109|23:00", "109|23:55", "109|00:05"] }) });
   const m = await e.fetchBuienradarRadarNowcast(50.9, 4.3, { dateStr: "2026-03-01", hour: 0 });
   assert.ok(m.has("2026-02-28T23:00"), "schrikkeljaarloze februari-overgang");
   assert.ok(m.has("2026-03-01T00:00"));

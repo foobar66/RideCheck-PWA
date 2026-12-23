@@ -28,10 +28,10 @@ test('luchtkwaliteit zonder pollen blijft pollen onbekend',()=>{
   const row=e.buildAirQualityMap({hourly:{time:['t'],european_aqi:[20],pm2_5:[1.234]}}).get('t');assert.equal(row.pollen_level,'unknown');assert.equal(row.pm2_5,1.2);
 });
 test('wind: vertrek tegen terugkeerwind en terugweg tegenovergestelde richting',()=>{
-  const w=e.computeWindAdvice(hourly(3,{wind_direction_10m:[270,270,180]}),0,2);assert.equal(w.depart_compass,'Z');assert.equal(w.return_compass,'N');assert.ok(w.wind_shift_note);
+  const w=e.computeWindAdvice(hourly(3,{wind_direction_10m:[270,180,180]}),0,2);assert.equal(w.depart_compass,'Z');assert.equal(w.return_compass,'N');assert.ok(w.wind_shift_note);
 });
 test('wind: kalme terugkeer gebruikt huidige windrichting',()=>{
-  const w=e.computeWindAdvice(hourly(3,{wind_speed_10m:[20,10,7],wind_direction_10m:[270,180,180]}),0,2);assert.equal(w.depart_compass,'W');
+  const w=e.computeWindAdvice(hourly(3,{wind_speed_10m:[20,7,10],wind_direction_10m:[270,180,180]}),0,2);assert.equal(w.depart_compass,'W');
 });
 test('wind: 359 naar 1 graden is geen grote winddraaiing',()=>{
   const w=e.computeWindAdvice(hourly(3,{wind_direction_10m:[359,0,1]}),0,2);assert.equal(w.wind_shift_note,null);

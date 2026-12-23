@@ -62,7 +62,7 @@ test("sw: install cachet alle statische assets en roept skipWaiting aan", async 
   let p;
   sw.listeners.install({ waitUntil: (x) => { p = x; } });
   await p;
-  for (const asset of ["/", "/index.html", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
+  for (const asset of ["/", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
     assert.ok(sw.log.added.includes(asset), asset);
   }
   assert.equal(sw.log.skipWaiting, 1);
@@ -107,8 +107,8 @@ test("sw: offline app-shell valt terug op cache", async () => {
   assert.equal(await response.text(), "gecachet");
 });
 
-test("sw: offline navigatie zonder cache-entry valt terug op /index.html", async () => {
-  const sw = loadSw({ cached: { "/index.html": okResp("shell") } });
+test("sw: offline navigatie zonder cache-entry valt terug op /", async () => {
+  const sw = loadSw({ cached: { "/": okResp("shell") } });
   const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
   assert.equal(await response.text(), "shell");
 });

@@ -1042,9 +1042,17 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
   const rain7d = rain72h + rain72_120h + rain120_168h;
   const et0_48h = sumRange(et0, idx - 47, idx + 1);
   const et0_72h = sumRange(et0, idx - 71, idx + 1);
-  const soil0 = safeFloat(vecRefSafe(soil, idx), 0.25);
-  const soil1 = safeFloat(vecRefSafe(soil1_3, idx), soil0);
-  const soil3 = safeFloat(vecRefSafe(soil3_9, idx), soil1);
+  const rawSoil0 = vecRefSafe(soil, idx);
+  const rawSoil1 = vecRefSafe(soil1_3, idx);
+  const rawSoil3 = vecRefSafe(soil3_9, idx);
+  const hasSoil0 = typeof rawSoil0 === "number" && Number.isFinite(rawSoil0);
+  const hasSoil1 = typeof rawSoil1 === "number" && Number.isFinite(rawSoil1);
+  const hasSoil3 = typeof rawSoil3 === "number" && Number.isFinite(rawSoil3);
+  const soilDataComplete = hasSoil0 && hasSoil1 && hasSoil3;
+  const soilDataConfidence = soilDataComplete ? "high" : hasSoil0 ? "partial" : "low";
+  const soil0 = safeFloat(rawSoil0, 0.25);
+  const soil1 = safeFloat(rawSoil1, soil0);
+  const soil3 = safeFloat(rawSoil3, soil1);
   const soilNow = soil0 * 0.45 + soil1 * 0.35 + soil3 * 0.20;
   const tempNow = safeFloat(vecRefSafe(temps, idx), 10.0);
 
@@ -1147,6 +1155,8 @@ export function computeMudAtIndex(hourly, idx, soilFactor, soilType) {
     rain_7d_mm: roundDec(rain7d, 1),
     et0_48h_mm: roundDec(et0_48h, 1),
     soil_moisture: roundDec(soilNow, 3),
+    soil_data_complete: soilDataComplete,
+    soil_data_confidence: soilDataConfidence,
     breakdown: {
       rain_pts: roundDec(rainScore, 1),
       soil_pts: roundDec(soilScore, 1),
@@ -1184,16 +1194,18 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
 
   // Bepaal het uurslot van het keermoment (`idx + max(1, round(rideHours / 2))`), gelijk aan `computeDynamicWind` in `app.js`.
   const retOffset = Math.max(1, Math.round(rideHours / 2));
-  const retIdx = Math.min(Math.max(0, speeds.length - 1), idx + retOffset);
+  const rawRetIdx = idx + retOffset;
+  const hasReturnForecast = rawRetIdx < speeds.length;
+  const retIdx = Math.min(Math.max(0, speeds.length - 1), rawRetIdx);
   // Haal de verwachte windwaarden voor de terugweg op.
   const speedRet = safeFloat(vecRefSafe(speeds, retIdx), 0.0);
   const gustRet = safeFloat(vecRefSafe(gusts, retIdx), 0.0);
   const dirFromRet = fmod(safeFloat(vecRefSafe(dirs, retIdx), 0.0), 360.0);
 
-  // Als de wind op de terugweg wegvalt (< 8 km/u) terwijl het nu waait (>= 8 km/u), richten we ons op de huidige wind.
-  const calmReturn = speedRet < 8.0 && speedNow >= 8.0;
+  // Als de terugweg buiten de forecast valt of wind wegvalt (< 8 km/u bij >= 8 km/u vertrek), richten we ons op de huidige wind.
+  const calmReturn = hasReturnForecast && speedRet < 8.0 && speedNow >= 8.0;
   // Kies de vertrekrichting tegen de relevante wind in, zodat de terugweg (180° omgekeerd) rugwind geeft.
-  const departDeg = calmReturn ? dirFromNow : dirFromRet;
+  const departDeg = (!hasReturnForecast || calmReturn) ? dirFromNow : dirFromRet;
   const returnDeg = fmod(departDeg + 180.0, 360.0);
 
   // Vertaal graden naar kompasrichtingen (bv. ZW, NO) en km/u naar Beaufort (Bft).
@@ -1207,7 +1219,7 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
   const shift = Math.abs(fmod(dirFromRet - dirFromNow + 180.0, 360.0) - 180.0);
   // Geef een waarschuwing als de wind tijdens de rit 35° of meer draait.
   const windShiftNote =
-    shift >= 35.0
+    hasReturnForecast && shift >= 35.0
       ? `Let op: wind draait van ${fromCompass} naar ${degToCompass(dirFromRet)} over ${rideHours} uur.`
       : null;
 
@@ -1242,6 +1254,7 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
     depart_compass: departCompass,
     return_deg: roundInt(returnDeg),
     return_compass: returnCompass,
+    has_return_forecast: hasReturnForecast,
     anchor: null,
     summary,
     wind_shift_note: windShiftNote,

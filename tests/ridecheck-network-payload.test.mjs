@@ -45,10 +45,12 @@ test('optionele bronnen: uitval blokkeert geen core en bewuste abort blijft zich
   const c=new AbortController();c.abort();await assert.rejects(e.fetchAirQuality(50,4,c.signal),err=>err.name==='AbortError');
 });
 test('radar: 5-minutenneerslag wordt per uur opgeteld over middernacht',async()=>{
-  const e=loadEngine({fetch:async()=>ok({lines:['109|23:55','109|00:00','109|00:05','ongeldig']})});
+  const e=loadEngine({fetch:async()=>ok({lines:['109|23:00','109|23:55','109|00:00','109|00:05','ongeldig']})});
   const m=await e.fetchBuienradarRadarNowcast(50.9,4.3,{dateStr:'2026-12-31',hour:23});
   assert.ok(Math.abs(m.get('2026-12-31T23:00')-1/12)<1e-10);
-  assert.ok(Math.abs(m.get('2027-01-01T00:00')-1/6)<1e-10);assert.equal(m.size,2);
+  assert.ok(Math.abs(m.get('2027-01-01T00:00')-2/12)<1e-10);
+  assert.ok(Math.abs(m.get('2027-01-01T01:00')-1/12)<1e-10);
+  assert.equal(m.size,3);
 });
 function forecast(){
   const start=Date.parse('2026-05-25T00:00:00Z');const length=312;

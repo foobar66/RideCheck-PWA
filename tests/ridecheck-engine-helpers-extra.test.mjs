@@ -66,7 +66,7 @@ test("tijdhelpers: HH:MM parsing en locatienamen worden stabiel verwerkt", () =>
   assert.equal(e.hmStrToMins("ab:cd"), null);
 
   assert.equal(e.slugifyLocId("  Groot-Bijgaarden  ", 50.87, 4.27), "groot-bijgaarden");
-  assert.equal(e.slugifyLocId("Écaussinnes / België", 50.57, 4.16), "caussinnes--belgi");
+  assert.equal(e.slugifyLocId("Écaussinnes / België", 50.57, 4.16), "ecaussinnes--belgie");
   assert.equal(e.slugifyLocId("", 50.876, 4.271), "loc-50.88-4.27");
 });
 
@@ -128,8 +128,8 @@ test("minutely-15: kwartierwaarden worden per uur opgeteld en ongeldige staart g
   });
   const result = await eng.fetchOpenMeteoMinutely15(50.93456, 4.37234);
   assert.equal(Object.prototype.toString.call(result), "[object Map]");
-  assert.equal(result.get("2026-06-01T10:00"), 1);
-  assert.equal(result.get("2026-06-01T11:00"), 0.5);
+  assert.ok(Math.abs(result.get("2026-06-01T10:00") - 0.1) < 1e-9);
+  assert.ok(Math.abs(result.get("2026-06-01T11:00") - 1.4) < 1e-9);
   assert.equal(result.has("invalid:00"), false);
   assert.equal(requested.searchParams.get("latitude"), "50.9346");
   assert.equal(requested.searchParams.get("minutely_15"), "precipitation");

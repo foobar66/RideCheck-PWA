@@ -5807,15 +5807,21 @@
                if (srMin === null || ssMin === null) continue;
                const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
                const arrMin = depMin + Math.round(estHours * 60);
-               if (depMin < srMin - 30 || arrMin > ssMin + 30) continue;
+               if (depMin < srMin - 30 || arrMin > ssMin + 15) continue;
 
                const cWin = loc.slots.slice(idx, idx + windowHours);
                if (cWin.length < windowHours) continue;
                let contiguous = true;
                for (let k = 1; k < cWin.length; k++) {
-                 const tPrev = Date.parse(`${cWin[k - 1].time}Z`);
-                 const tCur = Date.parse(`${cWin[k].time}Z`);
-                 if (!Number.isFinite(tPrev) || !Number.isFinite(tCur) || (tCur - tPrev) !== 3600000) {
+                 const prevStr = cWin[k - 1].time || "";
+                 const curStr = cWin[k].time || "";
+                 const tPrev = Date.parse(`${prevStr}Z`);
+                 const tCur = Date.parse(`${curStr}Z`);
+                 const diff = tCur - tPrev;
+                 const prevHh = Number(prevStr.slice(11, 13));
+                 const curHh = Number(curStr.slice(11, 13));
+                 const isDst = (prevHh === 1 && curHh === 3 && diff === 7200000) || (prevHh === 2 && curHh === 2 && diff === 0);
+                 if (!Number.isFinite(tPrev) || !Number.isFinite(tCur) || (diff !== 3600000 && !isDst)) {
                    contiguous = false;
                    break;
                  }
@@ -5850,7 +5856,18 @@
                  lightOk
                });
              }
-             cands.sort((a, b) => (Number(b.rainComplete) - Number(a.rainComplete)) || (b.routeSc - a.routeSc) || (a.rainMm - b.rainMm) || ((a.headPct ?? 100) - (b.headPct ?? 100)) || (a.idx - b.idx));
+             cands.forEach(c => {
+               c.isDry = Boolean(c.rainComplete && c.rainMm < 0.2);
+               c.rankScore = c.routeSc + (c.isDry ? 10 : 0);
+             });
+             cands.sort((a, b) =>
+               (b.rankScore - a.rankScore) ||
+               (Number(b.isDry) - Number(a.isDry)) ||
+               (b.routeSc - a.routeSc) ||
+               (a.rainMm - b.rainMm) ||
+               ((a.headPct ?? 100) - (b.headPct ?? 100)) ||
+               (a.idx - b.idx)
+             );
              const picked = [];
              for (const c of cands) {
                if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
