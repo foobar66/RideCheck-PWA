@@ -1486,8 +1486,9 @@ function hasContiguousWindow(slots, startIdx, hours) {
   if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
   // Controleer dat het venster volledig binnen de arraygrenzen valt.
   if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
-  // Houd de vorige timestamp (in ms) bij om gaten van > 1 uur op te sporen.
+  // Houd de vorige timestamp (in ms) en vorig uur bij (incl. zomer-/wintertijdovergang).
   let prevTs = null;
+  let prevHh = null;
   for (let i = startIdx; i < startIdx + hours; i++) {
     const t = slots[i]?.time;
     // Vereis een geldige ISO-datum/tijdstring (`YYYY-MM-DDTHH:MM`).
@@ -1499,11 +1500,15 @@ function hasContiguousWindow(slots, startIdx, hours) {
     const hh = Number(t.slice(11, 13));
     const mm = Number(t.slice(14, 16));
     if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
-    // Zet om naar een UTC-timestamp (ms) zodat zomertijd-/wintertijdsprongen geen valse fout geven.
     const ts = Date.UTC(y, mo - 1, d, hh, mm);
-    // Exact 3.600.000 ms (= 1 uur) verschil vereist ten opzichte van het vorige slot.
-    if (prevTs !== null && ts - prevTs !== 3600000) return false;
+    if (prevTs !== null) {
+      const diff = ts - prevTs;
+      const isDstSpring = prevHh === 1 && hh === 3 && diff === 7200000;
+      const isDstFall = prevHh === 2 && hh === 2 && diff === 0;
+      if (diff !== 3600000 && !isDstSpring && !isDstFall) return false;
+    }
     prevTs = ts;
+    prevHh = hh;
   }
   return true;
 }

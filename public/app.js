@@ -3179,6 +3179,24 @@
          let showButtonFeedback = false;
          let lastLoadedAt = 0;
          let refreshFeedbackTimer = null;
+         function validateRideCheckPayload(candidate, preferredLocId) {
+           const validOrder = Array.isArray(candidate?.location_order) && candidate.location_order.length > 0;
+           const validLocs = candidate && typeof candidate.locations === "object" && candidate.locations !== null;
+           if (!validOrder || !validLocs) return null;
+           const targetLocId = candidate.locations[preferredLocId]
+                             ? preferredLocId
+                             : (candidate.locations[candidate.default_location] ? candidate.default_location : candidate.location_order[0]);
+           const targetLoc = targetLocId ? candidate.locations[targetLocId] : null;
+           if (!targetLoc || !Array.isArray(targetLoc.slots) || !targetLoc.slots.length) return null;
+           const slotsValid = targetLoc.slots.every(s =>
+             s && typeof s.time === "string" && s.time.length >= 16 &&
+             s.wind && typeof s.wind === "object" &&
+             Number.isFinite(s.wind.from_deg) && Number.isFinite(s.wind.speed_kmh)
+           );
+           if (!slotsValid) return null;
+           return { targetLocId, targetLoc };
+         }
+
          async function loadData(opts = {}) {
            const silent = !!opts.silent;
            const fromButton = !!opts.fromButton;
@@ -3262,15 +3280,11 @@
                }
              }
              if (mySeq !== loadSeq) return;
-             const validOrder = Array.isArray(candidate?.location_order) && candidate.location_order.length > 0;
-             const validLocs = candidate && typeof candidate.locations === "object" && candidate.locations !== null;
-             const targetLocId = validLocs && candidate.locations[selectedLoc]
-                               ? selectedLoc
-                               : (validLocs && candidate.locations[candidate.default_location] ? candidate.default_location : (validOrder ? candidate.location_order[0] : null));
-             const targetLoc = validLocs && targetLocId ? candidate.locations[targetLocId] : null;
-             if (!validOrder || !validLocs || !targetLoc || !Array.isArray(targetLoc.slots) || !targetLoc.slots.length) {
+             const validated = validateRideCheckPayload(candidate, selectedLoc);
+             if (!validated) {
                throw new Error(tr("Ongeldige of onvolledige RideCheck-data ontvangen.", "Received invalid or incomplete RideCheck data."));
              }
+             const { targetLocId, targetLoc } = validated;
              appData = candidate;
              lastLoadedAt = Date.now();
 
@@ -3315,16 +3329,15 @@
            } catch (err) {
              if (err?.name === "AbortError" || mySeq !== loadSeq) return false;
              const offlineEntry = !appData ? readLocalCache() : null;
-             if (offlineEntry && offlineEntry.payload) {
+             const offlineValidated = offlineEntry?.payload ? validateRideCheckPayload(offlineEntry.payload, selectedLoc) : null;
+             if (offlineEntry && offlineValidated) {
                appData = offlineEntry.payload;
                lastLoadedAt = Number(offlineEntry.savedAt || Date.now());
-               selectedLoc = appData.default_location || appData.location_order?.[0] || selectedLoc;
-               const curLoc = appData.locations?.[selectedLoc];
-               if (curLoc) {
-                 selectedSlotIdx = firstVisibleSlotIdx(curLoc);
-                 render();
-                 updateStaticHeader();
-               }
+               selectedLoc = offlineValidated.targetLocId;
+               const curLoc = offlineValidated.targetLoc;
+               selectedSlotIdx = firstVisibleSlotIdx(curLoc);
+               render();
+               updateStaticHeader();
              } else if (!appData) {
                app.innerHTML = `<div class="error-box">${tr("Kon RideCheck-gegevens niet laden", "Could not load RideCheck data")} (${escapeHtml(err.message)}). ${tr("Controleer je internetverbinding en probeer opnieuw.", "Check your internet connection and try again.")}</div>`;
              } else {
@@ -3766,13 +3779,28 @@
                const w = loc.slots.slice(i, i + durHours);
                if (w.length < durHours) continue;
                let consecutive = true;
+               let prevTs = null;
+               let prevHh = null;
                for (let k = 0; k < durHours; k++) {
                  const tk = w[k].time || "";
-                 const mk = hmToMinutes(tk.slice(11, 16));
-                 if (!tk.startsWith(dateStr) || mk !== sMin + k * 60) {
+                 if (tk.length < 16 || !tk.startsWith(dateStr)) {
                    consecutive = false;
                    break;
                  }
+                 const hh = Number(tk.slice(11, 13));
+                 const mm = Number(tk.slice(14, 16));
+                 const ts = Date.UTC(Number(tk.slice(0, 4)), Number(tk.slice(5, 7)) - 1, Number(tk.slice(8, 10)), hh, mm);
+                 if (prevTs !== null) {
+                   const diff = ts - prevTs;
+                   const isDstSpring = prevHh === 1 && hh === 3 && diff === 7200000;
+                   const isDstFall = prevHh === 2 && hh === 2 && diff === 0;
+                   if (diff !== 3600000 && !isDstSpring && !isDstFall) {
+                     consecutive = false;
+                     break;
+                   }
+                 }
+                 prevTs = ts;
+                 prevHh = hh;
                }
                if (!consecutive) continue;
 
@@ -3794,9 +3822,10 @@
                const endMin = sMin + durHours * 60;
                const endHm = `${Math.floor((endMin % 1440) / 60).toString().padStart(2, "0")}:${(endMin % 60).toString().padStart(2, "0")}`;
 
+               const inDaylight = sMin >= dSrMin && (sMin + durHours * 60) <= dSsMin;
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
-                 hasFullWindow: true, inDaylight: true,
+                 hasFullWindow: true, inDaylight,
                  off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && rainTotal < 0.2,
                  wind, weather, minT, maxT, worstMud, asphalt, routeMatch
                });
@@ -4023,6 +4052,7 @@
          let gpxLastWind = null;
          let gpxSegStepKm = 10;
          let gpxSurfaceState = { key: null, loading: false, data: null };
+         let gpxSurfaceReqSeq = 0;
         let gpxPoisState = { key: null, loading: false, pois: null, error: false };
         let gpxSelectedPoi = null;
          let gpxLoadSeq = 0;
@@ -4064,9 +4094,25 @@
            return h > 0 ? `${h}${hU}${String(m).padStart(2, "0")}` : `${m} min`;
          }
 
+         function getGpxChildTextNS(doc, parentTag, childTag) {
+           const parents = doc.getElementsByTagNameNS("*", parentTag);
+           for (const p of parents) {
+             for (const ch of p.children) {
+               if (ch.localName === childTag) {
+                 const txt = (ch.textContent || "").trim();
+                 if (txt) return txt;
+               }
+             }
+           }
+           return "";
+         }
+
          function detectBikeFromGpxDoc(doc, routeName, fileName) {
-           const getTxt = (sel) => (doc.querySelector(sel)?.textContent || "").trim();
-           const typeTxt = [getTxt("trk > type"), getTxt("rte > type"), getTxt("metadata > type")].filter(Boolean).join(" ");
+           const typeTxt = [
+             getGpxChildTextNS(doc, "trk", "type"),
+             getGpxChildTextNS(doc, "rte", "type"),
+             getGpxChildTextNS(doc, "metadata", "type")
+           ].filter(Boolean).join(" ");
            const matchType = (s) => {
              if (!s) return null;
              if (/\b(mtb|mountain[\s_-]?bik\w*|atb|vtt|enduro|singletrack|trail[\s_-]?ride|xc)\b/i.test(s)) return "mtb";
@@ -4076,7 +4122,13 @@
            };
            const fromType = matchType(typeTxt);
            if (fromType) return fromType;
-           const metaTxt = [getTxt("metadata > keywords"), getTxt("trk > desc"), getTxt("metadata > desc"), routeName, fileName].filter(Boolean).join(" ");
+           const metaTxt = [
+             getGpxChildTextNS(doc, "metadata", "keywords"),
+             getGpxChildTextNS(doc, "trk", "desc"),
+             getGpxChildTextNS(doc, "metadata", "desc"),
+             routeName,
+             fileName
+           ].filter(Boolean).join(" ");
            return matchType(metaTxt);
          }
 
@@ -4086,8 +4138,11 @@
            if (doc.querySelector("parsererror")) {
              throw new Error(tr("Ongeldig GPX/XML-bestand.", "Invalid GPX/XML file."));
            }
-           const nameEl = doc.querySelector("trk > name") || doc.querySelector("rte > name") || doc.querySelector("metadata > name") || doc.getElementsByTagNameNS("*", "name")[0];
-           const routeName = (nameEl?.textContent || "").trim() || fileName.replace(/\.gpx$/i, "");
+           const rawName = getGpxChildTextNS(doc, "trk", "name")
+             || getGpxChildTextNS(doc, "rte", "name")
+             || getGpxChildTextNS(doc, "metadata", "name")
+             || (doc.getElementsByTagNameNS("*", "name")[0]?.textContent || "").trim();
+           const routeName = rawName || fileName.replace(/\.gpx$/i, "");
            const detectedBikeFromGpx = detectBikeFromGpxDoc(doc, routeName, fileName);
 
            // Behoud segmentgrenzen (<trkseg> / <rte>) zodat sprongen tussen losse segmenten niet meetellen
@@ -5073,6 +5128,7 @@
            if (!gpx || !gpx.surfacePts) return;
            const key = gpx.surfacePts;
            if (gpxSurfaceState.key === key && (gpxSurfaceState.loading || gpxSurfaceState.data)) return;
+           const mySeq = ++gpxSurfaceReqSeq;
            gpxSurfaceState = { key, loading: true, data: null, error: false };
            const el = document.getElementById("gpxSurfaceChips");
            if (el) el.innerHTML = renderGpxSurfaceChipsHtml();
@@ -5082,12 +5138,13 @@
            if (kpiLoad) kpiLoad.innerHTML = renderGpxOffroadKpiHtml();
            try {
              const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store" });
+             if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
-             if (gpxSurfaceState.key !== key) return;
+             if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
              gpxSurfaceState = { key, loading: false, data: json, error: false };
            } catch (_) {
-             if (gpxSurfaceState.key !== key) return;
+             if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
              gpxSurfaceState = { key, loading: false, data: null, error: true };
            }
            const d = gpxSurfaceState.data;
