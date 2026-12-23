@@ -387,3 +387,31 @@ Each table automatically applies a pressure delta based on the selected ride slo
 | **MTB 29"** | Mud index `< 20` | `+0.10 bar` |
 
 Manual correction hints are shown beneath each table (road tubeless `−0.3 to −0.5 bar`, rough tarmac/cobbles `−0.3 to −0.5 bar`, hookless rim `5.0 bar` max; gravel inner tubes `+0.3 bar`, tarmac/hardpack `+0.2 to +0.3 bar`, bikepacking luggage weight; MTB inner tubes `+0.2 to +0.3 bar`, firm tracks/tarmac `+0.15 to +0.2 bar`, trail casing/insert `−0.1 bar` or light XC/rocks `+0.1 bar`).
+
+---
+
+## 10. Score Range, Caps & Non-Uniqueness
+
+### 10.1 Are there any "gaps" between 0 and 100?
+
+**No.** Mathematically, **every integer from `0` to `100` is reachable** for both Offroad (`computeOffroadScore`) and Onroad (`computeOnroadScore`) across all possible input combinations (`0` unreachable values).
+
+In practice, however, you will notice **jumps** caused by hard upper caps (`Math.min(score, ...)`) and discrete tier penalties:
+
+- **Offroad**: `mud_score >= 10` caps at `89`; `>= 20` caps at `79`; `>= 40` or `precip >= 0.2 mm` caps at `59`. Additional step penalties apply at mud tiers `45` (`−4`), `60` (`−8`), `75` (`−12`) and frozen mud (`−18`).
+- **Onroad**: `day_rain >= 0.5 mm` caps at `90`; `>= 1.0 mm` caps at `85`; damp/wet asphalt (`road_penalty >= 10`) caps at `79`; active rain (`precip >= 0.2 mm`) caps at `58`.
+
+Because of these caps, a slightly damp road can never score `82` or `88` (everything is clamped to `79`), whereas dry conditions with varying wind can still produce those intermediate values.
+
+### 10.2 Is each score a unique parameter combination?
+
+**No.** Both scoring functions are **many-to-one**: thousands of distinct weather combinations map to the exact same integer score:
+
+1. **Many-to-one compression**: `6` (Offroad) to `13` (Onroad) input parameters are compressed into a single `0–100` integer.
+2. **Interchangeable penalties**: different weather factors can sum to the same total deduction. For example, **Onroad = `79`** can result from:
+   - Dry road + strong wind (`~41 km/h`, `−21` pts) → **`79`**
+   - Dry road + cold `< 2 °C` (`−10` pts) + moderate wind (`~30 km/h`, `−11` pts) → **`79`**
+   - Slightly damp road (`road_penalty = 10`) → clamped to **`79`**
+3. **Clamping at the top and bottom**: any situation with `>= 0.2 mm/h` rain or `mud_score >= 40` is compressed onto **`59`** (Offroad) or **`58`** (Onroad), and any combination with `>= 100` total penalty points collapses onto **`0`**.
+
+A score is therefore a **summary rideability index**, not a unique weather fingerprint — which is why the UI always displays the underlying parameters (rain, mud, wind, warnings) alongside it.

@@ -385,3 +385,31 @@ Elke tabel past de waarden automatisch aan op basis van de wegdekstatus (`asphal
 | **MTB 29"** | Modder-index `< 20` | `+0,10 bar` |
 
 Onder elke tabel staan aanvullende praktijktips (koersfiets tubeless `−0,3 tot −0,5 bar`, slecht asfalt/kasseien `−0,3 tot −0,5 bar`, hookless max `5,0 bar`; gravel binnenband `+0,3 bar`, vooral asfalt/harde gravel `+0,2 tot +0,3 bar`, bikepacking-bagage bijtellen; MTB binnenband `+0,2 tot +0,3 bar`, veel asfalt/veldwegen `+0,15 tot +0,2 bar`, stevig trail-karkas/tire insert `−0,1 bar` of lichte XC-band/stenen `+0,1 bar`).
+
+---
+
+## 10. Scorebereik, Bovengrenzen & Niet-Uniciteit
+
+### 10.1 Zitten er "gaten" tussen 0 en 100?
+
+**Nee.** Wiskundig gezien is **elk geheel getal van `0` t.e.m. `100` bereikbaar** voor zowel Offroad (`computeOffroadScore`) als Onroad (`computeOnroadScore`) over alle mogelijke combinaties van invoerparameters (`0` onbereikbare waarden).
+
+In de praktijk merk je wél **sprongen** door de harde bovengrenzen (`Math.min(score, ...)`) en drempelstappen:
+
+- **Offroad**: `mud_score >= 10` begrenst op maximaal `89`; `>= 20` op `79`; `>= 40` of `precip >= 0,2 mm` op `59`. Extra drempelstappen gelden bij modderniveaus `45` (`−4`), `60` (`−8`), `75` (`−12`) en opgevroren modder (`−18`).
+- **Onroad**: `day_rain >= 0,5 mm` begrenst op maximaal `90`; `>= 1,0 mm` op `85`; licht vochtig/nat asfalt (`road_penalty >= 10`) op `79`; actieve regen (`precip >= 0,2 mm`) op `58`.
+
+Door die bovengrenzen zie je bij een licht vochtig wegdek bijvoorbeeld nooit een `82` of `88` (alles wordt afgekapt op `79`), terwijl bij droog weer met variërende wind die tussenliggende waarden wél kunnen voorkomen.
+
+### 10.2 Is elke score een unieke combinatie van parameters?
+
+**Nee.** Beide scorefuncties zijn **veel-op-één (many-to-one)**: duizenden verschillende combinaties van weerparameters leiden tot exact dezelfde score:
+
+1. **Veel-op-één compressie**: `6` (Offroad) tot `13` (Onroad) invoerparameters worden samengevat in één enkel geheel getal (`0–100`).
+2. **Uitwisselbare strafpunten**: verschillende weerfactoren kunnen optellen tot exact dezelfde aftrek. Zo kan **Onroad = `79`** onder meer ontstaan door:
+   - Droog wegdek + stevige wind (`~41 km/u`, `−21` pt) → **`79`**
+   - Droog wegdek + koude `< 2 °C` (`−10` pt) + matige wind (`~30 km/u`, `−11` pt) → **`79`**
+   - Licht vochtig wegdek (`road_penalty = 10`) → afgekapt op **`79`**
+3. **Afkappen onder- en bovenaan**: elke situatie met `>= 0,2 mm/u` regen of `mud_score >= 40` wordt samengedrukt op **`59`** (Offroad) of **`58`** (Onroad), en elke combinatie met `>= 100` totale strafpunten valt samen op **`0`**.
+
+Een score is dus een **samenvattende fietsbaarheidsindex**, geen unieke vingerafdruk van het weer — daarom toont de UI er ook altijd de onderliggende parameters (regen, modder, wind, waarschuwingen) naast.
