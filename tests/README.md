@@ -1,6 +1,6 @@
 # Aanvullende RideCheck-tests
 
-Deze bundel hoort bij `volledige_code_dump.txt`. Er is geen app geïmporteerd of productiecode gewijzigd.
+Deze bijgewerkte bundel hoort bij `volledige_code_dump.txt` en de later aangeleverde `index.ts`. Er is geen app geïmporteerd of productiecode gewijzigd.
 Getest met Node.js v24.24.0; gebruik minimaal Node 22.18 voor de bestaande Worker-tests.
 Er zijn geen extra packages nodig voor deze tests.
 
@@ -31,8 +31,9 @@ Dekking van de engine meten, zonder testhelpers in het percentage:
 node --experimental-test-coverage --test-coverage-include='public/engine.js' --test tests/*.test.mjs
 ```
 
-De Worker-code ontbreekt in de dump. Voorkom een schijnbaar groene CI door eerst de import te
-controleren; dit commando faalt terecht totdat je de echte Worker-broncode hebt teruggezet:
+Plaats de apart aangeleverde `index.ts` als `src/index.ts` in je originele project.
+Daarmee slagen alle 36 bestaande Worker-tests en alle 321 reguliere tests.
+Voorkom een schijnbaar groene CI door eerst de import te controleren:
 
 ```sh
 node --input-type=module -e "await import('./src/index.ts')"
@@ -41,6 +42,14 @@ npm test
 
 Gebruik in CI afzonderlijke stappen of verbind de twee opdrachten met `&&`, zodat een
 mislukte import de teststap blokkeert. Deze importcontrole vervangt geen Worker-tests.
+
+Worker-dekking afzonderlijk meten:
+
+```sh
+node --experimental-test-coverage --test-coverage-include='src/index.ts' --test tests/worker-api.test.mjs
+```
+
+Gemeten: 99,76% regeldekking, 96,45% takdekking en 95,12% functiedekking.
 
 ## Afzonderlijke foutreproducties
 

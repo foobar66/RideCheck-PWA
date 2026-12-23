@@ -5,8 +5,30 @@
 De bestaande suite heeft een goede basis voor scores, modder, conversies, GPX,
 vertalingen en service-workerstrategieën. De dekking is **nog niet voldoende om de hele
 applicatie als goed getest te beschouwen**. Het aantal geslaagde tests alleen is daarvoor
-geen goede maatstaf: ontbrekende Worker-code wordt als skip afgehandeld, takdekking is
-beperkt en veel frontendtests testen losse uit de bron geëxtraheerde functies.
+geen goede maatstaf: de engine-takdekking is beperkt en veel frontendtests testen losse
+uit de bron geëxtraheerde functies. De later aangeleverde Worker heeft wél sterke gemeten
+dekking: alle 36 Worker-tests slagen.
+
+## Update na ontvangst van de Worker-code
+
+De afzonderlijk aangeleverde `index.ts` is tijdelijk als `src/index.ts` geplaatst, zonder
+inhoudelijke wijzigingen. Zowel de 36 bestaande Worker-tests als de volledige reguliere
+suite zijn opnieuw uitgevoerd.
+
+- Volledige suite: **321 geslaagd, 0 gefaald, 0 overgeslagen**.
+- Worker-tests afzonderlijk: **36 geslaagd, 0 gefaald, 0 overgeslagen**.
+- Worker regeldekking: **99,76%**.
+- Worker takdekking: **96,45%**.
+- Worker functiedekking: **95,12%**.
+
+De Worker is daarmee op basis van de huidige gemockte tests goed gedekt. Dit is geen
+bewijs van een foutloze live Cloudflare-deployment of volledige browserintegratie.
+Er zijn geen extra Worker-tests toegevoegd: de bestaande suite heeft al sterke dekking.
+De twee bugs in `public/engine.js` zijn niet door deze Worker-upload hersteld.
+
+Logs: `evidence/worker-tests.log`, `evidence/worker-coverage.log` en
+`evidence/full-with-worker.log`. De onderstaande voor/na-tabel beschrijft de eerdere
+controle van alleen de tekstdump, vóór ontvangst van de Worker-code.
 
 ## Uitgevoerde controles
 
@@ -73,20 +95,19 @@ Productiecode is niet gewijzigd: de opdracht betreft beoordeling en aanvullende 
 
 ## Belangrijke beperkingen en resterende gaten
 
-1. **Worker niet beoordeelbaar.** `src/index.ts` staat niet in de dump. Alle 36 tests in
-   `worker-api.test.mjs` worden overgeslagen. De loader vangt iedere importfout af, waardoor
-   ook syntax- of andere importproblemen verborgen kunnen worden achter skips. De gebruikte
-   Node-versie is nieuw genoeg; in deze controle is het concrete probleem het ontbrekende bestand.
-   De API-handlerdekking is niet meetbaar uit dit materiaal, niet bewezen voldoende.
+1. **Worker nu beoordeeld, importafhandeling blijft aandachtspunt.** Met de aparte upload
+   slagen alle 36 tests. De loader in `worker-api.test.mjs` vangt echter iedere importfout af,
+   waardoor een toekomstige ontbrekende bron, syntaxfout of andere importfout alsnog tot
+   skips kan leiden. Houd daarom een expliciete importcontrole in CI. De dekking is gemeten
+   op de aangeleverde code met gemockte upstreamdiensten en Edge-cache.
 2. **Geen totaalpercentage voor de app.** De percentages hierboven gelden uitsluitend
-   voor de engine. Helpers geladen via `vm`, `new Function` en losse bronextracties worden
+   voor de engine; de afzonderlijke Worker-percentages staan in de update. Helpers geladen via `vm`, `new Function` en losse bronextracties worden
    niet betrouwbaar aan alle originele frontendbronregels toegeschreven. Het standaardrapport
    bevat ook testhelpers en mist andere productiebronnen; dat totaal is geen appcoverage.
 3. **Geen echte browser-eindtotest.** De bestaande frontend-/GPX-/service-workertests geven
    nuttige gedragscontrole met mocks, maar testen niet de volledige app met echte DOM,
    navigatie, import/export, browseropslag en service-workerregistratie samen. Een browserrun
-   van de originele app is niet uitgevoerd; de dump mist onder meer Worker/configuratie en
-   binaire iconen. Deze controle introduceert daarom geen onbeproefde browsertests.
+   van de originele app is niet uitgevoerd; de configuratie en binaire iconen zijn niet aangeleverd. Deze controle introduceert daarom geen onbeproefde browsertests.
 4. **Takdekking blijft 67,02%.** Resterende meetgaten omvatten onder meer timezonefallback,
    fetch-abort/timeoutpaden, minutely-nowcast, enkele KMI-/pollen-/consensusalternatieven en
    wind-/score-/dagoverzichtpaden. Sommige daarvan zijn wel via bestaande VM-tests getest;
@@ -98,8 +119,8 @@ Productiecode is niet gewijzigd: de opdracht betreft beoordeling en aanvullende 
 
 ## Prioriteiten voor een betrouwbare kwaliteitsgrens
 
-1. Lever de echte Worker-code/configuratie en iconen aan; laat importproblemen CI blokkeren
-   in plaats van alle API-tests te skippen. Voer de bestaande Worker-tests opnieuw uit.
+1. Laat Worker-importproblemen CI blokkeren in plaats van alle API-tests te skippen.
+   De Worker-tests zijn nu geslaagd; configuratie en iconen blijven nodig voor deploymentcontrole.
 2. Herstel de twee aangetoonde bugs en neem hun regressietests op in de standaardtestopdracht.
 3. Meet frontendcode met brongekoppelde instrumentatie in een echte browser en test de
    belangrijkste flows: locatie zoeken, GPX laden, ritadvies, taalwissel en offline herladen.
