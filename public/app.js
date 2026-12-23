@@ -5642,7 +5642,7 @@
            // Bepaal tijdslot (standaard huidig geselecteerd slot, of bewaarde GPX-starttijd na refresh)
            if (gpxStartTime) {
              const matchedIdx = loc.slots.findIndex(s => s.time === gpxStartTime);
-             if (matchedIdx >= 0) gpxSlotIdx = matchedIdx;
+             gpxSlotIdx = matchedIdx >= 0 ? matchedIdx : firstVisibleSlotIdx(loc);
            }
            if (gpxSlotIdx === null || gpxSlotIdx < 0 || gpxSlotIdx >= loc.slots.length) {
              gpxSlotIdx = Math.max(0, Math.min(selectedSlotIdx || 0, loc.slots.length - 1));
