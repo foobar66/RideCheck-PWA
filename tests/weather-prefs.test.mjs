@@ -117,6 +117,39 @@ test("weather-prefs: allowDrizzle=false meldt motregen onder 0.5 mm", () => {
   assert.ok(res.reasons[0].includes("motregen"));
 });
 
+test("weather-prefs: allowDrizzle=false meldt ook motregen bij 0 mm regen (hasDrizzle=true)", () => {
+  const { evaluateWeatherPrefs } = loadPrefsHelpers({
+    maxRainMm: 2,
+    allowDrizzle: false,
+    minFeelsC: null,
+    maxBft: null,
+    maxMud: null,
+    daylightOnly: false,
+  });
+  const res = evaluateWeatherPrefs({
+    rainMm: 0,
+    hasDrizzle: true,
+    feelsC: 12,
+    bft: 2,
+    mudScore: 10,
+    daylightOk: true,
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reasons.length, 1);
+  assert.ok(res.reasons[0].includes("motregen"));
+});
+
+test("weather-prefs: hoofdscherm detecteert motregen ook via precip_models >= 0.1 mm", () => {
+  assert.ok(
+    appSrc.includes('Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1)'),
+    "precip_models check for drizzle missing in app.js"
+  );
+  assert.ok(
+    appSrc.includes("s?.weather?.text || s?.weather?.label"),
+    "weather.text drizzle check missing in app.js"
+  );
+});
+
 test("weather-prefs: UI-markup is beschikbaar zonder private-only gate", () => {
   const html = fs.readFileSync(
     path.join(import.meta.dirname, "..", "public", "index.html"),

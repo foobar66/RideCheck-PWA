@@ -2388,6 +2388,12 @@
             ${(() => {
               const ev = evaluateWeatherPrefs({
                 rainMm: typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal) ? checks.rainTotal : null,
+                hasDrizzle: rideWindowSlots.some(s => {
+                  const code = Number(s?.weather?.code);
+                  if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "")) return true;
+                  const pm = s?.precip_models;
+                  return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
+                }),
                 feelsC: typeof checks?.minApparent === "number" && Number.isFinite(checks.minApparent) ? checks.minApparent : null,
                 bft: typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) ? kmhToBft(checks.maxWind) : null,
                 mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
@@ -6520,8 +6526,9 @@
        const reasons = [];
        if (p.maxRainMm !== null && typeof ctx.rainMm === "number" && ctx.rainMm > p.maxRainMm) {
          reasons.push(tr(`regen ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`, `rain ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`));
-       } else if (p.allowDrizzle === false && typeof ctx.rainMm === "number" && ctx.rainMm > 0 && ctx.rainMm < 0.5) {
-         reasons.push(tr(`motregen (${ctx.rainMm.toFixed(1)} mm)`, `drizzle (${ctx.rainMm.toFixed(1)} mm)`));
+       } else if (p.allowDrizzle === false && (ctx.hasDrizzle === true || (typeof ctx.rainMm === "number" && ctx.rainMm > 0 && ctx.rainMm < 0.5))) {
+         const mmTxt = typeof ctx.rainMm === "number" && ctx.rainMm > 0 ? ` (${ctx.rainMm.toFixed(1)} mm)` : "";
+         reasons.push(tr(`motregen mogelijk${mmTxt}`, `possible drizzle${mmTxt}`));
        }
        if (p.minFeelsC !== null && typeof ctx.feelsC === "number" && ctx.feelsC < p.minFeelsC) {
          reasons.push(tr(`gevoelstemp ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`, `feels-like ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`));
