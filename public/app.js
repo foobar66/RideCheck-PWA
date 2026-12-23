@@ -2447,7 +2447,7 @@
            ${checks.chillCheck ? `<div class="alert-note">${checks.chillCheck.text}</div>` : ""}
             ${(() => {
               const ev = evaluateWeatherPrefs({
-                rainMm: typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal) ? checks.rainTotal : null,
+                rainMm: (checks?.rainComplete && typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal)) ? checks.rainTotal : null,
                 hasDrizzle: rideWindowSlots.some(s => {
                   const code = Number(s?.weather?.code);
                   if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "")) return true;
@@ -2459,9 +2459,11 @@
                 mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
                 daylightOk: !needsLights,
               });
-              return ev.ok
-                ? `<div class="alert-note" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:#166534;">✓ ${tr("Binnen jouw weergrenzen", "Within your weather limits")}</div>`
-                : `<div class="alert-note">⚠️ ${tr("Boven jouw grens", "Above your limit")}: ${escapeHtml(ev.reasons.join(", "))}</div>`;
+              return ev.insufficient
+                ? `<div class="alert-note">⚠️ ${tr("Onvoldoende gegevens om je weergrenzen te beoordelen", "Insufficient data to evaluate your weather limits")}</div>`
+                : ev.ok
+                  ? `<div class="alert-note" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:#166534;">✓ ${tr("Binnen jouw weergrenzen", "Within your weather limits")}</div>`
+                  : `<div class="alert-note">⚠️ ${tr("Boven jouw grens", "Above your limit")}: ${escapeHtml(ev.reasons.join(", "))}</div>`;
             })()}
             ${garminRoutes.length ? `
        <details class="aq-details" style="margin-top:0.65rem;padding-top:0.65rem;">
@@ -2727,15 +2729,17 @@
               <tbody>
                 ${rows.map((s, idx) => {
                   const pm = s.precip_models || {};
-                  const inRide = idx < hours;
+                  const inRide = idx >= 1 && idx <= hours;
                   const hm = s.time.slice(11, 16);
-                  const cons = Number(s.precip_mm || 0);
-                  const consCls = cons >= 2 ? "rain-cell-high" : cons >= 0.8 ? "rain-cell-med" : cons > 0 ? "rain-cell-low" : "rain-cell-zero";
+                  const hasCons = typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm);
+                  const cons = hasCons ? s.precip_mm : 0;
+                  const consCls = !hasCons ? "rain-cell-zero" : cons >= 2 ? "rain-cell-high" : cons >= 0.8 ? "rain-cell-med" : cons > 0 ? "rain-cell-low" : "rain-cell-zero";
+                  const consTxt = hasCons ? cons.toFixed(cons > 0 && cons < 0.1 ? 2 : 1) : "—";
                   return `
              <tr class="${inRide ? "in-ride-row" : ""}">
              <td>${hm}${inRide ? " 🚴" : ""}</td>
              ${cols.map(c => fmtCell(pm[c.key])).join("")}
-             <td class="consensus-col ${consCls}">${cons.toFixed(cons > 0 && cons < 0.1 ? 2 : 1)}</td>
+             <td class="consensus-col ${consCls}">${consTxt}</td>
              </tr>
              `;
                 }).join("")}
@@ -4004,6 +4008,8 @@
             const routeLine = opt.routeMatch
               ? `<span>🚴 <strong>${escapeHtml(opt.routeMatch.route.name)}</strong> (${opt.routeMatch.route.distance_km} km)</span>`
               : "";
+            const optSlots = loc.slots.slice(opt.startIdx, opt.startIdx + opt.durHours);
+            const hasThunder = optSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
             return `
              <button type="button" class="planner-result ${idx === 0 ? "is-top" : ""}" data-plan-idx="${opt.startIdx}">
              <div class="planner-res-head">
@@ -4022,6 +4028,7 @@
              : `<span>🛣️ <strong>${escapeHtml(opt.asphalt.label)}</strong></span>`}
              ${routeLine}
              </div>
+             ${hasThunder ? `<div class="planner-advice" style="color:#fca5a5;font-weight:600;">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</div>` : ""}
              ${idx === 0 ? `<div class="planner-advice">${escapeHtml(buildPlannerAdvice(opt))}</div>` : ""}
              </button>
              `;
@@ -5811,7 +5818,7 @@
                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;">
                      <span class="badge" style="background:${scoreColor(rideScore)};">${escapeHtml(worstAsphalt.label)}</span>
-                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${rainTotal.toFixed(1)} mm</strong></span>
+                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${gpxRainComplete ? `${rainTotal.toFixed(1)} mm` : `~${rainTotal.toFixed(1)} mm*`}</strong></span>
                    </div>
                    <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
                  </div>
@@ -5961,11 +5968,15 @@
            const { picked: bestGpxDeps, dayBestMap: gpxDayBestMap } = findBestGpxDepartures();
 
            // Beste dagen vergelijking (gebruikt routespecifieke `windowHours`-score waar beschikbaar)
+           const maxScanDate = loc.slots[Math.min(loc.slots.length - 1, 72)]?.time?.slice(0, 10) || "";
            const days = (loc.daily_forecast || []).slice(0, 5);
-           const getGpxDayScore = (d) => gpxDayBestMap.has(d.date)
-             ? gpxDayBestMap.get(d.date)
-             : (isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0));
-           const bestDayScore = days.length ? Math.max(...days.map(getGpxDayScore)) : 0;
+           const getGpxDayScore = (d) => {
+             if (gpxDayBestMap.has(d.date)) return gpxDayBestMap.get(d.date);
+             if (maxScanDate && d.date <= maxScanDate) return null;
+             return isOffroad ? (d.offroad_score ?? d.ride_score ?? 0) : (d.onroad_score ?? d.ride_score ?? 0);
+           };
+           const validDayScores = days.map(getGpxDayScore).filter(v => typeof v === "number");
+           const bestDayScore = validDayScores.length ? Math.max(...validDayScores) : -1;
 
            // Tijdslot dropdown opties (daglicht-slots komende 48u + altijd het geselecteerde slot)
            const slotLimit = Math.min(loc.slots.length, Math.max(60, gpxSlotIdx + 1));
@@ -6232,6 +6243,14 @@
            </div>
            ${(() => {
              const routeAlerts = [];
+             if (winSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️")) {
+               routeAlerts.push(`<span class="gpx-chip bad">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</span>`);
+             } else if (winSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)))) {
+               routeAlerts.push(`<span class="gpx-chip bad">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</span>`);
+             }
+             if (!gpxRainComplete) {
+               routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}</span>`);
+             }
              const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
              const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null);
              if (wetSegs.length) {
@@ -6305,18 +6324,20 @@
                        ${days.map(d => {
                          const sc = getGpxDayScore(d);
                          const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
-                         const isBest = sc === bestDayScore;
-                         const thumb = sc >= 75 ? "👍" : "👎";
-                         const thumbTitle = sc >= 75
-                           ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
-                           : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
+                         const isBest = sc !== null && sc === bestDayScore;
+                         const thumb = sc === null ? "⚠️" : sc >= 75 ? "👍" : "👎";
+                         const thumbTitle = sc === null
+                           ? tr("Geen passend daglicht-ritvenster voor deze route", "No suitable daylight ride window for this route")
+                           : sc >= 75
+                             ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
+                             : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
                          return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
              <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
              <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
              <td>${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm.toFixed(1)} mm*` : `${d.precip_sum_mm.toFixed(1)} mm`) : "—"}</td>
              <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
              <td>${d.mud_score ?? 0}</td>
-             <td><strong style="color:${scoreColor(sc)};">${sc}/100</strong></td>
+             <td><strong style="color:${sc !== null ? scoreColor(sc) : "var(--text-muted)"};">${sc !== null ? `${sc}/100` : "—"}</strong></td>
              <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
              </tr>`;
                        }).join("")}

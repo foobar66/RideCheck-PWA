@@ -35,7 +35,7 @@ test("service worker: gecachte bestanden bestaan", () => {
   assert.ok(assets.length > 5);
   // Iconen zijn binair en worden hier niet gecontroleerd.
   for (const a of assets.filter((a) => a && !a.endsWith(".png"))) {
-    assert.ok(existsSync(file(a)), a);
+    assert.ok(existsSync(file(a.split("?")[0])), a);
   }
 });
 

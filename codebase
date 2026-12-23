@@ -4,37 +4,14 @@ python3 - <<'PY'
 import pathlib, re
 
 def strip_js_comments(text: str) -> str:
-    out, i, n = [], 0, len(text)
-    while i < n:
-        c = text[i]
-        nxt = text[i + 1] if i + 1 < n else ""
-        if c in ('"', "'", "`"):
-            q = c
-            out.append(c)
-            i += 1
-            while i < n:
-                ch = text[i]
-                out.append(ch)
-                if ch == "\\" and i + 1 < n:
-                    out.append(text[i + 1])
-                    i += 2
-                    continue
-                i += 1
-                if ch == q:
-                    break
-        elif c == "/" and nxt == "/":
-            i += 2
-            while i < n and text[i] != "\n":
-                i += 1
-        elif c == "/" and nxt == "*":
-            i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
-                i += 1
-            i += 2
-        else:
-            out.append(c)
-            i += 1
-    lines = [ln for ln in "".join(out).splitlines() if ln.strip()]
+    # Verwijder /* ... */ blokcomments en volledige regelcomments (// ...) zonder strings of regexes te beschadigen.
+    cleaned = re.sub(r"/\*[\s\S]*?\*/", "", text)
+    lines = []
+    for ln in cleaned.splitlines():
+        if re.match(r"^\s*//", ln):
+            continue
+        if ln.strip():
+            lines.append(ln)
     return "\n".join(lines)
 
 def strip_html_comments(text: str) -> str:
@@ -45,12 +22,17 @@ def strip_html_comments(text: str) -> str:
 files = sorted(
     p for d in ("src", "public")
     for p in pathlib.Path(d).rglob("*")
-    if p.is_file() and p.suffix in (".html", ".js", ".ts")
+    if p.is_file() and p.suffix in (".html", ".js", ".ts", ".json")
 )
 
 with open("volledige_code_dump.txt", "w", encoding="utf-8") as out_f:
     for p in files:
         raw = p.read_text(encoding="utf-8")
-        body = strip_html_comments(raw) if p.suffix == ".html" else strip_js_comments(raw)
+        if p.suffix == ".html":
+            body = strip_html_comments(raw)
+        elif p.suffix == ".json":
+            body = raw.strip()
+        else:
+            body = strip_js_comments(raw)
         out_f.write(f"FILE: {p.as_posix()}\n{body}\n\n")
 PY
