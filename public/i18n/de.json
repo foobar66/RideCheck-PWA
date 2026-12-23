@@ -517,7 +517,12 @@
     "based on main location": "basierend auf Hauptstandort",
     "Mud risk by road surface (along the route)": "Schlammrisiko nach Untergrund (auf der Route)",
     "Mud profile": "Schlammprofil",
-    "along the route": "auf der Route"
+    "along the route": "auf der Route",
+    "Thunderstorm expected — unsafe to ride": "Gewitter erwartet — Fahren unsicher",
+    "Freezing rain/ice expected — hazardous roads": "Gefrierender Regen/Glatteis erwartet — gefährlich glatt",
+    "Insufficient data to evaluate your weather limits": "Unzureichende Daten zur Prüfung deiner Wettergrenzen",
+    "No suitable daylight ride window for this route": "Kein passendes Tageslicht-Zeitfenster für diese Route",
+    "Incomplete precipitation forecast": "Unvollständige Niederschlagsvorhersage"
   },
   "patterns": [
     [

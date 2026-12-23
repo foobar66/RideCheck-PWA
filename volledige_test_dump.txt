@@ -1,0 +1,4090 @@
+FILE: tests/_helpers.mjs
+import fs from "node:fs";
+import path from "node:path";
+
+export function extractScriptTags(html) {
+  const lower = html.toLowerCase();
+  const tags = [];
+  let pos = 0;
+  while (true) {
+    const open = lower.indexOf("<script", pos);
+    if (open === -1) break;
+    const nextChar = lower[open + 7];
+    if (nextChar && !/[\s>/]/.test(nextChar)) {
+      pos = open + 7;
+      continue;
+    }
+    const openEnd = html.indexOf(">", open + 7);
+    if (openEnd === -1) break;
+    const close = lower.indexOf("</script", openEnd + 1);
+    if (close === -1) break;
+    const closeEnd = html.indexOf(">", close + 8);
+    if (closeEnd === -1) break;
+    tags.push({
+      attrs: html.slice(open + 7, openEnd),
+      body: html.slice(openEnd + 1, close),
+    });
+    pos = closeEnd + 1;
+  }
+  return tags;
+}
+
+export function loadFrontendScripts(htmlPath) {
+  const html = fs.readFileSync(htmlPath, "utf8");
+  const baseDir = path.dirname(htmlPath);
+  return extractScriptTags(html)
+    .map(({ attrs, body }) => {
+      const srcMatch = attrs.match(/\bsrc="(\/[^"]+)"/i);
+      if (srcMatch) return fs.readFileSync(path.join(baseDir, srcMatch[1].slice(1)), "utf8");
+      return body;
+    })
+    .filter((s) => s.trim().length > 0);
+}
+
+FILE: tests/_ridecheck-runtime-regression.mjs
+// Kleine DOM- en klokstub voor regressies van de echte public/app.js.
+// De applicatiecode wordt niet aangepast: alleen de automatische bootstrap wordt niet gestart.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { loadEngine } from "./engine.mjs";
+
+export const NOW = Date.parse("2026-06-15T07:00:00Z");
+export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+
+export function makeElement(id = "") {
+  const handlers = new Map(), classes = new Set(), children = [];
+  return {
+    id, value: "", innerHTML: "", textContent: "", style: {}, dataset: {}, disabled: false,
+    children, handlers,
+    classList: {
+      contains: c => classes.has(c), add: c => classes.add(c),
+      remove: c => classes.delete(c), toggle: c => classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true),
+    },
+    setAttribute() {}, removeAttribute() {}, focus() {}, blur() {}, remove() {},
+    appendChild(child) { children.push(child); },
+    prepend(child) { children.unshift(child); },
+    querySelectorAll: () => [], querySelector: () => null,
+    addEventListener(name, callback) {
+      if (!handlers.has(name)) handlers.set(name, []);
+      handlers.get(name).push(callback);
+    },
+    dispatch(name, extra = {}) {
+      const callbacks = handlers.get(name) || [];
+      assert.ok(callbacks.length, `Geen ${name}-handler op #${id}`);
+      for (const cb of [...callbacks]) cb({ target: this, preventDefault() {}, stopPropagation() {}, ...extra });
+    },
+  };
+}
+
+export function loadAppRuntime({ now = NOW, stored = {} } = {}) {
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  }
+  const store = new Map(Object.entries(stored));
+  const nodes = new Map();
+  const element = id => {
+    if (!nodes.has(id)) nodes.set(id, makeElement(id));
+    return nodes.get(id);
+  };
+  const doc = {
+    documentElement: { dataset: {} }, hidden: false,
+    getElementById: id => id === "transientLoadError"
+      ? element("app").children.find(c => c.id === id) || null
+      : element(id),
+    createElement: tag => makeElement(tag), querySelector: () => null,
+    querySelectorAll: () => [], addEventListener() {},
+  };
+  const ctx = vm.createContext({
+    console, Intl, Date: FixedDate, URL, URLSearchParams, AbortController, DOMException,
+    document: doc, navigator: { language: "nl" },
+    window: { addEventListener() {}, location: { search: "", reload() {} } },
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,String(v)), removeItem: k => store.delete(k) },
+    setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    fetch: async () => { throw new Error("Onverwachte netwerkcall in offline test"); }
+  });
+  const boot = appSource.lastIndexOf("loadLanguageDict(lang).then(");
+  assert.ok(boot > 0, "Bootstrap van app.js niet gevonden; pas de testhulp aan.");
+  vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
+  const run = code => vm.runInContext(code, ctx);
+  const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };
+  return { ctx, run, set, element, store, nodes };
+}
+
+export function makePayload({ now = NOW, tz = "Europe/Brussels" } = {}) {
+  const e = loadEngine();
+  const time = Array.from({length: 312}, (_, i) =>
+    new Date(Date.parse("2026-06-08T00:00Z") + i*3600000).toISOString().slice(0,16));
+  const fill = v => time.map(() => v);
+  const dates = Array.from({length: 13}, (_, i) => `2026-06-${String(8+i).padStart(2,"0")}`);
+  const raw = {
+    timezone: tz,
+    hourly: {
+      time, temperature_2m: fill(18), apparent_temperature: fill(17), relative_humidity_2m: fill(60),
+      precipitation: fill(0), weather_code: fill(2), wind_speed_10m: fill(10), wind_gusts_10m: fill(20),
+      wind_direction_10m: fill(270), uv_index: fill(2), shortwave_radiation: fill(300), visibility: fill(10000),
+      et0_fao_evapotranspiration: fill(0), soil_moisture_0_to_1cm: fill(0.18),
+      soil_moisture_1_to_3cm: fill(0.18), soil_moisture_3_to_9cm: fill(0.18),
+    },
+    daily: {
+      time: dates, sunrise: dates.map(d => d+"T06:00"), sunset: dates.map(d => d+"T21:00"),
+      temperature_2m_min: dates.map(()=>10), temperature_2m_max: dates.map(()=>20),
+      wind_speed_10m_max: dates.map(()=>10)
+    }
+  };
+  const pos = {id:"grimbergen", name:"Grimbergen", lat:50.934, lon:4.372, soilFactor:1, soilType:"zandleem"};
+  const loc = e.buildLocationPayload(pos, raw, e.getNowPartsForTimeZone(tz,new Date(now)), null, null, null, []);
+  return { generated_at: new Date(now).toISOString(), timezone: tz, default_location: "grimbergen",
+    location_order:["grimbergen"], locations:{grimbergen:loc}, garmin_routes:[], ai_briefing:null };
+}
+
+export function installPayload(app, payload = makePayload()) {
+  app.set("appData",payload);
+  app.run("selectedLoc = appData.default_location; selectedSlotIdx = 0; rideHours = 2;");
+  return payload.locations[payload.default_location];
+}
+
+// Real GPX routebuilding/rendering; only external map/route requests are suppressed.
+export function setupGpx(app, payload = makePayload()) {
+  const loc = installPayload(app,payload);
+  app.run(`
+    gpxData = buildGpxFromPoints([
+      {lat:50.934,lon:4.372,ele:40,ts:null,newSeg:true,segIdx:0},
+      {lat:51.10,lon:4.372,ele:45,ts:null,newSeg:false,segIdx:0},
+      {lat:51.13,lon:4.372,ele:40,ts:null,newSeg:false,segIdx:0}
+    ], 'Test route', 'test.gpx');
+    gpxBike = "road"; gpxData.avgSpeedKmh = gpxData.totalDistKm / 2;
+    gpxSlotIdx = 0; gpxStartTime = null;
+    ensureGpxSurface=()=>{}; ensureGpxMudProfile=()=>{};
+  `);
+  return loc;
+}
+
+FILE: tests/app-helpers.test.mjs
+// Unit tests voor veelgebruikte hulpfuncties in public/app.js:
+// escapeHtml, scoreColor, mudColor, UV/luchtkwaliteit/pollen-labels,
+// determineRecommendedRideType, buildRideAdvice en computeMudTrend.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+
+function extractFn(name) {
+  const start = source.indexOf(`function ${name}(`);
+  if (start < 0) throw new Error(`Functie niet gevonden in public/app.js: ${name}`);
+  let i = source.indexOf("{", start);
+  let depth = 0;
+  for (; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error(`Kon einde van functie niet bepalen: ${name}`);
+}
+
+function loadAppHelpers(overrides = {}) {
+  const names = [
+    "escapeHtml",
+    "scoreColor",
+    "scoreLabel",
+    "mudColor",
+    "uvLabel",
+    "uvColor",
+    "pm25Label",
+    "pm10Label",
+    "ozoneLabel",
+    "aqLevelColor",
+    "pollenLevelColor",
+    "determineRecommendedRideType",
+    "buildRideAdvice",
+    "addDaysStr",
+    "computeMudTrend",
+  ];
+  const ctx = vm.createContext({
+    tr: (nl, en) => nl,
+    trCompass: (c) => c,
+    getDayNames: () => ["zo", "ma", "di", "wo", "do", "vr", "za"],
+    brusselsNow: () => ({ dateStr: "2026-06-01", hour: 10 }),
+    ...overrides,
+  });
+  vm.runInContext(names.map(extractFn).join("\n"), ctx, { filename: "public/app.js (helpers)" });
+  return ctx;
+}
+
+test("escapeHtml: ontsnapt HTML-speciale tekens en verwerkt null/undefined", () => {
+  const { escapeHtml } = loadAppHelpers();
+  assert.equal(escapeHtml(`<script>alert("x" & 'y')</script>`), "&lt;script&gt;alert(&quot;x&quot; &amp; &#39;y&#39;)&lt;/script&gt;");
+  assert.equal(escapeHtml(null), "");
+  assert.equal(escapeHtml(undefined), "");
+  assert.equal(escapeHtml(42), "42");
+});
+
+test("scoreColor en mudColor: grenswaarden en ongeldige scores", () => {
+  const { scoreColor, mudColor } = loadAppHelpers();
+  assert.equal(scoreColor(null), "#64748b");
+  assert.equal(scoreColor(NaN), "#64748b");
+  assert.equal(scoreColor(80), "#4ade80");
+  assert.equal(scoreColor(60), "#a3e635");
+  assert.equal(scoreColor(40), "#facc15");
+  assert.equal(scoreColor(39), "#f87171");
+
+  assert.equal(mudColor(0), "#4ade80");
+  assert.equal(mudColor(20), "#a3e635");
+  assert.equal(mudColor(40), "#facc15");
+  assert.equal(mudColor(60), "#fb923c");
+  assert.equal(mudColor(80), "#f87171");
+});
+
+test("UV-, fijnstof-, ozon- en pollen-indicatoren: alle drempels en ongeldige invoer", () => {
+  const { uvLabel, uvColor, pm25Label, pm10Label, ozoneLabel, aqLevelColor, pollenLevelColor } = loadAppHelpers();
+  assert.deepEqual([uvLabel(2.9), uvLabel(3), uvLabel(6), uvLabel(8)], ["Laag", "Matig", "Hoog", "Zeer hoog"]);
+  assert.deepEqual([uvColor(2.9), uvColor(3), uvColor(6), uvColor(8)], ["#4ade80", "#facc15", "#fb923c", "#f87171"]);
+
+  assert.equal(pm25Label(NaN), "—");
+  assert.deepEqual([pm25Label(9), pm25Label(10), pm25Label(20), pm25Label(25), pm25Label(50)], ["Laag", "Matig", "Verhoogd", "Hoog", "Zeer hoog"]);
+  assert.equal(pm10Label(undefined), "—");
+  assert.deepEqual([pm10Label(19), pm10Label(20), pm10Label(40), pm10Label(50), pm10Label(100)], ["Laag", "Matig", "Verhoogd", "Hoog", "Zeer hoog"]);
+  assert.equal(ozoneLabel(null), "—");
+  assert.deepEqual([ozoneLabel(49), ozoneLabel(50), ozoneLabel(100), ozoneLabel(130), ozoneLabel(240)], ["Laag", "Matig", "Verhoogd", "Hoog", "Zeer hoog"]);
+
+  assert.equal(aqLevelColor(NaN, 10, 20, 30), "#52525b");
+  assert.deepEqual(
+    [aqLevelColor(5, 10, 20, 30), aqLevelColor(10, 10, 20, 30), aqLevelColor(20, 10, 20, 30), aqLevelColor(30, 10, 20, 30)],
+    ["#4ade80", "#facc15", "#fb923c", "#f87171"]
+  );
+  assert.equal(pollenLevelColor(0), "#52525b");
+  assert.deepEqual([pollenLevelColor(1), pollenLevelColor(20), pollenLevelColor(80), pollenLevelColor(200)], ["#4ade80", "#facc15", "#fb923c", "#f87171"]);
+});
+
+test("determineRecommendedRideType: respecteert expliciete keuze en kiest anders hoogste score", () => {
+  const { determineRecommendedRideType } = loadAppHelpers();
+  assert.equal(determineRecommendedRideType(20, 95, "offroad"), "offroad");
+  assert.equal(determineRecommendedRideType(95, 20, "onroad"), "onroad");
+  assert.equal(determineRecommendedRideType(80, 80, "best"), "offroad");
+  assert.equal(determineRecommendedRideType(79, 80, "best"), "onroad");
+});
+
+test("buildRideAdvice: benoemt modder, ijzel, nat wegdek en windrichting", () => {
+  const { buildRideAdvice } = loadAppHelpers();
+  const muddy = buildRideAdvice({ effMode: "offroad", primaryScore: 42, worstMud: { score: 70 }, wind: { speed_kmh: 5, depart_compass: "ZW" } });
+  assert.match(muddy, /modderige bospaden/);
+  assert.match(muddy, /Weinig wind/);
+
+  const icy = buildRideAdvice({ effMode: "onroad", primaryScore: 20, asphalt: { level: "icy" }, wind: { speed_kmh: 18, depart_compass: "NO", has_return_forecast: true } });
+  assert.match(icy, /ijzelkans/);
+  assert.match(icy, /rugwind op de terugweg/);
+
+  const beyond = buildRideAdvice({ effMode: "onroad", primaryScore: 85, asphalt: { level: "dry" }, wind: { speed_kmh: 15, depart_compass: "W", has_return_forecast: false } });
+  assert.match(beyond, /buiten voorspelling/);
+});
+
+test("computeMudTrend: berekent nachtregen, opdroogtrend, wachtadvies en ondergrondschaal", () => {
+  const { computeMudTrend } = loadAppHelpers();
+  const loc = {
+    soil_type: "zandleem",
+    slots: [
+      { time: "2026-06-01T17:00", precip_mm: 5.0 }, // buiten nachtvenster
+      { time: "2026-06-01T22:00", precip_mm: 1.2 },
+      { time: "2026-06-02T05:00", precip_mm: 0.8 },
+      { time: "2026-06-02T07:00", precip_mm: 4.0 }, // buiten nachtvenster
+    ],
+    daily_forecast: [
+      { date: "2026-06-01", mud_score: 70 },
+      { date: "2026-06-02", mud_score: 50 },
+      { date: "2026-06-03", mud_score: 30 },
+    ],
+  };
+  const res = computeMudTrend(loc, 70);
+  assert.equal(res.tonightRain, 2.0);
+  assert.equal(res.diff, -20);
+  assert.equal(res.trendIcon, "📉");
+  assert.match(res.trendText, /Droogt op/);
+  assert.match(res.advice, /Wacht bij voorkeur tot morgen/);
+  assert.deepEqual(
+    Array.from(res.surfaces, (s) => s.score),
+    [39, 56, 70, 78]
+  );
+});
+
+FILE: tests/audit-regressions.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { computeMudAtIndex, computeOffroadScore, computeOnroadScore } from "../public/engine.js";
+
+function makeHourly(len = 200, overrides = {}) {
+  const fill = (v) => Array(len).fill(v);
+  return {
+    precipitation: fill(0),
+    et0_fao_evapotranspiration: fill(0),
+    soil_moisture_0_to_1cm: fill(0.22),
+    soil_moisture_1_to_3cm: fill(0.22),
+    soil_moisture_3_to_9cm: fill(0.22),
+    temperature_2m: fill(14),
+    ...overrides,
+  };
+}
+
+test("mud: soil_data_complete en soil_data_confidence bij volledige vs. ontbrekende bodemdata", () => {
+  const full = computeMudAtIndex(makeHourly(), 180, 1.0, "zandleem");
+  assert.equal(full.soil_data_complete, true);
+  assert.equal(full.soil_data_confidence, "high");
+
+  const partialHourly = makeHourly();
+  delete partialHourly.soil_moisture_1_to_3cm;
+  const partial = computeMudAtIndex(partialHourly, 180, 1.0, "zandleem");
+  assert.equal(partial.soil_data_complete, false);
+  assert.equal(partial.soil_data_confidence, "partial");
+
+  const missing = computeMudAtIndex({}, 0, 1.0, "zandleem");
+  assert.equal(missing.soil_data_complete, false);
+  assert.equal(missing.soil_data_confidence, "low");
+});
+
+test("onroad & offroad: vriespunt + regen vs. droog weer", () => {
+  const dryOff = computeOffroadScore(0, false, 0, 10, false, 15);
+  const dryOn = computeOnroadScore(0, 0, 0, 0, 0, 15, 65, 300, 10, false, 10000, 0, 0);
+  assert.equal(dryOff, 100);
+  assert.equal(dryOn, 100);
+
+  const icyOn = computeOnroadScore(0.2, 0.2, 0.2, 0.2, 0.2, 0.5, 92, 0, 10, false, 10000, 0, 0.2);
+  assert.ok(icyOn < 50, `Expected icy onroad score < 50, got ${icyOn}`);
+});
+
+FILE: tests/coverage-aq-consensus.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine, plain } from './engine.mjs';
+const e = loadEngine();
+const time = '2026-06-01T10:00';
+
+// Soortspecifieke drempels; de bestaande suite test alleen gras volledig.
+for (const [species, label, thresholds] of [
+  ['birch', 'Berk', [20, 80, 200]], ['alder', 'Els', [20, 80, 200]],
+  ['mugwort', 'Bijvoet', [10, 30, 100]], ['ragweed', 'Ambrosia', [10, 30, 100]],
+]) {
+  thresholds.forEach((threshold, i) => test(`pollen ${species}: direct onder en op ${threshold}`, () => {
+    const input = { hourly: { time: ['onder', 'op'], [`${species}_pollen`]: [threshold - 0.1, threshold] } };
+    const snapshot = structuredClone(input);
+    const rows = e.buildAirQualityMap(input);
+    assert.equal(rows.get('onder').pollen_level, ['low', 'moderate', 'high'][i]);
+    assert.equal(rows.get('op').pollen_level, ['moderate', 'high', 'very_high'][i]);
+    assert.equal(rows.get('op').pollen_dominant, label);
+    assert.equal(rows.get('op').pollen[species], threshold);
+    assert.deepEqual(input, snapshot);
+  }));
+}
+test('pollen: hogere ernst wint van hogere absolute concentratie', () => {
+  const row = e.buildAirQualityMap({ hourly: { time: [time], grass_pollen: [50], birch_pollen: [79] } }).get(time);
+  assert.equal(row.pollen_level, 'high'); assert.equal(row.pollen_dominant, 'Gras'); assert.equal(row.pollen_max, 50);
+});
+test('pollen: gemeten nul is geen ontbrekende meting', () => {
+  const row = e.buildAirQualityMap({ hourly: { time: [time], alder_pollen: [0] } }).get(time);
+  assert.equal(row.pollen_level, 'none'); assert.equal(row.pollen.alder, 0);
+  assert.equal(row.pollen.birch, null); assert.equal(row.pollen_dominant, null);
+});
+test('luchtkwaliteit: kortere meetreeksen lekken niet naar latere uren', () => {
+  const rows = e.buildAirQualityMap({ hourly: { time: ['a','b'], pm10: [12.26], ozone: [4.26] } });
+  assert.equal(rows.size, 1); assert.equal(rows.get('a').pm10, 12.3); assert.equal(rows.get('a').ozone, 4.3);
+  assert.equal(rows.get('a').eaqi, null); assert.equal(rows.has('b'), false);
+});
+const models = ['knmi_seamless', 'meteofrance_seamless', 'icon_eu', 'ecmwf_ifs025'];
+function consensus(codes, precipitation = 0, initialCode = 61) {
+  const raw = { hourly: { time: [time], precipitation: [0], weather_code: [initialCode] } };
+  const extra = { hourly: { time: [time] } };
+  models.forEach((m, i) => {
+    extra.hourly[`precipitation_${m}`] = [precipitation];
+    extra.hourly[`weather_code_${m}`] = [codes[i]];
+  });
+  const snapshot = structuredClone({ raw, extra });
+  const result = e.applyMultiModelConsensus(raw, extra, time, null, models);
+  assert.deepEqual({ raw, extra }, snapshot);
+  return result;
+}
+for (const code of [56,57,66,67,71,73,75,77,85,86,96,99]) {
+  test(`consensus: twee bevestigde gevaarlijke WMO-codes ${code} blijven behouden`, () => {
+    assert.equal(consensus([code,code,2,2]).forecastWmo[0], code);
+  });
+}
+test('consensus: één onweeruitschieter tegen drie droge modellen wordt niet bevestigd', () => {
+  assert.equal(consensus([95,0,1,2]).forecastWmo[0], 1);
+});
+test('consensus: droogmodelmediaan selecteert bovenste middencode bij even aantal', () => {
+  assert.equal(consensus([0,1,2,3]).forecastWmo[0], 2);
+});
+test('consensus: regen zonder natte WMO-codes gebruikt beschikbare modelcodes', () => {
+  assert.equal(consensus([0,1,2,3], 0.5).forecastWmo[0], 2);
+});
+test('consensus: droge modellen wissen gewone regen zonder droge WMO-alternatieven', () => {
+  assert.equal(consensus([61,61,61,61]).forecastWmo[0], 2);
+});
+// WMO-classificatie gebeurt na afronding op twee decimalen.
+for (const [rain, expected] of [[0.074,2],[0.079,51],[0.08,51],[0.494,51],[0.499,61],[0.5,61]]) {
+  test(`radar: ${rain} mm bepaalt WMO-grens ${expected}`, () => {
+    const raw = { hourly: { time: [time], precipitation: [0], weather_code: [2] } };
+    const result = e.applyMultiModelConsensus(raw, null, time, new Map([[time,rain]]), []);
+    assert.equal(result.forecastWmo[0], expected);
+    assert.equal(result.forecastPrecip[0], Math.round(rain * 100) / 100);
+    assert.deepEqual(plain(result.modelsTbl.get(time)), { radar: Math.round(rain * 100) / 100 });
+  });
+}
+test('consensus: tijdstempels worden gekoppeld, niet arrayposities', () => {
+  const raw = { hourly: { time: ['2026-06-01T09:00',time], precipitation: [7,3], weather_code: [61,61] } };
+  const extra = { hourly: { time: [time,'2026-06-01T09:00'], precipitation_icon_eu: [0.4,99] } };
+  const result = e.applyMultiModelConsensus(raw, extra, time, null, ['icon_eu']);
+  assert.deepEqual(plain(result.forecastPrecip), [7,0.4]); assert.equal(result.modelsTbl.size, 1);
+});
+
+FILE: tests/coverage-network-lifecycle.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine } from './engine.mjs';
+
+// Geen echte timers/netwerk: expliciete mocks controleren opruimen na ieder foutpad.
+for (const outcome of ['success','http','json','network']) {
+  test(`fetch lifecycle: timer en abortlistener worden opgeruimd bij ${outcome}`, async () => {
+    let timerCallback, added, removed, cleared;
+    const marker = new Error(outcome);
+    const externalSignal = { aborted: false, addEventListener(type, callback, options) {
+      assert.equal(type, 'abort'); assert.equal(options.once, true); added = callback;
+    }, removeEventListener(type, callback) { assert.equal(type,'abort'); removed = callback; } };
+    const e = loadEngine({
+      setTimeout(callback, ms) { timerCallback = callback; assert.equal(ms,123); return 42; },
+      clearTimeout(id) { cleared = id; },
+      fetch: async (url, options) => {
+        assert.equal(url, 'https://example.invalid/data'); assert.equal(options.cache, 'no-store');
+        assert.equal(options.signal.aborted, false);
+        if (outcome === 'network') throw marker;
+        return { ok: outcome !== 'http', status: 503, json: async () => {
+          if (outcome === 'json') throw marker;
+          return { value: 9 };
+        } };
+      },
+    });
+    const request = e.fetchJsonWithTimeout('https://example.invalid/data',123,externalSignal);
+    if (outcome === 'success') assert.equal((await request).value,9);
+    else if (outcome === 'http') await assert.rejects(request,/HTTP 503/);
+    else await assert.rejects(request, error => error === marker);
+    assert.equal(typeof timerCallback,'function'); assert.equal(cleared,42); assert.equal(removed,added);
+  });
+}
+test('fetch lifecycle: bewuste abort heeft voorrang op gelijktijdige timeout', async () => {
+  let triggerTimeout;
+  const external = new AbortController();
+  const e = loadEngine({ setTimeout(callback) { triggerTimeout = callback; return 1; }, clearTimeout() {},
+    fetch: async (url,{signal}) => new Promise((resolve,reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted','AbortError')), {once:true});
+    }),
+  });
+  const request = e.fetchJsonWithTimeout('https://example.invalid',123,external.signal);
+  external.abort(); triggerTimeout();
+  await assert.rejects(request, error => error.name === 'AbortError');
+});
+for (const name of ['fetchAirQuality','fetchMultiModelConsensus','fetchOpenMeteoMinutely15','fetchKmiObservations']) {
+  test(`optionele bron ${name}: ongeldige JSON geeft null, geen gefingeerde data`, async () => {
+    const e = loadEngine({fetch: async () => ({ok:true,json:async()=>{throw new SyntaxError('Invalid JSON');}})});
+    const args = name === 'fetchMultiModelConsensus' ? [50.9,4.4,['icon_eu']] : [50.9,4.4];
+    assert.equal(await e[name](...args),null);
+  });
+}
+
+FILE: tests/coverage-payload-integration.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRideCheckPayload, geocodeLocations } from '../public/engine.js';
+const now = '2026-06-15T12:00';
+function forecast() {
+  const time = Array.from({length:312},(_,i)=>new Date(Date.parse('2026-06-08T00:00Z')+i*3600000).toISOString().slice(0,16));
+  const fill = value => time.map(()=>value);
+  const days = Array.from({length:13},(_,i)=>`2026-06-${String(8+i).padStart(2,'0')}`);
+  return { timezone:'Europe/Brussels',hourly:{time,temperature_2m:fill(18),apparent_temperature:fill(18),relative_humidity_2m:fill(60),
+    precipitation:fill(0),weather_code:fill(2),wind_speed_10m:fill(10),wind_gusts_10m:fill(20),wind_direction_10m:fill(270),
+    shortwave_radiation:fill(300),visibility:fill(10000),et0_fao_evapotranspiration:fill(0),
+    soil_moisture_0_to_1cm:fill(0.18),soil_moisture_1_to_3cm:fill(0.18),soil_moisture_3_to_9cm:fill(0.18)},
+    daily:{time:days,sunrise:days.map(d=>d+'T06:00'),sunset:days.map(d=>d+'T21:00'),temperature_2m_min:days.map(()=>10),temperature_2m_max:days.map(()=>20)}};
+}
+function setup(t,{kmi=false,radar=false,aq=null,codes=[2,2,2,2],rain=[0,0.2,0.4,10]}={}) {
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-06-15T10:00:00Z')});
+  const raw=forecast(),snapshot=structuredClone(raw),requests=[];
+  const models=['knmi_seamless','meteofrance_seamless','icon_eu','ecmwf_ifs025'];
+  const extra={hourly:{time:[now]}};
+  models.forEach((m,i)=>{extra.hourly[`precipitation_${m}`]=[rain[i]];extra.hourly[`weather_code_${m}`]=[codes[i]];});
+  t.mock.method(globalThis,'fetch',async input=>{
+    const u=new URL(input,'https://ridecheck.test');requests.push(u);
+    let body;
+    if(u.searchParams.has('models')) body=extra;
+    else if(u.hostname==='air-quality-api.open-meteo.com') body=aq;
+    else if(u.pathname==='/api/kmi-obs') body=kmi?{in_zone:true,station:'Ukkel',hours:[{time:now,precip_mm:1,humidity_pct:95}]}:null;
+    else if(u.pathname==='/api/buienradar') body=radar?{lines:['141|12:00']}:null;
+    else if(u.searchParams.has('minutely_15')) body=null;
+    else body=raw;
+    return {ok:true,json:async()=>body};
+  });
+  return {raw,snapshot,requests};
+}
+test('integratie: mediaan en bronmodels bereiken huidige slot zonder bronmutatie',async t=>{
+  const {raw,snapshot}=setup(t);
+  const p=await buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  const current=p.locations.grimbergen.current;
+  assert.equal(current.precip_mm,0.3);assert.equal(current.precip_models.ecmwf,10);
+  assert.equal(current.precip_models.knmi,0);assert.deepEqual(raw,snapshot);
+});
+test('integratie: bevestigde sneeuw wordt niet als helder doorgegeven',async t=>{
+  setup(t,{codes:[75,75,2,2],rain:[0,0,0,0]});
+  const current=(await buildRideCheckPayload(50.934,4.372)).locations.grimbergen.current;
+  assert.equal(current.weather.code,75);assert.equal(current.weather.text,'Zware sneeuw');
+});
+test('integratie: KMI-waarneming en vochtigheidsvloer bereiken huidige slot',async t=>{
+  const {raw,snapshot}=setup(t,{kmi:true});
+  const loc=(await buildRideCheckPayload(50.934,4.372)).locations.grimbergen;
+  assert.equal(loc.current.precip_mm,1);assert.equal(loc.current.humidity_pct,95);
+  assert.equal(loc.kmi_obs.station,'Ukkel');assert.equal(loc.kmi_obs.applied_hours,1);
+  assert.deepEqual(raw,snapshot);
+});
+test('integratie: radar verhoogt modelmediaan en maakt regen zichtbaar',async t=>{
+  setup(t,{radar:true});
+  const current=(await buildRideCheckPayload(50.934,4.372)).locations.grimbergen.current;
+  assert.equal(current.precip_models.radar,0.83);assert.equal(current.precip_mm,0.83);
+  assert.equal(current.weather.code,61);
+});
+for(const [value,label] of [[0,'Goed'],[20,'Redelijk'],[40,'Matig'],[60,'Slecht'],[80,'Zeer slecht']]) {
+  test(`integratie: AQI ${value} bereikt payload als ${label}`,async t=>{
+    setup(t,{aq:{hourly:{time:[now],european_aqi:[value],alder_pollen:[200],pm10:[12.26],ozone:[4.26]}}});
+    const aq=(await buildRideCheckPayload(50.934,4.372)).locations.grimbergen.current.air_quality;
+    assert.equal(aq.eaqi,value);assert.equal(aq.eaqi_label,label);assert.equal(aq.pollen_dominant,'Els');
+    assert.equal(aq.pollen_level,'very_high');assert.equal(aq.pm10,12.3);assert.equal(aq.ozone,4.3);
+  });
+}
+for(const result of [null,{},'geen array']) {
+  test(`geocoding: afwijkende results ${JSON.stringify(result)} geeft lege lijst`,async t=>{
+    t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({results:result})}));
+    assert.deepEqual(await geocodeLocations('Leuven'),[]);
+  });
+}
+test('geocoding: ongeldige JSON wordt als fout doorgegeven',async t=>{
+  const error=new SyntaxError('Invalid JSON');
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>{throw error;}}));
+  await assert.rejects(geocodeLocations('Leuven'),actual=>actual===error);
+});
+
+FILE: tests/engine-core.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { degToCompass, kmhToBft, wmoInfo, computeMudAtIndex, computeOffroadScore, computeOnroadScore, computeDirectionAnchors, geocodeLocations } from '../public/engine.js';
+
+test('compass wraps negative and 360-degree bearings', () => {
+  for (const [deg, expected] of [[0,'N'],[360,'N'],[-360,'N'],[90,'O'],[180,'Z'],[270,'W'],[-90,'W'],[22.5,'NNO'],[45,'NO']]) assert.equal(degToCompass(deg),expected);
+});
+test('Beaufort boundary values and invalid inputs', () => {
+  const boundaries=[1,6,12,20,29,39,50,62,75,89,103,118];
+  boundaries.forEach((v,i)=>{assert.equal(kmhToBft(v),i+1);assert.equal(kmhToBft(v-0.01),i);});
+  assert.equal(kmhToBft(null),0);assert.equal(kmhToBft('invalid'),0);
+});
+test('WMO dangerous weather codes are not silently reported as clear', () => {
+  for (const code of [56,57,66,67,71,75,95,96,99]) {
+    const w=wmoInfo(code); assert.equal(w.code,code);assert.notEqual(w.text,'Onbekend');assert.notEqual(w.text,'Helder');
+  }
+  assert.equal(wmoInfo(999).text,'Onbekend');
+});
+test('mud score stays bounded and reacts to rain and saturated soil', () => {
+  const make=(rain,soil,temp=10)=>({precipitation:Array(180).fill(rain),et0_fao_evapotranspiration:Array(180).fill(0),soil_moisture_0_to_1cm:Array(180).fill(soil),soil_moisture_1_to_3cm:Array(180).fill(soil),soil_moisture_3_to_9cm:Array(180).fill(soil),temperature_2m:Array(180).fill(temp)});
+  const dry=computeMudAtIndex(make(0,0.18),179,1,'zandleem');
+  const wet=computeMudAtIndex(make(0.5,0.46),179,1,'zandleem');
+  assert.equal(dry.score,0);assert.ok(wet.score>dry.score);assert.ok(wet.score<=100);
+  assert.equal(wet.rain_3h_mm,1.5);assert.equal(wet.rain_6h_mm,3);
+});
+test('thaw and frozen wet ground are flagged',()=>{
+  const h={precipitation:Array(180).fill(0.3),et0_fao_evapotranspiration:Array(180).fill(0),soil_moisture_0_to_1cm:Array(180).fill(0.4),temperature_2m:Array(180).fill(2)};
+  h.temperature_2m[175]=-2;
+  assert.equal(computeMudAtIndex(h,179,1,'leem').thaw_mud,true);
+  h.temperature_2m[179]=0;
+  const frozen=computeMudAtIndex(h,179,1,'leem');assert.equal(frozen.frozen,true);assert.equal(frozen.level,'frozen');
+});
+test('offroad scoring: clear baseline, thresholds and clamping',()=>{
+  assert.equal(computeOffroadScore(0,false,0,0,false,15),100);
+  assert.equal(computeOffroadScore(0,false,0,22,false,15),100);
+  assert.equal(computeOffroadScore(0,false,0,23,false,15),99);
+  assert.equal(computeOffroadScore(0,false,0,0,true,15),90);
+  assert.equal(computeOffroadScore(0,false,0,0,false,1),90);
+  assert.equal(computeOffroadScore(100,true,20,100,true,-10),0);
+});
+test('onroad score: dry baseline, active rain cap, day-rain cap, ice and fog',()=>{
+  const score=(patch={})=>{const p={precipH:0,rain3h:0,rain6h:0,rain12h:0,rain24h:0,temp:15,hum:60,solar:300,windSpeed:5,gustWarning:false,visM:10000,uncertaintyPenalty:0,dayRainMm:0,...patch};return computeOnroadScore(...Object.values(p));};
+  assert.equal(score(),100);assert.equal(score({dayRainMm:0.5}),90);assert.equal(score({dayRainMm:1}),85);
+  assert.ok(score({precipH:0.2})<=58);assert.ok(score({temp:0,hum:95})<=45);
+  assert.equal(score({visM:499}),88);assert.equal(score({visM:500}),94);
+  assert.ok(score({windSpeed:40,gustWarning:true})<score());
+});
+test('direction anchors are empty outside supported Belgian region',()=>{
+  assert.deepEqual(computeDirectionAnchors(40,-74,'New York'),{});
+  assert.deepEqual(computeDirectionAnchors(NaN,4,'bad'),{});
+  const a=computeDirectionAnchors(50.934,4.372,'Grimbergen');assert.ok(Object.keys(a).length>0);
+});
+test('geocoding ignores too-short queries without network',async()=>{
+  assert.deepEqual(await geocodeLocations(' '),[]);assert.deepEqual(await geocodeLocations('A'),[]);
+});
+
+FILE: tests/engine-network.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { geocodeLocations } from '../public/engine.js';
+
+test('geocoding validates and normalizes API results', async t => {
+  const old=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=old;});
+  let requested;
+  globalThis.fetch=async (url)=>{requested=new URL(url);return {ok:true,json:async()=>({results:[{name:'Leuven',latitude:50.87923,longitude:4.70098,country_code:'BE'}, {name:'Broken',latitude:'oops',longitude:4},{latitude:1,longitude:2}]})};};
+  const results=await geocodeLocations(' Leuven ', 'nl');
+  assert.equal(requested.searchParams.get('name'),'Leuven');
+  assert.equal(requested.searchParams.get('count'),'6');
+  assert.deepEqual(results,[{name:'Leuven',admin1:'',country:'',country_code:'BE',lat:50.8792,lon:4.701}]);
+});
+test('unsupported geocoding language falls back to English',async t=>{
+  const old=globalThis.fetch;t.after(()=>{globalThis.fetch=old;});
+  let lang;
+  globalThis.fetch=async url=>{lang=new URL(url).searchParams.get('language');return {ok:true,json:async()=>({results:[]})};};
+  assert.deepEqual(await geocodeLocations('Gent','xx'),[]);assert.equal(lang,'en');
+});
+test('geocoding HTTP failures propagate rather than pretending no matches',async t=>{
+  const old=globalThis.fetch;t.after(()=>{globalThis.fetch=old;});
+  globalThis.fetch=async()=>({ok:false,status:503});
+  await assert.rejects(geocodeLocations('Leuven'),/HTTP 503/);
+});
+
+FILE: tests/engine-radar-kmi-fetch.test.mjs
+// Tests voor de nowcast- en KMI-fetchers in engine.js en hun integratie in de payload:
+// fetchKmiObservations, fetchLocationRadarNowcast (Buienradar -> Open-Meteo fallback),
+// fetchOpenMeteoMinutely15 en Buienradar-intensiteitsconversie.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadEngine, hourly } from "./engine.mjs";
+
+const ok = (data) => ({ ok: true, json: async () => data });
+const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
+
+// ---------------------------------------------------------------------------
+// fetchKmiObservations
+// ---------------------------------------------------------------------------
+
+test("KMI-fetch: buiten België geen netwerkverzoek", async () => {
+  let calls = 0;
+  const e = loadEngine({ fetch: async () => (calls++, ok({})) });
+  for (const [lat, lon] of [[48.85, 2.35], [52.37, 4.9], [40.7, -74]]) {
+    assert.equal(await e.fetchKmiObservations(lat, lon), null);
+  }
+  assert.equal(calls, 0);
+});
+
+test("KMI-fetch: URL gebruikt Worker-proxy met 3 decimalen", async () => {
+  let url;
+  const data = { in_zone: true, station: "Ukkel", hours: [{ time: "2026-01-01T10:00", precip_mm: 0 }] };
+  const e = loadEngine({ fetch: async (u) => ((url = u), ok(data)) });
+  const out = await e.fetchKmiObservations(50.93456, 4.37234);
+  assert.equal(url, "/api/kmi-obs?lat=50.935&lon=4.372");
+  assert.equal(out.station, "Ukkel");
+});
+
+test("KMI-fetch: buiten zone, lege uren of fout geeft null", async () => {
+  for (const fetch of [
+    async () => ok({ in_zone: false, hours: [] }),
+    async () => ok({ in_zone: true, hours: [] }),
+    async () => ok({ in_zone: true }),
+    async () => ok(null),
+    async () => ({ ok: false, status: 502 }),
+    async () => { throw new Error("offline"); },
+  ]) {
+    assert.equal(await loadEngine({ fetch }).fetchKmiObservations(50.9, 4.4), null);
+  }
+});
+
+test("KMI-fetch: bewuste abort wordt niet ingeslikt", async () => {
+  const c = new AbortController();
+  c.abort();
+  const e = loadEngine({ fetch: async () => ok({}) });
+  await assert.rejects(e.fetchKmiObservations(50.9, 4.4, c.signal), (err) => err.name === "AbortError");
+});
+
+// ---------------------------------------------------------------------------
+// fetchOpenMeteoMinutely15
+// ---------------------------------------------------------------------------
+
+test("minutely15: kwartierwaarden worden per uur opgeteld, ongeldige waarden genegeerd", async () => {
+  let url;
+  const e = loadEngine({
+    fetch: async (u) => ((url = new URL(u)), ok({
+      minutely_15: {
+        time: ["2026-06-01T10:00", "2026-06-01T10:15", "2026-06-01T10:30", "2026-06-01T11:00", "kort", "2026-06-01T12:00"],
+        precipitation: [0.1, 0.2, null, 0.5, 9, NaN],
+      },
+    })),
+  });
+  const m = await e.fetchOpenMeteoMinutely15(48.856789, 2.351234);
+  assert.equal(url.searchParams.get("latitude"), "48.8568");
+  assert.equal(url.searchParams.get("minutely_15"), "precipitation");
+  assert.equal(m.size, 2);
+  assert.ok(near(m.get("2026-06-01T10:00"), 0.1));
+  assert.ok(near(m.get("2026-06-01T11:00"), 0.7));
+});
+
+test("minutely15: ontbrekende of lege reeksen en fouten geven null", async () => {
+  for (const fetch of [
+    async () => ok({}),
+    async () => ok({ minutely_15: { time: [], precipitation: [] } }),
+    async () => ok({ minutely_15: { time: "x", precipitation: [1] } }),
+    async () => { throw new Error("offline"); },
+  ]) {
+    assert.equal(await loadEngine({ fetch }).fetchOpenMeteoMinutely15(48.8, 2.3), null);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Buienradar-conversie en radar-dispatch
+// ---------------------------------------------------------------------------
+
+test("buienradar: intensiteit 0 is droog, 77 is 0.1 mm/u, 141 is 10 mm/u", async () => {
+  const e = loadEngine({ fetch: async () => ok({ lines: ["000|10:00", "077|11:00", "141|12:00"] }) });
+  const m = await e.fetchBuienradarRadarNowcast(50.9, 4.3, { dateStr: "2026-06-01", hour: 10 });
+  assert.equal(m.get("2026-06-01T10:00"), 0);
+  assert.ok(near(m.get("2026-06-01T11:00"), 0.1 / 12));
+  assert.ok(near(m.get("2026-06-01T12:00"), 10 / 12));
+});
+
+test("buienradar: net na middernacht horen late radarregels bij gisteren", async () => {
+  const e = loadEngine({ fetch: async () => ok({ lines: ["109|23:00", "109|23:55", "109|00:05"] }) });
+  const m = await e.fetchBuienradarRadarNowcast(50.9, 4.3, { dateStr: "2026-03-01", hour: 0 });
+  assert.ok(m.has("2026-02-28T23:00"), "schrikkeljaarloze februari-overgang");
+  assert.ok(m.has("2026-03-01T00:00"));
+});
+
+test("buienradar: ongeldige regels en lege lijst geven null", async () => {
+  for (const lines of [[], ["geen-streep", "abc|10:00", "077|1"], undefined]) {
+    const e = loadEngine({ fetch: async () => ok({ lines }) });
+    assert.equal(await e.fetchBuienradarRadarNowcast(50.9, 4.3, { dateStr: "2026-06-01", hour: 10 }), null);
+  }
+});
+
+test("radar-dispatch: binnen Benelux wordt Buienradar gebruikt zonder Open-Meteo-call", async () => {
+  const urls = [];
+  const e = loadEngine({ fetch: async (u) => (urls.push(u), ok({ lines: ["109|10:00"] })) });
+  const m = await e.fetchLocationRadarNowcast(50.93, 4.37, { dateStr: "2026-06-01", hour: 10 });
+  assert.ok(m.has("2026-06-01T10:00"));
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /^\/api\/buienradar\?lat=50\.93&lon=4\.37$/);
+});
+
+test("radar-dispatch: Buienradar leeg of stuk -> fallback op Open-Meteo 15-minuten", async () => {
+  for (const brResponse of [() => ok({ lines: [] }), () => ({ ok: false, status: 500 })]) {
+    const urls = [];
+    const e = loadEngine({
+      fetch: async (u) => {
+        urls.push(u);
+        if (u.startsWith("/api/buienradar")) return brResponse();
+        return ok({ minutely_15: { time: ["2026-06-01T10:00"], precipitation: [0.4] } });
+      },
+    });
+    const m = await e.fetchLocationRadarNowcast(50.93, 4.37, { dateStr: "2026-06-01", hour: 10 });
+    assert.equal(urls.length, 2);
+    assert.match(urls[1], /minutely_15=precipitation/);
+    assert.ok(near(m.get("2026-06-01T10:00"), 0.4));
+  }
+});
+
+test("radar-dispatch: buiten Benelux nooit de Buienradar-proxy aanroepen", async () => {
+  const urls = [];
+  const e = loadEngine({ fetch: async (u) => (urls.push(u), ok({ minutely_15: { time: ["2026-06-01T10:00"], precipitation: [0] } })) });
+  await e.fetchLocationRadarNowcast(48.85, 2.35, { dateStr: "2026-06-01", hour: 10 });
+  assert.equal(urls.length, 1);
+  assert.ok(!urls[0].includes("/api/buienradar"));
+});
+
+// ---------------------------------------------------------------------------
+// Integratie: KMI-observaties in de volledige payload
+// ---------------------------------------------------------------------------
+
+function forecast() {
+  const start = Date.parse("2026-05-25T00:00:00Z");
+  const length = 312;
+  const time = Array.from({ length }, (_, i) => new Date(start + i * 3600000).toISOString().slice(0, 16));
+  const h = hourly(length);
+  Object.assign(h, {
+    time,
+    apparent_temperature: Array(length).fill(15),
+    relative_humidity_2m: Array(length).fill(60),
+    weather_code: Array(length).fill(0),
+    shortwave_radiation: Array(length).fill(300),
+    visibility: Array(length).fill(10000),
+  });
+  const days = Array.from({ length: 6 }, (_, i) => `2026-06-0${i + 1}`);
+  return {
+    timezone: "Europe/Brussels",
+    hourly: h,
+    daily: { time: days, sunrise: days.map((d) => d + "T06:00"), sunset: days.map((d) => d + "T20:00"),
+      temperature_2m_min: Array(6).fill(10), temperature_2m_max: Array(6).fill(20) },
+  };
+}
+
+function payloadEngine(raw, kmi) {
+  const instant = Date.parse("2026-06-01T08:00:00Z"); // 10:00 in Brussel
+  class FixedDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [instant])); }
+    static now() { return instant; }
+  }
+  return loadEngine({
+    Date: FixedDate,
+    fetch: async (url) => {
+      if (url.startsWith("/api/kmi-obs")) return ok(kmi);
+      const u = new URL(url, "https://ridecheck.test");
+      if (u.hostname === "api.open-meteo.com" && u.pathname === "/v1/forecast" && !u.searchParams.has("models") && u.searchParams.has("hourly")) return ok(raw);
+      throw new Error("Optionele bron niet beschikbaar");
+    },
+  });
+}
+
+test("payload: KMI-regen en -vochtigheid worden ingemengd en als metadata teruggegeven", async () => {
+  const kmi = {
+    in_zone: true, station: "Ukkel", code: 6447, distance_km: 15.2,
+    hours: [
+      { time: "2026-06-01T10:00", precip_mm: 1.2, temp_c: 14.1, humidity_pct: 97, soil_temp_5cm_c: 12 },
+      { time: "2026-06-01T09:00", precip_mm: 2.5, temp_c: 14.5, humidity_pct: 95 },
+      { time: "2026-06-01T08:00", precip_mm: 0, temp_c: 15, humidity_pct: 90 },
+    ],
+  };
+  const dry = await payloadEngine(forecast(), { in_zone: false, hours: [] }).buildRideCheckPayload(50.934, 4.372, "Grimbergen");
+  const wet = await payloadEngine(forecast(), kmi).buildRideCheckPayload(50.934, 4.372, "Grimbergen");
+  const l = wet.locations.grimbergen;
+  assert.equal(dry.locations.grimbergen.kmi_obs, null);
+  assert.equal(l.kmi_obs.station, "Ukkel");
+  assert.equal(l.kmi_obs.code, 6447);
+  assert.equal(l.kmi_obs.distance_km, 15.2);
+  assert.equal(l.kmi_obs.precip_1h_mm, 1.2);
+  assert.equal(l.kmi_obs.precip_24h_mm, 3.7);
+  assert.equal(l.kmi_obs.applied_hours, 2);
+  assert.equal(l.current.precip_mm, 1.2);
+  assert.equal(l.current.humidity_pct, 97);
+  assert.ok(l.current.mud.score > dry.locations.grimbergen.current.mud.score, "waargenomen regen verhoogt de modderscore");
+});
+
+FILE: tests/engine.mjs
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+// Alleen de export-syntax wordt aangepast; alle functies komen uit de echte broncode.
+const source = readFileSync(new URL('../public/engine.js', import.meta.url), 'utf8');
+export function loadEngine(overrides = {}) {
+  const context = vm.createContext({
+    URL, URLSearchParams, AbortController, DOMException, setTimeout, clearTimeout,
+    fetch: async () => { throw new Error('Onverwachte netwerkcall: voeg een mock toe'); },
+    ...overrides,
+  });
+  vm.runInContext(source.replace(/^export\s+/gm, ''), context, { filename: 'public/engine.js' });
+  return context;
+}
+export const plain = value => JSON.parse(JSON.stringify(value));
+export function hourly(length = 168, overrides = {}) {
+  const fill = value => Array(length).fill(value);
+  return {
+    precipitation: fill(0), et0_fao_evapotranspiration: fill(0),
+    soil_moisture_0_to_1cm: fill(0.18), soil_moisture_1_to_3cm: fill(0.18),
+    soil_moisture_3_to_9cm: fill(0.18), temperature_2m: fill(15),
+    wind_speed_10m: fill(10), wind_gusts_10m: fill(20), wind_direction_10m: fill(270),
+    ...overrides,
+  };
+}
+export function slots(length = 4, overrides = {}) {
+  return Array.from({ length }, (_, i) => ({
+    time: `2026-06-01T${String(10 + i).padStart(2, '0')}:00`,
+    temp_c: 15, humidity_pct: 60, precip_mm: 0, solar_wm2: 300,
+    visibility_m: 10000, weather: { code: 0 },
+    mud: { score: 0, frozen: false, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    wind: { speed_kmh: 10, gusts_kmh: 20 }, ...overrides,
+  }));
+}
+export const sun = { '2026-06-01': { sunrise: '06:00', sunset: '20:00' } };
+
+FILE: tests/extra-api.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { geocodeLocations, buildRideCheckPayload } from "../public/engine.js";
+
+const reply = (body, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body });
+const pad = (n) => String(n).padStart(2, "0");
+
+/** Open-Meteo-achtige data: 7 dagen terug en 6 vooruit, rond 15 juni 2026. */
+function forecast({ rain = 0 } = {}) {
+  const time = [];
+  const days = [];
+  for (let d = 8; d <= 20; d++) {
+    days.push(`2026-06-${pad(d)}`);
+    for (let h = 0; h < 24; h++) time.push(`2026-06-${pad(d)}T${pad(h)}:00`);
+  }
+  const fill = (v) => time.map(() => v);
+  return {
+    timezone: "Europe/Brussels",
+    hourly: {
+      time,
+      temperature_2m: fill(18), apparent_temperature: fill(18), relative_humidity_2m: fill(55),
+      precipitation: fill(rain), weather_code: fill(rain ? 61 : 1), wind_speed_10m: fill(10),
+      wind_direction_10m: fill(225), wind_gusts_10m: fill(20), uv_index: fill(3),
+      shortwave_radiation: fill(300), visibility: fill(20000), et0_fao_evapotranspiration: fill(0.1),
+      soil_moisture_0_to_1cm: fill(0.2), soil_moisture_1_to_3cm: fill(0.2), soil_moisture_3_to_9cm: fill(0.2),
+    },
+    daily: {
+      time: days,
+      sunrise: days.map((d) => `${d}T05:30`),
+      sunset: days.map((d) => `${d}T21:55`),
+      temperature_2m_min: days.map(() => 12),
+      temperature_2m_max: days.map(() => 22),
+      wind_speed_10m_max: days.map(() => 15),
+    },
+  };
+}
+
+/** Alleen de hoofdvoorspelling slaagt; alle optionele bronnen falen. */
+function mockWeather(t, data) {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-06-15T10:00:00Z") });
+  return t.mock.method(globalThis, "fetch", async (url) => {
+    const u = String(url);
+    return u.includes("soil_moisture") ? reply(data) : reply({}, false);
+  });
+}
+
+test("geocode: te korte zoekterm doet geen request", async (t) => {
+  const f = t.mock.method(globalThis, "fetch", async () => reply({}));
+  assert.deepEqual(await geocodeLocations(" a "), []);
+  assert.equal(f.mock.callCount(), 0);
+});
+
+test("geocode: taal-fallback, filtering en afronding", async (t) => {
+  const f = t.mock.method(globalThis, "fetch", async () => reply({ results: [
+    { name: "Meise", latitude: 50.938123, longitude: 4.327987 },
+    { name: "Kapot", latitude: "x", longitude: 4 },
+    { latitude: 1, longitude: 1 },
+  ] }));
+  const out = await geocodeLocations("Meise", "xx");
+  assert.deepEqual(out, [{ name: "Meise", admin1: "", country: "", country_code: "", lat: 50.9381, lon: 4.328 }]);
+  assert.equal(new URL(f.mock.calls[0].arguments[0]).searchParams.get("language"), "en");
+});
+
+test("geocode: HTTP-fout wordt doorgegeven", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => reply({}, false));
+  await assert.rejects(geocodeLocations("Gent"), /HTTP 500/);
+});
+
+test("payload: werkt ook als alle optionele bronnen falen", async (t) => {
+  mockWeather(t, forecast());
+  const p = await buildRideCheckPayload(50.934, 4.372);
+  const loc = p.locations.grimbergen;
+  assert.equal(p.default_location, "grimbergen");
+  assert.equal(loc.current.time, "2026-06-15T12:00");
+  assert.equal(loc.slots.length, 121);
+  assert.equal(loc.daily_forecast.length, 6);
+  assert.equal(loc.rain_history_48h.length, 8);
+  assert.equal(loc.kmi_obs, null);
+  assert.equal(loc.current.air_quality, null);
+  assert.equal(loc.current.precip_models, null);
+});
+
+test("payload: alle scores liggen tussen 0 en 100", async (t) => {
+  mockWeather(t, forecast({ rain: 1 }));
+  const loc = (await buildRideCheckPayload(50.85, 4.35, "Brussel")).locations.brussel;
+  for (const s of loc.slots) {
+    assert.equal(s.offroad_scores.length, 8);
+    for (const v of [s.ride_score, ...s.offroad_scores, ...s.onroad_scores]) {
+      if (v !== null) assert.ok(v >= 0 && v <= 100, `${s.time}: ${v}`);
+    }
+  }
+});
+
+test("payload: ritvenster voorbij de laatste slot is null", async (t) => {
+  mockWeather(t, forecast());
+  const loc = (await buildRideCheckPayload(50.85, 4.35, "Brussel")).locations.brussel;
+  const last = loc.slots.at(-1);
+  assert.notEqual(last.offroad_scores[0], null);
+  assert.equal(last.offroad_scores[1], null);
+  assert.equal(last.onroad_scores[7], null);
+});
+
+test("payload: ontbrekende neerslag blijft null en kost punten", async (t) => {
+  const data = forecast();
+  data.hourly.precipitation[data.hourly.time.indexOf("2026-06-15T12:00")] = null;
+  mockWeather(t, data);
+  const loc = (await buildRideCheckPayload(50.85, 4.35, "Brussel")).locations.brussel;
+  assert.equal(loc.current.precip_mm, null);
+  assert.equal(loc.current.ride_score, loc.slots[1].ride_score - 15);
+});
+
+test("payload: fout in de hoofdvoorspelling wordt doorgegeven", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => reply({}, false));
+  await assert.rejects(buildRideCheckPayload(50.85, 4.35), /HTTP 500/);
+});
+
+FILE: tests/extra-assets.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+
+const file = (path) => new URL(`../public/${path}`, import.meta.url);
+const json = (path) => JSON.parse(readFileSync(file(path), "utf8"));
+
+const keys = (value, prefix = "") =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.entries(value).flatMap(([k, v]) => keys(v, `${prefix}/${k}`))
+    : [prefix];
+
+test("i18n: fr, de en es hebben dezelfde sleutels", () => {
+  const reference = keys(json("i18n/fr.json")).sort();
+  for (const lang of ["de", "es"]) {
+    assert.deepEqual(keys(json(`i18n/${lang}.json`)).sort(), reference, lang);
+  }
+});
+
+test("i18n: patronen zijn geldige regexen met kloppende $-verwijzingen", () => {
+  for (const lang of ["fr", "de", "es"]) {
+    for (const [source, replacement] of json(`i18n/${lang}.json`).patterns) {
+      const groups = new RegExp(`${source}|`).exec("").length - 1;
+      for (const [, n] of replacement.matchAll(/\$(\d)/g)) {
+        assert.ok(Number(n) >= 1 && Number(n) <= groups, `${lang}: ${source} → $${n}`);
+      }
+    }
+  }
+});
+
+test("service worker: gecachte bestanden bestaan", () => {
+  const sw = readFileSync(file("sw.js"), "utf8");
+  const list = sw.match(/STATIC_ASSETS = \[([\s\S]*?)\]/)[1];
+  const assets = [...list.matchAll(/"\/([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(assets.length > 5);
+  // Iconen zijn binair en worden hier niet gecontroleerd.
+  for (const a of assets.filter((a) => a && !a.endsWith(".png"))) {
+    assert.ok(existsSync(file(a.split("?")[0])), a);
+  }
+});
+
+test("manifest: verplichte PWA-velden", () => {
+  const m = json("manifest.json");
+  assert.equal(m.start_url, "/");
+  assert.equal(m.display, "standalone");
+  assert.deepEqual(m.icons.map((i) => i.sizes), ["192x192", "512x512"]);
+});
+
+FILE: tests/extra-helpers.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { degToCompass, kmhToBft, wmoInfo, computeDirectionAnchors } from "../public/engine.js";
+
+test("degToCompass: sectorgrenzen, negatieve en ongeldige waarden", () => {
+  const cases = [[0, "N"], [11.24, "N"], [11.25, "NNO"], [90, "O"], [180, "Z"], [270, "W"],
+    [348.75, "N"], [360, "N"], [-90, "W"], [810, "O"], [null, "N"], ["abc", "N"]];
+  for (const [deg, label] of cases) assert.equal(degToCompass(deg), label, `deg=${deg}`);
+});
+
+test("kmhToBft: elke Beaufort-grens", () => {
+  const limits = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+  limits.forEach((limit, bft) => {
+    assert.equal(kmhToBft(limit - 0.01), bft);
+    assert.equal(kmhToBft(limit), bft + 1);
+  });
+  assert.equal(kmhToBft(null), 0);
+});
+
+test("wmoInfo: bekende, afgeronde en onbekende codes", () => {
+  assert.equal(wmoInfo(99).text, "Zwaar onweer met hagel");
+  assert.equal(wmoInfo("99").code, 99);
+  assert.equal(wmoInfo(98.6).code, 99);
+  for (const v of [null, undefined, "x"]) {
+    assert.deepEqual(wmoInfo(v), { code: -1, text: "Onbekend", icon: "⛅" });
+  }
+});
+
+test("computeDirectionAnchors: buiten het gebied of ongeldig geeft {}", () => {
+  assert.deepEqual(computeDirectionAnchors(48.85, 2.35), {});
+  assert.deepEqual(computeDirectionAnchors(NaN, 4.3), {});
+  assert.deepEqual(computeDirectionAnchors(50.9, undefined), {});
+});
+
+test("computeDirectionAnchors: eigen naam uitgesloten, max. 2 plaatsen per richting", () => {
+  const anchors = computeDirectionAnchors(50.934, 4.372, " grimbergen ");
+  assert.ok(Object.keys(anchors).length > 4);
+  for (const label of Object.values(anchors)) {
+    const names = label.split(" / ");
+    assert.ok(names.length <= 2);
+    assert.ok(!names.includes("Grimbergen"));
+  }
+});
+
+FILE: tests/extra-scoring.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { computeMudAtIndex, computeOffroadScore, computeOnroadScore } from "../public/engine.js";
+
+const N = 200;
+const IDX = 180;
+function hourly({ temp = 15, soil = 0.18, et0 = 0 } = {}) {
+  const fill = (v) => Array(N).fill(v);
+  return {
+    precipitation: fill(0),
+    et0_fao_evapotranspiration: fill(et0),
+    soil_moisture_0_to_1cm: fill(soil),
+    soil_moisture_1_to_3cm: fill(soil),
+    soil_moisture_3_to_9cm: fill(soil),
+    temperature_2m: fill(temp),
+  };
+}
+const mud = (h, factor = 1) => computeMudAtIndex(h, IDX, factor, "zandleem");
+
+test("modder: droog geeft 0", () => {
+  const m = mud(hourly());
+  assert.equal(m.score, 0);
+  assert.equal(m.level, "dry");
+});
+
+test("modder: verse zware regen en bodemfactor", () => {
+  const h = hourly();
+  h.precipitation[IDX] = 15;
+  assert.equal(mud(h).score, 57);
+  assert.equal(mud(h).level, "wet");
+  assert.equal(mud(h, 1.2).score, 68);
+  assert.equal(mud(h).rain_3h_mm, 15);
+});
+
+test("modder: toekomstige regen telt niet mee", () => {
+  const h = hourly();
+  h.precipitation[IDX + 1] = 50;
+  assert.equal(mud(h).score, 0);
+});
+
+test("modder: oude regen droogt sneller bij veel verdamping", () => {
+  const cold = hourly();
+  const warm = hourly({ et0: 0.2 });
+  cold.precipitation[IDX - 100] = warm.precipitation[IDX - 100] = 30;
+  assert.ok(mud(cold).score > mud(warm).score);
+});
+
+test("modder: score blijft begrensd op 100", () => {
+  const h = hourly({ soil: 0.6 });
+  h.precipitation.fill(10);
+  assert.equal(mud(h, 2).score, 100);
+});
+
+test("modder: opdooi na nachtvorst", () => {
+  const h = hourly({ temp: 3, soil: 0.35 });
+  h.temperature_2m[IDX - 6] = -2;
+  const m = mud(h);
+  assert.equal(m.thaw_mud, true);
+  assert.equal(m.score, 38);
+  assert.equal(m.level, "muddy");
+});
+
+test("modder: nat en vriezend geeft 'frozen'", () => {
+  const h = hourly({ temp: 0 });
+  h.precipitation[IDX] = 15;
+  assert.equal(mud(h).level, "frozen");
+});
+
+test("modder: leeg object gebruikt standaardwaarden", () => {
+  const m = computeMudAtIndex({}, 0, 1, "zandleem");
+  assert.equal(m.score, 10);
+  assert.equal(m.soil_moisture, 0.25);
+});
+
+const off = (o = {}) => {
+  const a = { mud: 0, frozen: false, rain: 0, wind: 0, gust: false, temp: 10, ...o };
+  return computeOffroadScore(a.mud, a.frozen, a.rain, a.wind, a.gust, a.temp);
+};
+
+test("offroad: drempels en aftrek", () => {
+  const cases = [[{}, 100], [{ mud: 9 }, 94], [{ mud: 10 }, 89], [{ mud: 19 }, 88], [{ mud: 20 }, 79],
+    [{ mud: 39 }, 76], [{ mud: 40 }, 59], [{ mud: 45 }, 59], [{ mud: 60 }, 55], [{ mud: 75 }, 41],
+    [{ mud: 34, frozen: true }, 79], [{ mud: 35, frozen: true }, 60], [{ rain: 1 }, 59], [{ rain: 10 }, 59],
+    [{ wind: 22 }, 100], [{ wind: 32 }, 93], [{ wind: 100 }, 82], [{ gust: true }, 90],
+    [{ temp: 2 }, 100], [{ temp: 1.9 }, 90],
+    [{ mud: 100, frozen: true, rain: 10, wind: 100, gust: true, temp: -5 }, 0]];
+  for (const [input, expected] of cases) assert.equal(off(input), expected, JSON.stringify(input));
+});
+
+const on = (o = {}) => {
+  const a = { p: 0, r3: 0, r6: 0, r12: 0, r24: 0, temp: 18, hum: 50, solar: 0, wind: 0,
+    gust: false, vis: 20000, unc: 0, day: 0, ...o };
+  return computeOnroadScore(a.p, a.r3, a.r6, a.r12, a.r24, a.temp, a.hum, a.solar, a.wind,
+    a.gust, a.vis, a.unc, a.day);
+};
+
+test("onroad: neerslag, ijzel, mist, wind en dagregen", () => {
+  const cases = [[{}, 100], [{ p: 0.2 }, 58], [{ p: 0.5 }, 53], [{ p: 0.1, temp: 0 }, 34],
+    [{ vis: 999 }, 94], [{ vis: 499 }, 88], [{ wind: 28 }, 91], [{ gust: true }, 88],
+    [{ unc: -10 }, 100], [{ day: 0.49 }, 100], [{ day: 0.5 }, 90], [{ day: 1 }, 85]];
+  for (const [input, expected] of cases) assert.equal(on(input), expected, JSON.stringify(input));
+});
+
+test("onroad: zon en wind drogen het asfalt", () => {
+  const wet = { r3: 0.5, r6: 1.2 };
+  assert.ok(on({ ...wet, solar: 400, wind: 18 }) > on(wet));
+});
+
+test("onroad: score daalt nooit bij minder regen", () => {
+  let previous = 100;
+  for (const p of [0, 0.05, 0.1, 0.2, 0.5, 1, 3, 10]) {
+    const score = on({ p });
+    assert.ok(score <= previous && score >= 0, `p=${p}`);
+    previous = score;
+  }
+});
+
+FILE: tests/gpx.mjs
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { kmhToBft } from '../public/engine.js';
+const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+function block(start,end){
+  const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
+  if(a<0||b<0) throw new Error(`GPX-testhulp: bronfunctie niet gevonden (${start}). Controleer de nieuwe app.js-structuur.`);
+  return source.slice(a,b);
+}
+// Laad echte, aaneengesloten functiedefinities; start geen browserinterface.
+export function loadGpx(overrides={}){
+  const context=vm.createContext({
+    COMPASS_16:['N','NNO','NO','ONO','O','OZO','ZO','ZZO','Z','ZZW','ZW','WZW','W','WNW','NW','NNW'],
+    kmhToBft,isEn:()=>false,gpxSegStepKm:10,gpxMudState:{key:null,hourlyList:[]},...overrides,
+  });
+  vm.runInContext(block('function gpxHaversine(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
+  return context;
+}
+
+FILE: tests/gpx_reverse.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { loadFrontendScripts } from "./_helpers.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, "../public");
+const PRIVATE_HTML = path.resolve(__dirname, "../../index.html");
+
+function extractFn(src, name) {
+  const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(src);
+  if (!m) throw new Error(`Function not found: ${name}`);
+  let i = src.indexOf("{", src.indexOf(")", m.index));
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "{") depth++;
+    else if (src[j] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return src.slice(m.index, j + 1);
+}
+
+function extractConstArr(src, name) {
+  const m = new RegExp(`const\\s+${name}\\s*=`).exec(src);
+  if (!m) throw new Error(`Const not found: ${name}`);
+  let i = src.indexOf("[", m.index);
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "[") depth++;
+    else if (src[j] === "]") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return src.slice(m.index, j + 1) + ";";
+}
+
+function createHarness(htmlPath) {
+  const frontendSrc = loadFrontendScripts(htmlPath).join("\n");
+  const ctx = vm.createContext({
+    console,
+    Math,
+    Number,
+    Date,
+    Array,
+    Object,
+    String,
+    isFinite,
+    Infinity,
+    Map,
+    Set,
+  });
+  vm.runInContext(
+    `
+    let lang = "nl";
+    const tr = (nl, en) => (lang === "nl" ? nl : en);
+    let gpxData = null;
+    let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false };
+    let renderCount = 0;
+    function renderGpxModal() { renderCount++; }
+    ${extractConstArr(frontendSrc, "COMPASS_16")}
+    ${extractConstArr(frontendSrc, "VB_SOIL_MUNIS")}
+    ${["gpxHaversine", "gpxBearing", "gpxDegToCompass", "buildGpxFromPoints", "reverseGpxRoute"]
+      .map((n) => extractFn(frontendSrc, n))
+      .join("\n")}
+    globalThis.__gpx = {
+      build: (pts, opts) => buildGpxFromPoints(pts, "Test Loop", "test.gpx", opts),
+      setData: (g) => { gpxData = g; },
+      getData: () => gpxData,
+      setMud: (m) => { gpxMudState = m; },
+      getMud: () => gpxMudState,
+      reverse: () => reverseGpxRoute(),
+      getRenderCount: () => renderCount,
+    };
+  `,
+    ctx
+  );
+  return ctx.__gpx;
+}
+
+const targets = [{ name: "public PWA", path: path.join(PUBLIC_DIR, "index.html") }];
+if (fs.existsSync(PRIVATE_HTML)) {
+  targets.push({ name: "private PWA", path: PRIVATE_HTML });
+}
+
+for (const target of targets) {
+  test(`[${target.name}] reverseGpxRoute preserves distance, surfacePts, avgSpeed and reverses elevation, mapPts and mud anchors`, () => {
+    const api = createHarness(target.path);
+    const pts = [];
+    const N = 200;
+    const baseTs = Date.UTC(2026, 11, 20, 9, 0, 0);
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * 2 * Math.PI;
+      const ele = i < 60 ? 20 + i * 1.2 : 92 - ((i - 60) / 140) * 72;
+      pts.push({
+        lat: 50.93 + 0.02 * Math.sin(a),
+        lon: 4.37 + 0.03 * (1 - Math.cos(a)),
+        ele,
+        ts: baseTs + i * 12000,
+        newSeg: i === 0,
+        segIdx: 0,
+      });
+    }
+
+    const fwd = api.build(pts);
+    assert.equal(fwd.isReversed, false);
+    assert.equal(fwd.isLoop, true);
+    assert.ok(fwd.totalDistKm > 10, "expected > 10 km loop");
+    assert.ok(fwd.avgSpeedKmh > 10 && fwd.avgSpeedKmh < 35, `unexpected avgSpeed: ${fwd.avgSpeedKmh}`);
+
+    api.setData(fwd);
+    const totKm = fwd.totalDistKm;
+    api.setMud({
+      key: fwd.surfacePts,
+      loading: false,
+      anchors: [
+        { kmStart: 0, kmEnd: totKm / 2, muniName: "StartTown" },
+        { kmStart: totKm / 2, kmEnd: totKm, muniName: "EndTown" },
+      ],
+      hourlyList: ["H_START", "H_END"],
+      error: false,
+    });
+
+    api.reverse();
+    const rev = api.getData();
+    const mudRev = api.getMud();
+    assert.equal(rev.isReversed, true);
+    assert.ok(Math.abs(rev.totalDistKm - fwd.totalDistKm) < 1e-6);
+    assert.equal(rev.surfacePts, fwd.surfacePts);
+    assert.equal(rev.avgSpeedKmh, fwd.avgSpeedKmh);
+    assert.equal(rev.movingHours, fwd.movingHours);
+    assert.ok(Math.abs(rev.profile[0].ele - fwd.profile[fwd.profile.length - 1].ele) < 1e-6);
+    assert.ok(Math.abs(rev.mapPts[0].lat - fwd.mapPts[fwd.mapPts.length - 1].lat) < 1e-6);
+    assert.deepEqual(mudRev.hourlyList, ["H_END", "H_START"]);
+    assert.equal(mudRev.anchors[0].muniName, "EndTown");
+    assert.ok(Math.abs(mudRev.anchors[0].kmStart - 0) < 1e-6);
+    assert.ok(Math.abs(mudRev.anchors[1].kmEnd - totKm) < 1e-6);
+
+    api.reverse();
+    const rev2 = api.getData();
+    const mudRev2 = api.getMud();
+    assert.equal(rev2.isReversed, false);
+    assert.equal(rev2.surfacePts, fwd.surfacePts);
+    assert.deepEqual(mudRev2.hourlyList, ["H_START", "H_END"]);
+    assert.equal(api.getRenderCount(), 2);
+  });
+}
+
+FILE: tests/i18n_coverage.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { loadFrontendScripts } from "./_helpers.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, "../public");
+
+const frontendSrc = loadFrontendScripts(path.join(PUBLIC_DIR, "index.html")).join("\n");
+
+function extractFn(src, name) {
+  const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(src);
+  if (!m) throw new Error(`Function not found: ${name}`);
+  let i = src.indexOf("{", src.indexOf(")", m.index));
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "{") depth++;
+    else if (src[j] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return src.slice(m.index, j + 1);
+}
+
+const LANGS = ["fr", "de", "es"];
+
+for (const lang of LANGS) {
+  test(`i18n/${lang}.json is valid JSON and translates dynamic asphalt, offroad, onroad & temp-swing notes`, () => {
+    const dict = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, "i18n", `${lang}.json`), "utf8"));
+    assert.ok(dict.strings && typeof dict.strings === "object");
+    assert.ok(Array.isArray(dict.patterns));
+
+    // Validate every regex pattern compiles cleanly
+    for (const [pat] of dict.patterns) {
+      assert.doesNotThrow(() => new RegExp(pat), `${lang}: invalid regex ${pat}`);
+    }
+
+    const untranslated = [];
+    const ctx = vm.createContext({ console, Math, Number, String, Array, Object, isFinite, Infinity });
+    vm.runInContext(
+      `
+      const lang = ${JSON.stringify(lang)};
+      const activeDict = ${JSON.stringify(dict)};
+      const activePatterns = (activeDict.patterns || []).map(([p, r]) => [new RegExp(p), r]);
+      const isEn = () => false;
+      const trSoil = (s) => activeDict.soil?.[s] || s;
+      const computeModelUncertaintyPenalty = (loc, idx, h, rain) => loc.__uncPen || 0;
+      const __miss = [];
+      function tr(nl, en) {
+        if (activeDict.strings && Object.prototype.hasOwnProperty.call(activeDict.strings, en)) {
+          return activeDict.strings[en];
+        }
+        for (const [re, repl] of activePatterns) {
+          if (re.test(en)) return en.replace(re, repl);
+        }
+        __miss.push(en);
+        return en;
+      }
+      ${[
+        "scoreLabel",
+        "computeAsphaltStatus",
+        "buildOffroadExplanation",
+        "buildOnroadExplanation",
+        "buildTempSwingTip",
+      ]
+        .map((n) => extractFn(frontendSrc, n))
+        .join("\n")}
+      globalThis.__api = {
+        scoreLabel,
+        computeAsphaltStatus,
+        buildOffroadExplanation,
+        buildOnroadExplanation,
+        buildTempSwingTip,
+        getMisses: () => __miss,
+      };
+    `,
+      ctx
+    );
+
+    const api = ctx.__api;
+
+    // 1. Score labels
+    for (const s of [10, 30, 50, 70, 85, 95]) api.scoreLabel(s);
+
+    // 2. All asphalt levels & causes
+    const asphaltSlots = [
+      { precip_mm: 0.4, temp_c: 0.5, humidity_pct: 95, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: {} },
+      { precip_mm: 0, temp_c: 0.5, humidity_pct: 95, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 0.5 } },
+      { precip_mm: 0, temp_c: 0.5, humidity_pct: 95, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: {} },
+      { precip_mm: 0.8, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: {} },
+      { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_3h_mm: 1.8, rain_6h_mm: 3.5 } },
+      { precip_mm: 0.2, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: {} },
+      { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 2.0 } },
+      { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, weather: { code: 53 }, mud: {} },
+      { precip_mm: 0, temp_c: 7, humidity_pct: 80, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_24h_mm: 6.0 } },
+      { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 0.6 } },
+      { precip_mm: 0, temp_c: 6, humidity_pct: 97, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_24h_mm: 0.9 } },
+      { precip_mm: 0, temp_c: 9, humidity_pct: 86, solar_wm2: 120, wind: { speed_kmh: 15 }, mud: { rain_24h_mm: 1.0 } },
+      { precip_mm: 0, temp_c: 20, humidity_pct: 50, solar_wm2: 400, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 0.1 } },
+      { precip_mm: 0, temp_c: 20, humidity_pct: 50, solar_wm2: 400, wind: { speed_kmh: 5 }, mud: {} },
+    ];
+    for (const s of asphaltSlots) {
+      const a = api.computeAsphaltStatus(s);
+      api.buildOnroadExplanation({ __uncPen: 5 }, 0, 3, a, { rainTotal: 0.3, maxWind: 24 }, { gust_warning: true }, true);
+      api.buildOnroadExplanation({ __uncPen: 8 }, 0, 3, a, { rainTotal: 0, maxWind: 10 }, { gust_warning: false }, false);
+    }
+
+    // 3. All Offroad mud states + extras
+    const mudViews = [
+      { score: 50, frozen: true, thaw_mud: false, soil_type: "zandleem", soil_moisture: 0.35, rain_48h_mm: 5.0, rain_7d_mm: 10, et0_48h_mm: 1.2 },
+      { score: 50, frozen: false, thaw_mud: true, soil_type: "leem", soil_moisture: 0.4, rain_48h_mm: 6.0, rain_7d_mm: 12, et0_48h_mm: 1.0 },
+      { score: 85, frozen: false, thaw_mud: false, soil_type: "leem", soil_moisture: 0.45, rain_48h_mm: 20, rain_7d_mm: 40, et0_48h_mm: 0.5 },
+      { score: 65, frozen: false, thaw_mud: false, soil_type: "zandleem", soil_moisture: 0.4, rain_48h_mm: 12, rain_7d_mm: 22, et0_48h_mm: 1.0 },
+      { score: 45, frozen: false, thaw_mud: false, soil_type: "zandleem", soil_moisture: 0.35, rain_48h_mm: 6, rain_7d_mm: 10, et0_48h_mm: 1.5 },
+      { score: 25, frozen: false, thaw_mud: false, soil_type: "zand", soil_moisture: 0.25, rain_48h_mm: 2, rain_7d_mm: 5, et0_48h_mm: 3.0 },
+      { score: 10, frozen: false, thaw_mud: false, soil_type: "zand", soil_moisture: 0.18, rain_48h_mm: 0, rain_7d_mm: 0, et0_48h_mm: 6.0 },
+    ];
+    for (const m of mudViews) {
+      api.buildOffroadExplanation(m, { rainTotal: 0.4, maxWind: 26 }, { gust_warning: true }, true);
+    }
+
+    // 4. Temp swing tips
+    api.buildTempSwingTip(4, 14, 4, 14);
+    api.buildTempSwingTip(5, 14, 14, 5);
+    api.buildTempSwingTip(5, 12, 8, 9);
+
+    untranslated.push(...api.getMisses());
+    assert.deepEqual(untranslated, [], `${lang}: untranslated strings found`);
+  });
+}
+
+FILE: tests/input-and-stale-observation.test.mjs
+// Bewust afzonderlijk: deze regressietests tonen twee nog niet opgeloste fouten.
+// Plaats deze map naast tests/ en public/; run expliciet zoals beschreven in README.md.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { geocodeLocations } from '../public/engine.js';
+import { loadEngine } from '../tests/engine.mjs';
+
+test('BUG: geocoding mag ontbrekende coördinaten niet omzetten naar 0,0', async t => {
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({results:[
+    {name:'Geen coördinaten',latitude:null,longitude:null},
+    {name:'Lege coördinaten',latitude:'',longitude:''},
+    {name:'Wel geldig',latitude:0,longitude:0},
+  ]})}));
+  assert.deepEqual(await geocodeLocations('Test'),[
+    {name:'Wel geldig',admin1:'',country:'',country_code:'',lat:0,lon:0},
+  ]);
+});
+test('BUG: vochtigheid van urenoude KMI-waarneming mag actuele vochtigheid niet verhogen', () => {
+  const e=loadEngine();
+  const times=['2026-06-01T06:00','2026-06-01T10:00'];
+  const hourly={precipitation:[0,0],relative_humidity_2m:[60,60]};
+  e.applyKmiObservations(hourly,times,times[1],{hours:[{time:times[0],humidity_pct:99,precip_mm:0}]});
+  assert.equal(hourly.relative_humidity_2m[1],60);
+});
+
+FILE: tests/mud_parity.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { computeMudAtIndex } from "../public/engine.js";
+import { loadFrontendScripts } from "./_helpers.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const privateIndexPath = path.resolve(__dirname, "../../index.html");
+
+function loadPrivateMudFn() {
+  if (!fs.existsSync(privateIndexPath)) return null;
+  const src = loadFrontendScripts(privateIndexPath).join("\n").replace(/\r\n/g, "\n");
+  const delegated = src.match(
+    /function computeLocalMudScoreAtIdx\([\s\S]*?engineMod\?\.computeMudAtIndex[\s\S]*?\n\s*\}/
+  );
+  if (delegated) {
+    return new Function("engineMod", `return ${delegated[0]}`)({ computeMudAtIndex });
+  }
+  const match = src.match(
+    /function computeLocalMudScoreAtIdx\([\s\S]*?\n\s*return \{ score, color, rain72h, frozen, thawMud \};\n\s*\}/
+  );
+  if (!match) {
+    throw new Error(`computeLocalMudScoreAtIdx not found in ${privateIndexPath}`);
+  }
+  return new Function(`return ${match[0]}`)();
+}
+
+function makeHourly(overrides = {}) {
+  const n = 200;
+  const h = {
+    precipitation: Array(n).fill(0),
+    et0_fao_evapotranspiration: Array(n).fill(0.05),
+    soil_moisture_0_to_1cm: Array(n).fill(0.25),
+    soil_moisture_1_to_3cm: Array(n).fill(0.25),
+    soil_moisture_3_to_9cm: Array(n).fill(0.25),
+    temperature_2m: Array(n).fill(10),
+  };
+  for (const [k, fn] of Object.entries(overrides)) {
+    for (let i = 0; i < n; i++) h[k][i] = fn(i, h[k][i]);
+  }
+  return h;
+}
+
+const IDX = 180;
+
+const SCENARIOS = [
+  {
+    name: "1. Dry summer",
+    soilFactor: 1.0,
+    soilType: "zandleem",
+    expected: { score: 0, color: "#4ade80", frozen: false, thawMud: false },
+    h: makeHourly({
+      et0_fao_evapotranspiration: () => 0.2,
+      soil_moisture_0_to_1cm: () => 0.16,
+      soil_moisture_1_to_3cm: () => 0.16,
+      soil_moisture_3_to_9cm: () => 0.16,
+      temperature_2m: () => 22,
+    }),
+  },
+  {
+    name: "2. Light recent rain (zandleem)",
+    soilFactor: 1.0,
+    soilType: "zandleem",
+    expected: { score: 36, color: "#a3e635", frozen: false, thawMud: false },
+    h: makeHourly({
+      precipitation: (i) => (i >= 175 && i <= 180 ? 0.6 : 0),
+      soil_moisture_0_to_1cm: () => 0.32,
+      soil_moisture_1_to_3cm: () => 0.3,
+      soil_moisture_3_to_9cm: () => 0.28,
+    }),
+  },
+  {
+    name: "3. Multi-day cold winter rain (leem 1.2)",
+    soilFactor: 1.2,
+    soilType: "leem",
+    expected: { score: 100, color: "#f87171", frozen: false, thawMud: false },
+    h: makeHourly({
+      precipitation: (i) => (i >= 60 && i <= 120 ? 0.5 : i >= 168 && i <= 180 ? 0.2 : 0),
+      et0_fao_evapotranspiration: () => 0.01,
+      soil_moisture_0_to_1cm: () => 0.42,
+      soil_moisture_1_to_3cm: () => 0.44,
+      soil_moisture_3_to_9cm: () => 0.43,
+      temperature_2m: () => 3,
+    }),
+  },
+  {
+    name: "4. Multi-day warm summer rain (leem 1.2)",
+    soilFactor: 1.2,
+    soilType: "leem",
+    expected: { score: 22, color: "#a3e635", frozen: false, thawMud: false },
+    h: makeHourly({
+      precipitation: (i) => (i >= 60 && i <= 120 ? 0.5 : 0),
+      et0_fao_evapotranspiration: () => 0.25,
+      soil_moisture_0_to_1cm: () => 0.3,
+      soil_moisture_1_to_3cm: () => 0.32,
+      soil_moisture_3_to_9cm: () => 0.35,
+      temperature_2m: () => 24,
+    }),
+  },
+  {
+    name: "5. Thaw mud after night frost",
+    soilFactor: 1.0,
+    soilType: "zandleem",
+    expected: { score: 60, color: "#fb923c", frozen: false, thawMud: true },
+    h: makeHourly({
+      precipitation: (i) => (i >= 150 && i <= 165 ? 0.4 : 0),
+      soil_moisture_0_to_1cm: () => 0.36,
+      soil_moisture_1_to_3cm: () => 0.35,
+      soil_moisture_3_to_9cm: () => 0.34,
+      temperature_2m: (i) => (i >= 170 && i <= 176 ? -1.5 : 3.0),
+    }),
+  },
+  {
+    name: "6. Frozen wet ground",
+    soilFactor: 1.0,
+    soilType: "zandleem",
+    expected: { score: 79, color: "#38bdf8", frozen: true, thawMud: false },
+    h: makeHourly({
+      precipitation: (i) => (i >= 150 && i <= 175 ? 0.6 : 0),
+      soil_moisture_0_to_1cm: () => 0.4,
+      soil_moisture_1_to_3cm: () => 0.4,
+      soil_moisture_3_to_9cm: () => 0.4,
+      temperature_2m: () => -2.0,
+    }),
+  },
+  {
+    name: "7. Missing soil & temp (nulls)",
+    soilFactor: 1.0,
+    soilType: "zandleem",
+    expected: { score: 38, color: "#a3e635", frozen: false, thawMud: false },
+    h: makeHourly({
+      precipitation: (i) => (i >= 170 && i <= 180 ? 0.5 : 0),
+      soil_moisture_0_to_1cm: () => null,
+      soil_moisture_1_to_3cm: () => null,
+      soil_moisture_3_to_9cm: () => null,
+      temperature_2m: () => null,
+    }),
+  },
+];
+
+const computePrivateJs = loadPrivateMudFn();
+
+for (const sc of SCENARIOS) {
+  test(`Mud model regression & parity: ${sc.name}`, () => {
+    const pub = computeMudAtIndex(sc.h, IDX, sc.soilFactor, sc.soilType);
+    const pubNorm = {
+      score: pub.score,
+      color: pub.color,
+      frozen: Boolean(pub.frozen && pub.score >= 35),
+      thawMud: Boolean(pub.thaw_mud),
+    };
+
+    assert.deepEqual(pubNorm, sc.expected, `engine.js mismatch for ${sc.name}`);
+
+    if (computePrivateJs) {
+      const priv = computePrivateJs(sc.h, IDX, sc.soilFactor);
+      const privNorm = {
+        score: priv.score,
+        color: priv.color,
+        frozen: Boolean(priv.frozen),
+        thawMud: Boolean(priv.thawMud),
+      };
+      assert.deepEqual(privNorm, pubNorm, `private index.html mismatch vs engine.js for ${sc.name}`);
+    }
+  });
+}
+
+FILE: tests/ridecheck-consensus-kmi.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine, plain } from './engine.mjs';
+const e=loadEngine();
+const times=['2026-06-01T09:00','2026-06-01T10:00','2026-06-01T11:00'];
+const models=['knmi_seamless','meteofrance_seamless','icon_eu','ecmwf_ifs025'];
+function fixture(p=[0,0.2,0.4,10],w=[2,2,2,2]) {
+  const raw={hourly:{time:[...times],precipitation:[7,0,0],weather_code:[61,2,2]}};
+  const consensus={hourly:{time:[...times]}};
+  models.forEach((m,i)=>{consensus.hourly[`precipitation_${m}`]=[p[i],p[i],p[i]];consensus.hourly[`weather_code_${m}`]=[w[i],w[i],w[i]];});
+  return {raw,consensus};
+}
+function run(f,radar=null) { return e.applyMultiModelConsensus(f.raw,f.consensus,times[1],radar,models); }
+test('consensus: mediaan beperkt invloed van uitschieter en bewaart verleden',()=>{
+  const f=fixture();const snapshot=structuredClone(f);const r=run(f);
+  assert.deepEqual(plain(r.forecastPrecip),[7,0.3,0.3]);assert.deepEqual(f,snapshot);assert.equal(r.modelsTbl.has(times[0]),false);
+  assert.equal(r.modelsTbl.get(times[1]).ecmwf,10);
+});
+test('consensus: afwezige modellen worden niet als nul geïnterpreteerd',()=>{
+  const f=fixture();delete f.consensus.hourly.precipitation_knmi_seamless;delete f.consensus.hourly.precipitation_meteofrance_seamless;
+  assert.equal(run(f).forecastPrecip[1],5.2);
+});
+test('radar: sterkere regen verhoogt voorspelling, droge radar wist modelregen niet',()=>{
+  const f=fixture();const r=run(f,new Map([[times[1],0.8],[times[2],0]]));
+  assert.deepEqual(plain(r.forecastPrecip),[7,0.8,0.3]);assert.equal(r.forecastWmo[1],61);
+});
+test('radar: signaal onder 0.05 mm forceert geen neerslag',()=>{
+  const f=fixture([0,0,0,0]);assert.equal(run(f,new Map([[times[1],0.049]])).forecastPrecip[1],0);
+});
+test('consensus: bevestigd onweer blijft behouden bij weinig neerslag',()=>{
+  const r=run(fixture([0,0,0,0],[95,95,2,2]));assert.equal(r.forecastWmo[1],95);
+});
+test('consensus: twee motregenmodellen blijven motregen in plaats van helder',()=>{
+  const r=run(fixture([0.01,0.01,0,0],[51,53,2,2]));assert.equal(r.forecastWmo[1],53);
+});
+test('consensus: zonder extra bronnen blijft basisverwachting intact',()=>{
+  const f=fixture();const r=e.applyMultiModelConsensus(f.raw,null,times[1],null,models);
+  assert.deepEqual(plain(r.forecastPrecip),f.raw.hourly.precipitation);assert.equal(r.modelsTbl.size,0);
+});
+test('KMI: max-blend verhoogt verleden/heden maar verandert toekomst niet',()=>{
+  const h={precipitation:[2,0.1,0.1],relative_humidity_2m:[60,60,60]};const oldP=h.precipitation;
+  const obs={station:'Teststation',hours:[{time:times[1],precip_mm:1,humidity_pct:95},{time:times[0],precip_mm:0.5},{time:times[2],precip_mm:9,humidity_pct:99}]};
+  const meta=e.applyKmiObservations(h,times,times[1],obs);
+  assert.deepEqual(plain(h.precipitation),[2,1,0.1]);assert.deepEqual(plain(h.relative_humidity_2m),[60,95,60]);assert.deepEqual(oldP,[2,0.1,0.1]);assert.equal(meta.applied_hours,1);
+});
+test('KMI: vorige uur levert vochtigheidsvloer wanneer actueel uur ontbreekt',()=>{
+  const h={precipitation:[0,0,0],relative_humidity_2m:[60,70,60]};
+  e.applyKmiObservations(h,times,times[1],{hours:[{time:times[0],precip_mm:0,humidity_pct:90}]});assert.equal(h.relative_humidity_2m[1],90);
+});
+test('KMI: ontbrekende invoer doet niets',()=>{
+  const h={precipitation:[1]};assert.equal(e.applyKmiObservations(h,times,times[1],null),null);assert.deepEqual(h,{precipitation:[1]});
+});
+
+FILE: tests/ridecheck-conversions.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { degToCompass, kmhToBft, wmoInfo, computeDirectionAnchors } from '../public/engine.js';
+const compass = ['N','NNO','NO','ONO','O','OZO','ZO','ZZO','Z','ZZW','ZW','WZW','W','WNW','NW','NNW'];
+for (const [i, label] of compass.entries()) {
+  test(`kompas: ${i * 22.5} graden is ${label}`, () => assert.equal(degToCompass(i * 22.5), label));
+}
+test('kompas: negatieve hoeken en meerdere omwentelingen', () => {
+  for (const [angle, expected] of [[-90,'W'],[360,'N'],[720,'N'],[450,'O'],[11.249,'N'],[11.25,'NNO'],[348.75,'N']]) assert.equal(degToCompass(angle), expected);
+});
+test('kompas: ontbrekende en niet-eindige invoer gebruikt noord', () => {
+  for (const value of [null, undefined, '', NaN, Infinity, 'ongeldig']) assert.equal(degToCompass(value), 'N');
+});
+for (const [speed, bft] of [[0,0],[1,1],[6,2],[12,3],[20,4],[29,5],[39,6],[50,7],[62,8],[75,9],[89,10],[103,11],[118,12]]) {
+  test(`Beaufort-drempel ${speed} km/h`, () => {
+    assert.equal(kmhToBft(speed), bft);
+    if (speed > 0) assert.equal(kmhToBft(speed - 0.001), bft - 1);
+  });
+}
+test('Beaufort: strings, ongeldige invoer en bovengrens', () => {
+  assert.equal(kmhToBft('39'), 6);
+  for (const value of [null, undefined, NaN, Infinity, -10]) assert.equal(kmhToBft(value), 0);
+  assert.equal(kmhToBft(300), 12);
+});
+test('WMO: helder, ijzel, sneeuw en onweer blijven herkenbaar', () => {
+  for (const [code,text] of [[0,'Helder'],[56,'Ijzel / motregen'],[75,'Zware sneeuw'],[95,'Onweer'],[99,'Zwaar onweer met hagel']]) {
+    assert.equal(wmoInfo(code).text, text); assert.equal(wmoInfo(code).code, code);
+  }
+});
+test('WMO: ontbrekende code is niet automatisch helder', () => {
+  for (const value of [null, undefined, 'ongeldig', 999]) assert.equal(wmoInfo(value).text, 'Onbekend');
+  assert.equal(wmoInfo('61').code, 61);
+});
+test('richtingankers: buiten België of ongeldige coördinaten geen ankers', () => {
+  for (const [lat,lon] of [[40,-74],[NaN,4],[50,Infinity]]) assert.deepEqual(computeDirectionAnchors(lat,lon), {});
+});
+test('richtingankers: eigen plaatsnaam wordt niet als bestemming aanbevolen', () => {
+  const anchors = computeDirectionAnchors(50.934,4.372,'Grimbergen');
+  assert.ok(Object.keys(anchors).length > 0);
+  for (const [direction, names] of Object.entries(anchors)) {
+    assert.ok(compass.includes(direction)); assert.ok(!names.split(' / ').includes('Grimbergen'));
+  }
+});
+
+FILE: tests/ridecheck-engine-helpers-extra.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadEngine } from "./engine.mjs";
+
+const e = loadEngine();
+
+test("geografische bronzones: Europese consensus, Benelux-radar en KMI hebben eigen grenzen", () => {
+  assert.equal(e.inEuropeConsensusZone(50.9, 4.4), true);
+  assert.equal(e.inEuropeConsensusZone(34, -15), true);
+  assert.equal(e.inEuropeConsensusZone(33.99, 4.4), false);
+  assert.equal(e.inEuropeConsensusZone(50.9, 35.01), false);
+
+  assert.equal(e.inBeneluxRadarZone(50.9, 4.4), true);
+  assert.equal(e.inBeneluxRadarZone(49.4, 2.5), true);
+  assert.equal(e.inBeneluxRadarZone(49.39, 4.4), false);
+  assert.equal(e.inBeneluxRadarZone(50.9, 7.31), false);
+
+  assert.equal(e.inBelgiumKmiZone(50.9, 4.4), true);
+  assert.equal(e.inBelgiumKmiZone(49.45, 2.5), true);
+  assert.equal(e.inBelgiumKmiZone(49.44, 4.4), false);
+  assert.equal(e.inBelgiumKmiZone(50.9, 6.46), false);
+});
+
+test("consensusmodelkeuze: Europese locaties krijgen Europese modellen, daarbuiten globale", () => {
+  const europe = e.getConsensusModelsForLocation(50.9, 4.4);
+  const global = e.getConsensusModelsForLocation(40.7, -74.0);
+  assert.ok(Array.isArray(europe) && europe.length > 0);
+  assert.ok(Array.isArray(global) && global.length > 0);
+  assert.notDeepEqual(europe, global);
+  assert.deepEqual(e.getConsensusModelsForLocation(34, -15), europe);
+});
+
+test("numerieke helpers: veilige fallback, afronding en vectorgrenzen", () => {
+  assert.equal(e.safeFloat("12.5", -1), 12.5);
+  assert.equal(e.safeFloat(null, -1), -1);
+  assert.equal(e.safeFloat("", -1), -1);
+  assert.equal(e.safeFloat("not-a-number", 7), 7);
+  assert.equal(e.safeFloat(Infinity, 7), 7);
+  assert.equal(e.roundDec(1.236, 2), 1.24);
+  assert.equal(e.roundInt(2.5), 3);
+
+  const values = [10, null, 30];
+  assert.equal(e.vecRefSafe(values, 0), 10);
+  assert.equal(e.vecRefSafe(values, 1), null);
+  assert.equal(e.vecRefSafe(values, 3), null);
+  assert.equal(e.vecRefSafe(null, 0), null);
+});
+
+test("statistische helpers: mediaan sorteert kopie en som negeert ongeldige waarden", () => {
+  const values = [9, 1, 5, 3];
+  assert.equal(e.medianFloat(values), 4);
+  assert.deepEqual(values, [9, 1, 5, 3]);
+  assert.equal(e.medianFloat([7, 2, 4]), 4);
+  assert.equal(e.medianFloat([]), 0);
+  assert.equal(e.sumRange([1, null, "2", "x", 5], 0, 5), 8);
+  assert.equal(e.sumRange([1, 2, 3], -2, 2), 3);
+  assert.equal(e.sumRange([1, 2, 3], 2, 8), 3);
+  assert.equal(e.sumRange(null, 0, 3), 0);
+});
+
+test("tijdhelpers: HH:MM parsing en locatienamen worden stabiel verwerkt", () => {
+  assert.equal(e.hmStrToMins("06:30"), 390);
+  assert.equal(e.hmStrToMins("21:05"), 1265);
+  assert.equal(e.hmStrToMins("x"), null);
+  assert.equal(e.hmStrToMins(null), null);
+  assert.equal(e.hmStrToMins("ab:cd"), null);
+
+  assert.equal(e.slugifyLocId("  Groot-Bijgaarden  ", 50.87, 4.27), "groot-bijgaarden");
+  assert.equal(e.slugifyLocId("Écaussinnes / België", 50.57, 4.16), "ecaussinnes--belgie");
+  assert.equal(e.slugifyLocId("", 50.876, 4.271), "loc-50.88-4.27");
+});
+
+test("afstand: haversine is nul voor hetzelfde punt en symmetrisch", () => {
+  assert.equal(e.geoDistKm(50.9, 4.4, 50.9, 4.4), 0);
+  const a = e.geoDistKm(50.85, 4.35, 51.05, 3.72);
+  const b = e.geoDistKm(51.05, 3.72, 50.85, 4.35);
+  assert.ok(a > 45 && a < 55, `onverwachte afstand: ${a}`);
+  assert.ok(Math.abs(a - b) < 1e-9);
+});
+
+test("modelonzekerheid: hoogste natte-modelaantal in lokaal venster bepaalt straf", () => {
+  const times = ["10:00", "11:00", "12:00", "13:00", "14:00"];
+  const map = new Map([
+    [times[0], { knmi: 0.3 }],
+    [times[1], { knmi: 0.3, icon: 0.4 }],
+    [times[2], { knmi: 0.1, icon: 0.1, ecmwf: 0.2 }],
+    [times[3], { knmi: 0.1 }],
+  ]);
+  assert.equal(e.computeModelUncertaintyPenalty(map, times, 2, 0), 14);
+  assert.equal(e.computeModelUncertaintyPenalty(map, times, 2, 1), 0);
+  assert.equal(e.computeModelUncertaintyPenalty(new Map([[times[2], { knmi: 0.3 }]]), times, 2, 0), 8);
+  assert.equal(e.computeModelUncertaintyPenalty(null, times, 2, 0), 0);
+});
+
+test("dagweer: lege of ontbrekende codes vallen terug; regen wordt alleen bij voldoende dagregen dominant", () => {
+  assert.equal(e.pickDaytimeWeather({ hourly: {} }, []).code, 2);
+  assert.equal(e.pickDaytimeWeather({ precipitation: [0, 0], weather_code: [null, null] }, [0, 1]).code, 2);
+
+  const dry = e.pickDaytimeWeather(
+    { precipitation: [0, 0.1, 0], weather_code: [61, 2, 1] }, [0, 1, 2]
+  );
+  assert.equal(dry.code, 1);
+
+  const rainy = e.pickDaytimeWeather(
+    { precipitation: [0.6, 0.6, 0.6], weather_code: [61, 63, 61] }, [0, 1, 2]
+  );
+  assert.equal(rainy.code, 61);
+});
+
+test("minutely-15: kwartierwaarden worden per uur opgeteld en ongeldige staart genegeerd", async () => {
+  let requested;
+  const eng = loadEngine({
+    fetch: async (url) => {
+      requested = new URL(url);
+      return {
+        ok: true,
+        json: async () => ({
+          minutely_15: {
+            time: [
+              "2026-06-01T10:00", "2026-06-01T10:15", "2026-06-01T10:30",
+              "2026-06-01T10:45", "2026-06-01T11:00", "invalid"
+            ],
+            precipitation: [0.1, 0.2, 0.3, 0.4, 0.5, 9]
+          }
+        })
+      };
+    },
+  });
+  const result = await eng.fetchOpenMeteoMinutely15(50.93456, 4.37234);
+  assert.equal(Object.prototype.toString.call(result), "[object Map]");
+  assert.ok(Math.abs(result.get("2026-06-01T10:00") - 0.1) < 1e-9);
+  assert.ok(Math.abs(result.get("2026-06-01T11:00") - 1.4) < 1e-9);
+  assert.equal(result.has("invalid:00"), false);
+  assert.equal(requested.searchParams.get("latitude"), "50.9346");
+  assert.equal(requested.searchParams.get("minutely_15"), "precipitation");
+});
+
+test("minutely-15: ongeldige of lege API-data levert null op", async () => {
+  let eng = loadEngine({ fetch: async () => ({ ok: true, json: async () => ({ minutely_15: { time: [], precipitation: [] } }) }) });
+  assert.equal(await eng.fetchOpenMeteoMinutely15(50.9, 4.4), null);
+
+  eng = loadEngine({ fetch: async () => ({ ok: true, json: async () => ({ minutely_15: { time: ["2026-06-01T10:00"], precipitation: [null] } }) }) });
+  assert.equal(await eng.fetchOpenMeteoMinutely15(50.9, 4.4), null);
+
+  eng = loadEngine({ fetch: async () => ({ ok: false, status: 503 }) });
+  assert.equal(await eng.fetchOpenMeteoMinutely15(50.9, 4.4), null);
+});
+
+FILE: tests/ridecheck-gpx-day-and-rain.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadAppRuntime,installPayload,setupGpx} from "./_ridecheck-runtime-regression.mjs";
+
+function openRain(app,loc) {
+  // Selecteer 09:00–11:00. Uurneerslag is geaccumuleerd over het voorgaande uur.
+  for(const s of loc.slots.slice(0,4)) s.precip_models={knmi:0,arome:0,icon:0,ecmwf:0};
+  app.run("openRainModelsModal(appData.locations.grimbergen,0,4,2)");
+  return app.element("rainModelsBody").innerHTML;
+}
+test("regenmodellen: gemarkeerde uren komen overeen met de uren waarmee de ritneerslag berekend wordt",()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  const html=openRain(app,loc);
+  const actual=[...html.matchAll(/<tr class="in-ride-row">\s*<td>(\d\d:\d\d)/g)].map(m=>m[1]);
+  const expected=Array.from(app.run("getRideRainSlots(appData.locations.grimbergen,0,2)"),s=>s.time.slice(11,16));
+  assert.deepEqual(actual,expected);
+});
+test("regenmodellen: onbekende consensus wordt niet als 0.0 mm gepresenteerd",()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  loc.slots[1].precip_mm=null;
+  const html=openRain(app,loc);
+  const hm=loc.slots[1].time.slice(11,16);
+  const rows=[...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(m=>m[1]);
+  const row=rows.find(r=>r.includes("<td>"+hm));
+  assert.ok(row,"Uur ontbreekt in modeltabel");
+  assert.ok(!/class="consensus-col[^"]*"[^>]*>0\.0<\/td>/.test(row),"Onbekende consensus wordt als droog getoond");
+});
+test("GPX dagoverzicht: een dag zonder voldoende breed daglichtvenster krijgt geen positief routeadvies",()=>{
+  const app=loadAppRuntime(),loc=setupGpx(app);
+  const date="2026-06-16";
+  // Een twee uur durende route past ook met de schemermarges niet in één uur daglicht.
+  loc.daily_sun[date]={sunrise:"12:00",sunset:"13:00"};
+  const day=loc.daily_forecast.find(d=>d.date===date);
+  assert.ok(day,"Testdag ontbreekt in fixture");
+  day.onroad_score=100; day.ride_score=100;
+  app.run("renderGpxModal()");
+  const html=app.element("gpxModalBody").innerHTML;
+  const section=html.split("Komende dagen voor deze route")[1];
+  assert.ok(section,"GPX dagoverzicht ontbreekt");
+  const rows=[...section.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(m=>m[1]);
+  const row=rows.find(r=>r.includes("<strong>Morgen</strong>"));
+  assert.ok(row,"Testdag ontbreekt in GPX dagoverzicht");
+  assert.ok(!row.includes("👍")&&!row.includes("⭐"),"Dag zonder passend ritvenster krijgt toch een positief routeadvies");
+});
+
+FILE: tests/ridecheck-gpx-departure-ui.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadAppRuntime,makeElement,setupGpx} from "./_ridecheck-runtime-regression.mjs";
+
+function setup() {
+  const app=loadAppRuntime();
+  const loc=setupGpx(app);
+  const button=makeElement("suggestion");
+  button.dataset.gpxDepIdx="3";
+  app.element("gpxModalBody").querySelectorAll=sel=>sel==="[data-gpx-dep-idx]"?[button]:[];
+  // Real handler binding and render. Use one listener binding per simulated element.
+  return {app,loc,button,select:app.element("gpxSlotSelect")};
+}
+test("GPX: echte klik op vertreksuggestie bewaart index én tijd en rendert zonder ReferenceError",()=>{
+  const {app,loc,button}=setup();
+  app.run("bindGpxModalEvents()");
+  button.dispatch("click");
+  assert.equal(app.run("gpxSlotIdx"),3);
+  assert.equal(app.run("gpxStartTime"),loc.slots[3].time);
+  assert.ok(app.element("gpxModalBody").innerHTML.length>100);
+});
+test("GPX: echte dropdown-change bewaart vertrekuur",()=>{
+  const {app,loc,select}=setup();
+  app.run("bindGpxModalEvents()");
+  select.value="4"; select.dispatch("change");
+  assert.equal(app.run("gpxSlotIdx"),4);
+  assert.equal(app.run("gpxStartTime"),loc.slots[4].time);
+});
+test("GPX: verschuivende voorspelling behoudt het gekozen ISO-uur",()=>{
+  const {app,loc}=setup();
+  app.run("gpxSlotIdx=4;gpxStartTime=appData.locations.grimbergen.slots[4].time");
+  const time=loc.slots[4].time;
+  loc.slots=loc.slots.slice(2);
+  app.run("renderGpxModal()");
+  assert.equal(app.run("gpxStartTime"),time);
+  assert.equal(app.run("gpxSlotIdx"),2);
+});
+test("GPX: verlopen keuze valt terug op eerste beschikbare zichtbare uur",()=>{
+  const {app,loc}=setup();
+  app.run("gpxSlotIdx=1;gpxStartTime=appData.locations.grimbergen.slots[1].time");
+  loc.slots=loc.slots.slice(2);
+  const expected=loc.slots[0].time;
+  app.run("renderGpxModal()");
+  assert.equal(app.run("gpxStartTime"),expected);
+});
+
+FILE: tests/ridecheck-gpx.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadGpx } from './gpx.mjs';
+const e=loadGpx();
+const route=segs=>({segs,totalDistM:segs.reduce((n,s)=>n+s.d,0),totalDistKm:segs.reduce((n,s)=>n+s.d,0)/1000});
+const slot=(from=0,speed=20)=>({time:'2026-06-01T10:00',wind:{from_deg:from,speed_kmh:speed},temp_c:15,precip_mm:0});
+test('GPX: Haversine afstand in meters, symmetrie en nulafstand',()=>{
+  assert.equal(e.gpxHaversine(50,4,50,4),0);assert.ok(Math.abs(e.gpxHaversine(0,0,0,1)-111194.9266)<0.1);
+  assert.ok(Math.abs(e.gpxHaversine(50,4,51,5)-e.gpxHaversine(51,5,50,4))<1e-8);
+});
+test('GPX: hoofdwindrichtingen en passage over datumgrens',()=>{
+  for(const [lat,lon,expected] of [[1,0,0],[0,1,90],[-1,0,180],[0,-1,270]]) assert.equal(e.gpxBearing(0,0,lat,lon),expected);
+  assert.equal(e.gpxBearing(0,179,0,-179),90);
+});
+test('GPX: kompas en klok normaliseren negatieve waarden',()=>{
+  assert.equal(e.gpxDegToCompass(-90),'W');assert.equal(e.gpxDegToCompass(360),'N');assert.equal(e.formatHmMinutes(-1),'23:59');assert.equal(e.formatHmMinutes(1440),'00:00');
+});
+for(const [bearing,kind] of [[0,'head'],[60,'head'],[61,'cross'],[119,'cross'],[120,'tail'],[180,'tail'],[359,'head']]) test(`GPX: windhoek ${bearing} correct geclassificeerd`,()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:bearing,gain:0}]),0,[slot()],1);
+  assert.equal(result[kind+'Km'],1);assert.equal(result[kind+'Pct'],100);assert.equal(result.unknownKm,0);
+});
+test('GPX: ontbrekende wind is onbekend, niet fictieve tegen- of rugwind',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0}]),0,[],1);
+  assert.equal(result.unknownKm,1);assert.equal(result.hasWindCoverage,false);assert.equal(result.headPct,null);assert.ok(result.quarters.every(q=>!q.hasWind&&q.windDeg===null));
+});
+test('GPX: nul km/h is bekende wind, geen ontbrekende meting',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0}]),0,[slot(0,0)],1);assert.equal(result.hasWindCoverage,true);assert.equal(result.headBft,0);
+});
+test('GPX: afstand en hoogtemeters blijven behouden bij kwartgrenzen',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:4000,b:0,gain:100}]),0,[slot()],1);
+  assert.equal(result.quarters.length,4);for(const q of result.quarters){assert.equal(q.dist,1000);assert.equal(q.gain,25);}
+  assert.equal(result.quarters.reduce((sum,q)=>sum+q.dist,0),4000);
+});
+test('GPX: wind wordt per rit-uur geselecteerd, niet overal uit vertrek genomen',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:1000,b:0,gain:0},{d:1000,b:0,gain:0}]),0,[slot(0),slot(180)],2);
+  assert.equal(result.headKm,1);assert.equal(result.tailKm,1);assert.equal(result.headPct,50);assert.equal(result.tailPct,50);
+});
+test('GPX: lang parcours krijgt 10-km-vakken zonder afstandsverlies',()=>{
+  const result=e.computeGpxWindBreakdown(route([{d:45000,b:0,gain:90}]),0,[slot()],1);
+  assert.equal(result.quarters.length,5);assert.equal(result.quarters.at(-1).dist,5000);assert.equal(result.quarters.reduce((n,q)=>n+q.dist,0),45000);
+});
+
+FILE: tests/ridecheck-mud.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeMudAtIndex } from '../public/engine.js';
+import { hourly } from './engine.mjs';
+const mud = h => computeMudAtIndex(h, 167, 1, 'zandleem');
+test('modder: droge bodem zonder regen scoort nul', () => {
+  const result = mud(hourly()); assert.equal(result.score,0); assert.equal(result.level,'dry');
+  assert.equal(result.frozen,false); assert.equal(result.thaw_mud,false);
+});
+test('modder: neerslagvensters tellen elk uur precies eenmaal', () => {
+  const h = hourly(168, { precipitation: Array(168).fill(1) }); const m = mud(h);
+  for (const [key, expected] of [['rain_3h_mm',3],['rain_6h_mm',6],['rain_12h_mm',12],['rain_24h_mm',24],['rain_48h_mm',48],['rain_72h_mm',72],['rain_7d_mm',168]]) assert.equal(m[key],expected);
+});
+test('modder: toekomstregen mag historische score niet wijzigen', () => {
+  const h = hourly(180); const before = mud(h); h.precipitation.fill(100,168);
+  assert.deepEqual(mud(h),before);
+});
+test('modder: diepere natte bodem telt mee bij droge bovenlaag', () => {
+  const h = hourly(); h.soil_moisture_1_to_3cm.fill(0.46); h.soil_moisture_3_to_9cm.fill(0.46);
+  const result = mud(h); assert.equal(result.soil_moisture,0.334); assert.equal(result.score,21);
+});
+test('modder: verdamping verlaagt de score en brondata blijft intact', () => {
+  const wet = hourly(168, { precipitation: Array(168).fill(0.2) });
+  const dry = structuredClone(wet); dry.et0_fao_evapotranspiration.fill(0.4);
+  const snapshot = structuredClone(wet); assert.ok(mud(dry).score < mud(wet).score); assert.deepEqual(wet,snapshot);
+});
+test('modder: oude winterregen blijft langer aanwezig dan bij hoge ET0', () => {
+  const cold = hourly(); cold.precipitation.fill(1,0,96);
+  const warm = structuredClone(cold); warm.et0_fao_evapotranspiration.fill(0.3);
+  assert.ok(mud(cold).score > mud(warm).score);
+});
+test('modder: natte vorst en opdooi krijgen aparte signalen', () => {
+  const h = hourly(); h.soil_moisture_0_to_1cm.fill(0.46); h.soil_moisture_1_to_3cm.fill(0.46); h.soil_moisture_3_to_9cm.fill(0.46);
+  h.precipitation[167] = 1; h.temperature_2m[167] = 0.5;
+  assert.equal(mud(h).frozen,true); assert.equal(mud(h).level,'frozen');
+  h.temperature_2m[167] = 1.5; h.temperature_2m[166] = 0;
+  assert.equal(mud(h).thaw_mud,true); assert.equal(mud(h).frozen,false);
+  const thaw = mud(h).score; h.temperature_2m[166] = 2;
+  assert.equal(thaw - mud(h).score,15);
+});
+test('modder: verzadiging begrenst score tot honderd', () => {
+  const h = hourly(168,{ precipitation: Array(168).fill(20), soil_moisture_0_to_1cm: Array(168).fill(1) });
+  assert.equal(computeMudAtIndex(h,167,1.2,'leem').score,100);
+});
+test('modder: korte of ontbrekende reeksen leveren eindige waarden', () => {
+  for (const h of [{},hourly(1),hourly(2,{precipitation:[null,NaN]})]) {
+    const m = computeMudAtIndex(h,0,1,'zandgrond'); assert.ok(Number.isFinite(m.score)); assert.ok(m.score >= 0 && m.score <= 100);
+  }
+});
+
+FILE: tests/ridecheck-network-payload.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine, hourly, plain } from './engine.mjs';
+const ok = data => ({ok:true,json:async()=>data});
+test('zoeken: te korte zoekopdracht start geen netwerkverzoek',async()=>{
+  let calls=0;const e=loadEngine({fetch:async()=>{calls++;return ok({});}});
+  for(const query of ['',null,' a ']) assert.deepEqual(plain(await e.geocodeLocations(query)),[]);
+  assert.equal(calls,0);
+});
+test('zoeken: trimmen, limiet, veilige URL-encoding en taalfallback',async()=>{
+  let url;const e=loadEngine({fetch:async u=>{url=new URL(u);return ok({results:[]});}});
+  await e.geocodeLocations('  '+ 'A&B '.repeat(30)+'  ','xx');
+  assert.equal(url.searchParams.get('name').length,80);assert.ok(url.searchParams.get('name').startsWith('A&B'));
+  assert.equal(url.searchParams.get('language'),'en');assert.equal(url.searchParams.get('count'),'6');
+});
+test('zoeken: coördinaten afronden, ontbrekende resultaten en ongeldige waarden',async()=>{
+  const e=loadEngine({fetch:async()=>ok({results:[{name:'Gent',latitude:'51.05434',longitude:'3.71742'}, {name:'Fout',latitude:'geen',longitude:3}, {latitude:50,longitude:4}]})});
+  assert.deepEqual(plain(await e.geocodeLocations('Gent','nl')),[{name:'Gent',admin1:'',country:'',country_code:'',lat:51.0543,lon:3.7174}]);
+  const empty=loadEngine({fetch:async()=>ok({})});assert.deepEqual(plain(await empty.geocodeLocations('Gent')),[]);
+});
+test('netwerk: HTTP-fout wordt doorgegeven',async()=>{
+  const e=loadEngine({fetch:async()=>({ok:false,status:503})});await assert.rejects(e.geocodeLocations('Gent'),/HTTP 503/);
+});
+test('netwerk: reeds afgebroken verzoek doet geen fetch',async()=>{
+  let calls=0;const c=new AbortController();c.abort();const e=loadEngine({fetch:async()=>{calls++;return ok({});}});
+  await assert.rejects(e.geocodeLocations('Gent','nl',c.signal),err=>err.name==='AbortError');assert.equal(calls,0);
+});
+test('netwerk: afbreken tijdens fetch bereikt het upstream-verzoek',async()=>{
+  const c=new AbortController();let upstreamSignal;
+  const e=loadEngine({fetch:async(u,{signal})=>{
+    upstreamSignal=signal;
+    return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}));
+  }});
+  const request=e.geocodeLocations('Gent','nl',c.signal);c.abort();
+  await assert.rejects(request,err=>err.name==='AbortError');assert.equal(upstreamSignal.aborted,true);
+});
+test('netwerk: timeout wordt als TimeoutError gemeld',async()=>{
+  const e=loadEngine({fetch:async(u,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}))});
+  await assert.rejects(e.fetchJsonWithTimeout('https://example.invalid',5),err=>err.name==='TimeoutError'&& /5ms/.test(err.message));
+});
+test('optionele bronnen: uitval blokkeert geen core en bewuste abort blijft zichtbaar',async()=>{
+  const e=loadEngine({fetch:async()=>{throw new Error('Offline');}});
+  assert.equal(await e.fetchAirQuality(50,4),null);
+  assert.equal(await e.fetchMultiModelConsensus(50,4,['icon_eu']),null);
+  const c=new AbortController();c.abort();await assert.rejects(e.fetchAirQuality(50,4,c.signal),err=>err.name==='AbortError');
+});
+test('radar: 5-minutenneerslag wordt per uur opgeteld over middernacht',async()=>{
+  const e=loadEngine({fetch:async()=>ok({lines:['109|23:00','109|23:55','109|00:00','109|00:05','ongeldig']})});
+  const m=await e.fetchBuienradarRadarNowcast(50.9,4.3,{dateStr:'2026-12-31',hour:23});
+  assert.ok(Math.abs(m.get('2026-12-31T23:00')-1/12)<1e-10);
+  assert.ok(Math.abs(m.get('2027-01-01T00:00')-2/12)<1e-10);
+  assert.ok(Math.abs(m.get('2027-01-01T01:00')-1/12)<1e-10);
+  assert.equal(m.size,3);
+});
+function forecast(){
+  const start=Date.parse('2026-05-25T00:00:00Z');const length=312;
+  const time=Array.from({length},(_,i)=>new Date(start+i*3600000).toISOString().slice(0,16));
+  const h=hourly(length);Object.assign(h,{time,apparent_temperature:Array(length).fill(15),relative_humidity_2m:Array(length).fill(60),weather_code:Array(length).fill(0),shortwave_radiation:Array(length).fill(300),visibility:Array(length).fill(10000)});
+  const days=Array.from({length:6},(_,i)=>`2026-06-0${i+1}`);
+  return {timezone:'Europe/Brussels',hourly:h,daily:{time:days,sunrise:days.map(d=>d+'T06:00'),sunset:days.map(d=>d+'T20:00'),temperature_2m_min:Array(6).fill(10),temperature_2m_max:Array(6).fill(20)}};
+}
+function payloadEngine(raw){
+  const instant=Date.parse('2026-06-01T08:00:00Z');
+  class FixedDate extends Date { constructor(...args){super(...(args.length?args:[instant]));} static now(){return instant;} }
+  return loadEngine({Date:FixedDate,fetch:async url=>{
+    const u=new URL(url,'https://ridecheck.test');
+    if(u.hostname==='api.open-meteo.com'&&u.pathname==='/v1/forecast'&&!u.searchParams.has('models')&&u.searchParams.has('hourly')) return ok(raw);
+    throw new Error('Optionele bron niet beschikbaar');
+  }});
+}
+test('payload: complete forecast werkt bij uitval van alle optionele bronnen',async()=>{
+  const raw=forecast(),snapshot=structuredClone(raw);const p=await payloadEngine(raw).buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  assert.equal(p.default_location,'grimbergen');assert.equal(p.timezone,'Europe/Brussels');assert.equal(p.generated_at,'2026-06-01T08:00:00.000Z');
+  const l=p.locations.grimbergen;assert.equal(l.current.time,'2026-06-01T10:00');assert.equal(l.slots.length,121);assert.equal(l.rain_history_48h.length,8);assert.equal(l.kmi_obs,null);assert.equal(l.current.air_quality,null);
+  assert.equal(l.current.offroad_scores.length,8);assert.equal(l.current.onroad_scores.length,8);assert.equal(l.slots.at(-1).offroad_scores[1],null);
+  assert.ok(l.daily_forecast.length>=5);assert.ok(l.daily_forecast.every(d=>d.precip_complete&&d.precip_sum_mm===0));assert.deepEqual(raw,snapshot);
+});
+test('payload: ontbrekende temperatuur en neerslag blijven null en verlagen score',async()=>{
+  const raw=forecast(),idx=raw.hourly.time.indexOf('2026-06-01T10:00');raw.hourly.temperature_2m[idx]=null;raw.hourly.precipitation[idx]=null;raw.hourly.precipitation[idx+1]=null;
+  const p=await payloadEngine(raw).buildRideCheckPayload(50.934,4.372,'Grimbergen');const l=p.locations.grimbergen;
+  assert.equal(l.current.temp_c,null);assert.equal(l.current.precip_mm,null);assert.equal(l.current.ride_score,60);
+  assert.equal(l.current.offroad_scores[0],60);assert.equal(l.current.onroad_scores[0],60);assert.equal(l.daily_forecast[0].precip_complete,false);
+});
+test('payload: naamtrim, slug en standaardnaam voor andere locatie',async()=>{
+  const e=payloadEngine(forecast());const p=await e.buildRideCheckPayload(51,4,'  Test Stad  ');assert.equal(p.default_location,'test-stad');assert.equal(p.locations['test-stad'].name,'Test Stad');
+  const q=await e.buildRideCheckPayload(51,4,'');assert.equal(q.locations[q.default_location].name,'51.000, 4.000');
+});
+test('payload: core forecast-fout wordt niet als succes verborgen',async()=>{
+  const e=loadEngine({fetch:async()=>({ok:false,status:502})});await assert.rejects(e.buildRideCheckPayload(40,-74,'New York'),/HTTP 502/);
+});
+
+FILE: tests/ridecheck-offline-cache-regressions.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadAppRuntime, NOW, makePayload } from "./_ridecheck-runtime-regression.mjs";
+
+test("offline: brusselsNow levert een vergelijkbaar lokaal ISO-uur, ook bij middernacht en andere tijdzone", () => {
+  const app = loadAppRuntime({now: Date.parse("2026-06-15T22:00:00Z")});
+  assert.equal(app.run('brusselsNow("Europe/Brussels").nowHourIso'),"2026-06-16T00:00");
+  assert.equal(app.run('brusselsNow("America/New_York").nowHourIso'),"2026-06-15T18:00");
+  assert.equal(app.run('brusselsNow("Asia/Tokyo").nowHourIso'),"2026-06-16T07:00");
+});
+
+async function offline({time="2026-06-15T10:00", age=3600000, tz="Europe/Brussels", key="50.9340,4.3720|Grimbergen"}={}) {
+  const payload = makePayload({tz});
+  const loc = payload.locations.grimbergen;
+  loc.slots = [{...loc.slots[0],time}];
+  const app=loadAppRuntime({stored:{ridecheck_payload_cache_v2:JSON.stringify({key,savedAt:NOW-age,payload})}});
+  // Test loadData/de cache zelf; de complexe UI-render is niet het onderwerp.
+  app.run('getEngine = async()=>{throw new Error("offline")}; render = ()=>{}; updateStaticHeader = ()=>{};');
+  await app.run('loadData({force:true})');
+  return app;
+}
+test("offline: geldige cache wordt geladen en de gebruiker krijgt een offlinewaarschuwing", async () => {
+  const a=await offline();
+  assert.equal(a.run("appData?.locations.grimbergen.slots[0].time"),"2026-06-15T10:00");
+  assert.match(a.element("app").children.map(c=>c.textContent).join(" "),/Offline/);
+  assert.equal(a.element("refreshBtn").disabled,false);
+});
+for (const [label,opts] of [
+  ["verstreken uren",{time:"2026-06-15T08:00"}],
+  ["ouder dan 24 uur",{age:24*3600000+1}],
+  ["andere locatie",{key:"51.0000,4.0000|Andere"}],
+  ["reeds verstreken in Tokyo maar toekomstig in Brussel",{tz:"Asia/Tokyo",time:"2026-06-15T10:00"}],
+]) {
+  test("offline: cache weigeren bij "+label, async ()=>{
+    const a=await offline(opts);
+    assert.equal(a.run("appData"),null);
+    assert.match(a.element("app").innerHTML,/Kon RideCheck-gegevens niet laden/);
+  });
+}
+test("offline: toekomstig uur in New York wordt niet met Belgische klok geweigerd",async()=>{
+  const a=await offline({tz:"America/New_York",time:"2026-06-15T07:00"});
+  assert.ok(a.run("appData"));
+});
+
+FILE: tests/ridecheck-prefs-missing-data.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadAppRuntime,installPayload} from "./_ridecheck-runtime-regression.mjs";
+
+const good={rainMm:0,hasDrizzle:false,feelsC:10,bft:2,mudScore:10,daylightOk:true};
+function evaluate(app,ctx) {
+  app.ctx.__prefsInput=ctx;
+  return app.run("evaluateWeatherPrefs(__prefsInput)");
+}
+for(const [field,bad,reason] of [
+  ["rainMm",null,"regen"], ["rainMm",NaN,"regen"],
+  ["feelsC",null,"gevoelstemp"], ["feelsC",Infinity,"gevoelstemp"],
+  ["bft",undefined,"wind"], ["mudScore",NaN,"modder"], ["daylightOk",undefined,"daglicht"]
+]){
+  test(`weergrenzen: onbekende ${field} (${String(bad)}) geeft onvoldoende gegevens`,()=>{
+    const app=loadAppRuntime();
+    const res=evaluate(app,{...good,[field]:bad});
+    assert.equal(res.ok,false);assert.equal(res.insufficient,true);
+    assert.ok(res.missing.includes(reason));
+  });
+}
+test("weergrenzen: bekende overschrijding blijft zichtbaar als een ander veld ontbreekt",()=>{
+  const app=loadAppRuntime();
+  const res=evaluate(app,{...good,rainMm:2,feelsC:null});
+  assert.equal(res.ok,false);assert.equal(res.insufficient,false);
+  assert.match(res.reasons.join(" "),/regen/);
+  assert.ok(res.missing.includes("gevoelstemp"));
+});
+test("weergrenzen: hardcore zonder beperkingen accepteert onbekende gegevens",()=>{
+  const app=loadAppRuntime();
+  app.run("saveWeatherPrefs(PREFS_PRESETS.hardcore)");
+  const res=evaluate(app,{});
+  assert.equal(res.ok,true);assert.equal(res.insufficient,false);
+});
+test("weergrenzen: hoofdscherm geeft geen groene bevestiging bij ontbrekend neerslaguur",()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  loc.slots[2].precip_mm=null;
+  app.run("render()");
+  const html=app.element("app").innerHTML;
+  assert.ok(!/Binnen jouw weergrenzen/.test(html), "Groene bevestiging bij onvolledige neerslag");
+  assert.ok(/Onvoldoende gegevens om je weergrenzen te beoordelen/.test(html), "Waarschuwing over ontbrekende gegevens ontbreekt");
+});
+
+FILE: tests/ridecheck-scores-windows.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeOffroadScore, computeOnroadScore } from '../public/engine.js';
+import { loadEngine, slots, sun } from './engine.mjs';
+const e = loadEngine();
+const off = (s,i=0,h=2) => e.computeWindowOffroadScore(s,i,h,sun,'06:00','20:00');
+const on = (s,i=0,h=2,days=new Map()) => e.computeWindowOnroadScore(s,i,h,sun,'06:00','20:00',days);
+const road = (overrides={}) => { const a={p:0,r3:0,r6:0,r12:0,r24:0,t:15,h:60,s:300,w:10,g:false,v:10000,u:0,d:0,...overrides}; return computeOnroadScore(a.p,a.r3,a.r6,a.r12,a.r24,a.t,a.h,a.s,a.w,a.g,a.v,a.u,a.d); };
+test('offroad: ideale rit 100; onafhankelijke straf voor windstoten en koude', () => {
+  assert.equal(computeOffroadScore(0,false,0,10,false,15),100);
+  assert.equal(computeOffroadScore(0,false,0,10,true,15),90);
+  assert.equal(computeOffroadScore(0,false,0,10,false,1.9),90);
+});
+test('offroad: modderdrempels 45, 60 en 75', () => {
+  for (const [m,expected] of [[9,94],[10,89],[19,88],[20,79],[39,76],[40,59],[45,59],[59,59],[60,55],[74,46],[75,41]]) assert.equal(computeOffroadScore(m,false,0,10,false,15),expected);
+});
+test('offroad: natte vorst kost 18 punten vanaf modderscore 35', () => {
+  assert.equal(computeOffroadScore(35,false,0,10,false,15)-computeOffroadScore(35,true,0,10,false,15),18);
+  assert.equal(computeOffroadScore(34,false,0,10,false,15),computeOffroadScore(34,true,0,10,false,15));
+});
+test('onroad: ideale rit en mistdrempels', () => {
+  assert.equal(road(),100); assert.equal(road({v:499}),88); assert.equal(road({v:500}),94); assert.equal(road({v:1000}),100);
+});
+test('onroad: dagregen begrenst score op 90 of 85', () => {
+  assert.equal(road({d:0.499}),100); assert.equal(road({d:0.5}),90); assert.equal(road({d:1}),85);
+});
+test('onroad: actieve regen begrenst score op 58 vanaf 0.2 mm', () => assert.equal(road({p:0.2}),58));
+test('onroad: vocht rond het vriespunt voorkomt ideaal advies', () => {
+  assert.equal(road({t:1,h:90}),35); assert.equal(road({t:1,h:60}),90);
+});
+test('scores blijven tussen nul en honderd bij extreme geldige omstandigheden', () => {
+  assert.equal(computeOffroadScore(100,true,20,150,true,-10),0);
+  assert.equal(road({p:20,t:-10,h:100,w:150,g:true,v:50,u:14,d:10}),0);
+});
+test('vensters: volledig aansluitende uren krijgen scores', () => { assert.equal(off(slots()),100); assert.equal(on(slots()),100); });
+test('vensters: gaten en dubbele uren worden afgewezen', () => {
+  for (const time of ['2026-06-01T12:00','2026-06-01T10:00']) { const s=slots(); s[1].time=time; assert.equal(off(s),null); assert.equal(on(s),null); }
+});
+test('vensters: ongeldige index, duur of onvoldoende uren is null', () => {
+  for (const [i,h] of [[-1,2],[0,0],[0,1.5],[1.5,2],[3,2],[0,5]]) { assert.equal(off(slots(),i,h),null); assert.equal(on(slots(),i,h),null); }
+});
+test('vensters: overgang over middernacht en jaargrens sluit aan', () => {
+  const s=[{time:'2026-12-31T23:00'},{time:'2027-01-01T00:00'}]; assert.equal(e.hasContiguousWindow(s,0,2),true);
+});
+test('vensters: ontbrekende temperatuur en regen zijn niet hetzelfde als goed weer', () => {
+  for (const [field,penalty] of [['temp_c',25],['precip_mm',15]]) {
+    const s=slots(); s[1][field]=null; assert.equal(off(s),100-penalty); assert.equal(on(s),100-penalty);
+  }
+  const s=slots(); s[1].temp_c=null; s[1].precip_mm=null; assert.equal(off(s),60); assert.equal(on(s),60);
+});
+test('vensters: regen en windstoten aan het einde tellen mee', () => {
+  const s=slots(); s[1].precip_mm=1; s[1].wind.gusts_kmh=45;
+  assert.equal(off(s),49); assert.ok(on(s) <= 58);
+});
+test('daglicht: vertrek bij zonsopgang en einde bij zonsondergang toegestaan', () => {
+  const s=slots(1); s[0].time='2026-06-01T06:00'; assert.equal(e.slotWindowDark(s,0,1,sun,'06:00','20:00'),false);
+  s[0].time='2026-06-01T19:00'; assert.equal(e.slotWindowDark(s,0,1,sun,'06:00','20:00'),false);
+  assert.equal(e.slotWindowDark(s,0,2,sun,'06:00','20:00'),true);
+});
+test('daglicht: duisternis kost tien punten op beide rijtypes', () => {
+  const s=slots(2); s[0].time='2026-06-01T05:00'; assert.equal(off(s,0,1),90); assert.equal(on(s,0,1),90);
+});
+test('modelonzekerheid: radar telt niet als onafhankelijk regenmodel', () => {
+  assert.equal(e.countWetModels({radar:1,knmi:0.2,icon:0.19,arome:null}),1);
+  const s=slots(); s[0].precip_models={knmi:0.2,icon:0.3}; assert.equal(on(s),86);
+});
+
+FILE: tests/ridecheck-time-air-wind.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine, hourly } from './engine.mjs';
+const e=loadEngine();
+test('tijdzone: Brussels zomer/winter en New York op hetzelfde UTC-tijdstip',()=>{
+  assert.equal(e.getNowPartsForTimeZone('Europe/Brussels',new Date('2026-01-01T12:00:00Z')).hour,13);
+  assert.equal(e.getNowPartsForTimeZone('Europe/Brussels',new Date('2026-06-01T12:00:00Z')).hour,14);
+  assert.equal(e.getNowPartsForTimeZone('America/New_York',new Date('2026-06-01T12:00:00Z')).hour,8);
+});
+test('tijdzone: ongeldige zone valt terug op Brussels',()=>assert.equal(e.getNowPartsForTimeZone('Ongeldig/Zone',new Date('2026-01-01T12:00:00Z')).timeZone,'Europe/Brussels'));
+test('kalender: schrikkeldag en jaargrens',()=>{
+  for(const [date,delta,result] of [['2024-02-28',1,'2024-02-29'],['2024-02-29',1,'2024-03-01'],['2026-12-31',1,'2027-01-01'],['2027-01-01',-1,'2026-12-31']]) assert.equal(e.addDaysIso(date,delta),result);
+});
+test('radardatum: rond middernacht naar vorige of volgende dag',()=>{
+  assert.equal(e.resolveRadarDate(0,23,'gisteren','vandaag','morgen'),'morgen');assert.equal(e.resolveRadarDate(23,1,'gisteren','vandaag','morgen'),'gisteren');assert.equal(e.resolveRadarDate(12,12,'gisteren','vandaag','morgen'),'vandaag');
+});
+for(const [value,label] of [[19,'Goed'],[20,'Redelijk'],[39,'Redelijk'],[40,'Matig'],[59,'Matig'],[60,'Slecht'],[79,'Slecht'],[80,'Zeer slecht']]) test(`EAQI-drempel ${value}`,()=>assert.equal(e.classifyEaqi(value)[0],label));
+test('luchtkwaliteit: volledig afwezige data levert geen gefingeerde waarden',()=>{
+  assert.equal(e.buildAirQualityMap(null).size,0);assert.equal(e.buildAirQualityMap({hourly:{time:['t'],european_aqi:[null]}}).size,0);
+});
+for(const [value,level] of [[0,'none'],[1,'low'],[10,'moderate'],[50,'high'],[150,'very_high']]) test(`graspollen-drempel ${value}`,()=>{
+  const row=e.buildAirQualityMap({hourly:{time:['t'],grass_pollen:[value]}}).get('t');assert.equal(row.pollen_level,level);assert.equal(row.eaqi,null);assert.equal(row.eaqi_label,'Onbekend');
+});
+test('pollen: dominant type kiest hoogste ernst, dan hoogste hoeveelheid',()=>{
+  const row=e.buildAirQualityMap({hourly:{time:['t'],grass_pollen:[50],birch_pollen:[100]}}).get('t');assert.equal(row.pollen_dominant,'Berk');assert.equal(row.pollen_max,100);
+});
+test('luchtkwaliteit zonder pollen blijft pollen onbekend',()=>{
+  const row=e.buildAirQualityMap({hourly:{time:['t'],european_aqi:[20],pm2_5:[1.234]}}).get('t');assert.equal(row.pollen_level,'unknown');assert.equal(row.pm2_5,1.2);
+});
+test('wind: vertrek tegen terugkeerwind en terugweg tegenovergestelde richting',()=>{
+  const w=e.computeWindAdvice(hourly(3,{wind_direction_10m:[270,180,180]}),0,2);assert.equal(w.depart_compass,'Z');assert.equal(w.return_compass,'N');assert.ok(w.wind_shift_note);
+});
+test('wind: kalme terugkeer gebruikt huidige windrichting',()=>{
+  const w=e.computeWindAdvice(hourly(3,{wind_speed_10m:[20,7,10],wind_direction_10m:[270,180,180]}),0,2);assert.equal(w.depart_compass,'W');
+});
+test('wind: 359 naar 1 graden is geen grote winddraaiing',()=>{
+  const w=e.computeWindAdvice(hourly(3,{wind_direction_10m:[359,0,1]}),0,2);assert.equal(w.wind_shift_note,null);
+});
+test('wind: windstoten in tussenliggend uur tellen mee vanaf 45 km/h',()=>{
+  const h=hourly(3,{wind_gusts_10m:[20,44.9,20]});assert.equal(e.computeWindAdvice(h,0,2).gust_warning,false);h.wind_gusts_10m[1]=45;assert.equal(e.computeWindAdvice(h,0,2).gust_warning,true);
+});
+
+FILE: tests/ridecheck-weather-safety-regressions.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadAppRuntime, installPayload, setupGpx } from "./_ridecheck-runtime-regression.mjs";
+
+for (const [code,icon,text] of [
+  [95,"⛈️","Onweer"], [96,"⛈️","Onweer"], [99,"⛈️","Onweer"],
+  [56,"🌧️","Aanvriezende regen"], [57,"🌧️","Aanvriezende regen"],
+  [66,"🌧️","Aanvriezende regen"], [67,"🌧️","Aanvriezende regen"]
+]) {
+  test(`veiligheid: WMO ${code} waarschuwt ook zonder meetbare neerslag`,()=>{
+    const app=loadAppRuntime(), loc=installPayload(app);
+    loc.slots[1].weather={code,icon,text};
+    const checks=app.run("computeRideWindowChecks(appData.locations.grimbergen,0,2)");
+    assert.equal(checks.severeCheck?.cls,"err");
+    assert.match(checks.severeCheck.text,/Onweer|ijzel/);
+    assert.equal(checks.rainTotal,0);
+  });
+}
+test("veiligheid: droog, helder weer geeft geen onweers- of ijzelwaarschuwing",()=>{
+  const app=loadAppRuntime();installPayload(app);
+  const c=app.run("computeRideWindowChecks(appData.locations.grimbergen,0,2)");
+  assert.equal(c.severeCheck,null);
+});
+test("veiligheid: GPX toont expliciete onweerswaarschuwing bij geselecteerd vertrekmoment",()=>{
+  const app=loadAppRuntime(),loc=setupGpx(app);
+  loc.slots[0].weather={code:95,icon:"⛈️",text:"Onweer"};
+  app.run("renderGpxModal()");
+  assert.ok(/Onweer verwacht|niet veilig om te fietsen/i.test(app.element("gpxModalBody").innerHTML), "Expliciete waarschuwing voor onweer ontbreekt");
+});
+test("veiligheid: ritplanner geeft geen onweer-venster op als onbeperkt aanbevolen rit",()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  for(const s of loc.slots) s.weather={code:95,icon:"⛈️",text:"Onweer"};
+  app.run('plannerType="best"; plannerDur=2; plannerWhen="tomorrow"; renderPlannerModal()');
+  const html=app.element("plannerResults").innerHTML;
+  const cards=html.match(/<button[^>]*data-plan-idx[^>]*>[\s\S]*?<\/button>/g)||[];
+  // Geen gewone ritadviezen bij onweer, tenzij iedere optie expliciet waarschuwt.
+  assert.ok(cards.every(card=>/Onweer verwacht|niet veilig om te fietsen|onweer.*(?:vermijd|afgeraden|gevaarlijk)/i.test(card)),
+    "Gewone ritadviezen ondanks onweer in alle vensters");
+});
+test("regen: nul mm is bekend droog, null in het einduur is geen droge voorspelling",()=>{
+  const app=loadAppRuntime(),loc=installPayload(app);
+  const run=()=>app.run("computeRideWindowChecks(appData.locations.grimbergen,0,2)");
+  assert.equal(run().rainComplete,true);
+  loc.slots[2].precip_mm=null;
+  const checks=run();
+  assert.equal(checks.rainComplete,false);
+  assert.equal(checks.rainCheck.cls,"warn");
+});
+test("regen: GPX maakt expliciet duidelijk dat het laatste neerslaguur ontbreekt",()=>{
+  const app=loadAppRuntime(),loc=setupGpx(app);
+  loc.slots[2].precip_mm=null;
+  app.run("renderGpxModal()");
+  const html=app.element("gpxModalBody").innerHTML;
+  assert.ok(/neerslagvoorspelling onvolledig|neerslaggegevens ontbreken|onvoldoende neerslaggegevens/i.test(html), "Expliciete waarschuwing voor onvolledige neerslag ontbreekt");
+  assert.ok(!/Neerslag tijdens rit[^<]*:\s*<strong[^>]*>0\.0 mm<\/strong>/i.test(html), "Onbekende neerslag weergegeven als 0 mm");
+});
+
+FILE: tests/scoring_parity.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { loadFrontendScripts } from "./_helpers.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, "../public");
+const PRIVATE_HTML = path.resolve(__dirname, "../../index.html");
+
+const engineSrc = fs.readFileSync(path.join(PUBLIC_DIR, "engine.js"), "utf8");
+
+function extractFn(src, name) {
+  const m = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`).exec(src);
+  if (!m) throw new Error(`Function not found: ${name}`);
+  let i = src.indexOf("{", src.indexOf(")", m.index));
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "{") depth++;
+    else if (src[j] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return src.slice(m.index, j + 1);
+}
+
+function loadFrontendHarness(htmlPath) {
+  const frontendSrc = loadFrontendScripts(htmlPath).join("\n");
+  const feCtx = vm.createContext({
+    console,
+    Math,
+    Number,
+    Date,
+    Array,
+    Object,
+    String,
+    isFinite,
+    Infinity,
+  });
+  vm.runInContext(
+    `
+    let lang = "nl";
+    const tr = (nl, en) => (lang === "nl" ? nl : en);
+    const isEn = () => lang === "en";
+    ${[
+      "scoreLabel",
+      "hmToMinutes",
+      "hasContiguousWindow",
+      "computeAsphaltStatus",
+      "computeWorstAsphaltStatus",
+      "computeOffroadScoreDetails",
+      "computeOnroadScoreDetails",
+      "computeModelUncertaintyPenalty",
+      "isWindowDark",
+      "getDayPrecipSum",
+      "computeOffroadRideScore",
+      "computeOnroadRideScore",
+      "buildTempSwingTip",
+      "buildGearSections",
+      "determineRecommendedRideType",
+      "getRideRainSlots",
+      "rankRideCandidates",
+    ]
+      .map((n) => extractFn(frontendSrc, n))
+      .join("\n")}
+    globalThis.__fe = {
+      scoreLabel,
+      hasContiguousWindow,
+      computeAsphaltStatus,
+      computeOffroadRideScore,
+      computeOnroadRideScore,
+      buildTempSwingTip,
+      buildGearSections,
+      rankRideCandidates,
+      setLang: (l) => { lang = l; },
+    };
+  `,
+    feCtx
+  );
+  return feCtx.__fe;
+}
+
+const enCtx = vm.createContext({
+  console,
+  Math,
+  Number,
+  Date,
+  Array,
+  Object,
+  String,
+  isFinite,
+  Infinity,
+  Map,
+});
+vm.runInContext(
+  `
+  ${[
+    "safeFloat",
+    "roundInt",
+    "hmStrToMins",
+    "countWetModels",
+    "computeOnroadScore",
+    "slotAsphaltPenalty",
+    "hasContiguousWindow",
+    "slotWindowDark",
+    "computeWindowOffroadScore",
+    "computeWindowOnroadScore",
+  ]
+    .map((n) => extractFn(engineSrc, n))
+    .join("\n")}
+  globalThis.__en = { computeOnroadScore, slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+`,
+  enCtx
+);
+const en = enCtx.__en;
+
+const targets = [{ name: "public PWA", path: path.join(PUBLIC_DIR, "index.html") }];
+if (fs.existsSync(PRIVATE_HTML)) {
+  targets.push({ name: "private PWA", path: PRIVATE_HTML });
+}
+
+for (const target of targets) {
+  const fe = loadFrontendHarness(target.path);
+
+  test(`[${target.name}] scoreLabel thresholds (90/80/60/40/20)`, () => {
+    fe.setLang("nl");
+    const cases = [
+      [0, "Zeer slecht"],
+      [19, "Zeer slecht"],
+      [20, "Slecht"],
+      [39, "Slecht"],
+      [40, "Matig"],
+      [59, "Matig"],
+      [60, "Goed"],
+      [79, "Goed"],
+      [80, "Zeer goed"],
+      [89, "Zeer goed"],
+      [90, "Uitstekend"],
+      [100, "Uitstekend"],
+    ];
+    for (const [score, expected] of cases) {
+      assert.equal(fe.scoreLabel(score), expected, `score=${score}`);
+    }
+  });
+
+  test(`[${target.name}] Asphalt wet/puddles penalties (-28/-40) and active-rain <= 58 cap`, () => {
+    fe.setLang("nl");
+    const drySlot = {
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 20,
+      humidity_pct: 55,
+      solar_wm2: 400,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 18 },
+      weather: { code: 1 },
+      mud: { rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    };
+    assert.equal(fe.computeAsphaltStatus(drySlot).penalty, 0);
+    assert.equal(en.slotAsphaltPenalty(drySlot), 0);
+
+    const wetSlot = {
+      ...drySlot,
+      precip_mm: 0,
+      temp_c: 8,
+      humidity_pct: 88,
+      solar_wm2: 20,
+      mud: { rain_3h_mm: 0.4, rain_6h_mm: 0.5, rain_12h_mm: 0.5, rain_24h_mm: 0.5 },
+    };
+    assert.equal(fe.computeAsphaltStatus(wetSlot).penalty, 28);
+    assert.equal(en.slotAsphaltPenalty(wetSlot), 28);
+
+    const puddlesSlot = { ...wetSlot, precip_mm: 0.6 };
+    assert.equal(fe.computeAsphaltStatus(puddlesSlot).penalty, 40);
+    assert.equal(en.slotAsphaltPenalty(puddlesSlot), 40);
+
+    const rainWindow = [
+      { ...drySlot, time: "2026-06-15T10:00", precip_mm: 0.0 },
+      { ...drySlot, time: "2026-06-15T11:00", precip_mm: 0.2 },
+      { ...drySlot, time: "2026-06-15T12:00", precip_mm: 0.1 },
+    ];
+    const loc = {
+      slots: rainWindow,
+      sunrise: "05:30",
+      sunset: "21:55",
+      daily_sun: { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } },
+      daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0.3 }],
+    };
+    const feScore = fe.computeOnroadRideScore(loc, 0, 3);
+    const enScore = en.computeWindowOnroadScore(
+      rainWindow,
+      0,
+      3,
+      loc.daily_sun,
+      "05:30",
+      "21:55",
+      new Map([["2026-06-15", 0.3]])
+    );
+    assert.equal(feScore, enScore);
+    assert.ok(feScore <= 58, `expected <= 58 with 0.3mm active rain, got ${feScore}`);
+  });
+
+  test(`[${target.name}] Engine vs frontend Onroad parity across 2,000 randomized windows`, () => {
+    fe.setLang("nl");
+    let seed = 42;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const day = "2026-12-21";
+
+    for (let t = 0; t < 500; t++) {
+      const slots = [];
+      for (let h = 0; h < 10; h++) {
+        const hh = String(7 + h).padStart(2, "0");
+        slots.push({
+          time: `${day}T${hh}:00`,
+          precip_mm: pick([0, 0, 0, 0.1, 0.3, 0.8, 2.0]),
+          temp_c: pick([-1, 2, 6, 9, 14, 20]),
+          humidity_pct: Math.round(55 + rnd() * 45),
+          solar_wm2: pick([0, 80, 150, 300]),
+          visibility_m: pick([10000, 10000, 800, 350]),
+          wind: { speed_kmh: pick([4, 12, 20, 28]), gusts_kmh: pick([10, 30, 50]) },
+          weather: { code: pick([0, 3, 51, 53, 61]) },
+          mud: {
+            rain_3h_mm: pick([0, 0.2, 1.8]),
+            rain_6h_mm: pick([0, 0.5, 3.5]),
+            rain_12h_mm: pick([0, 1.0]),
+            rain_24h_mm: pick([0, 1.0, 5.0]),
+          },
+          precip_models: pick([
+            { knmi: 0, icon: 0 },
+            { knmi: 0.9, icon: 0 },
+            { knmi: 0.5, icon: 0.4 },
+          ]),
+        });
+      }
+      const dayRain = pick([0, 0.6, 1.5]);
+      const loc = {
+        slots,
+        sunrise: "08:39",
+        sunset: "16:37",
+        daily_sun: { [day]: { sunrise: "08:39", sunset: "16:37" } },
+        daily_forecast: [{ date: day, precip_sum_mm: dayRain }],
+      };
+      const dayRainMap = new Map([[day, dayRain]]);
+
+      for (const hours of [1, 2, 3, 4]) {
+        const start = Math.floor(rnd() * 6);
+        const feVal = fe.computeOnroadRideScore(loc, start, hours);
+        const enVal = en.computeWindowOnroadScore(slots, start, hours, loc.daily_sun, "08:39", "16:37", dayRainMap);
+        assert.equal(feVal, enVal, `mismatch at t=${t}, start=${start}, hours=${hours}`);
+      }
+    }
+  });
+
+  test(`[${target.name}] buildTempSwingTip triggers only when swing >= 5°C`, () => {
+    fe.setLang("nl");
+    assert.equal(fe.buildTempSwingTip(8, 12, 8, 12), null);
+    assert.equal(fe.buildTempSwingTip(null, 12, null, 12), null);
+
+    const warming = fe.buildTempSwingTip(4, 14, 4, 13);
+    assert.ok(warming && warming.includes("Start fris"), `unexpected warming tip: ${warming}`);
+
+    const cooling = fe.buildTempSwingTip(5, 14, 14, 6);
+    assert.ok(cooling && cooling.includes("Koelt af"), `unexpected cooling tip: ${cooling}`);
+
+    const swing = fe.buildTempSwingTip(5, 12, 8, 9);
+    assert.ok(swing && swing.includes("Groot temperatuurverschil"), `unexpected swing tip: ${swing}`);
+  });
+
+  test(`[${target.name}] rankRideCandidates +10 dry bonus boundary (exact 10pt diff favors dry, 11pt favors wet)`, () => {
+    const mk = (id, score, rain) => ({
+      id,
+      dateStr: "2026-12-21",
+      startMin: 600,
+      hasFullWindow: true,
+      inDaylight: true,
+      rainComplete: true,
+      rainTotal: rain,
+      offroadScore: score,
+      onroadScore: score,
+    });
+    // Exact 10-point difference: dry 75 (rank 85) vs wet 85 (rank 85) -> dry wins
+    const tie = fe.rankRideCandidates([mk("wet85", 85, 0.3), mk("dry75", 75, 0.0)], "best");
+    assert.equal(tie[0].id, "dry75");
+    // 11-point difference: dry 75 (rank 85) vs wet 86 (rank 86) -> wet wins
+    const wetWins = fe.rankRideCandidates([mk("dry75", 75, 0.0), mk("wet86", 86, 0.3)], "best");
+    assert.equal(wetWins[0].id, "wet86");
+    // Incomplete or non-daylight candidates are excluded
+    const filtered = fe.rankRideCandidates([
+      { ...mk("bad", 99, 0), hasFullWindow: false },
+      { ...mk("dark", 99, 0), inDaylight: false },
+      mk("ok", 60, 0),
+    ], "best");
+    assert.equal(filtered.length, 1);
+    assert.equal(filtered[0].id, "ok");
+  });
+
+  test(`[${target.name}] Incomplete or non-contiguous window returns null score and missing sun returns null`, () => {
+    const oneSlot = [{
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 20,
+      humidity_pct: 55,
+      solar_wm2: 400,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 18 },
+      weather: { code: 1 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    }];
+    const loc = {
+      slots: oneSlot,
+      sunrise: "05:30",
+      sunset: "21:55",
+      daily_sun: { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } },
+      daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }],
+    };
+    assert.equal(en.computeWindowOffroadScore(oneSlot, 0, 8, loc.daily_sun, "05:30", "21:55"), null);
+    assert.equal(en.computeWindowOnroadScore(oneSlot, 0, 8, loc.daily_sun, "05:30", "21:55", new Map()), null);
+    assert.equal(fe.computeOffroadRideScore(loc, 0, 8), null);
+    assert.equal(fe.computeOnroadRideScore(loc, 0, 8), null);
+    assert.equal(en.slotWindowDark(oneSlot, 0, 1, {}, null, null), null);
+  });
+
+  test(`[${target.name}] computeOnroadScore and damp-road max-79 cap (dry+fog stays 88, damp <= 79)`, () => {
+    // Single-slot engine computeOnroadScore (catches ReferenceError regressions like undefined roadPenalty)
+    assert.equal(en.computeOnroadScore(0, 0, 0, 0, 0, 18, 60, 300, 10, false, 10000, 0, 0), 100);
+    // Dry road + dense fog (<500m) = 100 - 12 = 88 (NOT capped at 79 because road is dry)
+    assert.equal(en.computeOnroadScore(0, 0, 0, 0, 0, 18, 60, 300, 10, false, 300, 0, 0), 88);
+    // Damp road (0.6mm in 6h, 76% RH, 8C, 19 km/h wind) capped at 79
+    assert.equal(en.computeOnroadScore(0, 0, 0.6, 0.6, 0.6, 8, 76, 50, 19, false, 10000, 0, 0.6), 79);
+    // Active rain >= 0.2mm capped at <= 58
+    assert.ok(en.computeOnroadScore(0.3, 0.3, 0.3, 0.3, 0.3, 18, 60, 300, 10, false, 10000, 0, 0.3) <= 58);
+
+    // Frontend vs engine parity for damp road cap vs dry+fog
+    const dampSlot = {
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 8,
+      humidity_pct: 76,
+      solar_wm2: 50,
+      visibility_m: 10000,
+      wind: { speed_kmh: 19, gusts_kmh: 25 },
+      weather: { code: 2 },
+      mud: { score: 25, rain_3h_mm: 0, rain_6h_mm: 0.6, rain_12h_mm: 0.6, rain_24h_mm: 0.6 },
+    };
+    const fogDrySlot = {
+      ...dampSlot,
+      temp_c: 18,
+      humidity_pct: 60,
+      solar_wm2: 300,
+      visibility_m: 300,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      mud: { score: 5, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    };
+    const sun = { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } };
+    const dampNext = { ...dampSlot, time: "2026-06-15T11:00", precip_mm: 0 };
+    const fogNext = { ...fogDrySlot, time: "2026-06-15T11:00", precip_mm: 0 };
+    const dampLoc = { slots: [dampSlot, dampNext], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0.6 }] };
+    const fogLoc = { slots: [fogDrySlot, fogNext], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }] };
+
+    assert.equal(fe.computeOnroadRideScore(dampLoc, 0, 1), 79);
+    assert.equal(en.computeWindowOnroadScore([dampSlot, dampNext], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0.6]])), 79);
+    assert.equal(fe.computeOnroadRideScore(fogLoc, 0, 1), 88);
+    assert.equal(en.computeWindowOnroadScore([fogDrySlot, fogNext], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0]])), 88);
+  });
+
+  test(`[${target.name}] buildGearSections accounts for damp air (>=85% RH) and wet roads on leg/knee advice`, () => {
+    const dry15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "dry", null, 60);
+    assert.ok(dry15.clothing.some((c) => c.includes("Korte broek")), "15C dry should advise shorts");
+
+    const damp15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "dry", null, 90);
+    assert.ok(damp15.clothing.some((c) => c.includes("Knie- of beenstukken")), "15C at 90% RH should advise knee/leg warmers");
+
+    const wet15 = fe.buildGearSections(15, 0, 12, 10, 2, 3, false, "wet", null, 70);
+    assert.ok(wet15.clothing.some((c) => c.includes("Knie- of beenstukken")), "15C on wet road should advise knee/leg warmers");
+
+    const damp10 = fe.buildGearSections(10, 0, 12, 10, 2, 3, false, "dry", null, 88);
+    assert.ok(damp10.clothing.some((c) => c.includes("dunne lange broek")), "10C at 88% RH should advise light tights/leg warmers");
+  });
+}
+
+FILE: tests/service-worker.test.mjs
+// Gedragstests voor de service worker (public/sw.js): install, activate en de
+// fetch-strategieën (network-first voor app-shell, cache-first voor overige assets).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+const ORIGIN = "https://ridecheck.test";
+const CACHE_NAME = source.match(/const CACHE_NAME = "([^"]+)"/)[1];
+
+/** Laadt sw.js in een sandbox met gemockte self, caches en fetch. */
+function loadSw({ fetchImpl, cached = {}, existingCaches = [] } = {}) {
+  const listeners = {};
+  const log = { skipWaiting: 0, claim: 0, deleted: [], added: [], put: [], fetches: [] };
+  const store = new Map(Object.entries(cached));
+  const cacheNames = new Set(existingCaches);
+  const cacheObj = {
+    addAll: async (list) => { log.added.push(...list); },
+    put: async (req, resp) => { log.put.push(typeof req === "string" ? req : req.url); store.set(new URL(req.url ?? req, ORIGIN).pathname, resp); },
+  };
+  const caches = {
+    open: async (name) => { cacheNames.add(name); return cacheObj; },
+    keys: async () => [...cacheNames],
+    delete: async (name) => { log.deleted.push(name); return cacheNames.delete(name); },
+    match: async (req) => store.get(new URL(typeof req === "string" ? req : req.url, ORIGIN).pathname),
+  };
+  const self = {
+    location: { origin: ORIGIN },
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    skipWaiting: () => { log.skipWaiting++; },
+    clients: { claim: () => { log.claim++; } },
+  };
+  const fetch = async (req) => {
+    log.fetches.push(req.url);
+    if (!fetchImpl) throw new TypeError("offline");
+    return fetchImpl(req);
+  };
+  vm.runInContext(source, vm.createContext({ self, caches, fetch, Response, URL, Promise }), { filename: "public/sw.js" });
+  return { listeners, log };
+}
+
+/** Stuurt een fetch-event en geeft { handled, response } terug. */
+async function dispatchFetch(sw, path, { mode = "no-cors", origin = ORIGIN } = {}) {
+  let responsePromise = null;
+  const waits = [];
+  const event = {
+    request: { url: origin + path, mode },
+    respondWith: (p) => { responsePromise = p; },
+    waitUntil: (p) => waits.push(p),
+  };
+  sw.listeners.fetch(event);
+  const response = responsePromise ? await responsePromise : undefined;
+  await Promise.all(waits);
+  return { handled: responsePromise !== null, response };
+}
+
+const okResp = (body) => new Response(body, { status: 200 });
+
+test("sw: install cachet alle statische assets en roept skipWaiting aan", async () => {
+  const sw = loadSw();
+  let p;
+  sw.listeners.install({ waitUntil: (x) => { p = x; } });
+  await p;
+  for (const asset of ["/", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
+    assert.ok(sw.log.added.includes(asset), asset);
+  }
+  assert.equal(sw.log.skipWaiting, 1);
+});
+
+test("sw: activate verwijdert enkel oude ridecheck-caches en claimt clients", async () => {
+  const sw = loadSw({ existingCaches: ["ridecheck-public-v1", "ridecheck-old", CACHE_NAME, "andere-app-cache"] });
+  let p;
+  sw.listeners.activate({ waitUntil: (x) => { p = x; } });
+  await p;
+  assert.deepEqual(sw.log.deleted.sort(), ["ridecheck-old", "ridecheck-public-v1"]);
+  assert.equal(sw.log.claim, 1);
+});
+
+test("sw: cross-origin en /api/* verzoeken worden niet onderschept", async () => {
+  const sw = loadSw({ fetchImpl: async () => okResp("x") });
+  assert.equal((await dispatchFetch(sw, "/api/buienradar?lat=50&lon=4")).handled, false);
+  assert.equal((await dispatchFetch(sw, "/v1/forecast", { origin: "https://api.open-meteo.com" })).handled, false);
+  assert.equal(sw.log.fetches.length, 0);
+});
+
+test("sw: app-shell is network-first en ververst de cache bij succes", async () => {
+  for (const path of ["/", "/index.html", "/app.js", "/engine.js", "/theme.js", "/i18n/fr.json"]) {
+    const sw = loadSw({ fetchImpl: async () => okResp("vers"), cached: { [path]: okResp("oud") } });
+    const { handled, response } = await dispatchFetch(sw, path);
+    assert.ok(handled, path);
+    assert.equal(await response.text(), "vers", path);
+    assert.deepEqual(sw.log.put, [ORIGIN + path], path);
+  }
+});
+
+test("sw: network-first slaat foutieve responses niet op in de cache", async () => {
+  const sw = loadSw({ fetchImpl: async () => new Response("fout", { status: 500 }) });
+  const { response } = await dispatchFetch(sw, "/app.js");
+  assert.equal(response.status, 500);
+  assert.deepEqual(sw.log.put, []);
+});
+
+test("sw: offline app-shell valt terug op cache", async () => {
+  const sw = loadSw({ cached: { "/app.js": okResp("gecachet") } });
+  const { response } = await dispatchFetch(sw, "/app.js");
+  assert.equal(await response.text(), "gecachet");
+});
+
+test("sw: offline navigatie zonder cache-entry valt terug op /", async () => {
+  const sw = loadSw({ cached: { "/": okResp("shell") } });
+  const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
+  assert.equal(await response.text(), "shell");
+});
+
+test("sw: offline script zonder cache geeft 503 in plaats van index.html", async () => {
+  const sw = loadSw({ cached: { "/index.html": okResp("shell") } });
+  const { response } = await dispatchFetch(sw, "/i18n/de.json");
+  assert.equal(response.status, 503);
+});
+
+test("sw: overige assets zijn cache-first", async () => {
+  const sw = loadSw({ fetchImpl: async () => okResp("netwerk"), cached: { "/icon-192.png": okResp("cache") } });
+  assert.equal(await (await dispatchFetch(sw, "/icon-192.png")).response.text(), "cache");
+  assert.equal(sw.log.fetches.length, 0);
+  assert.equal(await (await dispatchFetch(sw, "/icon-512.png")).response.text(), "netwerk");
+  assert.equal(sw.log.fetches.length, 1);
+});
+
+FILE: tests/ui_frontend.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import { extractScriptTags, loadFrontendScripts } from "./_helpers.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, "../public");
+const PRIVATE_HTML = path.resolve(__dirname, "../../index.html");
+const PRIVATE_SW = path.resolve(__dirname, "../../sw.js");
+
+function extractFn(src, name) {
+  const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(src);
+  if (!m) throw new Error(`Function not found: ${name}`);
+  let i = src.indexOf("{", src.indexOf(")", m.index));
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "{") depth++;
+    else if (src[j] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return src.slice(m.index, j + 1);
+}
+
+const targets = [
+  { name: "public PWA", htmlPath: path.join(PUBLIC_DIR, "index.html"), swPath: path.join(PUBLIC_DIR, "sw.js") },
+];
+if (fs.existsSync(PRIVATE_HTML) && fs.existsSync(PRIVATE_SW)) {
+  targets.push({ name: "private PWA", htmlPath: PRIVATE_HTML, swPath: PRIVATE_SW });
+}
+
+for (const target of targets) {
+  const html = fs.readFileSync(target.htmlPath, "utf8");
+  const inlineScripts = extractScriptTags(html)
+    .filter(({ attrs, body }) => !/\bsrc=/i.test(attrs) && body.trim().length > 0)
+    .map(({ body }) => body);
+  const scripts = loadFrontendScripts(target.htmlPath);
+  const fullJs = scripts.join("\n");
+
+  test(`[${target.name}] External scripts (no inline JS) and Service Worker have valid JS syntax`, () => {
+    assert.equal(inlineScripts.length, 0, "expected no inline <script> blocks (strict CSP)");
+    assert.ok(scripts.length >= 1, "expected at least one local <script src=\"/...\">");
+    for (const sc of scripts) {
+      assert.doesNotThrow(() => new Function(sc), "script syntax error");
+    }
+    const swSrc = fs.readFileSync(target.swPath, "utf8");
+    assert.doesNotThrow(() => new Function(swSrc), "sw.js syntax error");
+    assert.match(swSrc, /const CACHE_NAME = "ridecheck-/, "expected CACHE_NAME in sw.js");
+  });
+
+  test(`[${target.name}] UI layout & declutter invariants (ghost controls, merged cards, single banner, modals)`, () => {
+    // Primary vs ghost header controls
+    assert.match(html, /<button id="plannerBtn"[^>]*>/);
+    assert.doesNotMatch(html, /<button id="plannerBtn"[^>]*ghost-ctrl/, "plannerBtn must stay primary");
+    assert.match(html, /<button id="gpxCheckBtn"[^>]*>/);
+    assert.doesNotMatch(html, /<button id="gpxCheckBtn"[^>]*ghost-ctrl/, "gpxCheckBtn must stay primary");
+    assert.match(html, /<button id="locationBtn"[^>]*ghost-ctrl/, "locationBtn must be ghost-ctrl");
+    assert.match(html, /<button id="refreshBtn"[^>]*ghost-ctrl/, "refreshBtn must be ghost-ctrl");
+
+    // Modals present
+    for (const id of ["rainModelsModal", "locationModal", "plannerModal", "gpxModal"]) {
+      assert.ok(html.includes(`id="${id}"`), `missing modal #${id}`);
+    }
+
+    // Decluttered UI invariants
+    assert.ok(fullJs.includes("primaryBestBanner"), "expected single primaryBestBanner");
+    assert.ok(fullJs.includes("class=\"card-subpair\""), "expected merged Forecast/Rain/Mud card");
+    assert.ok(fullJs.includes("class=\"card-subpair flush\""), "expected merged Offroad/Onroad card");
+    assert.ok(fullJs.includes("class=\"card gear-card\""), "expected vertically distributed gear card");
+    assert.ok(fullJs.includes("id=\"rainModelsBtn\" type=\"button\" class=\"subtle-link-btn\""), "expected subtle Models & radar link");
+    assert.ok(fullJs.includes("class=\"modal-radar-links\""), "expected external radar links inside modal");
+    assert.ok(fullJs.includes("id=\"gpxReverseBtn\""), "expected GPX reverse button");
+    assert.ok(fullJs.includes("class=\"slot-day-sep"), "expected single day divider in timeline");
+
+    // No unguarded null-temperature rendering regressions
+    const unguardedRoundTemp = fullJs
+      .split("\n")
+      .filter((line) => line.includes("Math.round(s.temp_c)") && !line.includes("Number.isFinite(s.temp_c)"));
+    assert.deepEqual(unguardedRoundTemp, [], "unguarded Math.round(s.temp_c) turns null into 0");
+    assert.doesNotMatch(fullJs, /\(s\.temp_c \?\? 0\)/, "unguarded (s.temp_c ?? 0) turns null into 0");
+  });
+
+  test(`[${target.name}] Dynamic Offroad & Onroad explanations never output NaN/undefined even with null fields`, () => {
+    const ctx = vm.createContext({ console, Math, Number, String, Array, Object, isFinite, Infinity });
+    vm.runInContext(
+      `
+      let lang = "nl";
+      const tr = (nl, en) => (lang === "nl" ? nl : en);
+      const isEn = () => lang === "en";
+      const trSoil = (s) => s;
+      ${[
+        "computeAsphaltStatus",
+        "computeModelUncertaintyPenalty",
+        "buildOffroadExplanation",
+        "buildOnroadExplanation",
+      ]
+        .map((n) => extractFn(fullJs, n))
+        .join("\n")}
+      globalThis.__ui = { computeAsphaltStatus, buildOffroadExplanation, buildOnroadExplanation, setLang: (l) => { lang = l; } };
+    `,
+      ctx
+    );
+    const ui = ctx.__ui;
+    const edgeSlots = [
+      { precip_mm: null, temp_c: null, humidity_pct: null, solar_wm2: null, wind: null, weather: null, mud: null },
+      { precip_mm: 0.3, temp_c: 8.5, humidity_pct: 92, solar_wm2: 15, wind: { speed_kmh: 25 }, weather: { code: 53 }, mud: { rain_3h_mm: 0.4, rain_6h_mm: 1.2, rain_24h_mm: 5.0 } },
+      { precip_mm: 0, temp_c: 6.2, humidity_pct: 97, solar_wm2: 0, wind: { speed_kmh: 8 }, weather: { code: 3 }, mud: { rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0.8 } },
+    ];
+    for (const l of ["nl", "en"]) {
+      ui.setLang(l);
+      for (const s of edgeSlots) {
+        const a = ui.computeAsphaltStatus(s);
+        const onText = ui.buildOnroadExplanation({ slots: [s] }, 0, 1, a, { rainTotal: s.precip_mm || 0, maxWind: 24 }, { gust_warning: true }, true);
+        assert.ok(onText.length > 10 && !/NaN|undefined|null|\[object/.test(onText), `bad onroad text: ${onText}`);
+
+        const offText = ui.buildOffroadExplanation(
+          { score: 45, frozen: false, thaw_mud: false, soil_type: "zandleem", soil_moisture: 0.36, rain_48h_mm: 5.5, rain_7d_mm: 9.0, et0_48h_mm: 1.4 },
+          { rainTotal: 0.3, maxWind: 25 },
+          { gust_warning: true },
+          true
+        );
+        assert.ok(offText.length > 10 && !/NaN|undefined|null|\[object/.test(offText), `bad offroad text: ${offText}`);
+      }
+    }
+  });
+}
+
+FILE: tests/weather-prefs.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const appSrc = fs.readFileSync(
+  path.join(import.meta.dirname, "..", "public", "app.js"),
+  "utf8"
+);
+
+function loadPrefsHelpers(stored = null) {
+  const start = appSrc.indexOf("const PREFS_KEY = ");
+  const end = appSrc.indexOf("function renderPrefsModal()");
+  assert.ok(start > 0 && end > start, "PREFS helpers not found in app.js");
+  const snippet = appSrc.slice(start, end);
+
+  const store = new Map();
+  if (stored !== null) store.set("ridecheck_weather_prefs_v1", JSON.stringify(stored));
+
+  const ctx = vm.createContext({
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    },
+    tr: (nl) => nl,
+  });
+  vm.runInContext(
+    `${snippet}\nthis.api = { PREFS_KEY, PREFS_PRESETS, loadWeatherPrefs, saveWeatherPrefs, evaluateWeatherPrefs };`,
+    ctx
+  );
+  return { ...ctx.api, store };
+}
+
+test("weather-prefs: standaard valt terug op allround preset", () => {
+  const { loadWeatherPrefs, PREFS_PRESETS } = loadPrefsHelpers();
+  assert.deepEqual({ ...loadWeatherPrefs() }, { ...PREFS_PRESETS.allround });
+});
+
+test("weather-prefs: saveWeatherPrefs slaat op en wordt teruggelezen", () => {
+  const { saveWeatherPrefs, loadWeatherPrefs } = loadPrefsHelpers();
+  const custom = {
+    maxRainMm: 1.5,
+    allowDrizzle: false,
+    minFeelsC: -5,
+    maxBft: 2,
+    maxMud: 20,
+    daylightOnly: false,
+  };
+  saveWeatherPrefs(custom);
+  assert.deepEqual({ ...loadWeatherPrefs() }, custom);
+});
+
+test("weather-prefs: evaluateWeatherPrefs geeft ok=true binnen alle grenzen", () => {
+  const { evaluateWeatherPrefs } = loadPrefsHelpers({
+    maxRainMm: 1,
+    allowDrizzle: true,
+    minFeelsC: 5,
+    maxBft: 4,
+    maxMud: 50,
+    daylightOnly: true,
+  });
+  const res = evaluateWeatherPrefs({
+    rainMm: 0.4,
+    feelsC: 8,
+    bft: 3,
+    mudScore: 40,
+    daylightOk: true,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.reasons.length, 0);
+});
+
+test("weather-prefs: evaluateWeatherPrefs detecteert alle overschreden grenzen", () => {
+  const { evaluateWeatherPrefs } = loadPrefsHelpers({
+    maxRainMm: 0.5,
+    allowDrizzle: true,
+    minFeelsC: 10,
+    maxBft: 3,
+    maxMud: 30,
+    daylightOnly: true,
+  });
+  const res = evaluateWeatherPrefs({
+    rainMm: 1.2,
+    feelsC: 4,
+    bft: 5,
+    mudScore: 65,
+    daylightOk: false,
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reasons.length, 5);
+  assert.ok(res.reasons.some((r) => r.includes("regen")));
+  assert.ok(res.reasons.some((r) => r.includes("gevoelstemp")));
+  assert.ok(res.reasons.some((r) => r.includes("wind")));
+  assert.ok(res.reasons.some((r) => r.includes("modder")));
+  assert.ok(res.reasons.some((r) => r.includes("daglicht")));
+});
+
+test("weather-prefs: allowDrizzle=false meldt motregen onder 0.5 mm", () => {
+  const { evaluateWeatherPrefs } = loadPrefsHelpers({
+    maxRainMm: 2,
+    allowDrizzle: false,
+    minFeelsC: null,
+    maxBft: null,
+    maxMud: null,
+    daylightOnly: false,
+  });
+  const res = evaluateWeatherPrefs({
+    rainMm: 0.2,
+    feelsC: 12,
+    bft: 2,
+    mudScore: 10,
+    daylightOk: true,
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reasons.length, 1);
+  assert.ok(res.reasons[0].includes("motregen"));
+});
+
+test("weather-prefs: allowDrizzle=false meldt ook motregen bij 0 mm regen (hasDrizzle=true)", () => {
+  const { evaluateWeatherPrefs } = loadPrefsHelpers({
+    maxRainMm: 2,
+    allowDrizzle: false,
+    minFeelsC: null,
+    maxBft: null,
+    maxMud: null,
+    daylightOnly: false,
+  });
+  const res = evaluateWeatherPrefs({
+    rainMm: 0,
+    hasDrizzle: true,
+    feelsC: 12,
+    bft: 2,
+    mudScore: 10,
+    daylightOk: true,
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reasons.length, 1);
+  assert.ok(res.reasons[0].includes("motregen"));
+});
+
+test("weather-prefs: hoofdscherm detecteert motregen ook via precip_models >= 0.1 mm", () => {
+  assert.ok(
+    appSrc.includes('Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1)'),
+    "precip_models check for drizzle missing in app.js"
+  );
+  assert.ok(
+    appSrc.includes("s?.weather?.text || s?.weather?.label"),
+    "weather.text drizzle check missing in app.js"
+  );
+});
+
+test("weather-prefs: UI-markup is beschikbaar zonder private-only gate", () => {
+  const html = fs.readFileSync(
+    path.join(import.meta.dirname, "..", "public", "index.html"),
+    "utf8"
+  );
+  assert.ok(html.includes('id="prefsBtn"'));
+  assert.ok(html.includes('id="prefsModal"'));
+  assert.ok(!html.includes("#prefsBtn { display: none; }"));
+});
+
+FILE: tests/worker-api-edge.test.mjs
+// Aanvullende tests voor src/index.ts, bovenop worker-api.test.mjs:
+// upstream-timeouts, grenswaarden, cache-hits per endpoint en defensieve paden.
+// Volledig offline. Vereist Node >= 22.18 (TypeScript type-stripping).
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const worker = (await import("../src/index.ts")).default;
+
+const ORIGIN = "https://ridecheck.test";
+const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn };
+
+function setup(handler = async () => { throw new Error("Onverwachte upstream-call"); }) {
+  const calls = [];
+  const store = new Map();
+  const pending = [];
+  globalThis.caches = {
+    default: {
+      match: async (req) => store.get(req.url)?.clone(),
+      put: async (req, resp) => { store.set(req.url, resp.clone()); },
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return handler(String(url), init);
+  };
+  console.warn = () => {};
+  const ctx = { waitUntil: (p) => pending.push(p) };
+  return { calls, store, ctx, flush: () => Promise.all(pending) };
+}
+
+test.afterEach(() => {
+  globalThis.fetch = real.fetch;
+  globalThis.caches = real.caches;
+  console.warn = real.warn;
+});
+
+function call(path, { method = "GET", headers = {}, env = {}, ctx } = {}) {
+  const assets = { fetch: async () => new Response("asset") };
+  return worker.fetch(
+    new Request(ORIGIN + path, { method, headers }),
+    { ASSETS: assets, ...env },
+    ctx || { waitUntil() {} }
+  );
+}
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
+const tick = () => new Promise((r) => setImmediate(r));
+
+/** Upstream die nooit antwoordt en pas faalt wanneer het signaal wordt afgebroken. */
+const hang = (_url, init) =>
+  new Promise((_, reject) => {
+    init.signal.addEventListener("abort", () => reject(new Error("aborted")));
+  });
+
+// --- Timeouts ---------------------------------------------------------------
+
+for (const [path, ms, status] of [
+  ["/api/buienradar?lat=50.9&lon=4.3", 6000, 200],
+  ["/api/kmi-obs?lat=50.8&lon=4.36", 6500, 200],
+  ["/api/reverse?lat=50.9&lon=4.3", 8000, 200],
+  ["/api/surface?poly=abcd", 12000, 502],
+]) {
+  test(`timeout: ${path.split("?")[0]} breekt af na ${ms} ms`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { calls, store, flush } = setup(hang);
+    const pending = call(path);
+    await tick();
+    t.mock.timers.tick(ms - 1);
+    assert.equal(calls[0].init.signal.aborted, false);
+    t.mock.timers.tick(1);
+    assert.equal(calls[0].init.signal.aborted, true);
+    assert.equal((await pending).status, status);
+    await flush();
+    assert.equal(store.size, 0);
+  });
+}
+
+test("timeout: /api/pois probeert alle vier mirrors, elk 9 s", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { calls } = setup(hang);
+  const pending = call("/api/pois?lat=50&lon=4");
+  for (let i = 0; i < 4; i++) {
+    await tick();
+    assert.equal(calls.length, i + 1);
+    t.mock.timers.tick(9000);
+  }
+  assert.deepEqual((await (await pending).json()).pois, []);
+});
+
+// --- Grenswaarden -----------------------------------------------------------
+
+test("surface: exact 12 segmenten en 80 punten zijn geldig", async () => {
+  const handler = async () => json({ edges: [] });
+  let s = setup(handler);
+  assert.equal((await call(`/api/surface?poly=${Array(12).fill("ab").join(",")}`)).status, 200);
+  assert.equal(s.calls.length, 12);
+  s = setup(handler);
+  assert.equal((await call(`/api/surface?pts=${Array(80).fill("50,4").join(";")}`)).status, 200);
+  assert.equal(s.calls.length, 1);
+});
+
+test("buienradar: rand van de Benelux-zone is inbegrepen", async () => {
+  for (const q of ["lat=49.4&lon=2.5", "lat=53.6&lon=7.3"]) {
+    setup(async () => new Response("000|10:00"));
+    const d = await (await call(`/api/buienradar?${q}`)).json();
+    assert.equal(d.in_zone, true, q);
+  }
+});
+
+test("kmi-obs: middernacht in Brussel wordt 00:00 van de volgende dag", async () => {
+  setup(async () => json({ features: [{ properties: { timestamp: "2026-01-15T23:00:00Z" } }] }));
+  const d = await (await call("/api/kmi-obs?lat=50.8&lon=4.36")).json();
+  assert.equal(d.hours[0].time, "2026-01-16T00:00");
+});
+
+// --- Cache-hits -------------------------------------------------------------
+
+for (const [naam, path, data] of [
+  ["reverse", "/api/reverse?lat=50.9&lon=4.3", { address: { town: "X" } }],
+  ["surface (poly)", "/api/surface?poly=abcd", { edges: [{ surface: "paved", length: 1 }] }],
+  ["surface (pts)", "/api/surface?pts=50,4;51,4", { edges: [] }],
+  ["pois", "/api/pois?lat=50&lon=4", { elements: [] }],
+]) {
+  test(`cache: tweede verzoek voor ${naam} is een HIT`, async () => {
+    const { calls, ctx, flush } = setup(async () => json(data));
+    const first = await call(path, { ctx });
+    await flush();
+    const second = await call(path, { ctx });
+    assert.equal(first.headers.get("x-ridecheck-cache"), "MISS");
+    assert.equal(second.headers.get("x-ridecheck-cache"), "HIT");
+    assert.deepEqual(await second.json(), await first.json());
+    assert.equal(calls.length, 1);
+  });
+}
+
+// --- Defensieve paden -------------------------------------------------------
+
+test("kmi-obs: onleesbare cache-inhoud wordt ongewijzigd doorgegeven", async () => {
+  const { store, calls } = setup();
+  store.set(`${ORIGIN}/api/kmi-obs?code=6447`, new Response("geen json"));
+  const r = await call("/api/kmi-obs?lat=50.8&lon=4.36");
+  assert.equal(await r.text(), "geen json");
+  assert.equal(calls.length, 0);
+});
+
+test("rate limiting: SURFACE_LIMITER werkt ook zonder API_LIMITER", async () => {
+  setup();
+  const env = { SURFACE_LIMITER: { limit: async () => ({ success: false }) } };
+  assert.equal((await call("/api/pois?lat=50&lon=4", { env })).status, 429);
+});
+
+test("beveiliging: methodecontrole gaat voor op Origin-controle", async () => {
+  setup();
+  const r = await call("/api/health", { method: "POST", headers: { origin: "https://evil.example" } });
+  assert.equal(r.status, 405);
+});
+
+FILE: tests/worker-api.test.mjs
+// Tests voor de Cloudflare Worker (src/index.ts): routering, beveiliging, rate limiting,
+// Edge-caching en alle /api/*-proxyhandlers. Volledig offline: fetch en caches worden gemockt.
+// Vereist Node >= 22.18 (ingebouwde TypeScript type-stripping).
+import test from "node:test";
+import assert from "node:assert/strict";
+
+let worker = null;
+let importError = null;
+try {
+  worker = (await import("../src/index.ts")).default;
+} catch (err) {
+  importError = err;
+}
+const wtest = (name, fn) =>
+  importError
+    ? test(name, { skip: `src/index.ts kon niet geladen worden (Node >= 22.18 nodig): ${importError.message}` }, () => {})
+    : test(name, fn);
+
+const ORIGIN = "https://ridecheck.test";
+const realFetch = globalThis.fetch;
+const realCaches = globalThis.caches;
+const realWarn = console.warn;
+
+/** In-memory vervanger voor caches.default. */
+function memoryCache() {
+  const store = new Map();
+  return {
+    store,
+    async match(req) {
+      const hit = store.get(typeof req === "string" ? req : req.url);
+      return hit ? hit.clone() : undefined;
+    },
+    async put(req, resp) {
+      store.set(typeof req === "string" ? req : req.url, resp.clone());
+    },
+  };
+}
+
+/** Zet een fetch-mock en lege cache klaar; geeft de log van upstream-calls terug. */
+function setup(handler = async () => { throw new Error("Onverwachte upstream-call"); }) {
+  const calls = [];
+  const cache = memoryCache();
+  globalThis.caches = { default: cache };
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return handler(String(url), init);
+  };
+  console.warn = () => {};
+  const pending = [];
+  const ctx = { waitUntil: (p) => pending.push(p) };
+  return { calls, cache, ctx, flush: () => Promise.all(pending) };
+}
+
+test.afterEach(() => {
+  globalThis.fetch = realFetch;
+  globalThis.caches = realCaches;
+  console.warn = realWarn;
+});
+
+const env = (extra = {}) => ({
+  ASSETS: { fetch: async (req) => new Response(`asset:${new URL(req.url).pathname}`) },
+  ...extra,
+});
+function call(path, { method = "GET", headers = {}, envExtra = {}, ctx } = {}) {
+  const req = new Request(ORIGIN + path, { method, headers });
+  return worker.fetch(req, env(envExtra), ctx || { waitUntil() {} });
+}
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+const text = (body, status = 200) => new Response(body, { status });
+
+// ---------------------------------------------------------------------------
+// Routering & beveiliging
+// ---------------------------------------------------------------------------
+
+wtest("routering: niet-API paden gaan naar de statische assets", async () => {
+  const { calls } = setup();
+  const r = await call("/index.html");
+  assert.equal(await r.text(), "asset:/index.html");
+  assert.equal(calls.length, 0);
+});
+
+wtest("routering: /api/health geeft status en beveiligingsheaders", async () => {
+  setup();
+  const r = await call("/api/health");
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { status: "ok", mode: "cloudflare-hybrid" });
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("x-frame-options"), "DENY");
+  assert.equal(r.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.match(r.headers.get("content-type"), /application\/json/);
+});
+
+wtest("routering: onbekend API-pad geeft 404", async () => {
+  setup();
+  const r = await call("/api/bestaat-niet");
+  assert.equal(r.status, 404);
+});
+
+wtest("beveiliging: alleen GET is toegestaan op /api/*", async () => {
+  setup();
+  for (const method of ["POST", "PUT", "DELETE", "PATCH"]) {
+    const r = await call("/api/health", { method });
+    assert.equal(r.status, 405, method);
+  }
+});
+
+wtest("beveiliging: vreemde Origin en cross-site Sec-Fetch-Site worden geweigerd", async () => {
+  setup();
+  assert.equal((await call("/api/health", { headers: { origin: "https://evil.example" } })).status, 403);
+  assert.equal((await call("/api/health", { headers: { "sec-fetch-site": "cross-site" } })).status, 403);
+  assert.equal((await call("/api/health", { headers: { "sec-fetch-site": "same-site" } })).status, 403);
+  assert.equal((await call("/api/health", { headers: { origin: ORIGIN } })).status, 200);
+  assert.equal((await call("/api/health", { headers: { "sec-fetch-site": "same-origin" } })).status, 200);
+  assert.equal((await call("/api/health", { headers: { "sec-fetch-site": "none" } })).status, 200);
+});
+
+// ---------------------------------------------------------------------------
+// Rate limiting
+// ---------------------------------------------------------------------------
+
+function limiter(success) {
+  const keys = [];
+  return { keys, limit: async ({ key }) => (keys.push(key), { success }) };
+}
+
+wtest("rate limiting: health wordt nooit beperkt", async () => {
+  setup();
+  const api = limiter(false);
+  const r = await call("/api/health", { envExtra: { API_LIMITER: api, SURFACE_LIMITER: limiter(false) } });
+  assert.equal(r.status, 200);
+  assert.equal(api.keys.length, 0);
+});
+
+wtest("rate limiting: API_LIMITER blokkeert met 429 en sleutelt per client-IP", async () => {
+  const { calls } = setup();
+  const api = limiter(false);
+  const r = await call("/api/reverse?lat=50&lon=4", {
+    headers: { "cf-connecting-ip": "203.0.113.7" },
+    envExtra: { API_LIMITER: api },
+  });
+  assert.equal(r.status, 429);
+  assert.deepEqual(api.keys, ["api:203.0.113.7"]);
+  assert.equal(calls.length, 0, "geblokkeerd verzoek mag geen upstream-call doen");
+});
+
+wtest("rate limiting: SURFACE_LIMITER geldt enkel voor /api/surface en /api/pois", async () => {
+  setup(async () => json({ address: { town: "X" } }));
+  const surf = limiter(false);
+  const envExtra = { API_LIMITER: limiter(true), SURFACE_LIMITER: surf };
+  assert.equal((await call("/api/surface?poly=abc", { envExtra })).status, 429);
+  assert.equal((await call("/api/pois?lat=50&lon=4", { envExtra })).status, 429);
+  assert.equal((await call("/api/reverse?lat=50&lon=4", { envExtra })).status, 200);
+  assert.deepEqual(surf.keys, ["surface:unknown", "surface:unknown"]);
+});
+
+// ---------------------------------------------------------------------------
+// Coördinaatvalidatie (gedeeld door alle lat/lon-endpoints)
+// ---------------------------------------------------------------------------
+
+wtest("validatie: ongeldige, ontbrekende of te lange coördinaten geven 400 zonder upstream-call", async () => {
+  const { calls } = setup();
+  const bad = ["", "lat=50", "lon=4", "lat=91&lon=4", "lat=50&lon=181", "lat=abc&lon=4",
+    "lat=NaN&lon=4", "lat=Infinity&lon=4", `lat=${"5".repeat(33)}&lon=4`];
+  for (const ep of ["buienradar", "reverse", "kmi-obs", "pois"]) {
+    for (const q of bad) {
+      const r = await call(`/api/${ep}?${q}`);
+      assert.equal(r.status, 400, `${ep}?${q}`);
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
+wtest("validatie: grenswaarden ±90/±180 zijn geldig", async () => {
+  setup();
+  const r = await call("/api/buienradar?lat=-90&lon=180");
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { in_zone: false, lines: [] });
+});
+
+// ---------------------------------------------------------------------------
+// /api/buienradar
+// ---------------------------------------------------------------------------
+
+wtest("buienradar: uitgeschakeld via ENABLE_BUIENRADAR=0", async () => {
+  const { calls } = setup();
+  const r = await call("/api/buienradar?lat=50.9&lon=4.3", { envExtra: { ENABLE_BUIENRADAR: "0" } });
+  assert.deepEqual(await r.json(), { enabled: false, lines: [] });
+  assert.equal(calls.length, 0);
+});
+
+wtest("buienradar: buiten Benelux geen upstream-call", async () => {
+  const { calls } = setup();
+  const r = await call("/api/buienradar?lat=48.85&lon=2.35");
+  assert.deepEqual(await r.json(), { in_zone: false, lines: [] });
+  assert.equal(r.headers.get("cache-control"), "public, max-age=3600");
+  assert.equal(calls.length, 0);
+});
+
+wtest("buienradar: filtert regels, rondt af op 2 decimalen en stuurt User-Agent mee", async () => {
+  const body = "000|10:00\r\n 077|10:05 \nrommel\n1234|10:10\n100|1:15\n255|10:15\n\n";
+  const { calls, cache, ctx, flush } = setup(async () => text(body));
+  const r = await call("/api/buienradar?lat=50.93456&lon=4.37234", { ctx });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { in_zone: true, lines: ["000|10:00", "077|10:05", "255|10:15"] });
+  assert.equal(r.headers.get("x-ridecheck-cache"), "MISS");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://gadgets.buienradar.nl/data/raintext/?lat=50.93&lon=4.37");
+  assert.match(calls[0].init.headers["user-agent"], /^RideCheck-PWA\//);
+  await flush();
+  assert.ok(cache.store.has(`${ORIGIN}/api/buienradar?lat=50.93&lon=4.37`));
+});
+
+wtest("buienradar: maximaal 64 regels", async () => {
+  const body = Array.from({ length: 100 }, (_, i) => `000|${String(10 + (i % 10)).padStart(2, "0")}:00`).join("\n");
+  setup(async () => text(body));
+  const r = await call("/api/buienradar?lat=50.9&lon=4.3");
+  assert.equal((await r.json()).lines.length, 64);
+});
+
+wtest("buienradar: Edge-cache HIT doet geen tweede upstream-call (ook bij licht andere coördinaten)", async () => {
+  const { calls, ctx, flush } = setup(async () => text("077|10:05"));
+  await call("/api/buienradar?lat=50.931&lon=4.371", { ctx });
+  await flush();
+  const r = await call("/api/buienradar?lat=50.934&lon=4.374", { ctx });
+  assert.equal(r.headers.get("x-ridecheck-cache"), "HIT");
+  assert.deepEqual((await r.json()).lines, ["077|10:05"]);
+  assert.equal(calls.length, 1);
+});
+
+wtest("buienradar: lege respons, HTTP-fout en netwerkfout worden niet gecachet", async () => {
+  for (const handler of [
+    async () => text(""),
+    async () => text("fout", 503),
+    async () => { throw new Error("offline"); },
+  ]) {
+    const { cache, ctx, flush } = setup(handler);
+    const r = await call("/api/buienradar?lat=50.9&lon=4.3", { ctx });
+    assert.equal(r.status, 200);
+    const data = await r.json();
+    assert.equal(data.in_zone, true);
+    assert.deepEqual(data.lines, []);
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+wtest("buienradar: werkt zonder Cache API (caches niet beschikbaar)", async () => {
+  setup(async () => text("077|10:05"));
+  delete globalThis.caches;
+  const r = await call("/api/buienradar?lat=50.9&lon=4.3");
+  assert.deepEqual((await r.json()).lines, ["077|10:05"]);
+});
+
+// ---------------------------------------------------------------------------
+// /api/reverse
+// ---------------------------------------------------------------------------
+
+wtest("reverse: naamprioriteit en landcode in hoofdletters", async () => {
+  const cases = [
+    [{ address: { municipality: "Grimbergen", town: "T", city: "C", country_code: "be" } }, "Grimbergen"],
+    [{ address: { town: "T", city: "C", village: "V" } }, "T"],
+    [{ address: { city: "C", village: "V" } }, "C"],
+    [{ address: { village: "V", suburb: "S" } }, "V"],
+    [{ address: { suburb: "S", county: "K" } }, "S"],
+    [{ address: { county: "K" } }, "K"],
+    [{ name: "Naam" }, "Naam"],
+    [{}, "50.935, 4.372"],
+  ];
+  for (const [data, expected] of cases) {
+    const { calls } = setup(async () => json(data));
+    const r = await call("/api/reverse?lat=50.93456&lon=4.37234");
+    const out = await r.json();
+    assert.equal(out.name, expected);
+    assert.equal(out.lat, 50.9346);
+    assert.equal(out.lon, 4.3723);
+    assert.match(calls[0].url, /lat=50\.9346&lon=4\.3723&zoom=12/);
+  }
+  setup(async () => json({ address: { town: "Gent", country_code: "be" } }));
+  assert.equal((await (await call("/api/reverse?lat=51&lon=3.7")).json()).country_code, "BE");
+});
+
+wtest("reverse: upstream-fout geeft coördinaat-fallback die niet gecachet wordt", async () => {
+  for (const handler of [async () => json({}, 500), async () => { throw new Error("offline"); }]) {
+    const { cache, ctx, flush } = setup(handler);
+    const r = await call("/api/reverse?lat=50.93456&lon=4.37234", { ctx });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { name: "50.935, 4.372", country_code: "", lat: 50.9346, lon: 4.3723 });
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+wtest("reverse: succes wordt 24 u gecachet onder 3-decimalen-sleutel", async () => {
+  const { cache, ctx, flush } = setup(async () => json({ address: { town: "X" } }));
+  const r = await call("/api/reverse?lat=50.93456&lon=4.37234", { ctx });
+  assert.equal(r.headers.get("cache-control"), "public, max-age=86400");
+  await flush();
+  assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/reverse?lat=50.935&lon=4.372`]);
+});
+
+// ---------------------------------------------------------------------------
+// /api/surface
+// ---------------------------------------------------------------------------
+
+wtest("surface: ongeldige poly/pts-parameters geven 400 zonder upstream-call", async () => {
+  const { calls } = setup();
+  const bad = [
+    "", "poly=", "poly=a", "poly=ab,c", "poly=ab,,cd", "poly=ab%20cd", "poly=ab~cd%7F",
+    `poly=${Array(13).fill("ab").join(",")}`, `poly=${"a".repeat(4001)}`,
+    "pts=50,4", "pts=50,4;", "pts=50,4;51", "pts=50,4;91,4", "pts=50,4;51,4|", "pts=50,4;51,4|52,4",
+    `pts=${Array(41).fill("50,4;51,4").join("|")}`,
+    `pts=${Array(81).fill("50,4").join(";")}`,
+  ];
+  for (const q of bad) assert.equal((await call(`/api/surface?${q}`)).status, 400, q);
+  assert.equal(calls.length, 0);
+});
+
+wtest("surface: classificeert Valhalla-wegdek en percentages tellen op tot 100", async () => {
+  const edges = [
+    { surface: "paved_smooth", length: 3 }, { surface: "Paved", length: 1 },
+    { surface: "gravel", length: 2 }, { surface: "dirt", length: 1 },
+    { surface: "weird", length: 0.5 }, { length: 0.5 }, { surface: "path", length: "x" },
+  ];
+  const { calls } = setup(async () => json({ edges }));
+  const r = await call("/api/surface?poly=_p~iF~ps|U");
+  assert.equal(r.status, 200);
+  const d = await r.json();
+  assert.equal(d.onroad_km, 4);
+  assert.equal(d.offroad_km, 3);
+  assert.equal(d.unknown_km, 1);
+  assert.equal(d.onroad_pct, 50);
+  assert.equal(d.unknown_pct, 13);
+  assert.equal(d.onroad_pct + d.offroad_pct + d.unknown_pct, 100);
+  assert.equal(d.edges, 7);
+  assert.deepEqual(d.surfaces.map((s) => s.type), ["paved_smooth", "gravel", "paved", "dirt", "unknown"]);
+  assert.equal(d.surfaces.find((s) => s.type === "unknown").km, 1);
+  const payload = JSON.parse(decodeURIComponent(new URL(calls[0].url).searchParams.get("json")));
+  assert.equal(payload.encoded_polyline, "_p~iF~ps|U");
+  assert.equal(payload.costing, "bicycle");
+  assert.equal(payload.costing_options.bicycle.bicycle_type, "Cross");
+});
+
+wtest("surface: één Valhalla-call per segment, met legacy pts-formaat", async () => {
+  const { calls } = setup(async () => json({ edges: [{ surface: "paved", length: 1 }] }));
+  const r = await call("/api/surface?pts=50.123456,4.1;50.2,4.2|51,5;51.1,5.1");
+  const d = await r.json();
+  assert.equal(calls.length, 2);
+  assert.equal(d.onroad_pct, 100);
+  assert.equal(d.offroad_pct, 0);
+  const first = JSON.parse(new URL(calls[0].url).searchParams.get("json"));
+  assert.deepEqual(first.shape, [{ lat: 50.1235, lon: 4.1 }, { lat: 50.2, lon: 4.2 }]);
+});
+
+wtest("surface: poly heeft voorrang op pts", async () => {
+  const { calls } = setup(async () => json({ edges: [] }));
+  await call("/api/surface?poly=abcd&pts=50,4;51,4");
+  assert.equal(calls.length, 1);
+  assert.ok(new URL(calls[0].url).searchParams.get("json").includes("encoded_polyline"));
+});
+
+wtest("surface: geen bruikbare edges geeft null-percentages", async () => {
+  setup(async () => json({ edges: [{ surface: "paved", length: 0 }] }));
+  const d = await (await call("/api/surface?poly=abcd")).json();
+  assert.deepEqual(d, { onroad_pct: null, offroad_pct: null, unknown_pct: null, surfaces: [], edges: 1 });
+});
+
+wtest("surface: Valhalla-fout geeft 502 en wordt niet gecachet", async () => {
+  for (const handler of [async () => json({}, 500), async () => { throw new Error("offline"); }]) {
+    const { cache, ctx, flush } = setup(handler);
+    const r = await call("/api/surface?poly=abcd", { ctx });
+    assert.equal(r.status, 502);
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+wtest("surface: fout in tweede segment laat het hele verzoek falen (geen half resultaat)", async () => {
+  let n = 0;
+  setup(async () => (++n === 1 ? json({ edges: [{ surface: "paved", length: 5 }] }) : json({}, 504)));
+  const r = await call("/api/surface?poly=abcd,efgh");
+  assert.equal(r.status, 502);
+});
+
+// ---------------------------------------------------------------------------
+// /api/kmi-obs
+// ---------------------------------------------------------------------------
+
+wtest("kmi-obs: buiten België of te ver van een station geen upstream-call", async () => {
+  const { calls } = setup();
+  for (const q of ["lat=48.85&lon=2.35", "lat=52.37&lon=4.9", "lat=49.8&lon=6.4"]) {
+    const r = await call(`/api/kmi-obs?${q}`);
+    assert.deepEqual(await r.json(), { in_zone: false, station: null, hours: [] }, q);
+  }
+  assert.equal(calls.length, 0);
+});
+
+wtest("kmi-obs: dichtstbijzijnde station, UTC->Brussel, sortering en opschoning", async () => {
+  const features = [
+    { properties: { timestamp: "2026-01-15T09:00:00Z", precip_quantity: 0.333, temp_dry_shelter_avg: 4.26, humidity_rel_shelter_avg: 91.6, temp_soil_avg_5cm: 3.04 } },
+    { properties: { timestamp: "2026-01-15T10:00:00Z", precip_quantity: -0.1, temp_dry_shelter_avg: "x", humidity_rel_shelter_avg: null } },
+    { properties: { timestamp: "ongeldig" } },
+    { properties: { timestamp: 123 } },
+    {},
+  ];
+  const { calls } = setup(async () => json({ features }));
+  const r = await call("/api/kmi-obs?lat=50.80&lon=4.36");
+  const d = await r.json();
+  assert.equal(d.in_zone, true);
+  assert.equal(d.station, "Ukkel");
+  assert.equal(d.code, 6447);
+  assert.equal(typeof d.distance_km, "number");
+  assert.ok(d.distance_km < 1);
+  assert.deepEqual(d.hours, [
+    { time: "2026-01-15T11:00", precip_mm: 0, temp_c: null, humidity_pct: null, soil_temp_5cm_c: null },
+    { time: "2026-01-15T10:00", precip_mm: 0.33, temp_c: 4.3, humidity_pct: 92, soil_temp_5cm_c: 3 },
+  ]);
+  const u = decodeURIComponent(calls[0].url);
+  assert.match(u, /code=6447 AND timestamp>=/);
+  assert.match(u, /typenames=aws:aws_1hour/);
+});
+
+wtest("kmi-obs: zomertijd gebruikt UTC+2", async () => {
+  setup(async () => json({ features: [{ properties: { timestamp: "2026-07-01T22:00:00Z", precip_quantity: 1 } }] }));
+  const d = await (await call("/api/kmi-obs?lat=50.80&lon=4.36")).json();
+  assert.equal(d.hours[0].time, "2026-07-02T00:00");
+});
+
+wtest("kmi-obs: cache per stationscode, distance_km per aanvrager", async () => {
+  const { calls, cache, ctx, flush } = setup(async () => json({ features: [] }));
+  const a = await (await call("/api/kmi-obs?lat=50.80&lon=4.36", { ctx })).json();
+  await flush();
+  const rb = await call("/api/kmi-obs?lat=50.85&lon=4.40", { ctx });
+  const b = await rb.json();
+  assert.equal(calls.length, 1, "tweede gebruiker bij zelfde station hergebruikt de cache");
+  assert.equal(rb.headers.get("x-ridecheck-cache"), "HIT");
+  assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/kmi-obs?code=6447`]);
+  assert.notEqual(a.distance_km, b.distance_km);
+  assert.equal(b.station, "Ukkel");
+});
+
+wtest("kmi-obs: upstream-fout geeft lege uren en wordt niet gecachet", async () => {
+  for (const handler of [async () => json({}, 503), async () => { throw new Error("offline"); }]) {
+    const { cache, ctx, flush } = setup(handler);
+    const d = await (await call("/api/kmi-obs?lat=50.80&lon=4.36", { ctx })).json();
+    assert.equal(d.in_zone, true);
+    assert.deepEqual(d.hours, []);
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// /api/pois
+// ---------------------------------------------------------------------------
+
+wtest("pois: radius wordt begrensd (500..4000) en afgerond op 500 m in de cachesleutel", async () => {
+  const cases = [["", 2500], ["radius=100", 500], ["radius=99999", 4000], ["radius=1740", 1500],
+    ["radius=1760", 2000], ["radius=abc", 2500]];
+  for (const [q, expected] of cases) {
+    const { cache, ctx, flush } = setup(async () => json({ elements: [] }));
+    await call(`/api/pois?lat=50.93456&lon=4.37234&${q}`, { ctx });
+    await flush();
+    assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/pois?lat=50.935&lon=4.372&radius=${expected}`], q);
+  }
+});
+
+wtest("pois: classificatie, centercoördinaten, deduplicatie en inkorten", async () => {
+  const elements = [
+    { lat: 50.1, lon: 4.1, tags: { amenity: "cafe", name: "  Café A  ", opening_hours: "Mo-Su 08:00-18:00" } },
+    { lat: 50.1, lon: 4.1, tags: { amenity: "cafe", name: "café a" } },
+    { center: { lat: 50.2, lon: 4.2 }, tags: { shop: "bakery", name: "B".repeat(100) } },
+    { lat: 50.3, lon: 4.3, tags: { amenity: "drinking_water" } },
+    { lat: 50.4, lon: 4.4, tags: { amenity: "water_point", shop: "bakery" } },
+    { lat: 50.5, lon: 4.5, tags: { amenity: "restaurant" } },
+    { tags: { amenity: "cafe" } },
+    { lat: "50", lon: 4, tags: { amenity: "cafe" } },
+    { lat: 50.6, lon: 4.6 },
+  ];
+  setup(async () => json({ elements }));
+  const { pois } = await (await call("/api/pois?lat=50&lon=4")).json();
+  assert.deepEqual(pois.map((p) => p.kind), ["cafe", "bakery", "water", "water"]);
+  assert.equal(pois[0].name, "Café A");
+  assert.equal(pois[0].hours, "Mo-Su 08:00-18:00");
+  assert.equal(pois[1].name.length, 80);
+  assert.deepEqual([pois[1].lat, pois[1].lon], [50.2, 4.2]);
+  assert.equal(pois[2].name, "");
+  assert.equal("hours" in pois[2], false);
+});
+
+wtest("pois: valt terug op volgende Overpass-mirror", async () => {
+  let n = 0;
+  const { calls } = setup(async () => {
+    n++;
+    if (n === 1) throw new Error("timeout");
+    if (n === 2) return json({}, 429);
+    return json({ elements: [{ lat: 50, lon: 4, tags: { amenity: "cafe" } }] });
+  });
+  const { pois } = await (await call("/api/pois?lat=50&lon=4")).json();
+  assert.equal(pois.length, 1);
+  assert.equal(calls.length, 3);
+  assert.equal(new Set(calls.map((c) => new URL(c.url).hostname)).size, 3);
+  assert.equal(calls[0].init.method, "POST");
+  assert.match(decodeURIComponent(calls[0].init.body), /\[bbox:/);
+});
+
+wtest("pois: alle mirrors falen of ongeldige JSON geeft lege lijst zonder caching", async () => {
+  for (const handler of [async () => { throw new Error("offline"); }, async () => json({ nope: true })]) {
+    const { cache, ctx, flush } = setup(handler);
+    const r = await call("/api/pois?lat=50&lon=4", { ctx });
+    const d = await r.json();
+    assert.deepEqual(d.pois, []);
+    assert.ok(d.error);
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+FILE: tests/worker-response-body-timeouts.test.mjs
+// Anders dan de bestaande upstream-tests komt hier de HTTP-header wél meteen.
+// De body blijft hangen. Test offline op de echte Worker-endpoints (Node >=22.18).
+import test from "node:test";
+import assert from "node:assert/strict";
+const worker=(await import("../src/index.ts")).default;
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function setup(t,fetch) {
+  const calls=[],writes=[],pending=[];
+  t.mock.method(globalThis,"fetch",async(url,init)=>{calls.push({url,init});return fetch(url,init)});
+  t.mock.method(console,"warn",()=>{});
+  const original=Object.getOwnPropertyDescriptor(globalThis,"caches");
+  Object.defineProperty(globalThis,"caches",{configurable:true,value:{default:{
+    match:async()=>undefined,put:async(...a)=>{writes.push(a)}
+  }}});
+  t.after(()=>original ? Object.defineProperty(globalThis,"caches",original) : delete globalThis.caches);
+  const call=path=>worker.fetch(new Request("https://ridecheck.test"+path),
+    {ASSETS:{fetch:async()=>new Response("asset")}}, {waitUntil:p=>pending.push(p)});
+  return {calls,writes,call,flush:()=>Promise.all(pending)};
+}
+for(const [path,ms,status,bodyMethod] of [
+  ["/api/buienradar?lat=50.9&lon=4.3",6000,200,"text"],
+  ["/api/reverse?lat=50.9&lon=4.3",8000,200,"json"],
+  ["/api/kmi-obs?lat=50.8&lon=4.36",6500,200,"json"],
+  ["/api/surface?poly=abcd",12000,502,"json"]
+]){
+  test(`body-timeout: ${path.split("?")[0]} breekt hangende ${bodyMethod} af na ${ms} ms`,async t=>{
+    t.mock.timers.enable({apis:["setTimeout"]});
+    let reading=false, finish;
+    const s=setup(t,async(_url,{signal})=>({
+      ok:true,status:200,
+      [bodyMethod]:()=>new Promise((resolve,reject)=>{
+        reading=true;finish=()=>reject(new Error("cleanup"));
+        signal.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true});
+      })
+    }));
+    const response=s.call(path);
+    try {
+      await tick();assert.equal(reading,true);
+      assert.equal(s.calls.length,1);
+      t.mock.timers.tick(ms-1);
+      assert.equal(s.calls[0].init.signal.aborted,false);
+      t.mock.timers.tick(1);
+      assert.equal(s.calls[0].init.signal.aborted,true,"timeout moet ook tijdens body-lezen actief zijn");
+      assert.equal((await response).status,status);
+      await s.flush();assert.equal(s.writes.length,0,"foutresponse niet cachen");
+    } finally { finish?.(); await response; }
+  });
+}
+test("coördinaten: spaties, tab en newline worden op alle endpoints geweigerd vóór upstream",async t=>{
+  const s=setup(t,async()=>{throw new Error("Onverwachte upstream-call")});
+  for(const endpoint of ["buienradar","reverse","kmi-obs","pois"]){
+    for(const blank of [" ","\t"," \n "]) {
+      for(const [lat,lon] of [[blank,"4"],["50",blank]]){
+        const q=new URLSearchParams({lat,lon});
+        const r=await s.call(`/api/${endpoint}?${q}`);
+        assert.equal(r.status,400,`${endpoint}?${q}`);
+      }
+    }
+  }
+  assert.equal(s.calls.length,0);assert.equal(s.writes.length,0);
+});
+test("coördinaten: witruimte rondom geldige getallen blijft toegestaan",async t=>{
+  const s=setup(t,async()=>new Response(JSON.stringify({name:"Test"}),{status:200}));
+  const r=await s.call("/api/reverse?"+new URLSearchParams({lat:" 50.9 ",lon:" 4.3 "}));
+  assert.equal(r.status,200);assert.equal(s.calls.length,1);
+  assert.equal((await r.json()).name,"Test");
+});
+

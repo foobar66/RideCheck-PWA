@@ -1611,6 +1611,16 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (missingPrecip) score -= 15;
   // Rijden in het donker krijgt 10 punten aftrek.
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
+  // Gevaarlijke weercodes (onweer >= 95, aanvriezende regen 56/57/66/67) begrenzen de score hard.
+  let hasThunder = false;
+  let hasFreezing = false;
+  for (let i = startIdx; i < endIdx; i++) {
+    const wc = roundInt(safeFloat(slots[i]?.weather?.code, -1));
+    if (wc >= 95 || slots[i]?.weather?.icon === "⛈️") hasThunder = true;
+    else if (wc === 56 || wc === 57 || wc === 66 || wc === 67) hasFreezing = true;
+  }
+  if (hasThunder) score = Math.min(score, 25);
+  else if (hasFreezing) score = Math.min(score, 35);
   return Math.max(0, Math.min(100, score));
 }
 
@@ -1688,6 +1698,16 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (rainTot >= 0.2) score = Math.min(score, 58);
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
+  // Gevaarlijke weercodes (onweer >= 95, aanvriezende regen 56/57/66/67) begrenzen de score hard.
+  let hasThunder = false;
+  let hasFreezing = false;
+  for (let i = startIdx; i < endIdx; i++) {
+    const wc = roundInt(safeFloat(slots[i]?.weather?.code, -1));
+    if (wc >= 95 || slots[i]?.weather?.icon === "⛈️") hasThunder = true;
+    else if (wc === 56 || wc === 57 || wc === 66 || wc === 67) hasFreezing = true;
+  }
+  if (hasThunder) score = Math.min(score, 25);
+  else if (hasFreezing) score = Math.min(score, 35);
   return Math.max(0, Math.min(100, score));
 }
 

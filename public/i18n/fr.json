@@ -517,7 +517,12 @@
     "based on main location": "basé sur la position principale",
     "Mud risk by road surface (along the route)": "Risque de boue par revêtement (sur le parcours)",
     "Mud profile": "Profil de boue",
-    "along the route": "sur le parcours"
+    "along the route": "sur le parcours",
+    "Thunderstorm expected — unsafe to ride": "Orage prévu — dangereux à vélo",
+    "Freezing rain/ice expected — hazardous roads": "Pluie verglaçante/verglas prévu — routes dangereuses",
+    "Insufficient data to evaluate your weather limits": "Données insuffisantes pour évaluer vos limites météo",
+    "No suitable daylight ride window for this route": "Aucun créneau de jour adapté pour cet itinéraire",
+    "Incomplete precipitation forecast": "Prévisions de précipitations incomplètes"
   },
   "patterns": [
     [

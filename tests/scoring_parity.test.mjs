@@ -63,6 +63,7 @@ function loadFrontendHarness(htmlPath) {
       "buildGearSections",
       "determineRecommendedRideType",
       "getRideRainSlots",
+      "applySevereWeatherCap",
       "rankRideCandidates",
     ]
       .map((n) => extractFn(frontendSrc, n))

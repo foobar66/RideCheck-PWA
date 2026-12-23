@@ -1170,14 +1170,30 @@
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
 
+     function applySevereWeatherCap(loc, startIdx, hours, score) {
+       if (score === null || score === undefined) return score;
+       const endIdx = Math.min(loc.slots?.length || 0, startIdx + hours);
+       let hasThunder = false;
+       let hasFreezing = false;
+       for (let i = startIdx; i < endIdx; i++) {
+         const sl = loc.slots[i];
+         const wc = Number(sl?.weather?.code);
+         if (wc >= 95 || sl?.weather?.icon === "⛈️") hasThunder = true;
+         else if ([56, 57, 66, 67].includes(wc)) hasFreezing = true;
+       }
+       if (hasThunder) return Math.min(score, 25);
+       if (hasFreezing) return Math.min(score, 35);
+       return score;
+     }
+
      function computeOffroadRideScore(loc, startIdx, hours) {
        if (!hasContiguousWindow(loc.slots, startIdx, hours)) return null;
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.offroad_scores;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
-         return backendScores[hours - 1];
+         return applySevereWeatherCap(loc, startIdx, hours, backendScores[hours - 1]);
        }
-       return computeOffroadScoreDetails(loc, startIdx, hours).score;
+       return applySevereWeatherCap(loc, startIdx, hours, computeOffroadScoreDetails(loc, startIdx, hours).score);
      }
 
      function computeAsphaltStatus(slot) {
@@ -1500,9 +1516,9 @@
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.onroad_scores;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
-         return backendScores[hours - 1];
+         return applySevereWeatherCap(loc, startIdx, hours, backendScores[hours - 1]);
        }
-       return computeOnroadScoreDetails(loc, startIdx, hours).score;
+       return applySevereWeatherCap(loc, startIdx, hours, computeOnroadScoreDetails(loc, startIdx, hours).score);
      }
 
      function buildOffroadExplanation(mudView, checks, wind, needsLights, loc = null, startIdx = 0) {
@@ -1968,9 +1984,9 @@
        };
        const primaryBestBanner = (bestTodayEntry && bestTodayEntry.data) ? bestTodayEntry : bestTomorrowEntry;
 
-       // Bouw neerslag-forecast vooruit vanaf start rit (komende 6 uur, per uur)
+       // Bouw neerslag-forecast vooruit vanaf start rit (inclusief einduur voor ritneerslag)
        const rainAhead = [];
-       const rainAheadCount = Math.min(Math.max(6, rideHours), loc.slots.length - selectedSlotIdx);
+       const rainAheadCount = Math.min(Math.max(7, rideHours + 1), loc.slots.length - selectedSlotIdx);
        for (let offset = 0; offset < rainAheadCount; offset++) {
          const s = loc.slots[selectedSlotIdx + offset];
          const hasRain = typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm);
@@ -1979,7 +1995,7 @@
            short: s.time.slice(11, 13) + "u",
            rawMm: hasRain ? s.precip_mm : null,
            mm: hasRain ? Math.round(s.precip_mm * 10) / 10 : null,
-           inRide: offset < rideHours
+           inRide: offset >= 1 && offset <= rideHours
          });
        }
        const rainAheadTotal = Math.round(rainAhead.reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
@@ -2457,7 +2473,7 @@
                 feelsC: typeof checks?.minApparent === "number" && Number.isFinite(checks.minApparent) ? checks.minApparent : null,
                 bft: typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) ? kmhToBft(checks.maxWind) : null,
                 mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
-                daylightOk: !needsLights,
+                daylightOk: checks.lightCheck?.missing ? null : !needsLights,
               });
               return ev.insufficient
                 ? `<div class="alert-note">⚠️ ${tr("Onvoldoende gegevens om je weergrenzen te beoordelen", "Insufficient data to evaluate your weather limits")}</div>`
@@ -4010,6 +4026,7 @@
               : "";
             const optSlots = loc.slots.slice(opt.startIdx, opt.startIdx + opt.durHours);
             const hasThunder = optSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+            const hasFreezing = optSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
             return `
              <button type="button" class="planner-result ${idx === 0 ? "is-top" : ""}" data-plan-idx="${opt.startIdx}">
              <div class="planner-res-head">
@@ -4028,7 +4045,7 @@
              : `<span>🛣️ <strong>${escapeHtml(opt.asphalt.label)}</strong></span>`}
              ${routeLine}
              </div>
-             ${hasThunder ? `<div class="planner-advice" style="color:#fca5a5;font-weight:600;">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</div>` : ""}
+             ${hasThunder ? `<div class="planner-advice" style="color:#fca5a5;font-weight:600;">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</div>` : hasFreezing ? `<div class="planner-advice" style="color:#fca5a5;font-weight:600;">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</div>` : ""}
              ${idx === 0 ? `<div class="planner-advice">${escapeHtml(buildPlannerAdvice(opt))}</div>` : ""}
              </button>
              `;
@@ -4097,7 +4114,7 @@
            ["Londerzeel",51.004,4.303,"zandleem",1.00], ["Lubbeek",50.881,4.841,"zandleem",1.00], ["Machelen",50.910,4.442,"leem",1.12], ["Meise",50.939,4.327,"leem",1.12],
            ["Merchtem",50.958,4.233,"leem",1.12], ["Opwijk",50.968,4.184,"zandleem",1.00], ["Oud-Heverlee",50.838,4.664,"zandleem",1.00], ["Overijse",50.774,4.535,"leem",1.12],
            ["Pajottegem",50.768,4.060,"leem",1.12], ["Pepingen",50.760,4.159,"leem",1.12], ["Roosdaal",50.840,4.084,"leem",1.12], ["Rotselaar",50.951,4.711,"zandgrond",0.80],
-           ["Scherpenheuvel-Zichem",50.980,4.977,"zandg                                                                            -Leeuw",50.779,4.244,"leem",1.12], ["Steenokkerzeel",50.911,4.509,"zandleem",1.00],
+           ["Scherpenheuvel-Zichem",50.980,4.977,"zandgrond",0.80], ["Sint-Genesius-Rode",50.747,4.355,"leem",1.12], ["Sint-Pieters-Leeuw",50.779,4.244,"leem",1.12], ["Steenokkerzeel",50.911,4.509,"zandleem",1.00],
            ["Ternat",50.868,4.167,"leem",1.12], ["Tervuren",50.824,4.514,"leem",1.12], ["Tielt-Winge",50.935,4.909,"zandleem",1.00], ["Tienen",50.807,4.938,"leem",1.12],
            ["Tremelo",50.992,4.703,"zandgrond",0.80], ["Vilvoorde",50.928,4.424,"leem",1.12], ["Wemmel",50.908,4.306,"leem",1.12], ["Wezembeek-Oppem",50.840,4.494,"leem",1.12],
            ["Zaventem",50.884,4.472,"leem",1.12], ["Zemst",50.983,4.462,"zandleem",1.00], ["Zoutleeuw",50.833,5.103,"leem",1.12]
@@ -5864,10 +5881,10 @@
              ));
            }
 
-           // Beste 3 vertrekuren voor deze specifieke GPX-route (komende 72u, daglicht + route-wind)
+           // Beste 3 vertrekuren voor deze specifieke GPX-route (alle beschikbare dagen, daglicht + route-wind)
            function findBestGpxDepartures() {
              const nowBr = brusselsNow();
-             const maxScan = Math.min(loc.slots.length - windowHours, 72);
+             const maxScan = loc.slots.length - windowHours;
              const cands = [];
              for (let idx = 0; idx <= maxScan; idx++) {
                const s = loc.slots[idx];
@@ -5914,6 +5931,8 @@
                const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
                const minT = temps.length ? Math.min(...temps) : null;
                const maxT = temps.length ? Math.max(...temps) : null;
+               const hasThunder = cWin.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+               const hasFreezing = cWin.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
                cands.push({
                  idx,
                  dayLbl: formatTimeLabel(s.time).dayLbl,
@@ -5926,7 +5945,9 @@
                  bft: kmhToBft(avgWind),
                  minT,
                  maxT,
-                 lightOk
+                 lightOk,
+                 hasThunder,
+                 hasFreezing
                });
              }
              cands.forEach(c => {
@@ -5968,7 +5989,7 @@
            const { picked: bestGpxDeps, dayBestMap: gpxDayBestMap } = findBestGpxDepartures();
 
            // Beste dagen vergelijking (gebruikt routespecifieke `windowHours`-score waar beschikbaar)
-           const maxScanDate = loc.slots[Math.min(loc.slots.length - 1, 72)]?.time?.slice(0, 10) || "";
+           const maxScanDate = loc.slots[loc.slots.length - 1]?.time?.slice(0, 10) || "";
            const days = (loc.daily_forecast || []).slice(0, 5);
            const getGpxDayScore = (d) => {
              if (gpxDayBestMap.has(d.date)) return gpxDayBestMap.get(d.date);
@@ -6088,6 +6109,7 @@
              <span>🌡️ ${tempTxt}</span>
              <span>${c.lightOk ? `☀️ ${tr("Daglicht", "Daylight")}` : `🌅 ${tr("Schemering (−10)", "Dusk (−10)")}`}</span>
              </div>
+             ${c.hasThunder ? `<div style="font-size:0.76rem;color:#fca5a5;font-weight:600;">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</div>` : c.hasFreezing ? `<div style="font-size:0.76rem;color:#fca5a5;font-weight:600;">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</div>` : ""}
              </button>`;
                  }).join("")}
                </div>
