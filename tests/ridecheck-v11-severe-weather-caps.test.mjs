@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {loadEngine,slots,sun} from "./engine.mjs";
 import {loadAppRuntime,installPayload,setupGpx} from "./_ridecheck-runtime-regression.mjs";
 
-const todo={todo:"Open regressie in deze versie; verwijder todo na fix"};
+const todo={};
 for(const [code,icon,text,cap] of [[95,"⛈️","Onweer",25],[66,"🌧️","Aanvriezende regen",35]]){
   test(`engine: ${text} begrenst onroad én offroad, ook zonder neerslag`,()=>{
     const e=loadEngine();

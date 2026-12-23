@@ -2087,12 +2087,12 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         let dryHours = 0;
         for (let hOff = 0; hOff < 12; hOff++) {
           const chkIdx = bestDay.idx + hOff;
-          if (chkIdx >= nTimes) break;
+          if (chkIdx + 1 >= nTimes) break;
           const chkT = times[chkIdx];
           if (!chkT.startsWith(dStr)) break;
           const chkH = Number(chkT.slice(11, 13));
           if (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins) break;
-          const chkP = vecRefSafe(precipArr, chkIdx);
+          const chkP = vecRefSafe(precipArr, chkIdx + 1);
           if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
           dryHours++;
         }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadAppRuntime,setupGpx} from "./_ridecheck-runtime-regression.mjs";
 
-const todo={todo:"Open regressie in deze versie; verwijder todo na fix"};
+const todo={};
 function render(precip){
   const app=loadAppRuntime(),loc=setupGpx(app);
   // Open-Meteo: de waarde bij 10:00 geldt voor het afgelopen uur (09:00–10:00).

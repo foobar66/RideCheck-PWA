@@ -1167,6 +1167,15 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       const hasThunder = windowSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+       const hasFreezing = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+       if (hasThunder && score > 25) {
+         score = 25;
+         rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
+       } else if (hasFreezing && score > 35) {
+         score = 35;
+         rows.push([tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]);
+       }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
 
@@ -1507,6 +1516,15 @@
        } else if (dayRain >= 0.5) {
          score = Math.min(score, 90);
          if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+       }
+       const hasThunderOn = windowSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+       const hasFreezingOn = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+       if (hasThunderOn && score > 25) {
+         score = 25;
+         rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
+       } else if (hasFreezingOn && score > 35) {
+         score = 35;
+         rows.push([tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]);
        }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
@@ -2012,9 +2030,23 @@
          if (dayBest) {
            const bSlot = loc.slots[dayBest.startIdx];
            const bWind = computeDynamicWind(loc, dayBest.startIdx, dayBest.dur);
+           const dSunObj = (loc.daily_sun && loc.daily_sun[d.date]) || { sunrise: d.sunrise, sunset: d.sunset };
+           const ssMinDay = hmToMinutes(dSunObj.sunset) ?? 17 * 60;
+           let recomputedDry = 0;
+           for (let hOff = 0; hOff < 12; hOff++) {
+             const sRide = loc.slots[dayBest.startIdx + hOff];
+             const sRain = loc.slots[dayBest.startIdx + 1 + hOff];
+             if (!sRide || !(sRide.time || "").startsWith(d.date)) break;
+             const rH = Number((sRide.time || "").slice(11, 13));
+             if (!Number.isFinite(rH) || (rH + 1) * 60 > ssMinDay) break;
+             const pVal = sRain?.precip_mm;
+             if (typeof pVal !== "number" || !Number.isFinite(pVal) || pVal >= 0.05) break;
+             recomputedDry++;
+           }
            return {
              ...d,
              best_time: bSlot.time,
+             dry_hours: recomputedDry,
              depart_compass: bWind.depart_compass,
              wind_bft: bWind.bft,
              wind_speed_kmh: bWind.speed_kmh,
@@ -4590,7 +4622,7 @@
            }
          }
 
-         function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours) {
+         function computeGpxWindBreakdown(gpx, windFromDeg, winSlots, estHours, rainSlots = null) {
            let head = 0, cross = 0, tail = 0;
            let headSpdW = 0, crossSpdW = 0, tailSpdW = 0;
            const stepKm = gpxSegStepKm || 10;
@@ -4612,7 +4644,7 @@
              for (let k = 0; k < 4; k++) bounds.push([k * qLen4, k === 3 ? totM : (k + 1) * qLen4]);
            }
            const nSegs = bounds.length;
-           const quarters = bounds.map(([startM, endM]) => ({ startM, endM, head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: null, icon: null }));
+           const quarters = bounds.map(([startM, endM]) => ({ startM, endM, head: 0, cross: 0, tail: 0, dist: 0, gain: 0, sinW: 0, cosW: 0, spdW: 0, tempW: 0, tempD: 0, rainMax: null, rainMissing: false, icon: null }));
            const hasSlots = Array.isArray(winSlots) && winSlots.length > 0;
            const startIso = hasSlots ? winSlots[0]?.time : null;
            const routeHourly = (gpxMudState.key === gpx.surfacePts && Array.isArray(gpxMudState.hourlyList) && gpxMudState.hourlyList.length && startIso)
@@ -4631,10 +4663,11 @@
              const hourOff = Math.floor(routeFrac * Math.max(1, estHours || (hasSlots ? winSlots.length : 1)));
              const slotIdx = (hasSlots && hourOff < winSlots.length) ? hourOff : -1;
              const validSlot = slotIdx >= 0 ? winSlots[slotIdx] : null;
+             const validRainSlot = (Array.isArray(rainSlots) && hourOff < rainSlots.length) ? rainSlots[hourOff] : validSlot;
              let segSpd = (validSlot && Number.isFinite(validSlot.wind?.speed_kmh)) ? validSlot.wind.speed_kmh : null;
              let segFromDeg = (validSlot && Number.isFinite(validSlot.wind?.from_deg)) ? validSlot.wind.from_deg : null;
              let segTemp = (validSlot && typeof validSlot.temp_c === "number" && Number.isFinite(validSlot.temp_c)) ? validSlot.temp_c : null;
-             let segRain = (validSlot && typeof validSlot.precip_mm === "number" && Number.isFinite(validSlot.precip_mm)) ? validSlot.precip_mm : null;
+             let segRain = (validRainSlot && typeof validRainSlot.precip_mm === "number" && Number.isFinite(validRainSlot.precip_mm)) ? validRainSlot.precip_mm : null;
              const segIcon = validSlot ? (validSlot.weather?.icon || null) : null;
              if (routeHourly) {
                const aIdx = Math.min(routeHourly.length - 1, Math.floor(routeFrac * routeHourly.length));
@@ -4647,7 +4680,7 @@
                    const lDir = hObj.wind_direction_10m?.[pIdx];
                    const lSpd = hObj.wind_speed_10m?.[pIdx];
                    const lTmp = hObj.temperature_2m?.[pIdx];
-                   const lPrc = hObj.precipitation?.[pIdx];
+                   const lPrc = (pIdx + 1 < tLen) ? hObj.precipitation?.[pIdx + 1] : null;
                    if (lDir !== null && lDir !== undefined && Number.isFinite(Number(lDir))) segFromDeg = Number(lDir);
                    if (lSpd !== null && lSpd !== undefined && Number.isFinite(Number(lSpd))) segSpd = Number(lSpd);
                    if (lTmp !== null && lTmp !== undefined && Number.isFinite(Number(lTmp))) segTemp = Number(lTmp);
@@ -4688,6 +4721,7 @@
                }
                if (segTemp !== null) { quarters[qi].tempW += segTemp * part; quarters[qi].tempD += part; }
                if (segRain !== null && (quarters[qi].rainMax === null || segRain > quarters[qi].rainMax)) quarters[qi].rainMax = segRain;
+               else if (segRain === null) quarters[qi].rainMissing = true;
                if (!quarters[qi].icon && segIcon) quarters[qi].icon = segIcon;
                pos += part;
                rem -= part;
@@ -5714,7 +5748,7 @@
            const weather = computeRideWeather(loc, gpxSlotIdx, windowHours);
 
            // Windverdeling op GPX
-           const wb = computeGpxWindBreakdown(gpxData, avgWindDeg, winSlots, estHours);
+           const wb = computeGpxWindBreakdown(gpxData, avgWindDeg, winSlots, estHours, gpxRainSlots);
 
            // Timing & zonsondergang
            const dateStr = startSlot.time.slice(0, 10);
@@ -5919,15 +5953,15 @@
                const baseSc = isOffroad
                             ? computeOffroadRideScore(loc, idx, windowHours)
                             : computeOnroadRideScore(loc, idx, windowHours);
-               const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours);
+               const cRainSlots = getRideRainSlots(loc, idx, windowHours);
+               const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
                const lightOk = depMin >= srMin && arrMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
-               const routeSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
-               const rainSlots = getRideRainSlots(loc, idx, windowHours);
-               const rainComplete = rainSlots.every(sl => sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm));
-               const rainMm = rainSlots.reduce((acc, sl) => acc + (sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm) ? sl.precip_mm : 0), 0);
+               const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
+               const rainComplete = cRainSlots.every(sl => sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm));
+               const rainMm = cRainSlots.reduce((acc, sl) => acc + (sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm) ? sl.precip_mm : 0), 0);
                const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
                const minT = temps.length ? Math.min(...temps) : null;
                const maxT = temps.length ? Math.max(...temps) : null;
@@ -6274,7 +6308,7 @@
                routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}</span>`);
              }
              const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
-             const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null);
+             const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null || q.rainMissing);
              if (wetSegs.length) {
                const firstM = wetSegs[0].q.startM;
                const lastM = wetSegs[wetSegs.length - 1].q.endM;
