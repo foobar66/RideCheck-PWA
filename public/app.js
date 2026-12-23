@@ -6532,10 +6532,11 @@
      function evaluateWeatherPrefs(ctx) {
        const p = loadWeatherPrefs();
        const reasons = [];
-       if (p.maxRainMm !== null && typeof ctx.rainMm === "number" && ctx.rainMm > p.maxRainMm) {
-         reasons.push(tr(`regen ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`, `rain ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`));
-       } else if (p.allowDrizzle === false && (ctx.hasDrizzle === true || (typeof ctx.rainMm === "number" && ctx.rainMm > 0 && ctx.rainMm < 0.5))) {
-         const mmTxt = typeof ctx.rainMm === "number" && ctx.rainMm > 0 ? ` (${ctx.rainMm.toFixed(1)} mm)` : "";
+       const rainRounded = typeof ctx.rainMm === "number" ? Math.round(ctx.rainMm * 10) / 10 : null;
+       if (p.maxRainMm !== null && rainRounded !== null && rainRounded > p.maxRainMm) {
+         reasons.push(tr(`regen ${rainRounded.toFixed(1)} mm (max ${p.maxRainMm} mm)`, `rain ${rainRounded.toFixed(1)} mm (max ${p.maxRainMm} mm)`));
+       } else if (p.allowDrizzle === false && (ctx.hasDrizzle === true || (rainRounded !== null && rainRounded > 0 && rainRounded < 0.5))) {
+         const mmTxt = rainRounded !== null && rainRounded > 0 ? ` (${rainRounded.toFixed(1)} mm)` : "";
          reasons.push(tr(`motregen mogelijk${mmTxt}`, `possible drizzle${mmTxt}`));
        }
        if (p.minFeelsC !== null && typeof ctx.feelsC === "number" && ctx.feelsC < p.minFeelsC) {
