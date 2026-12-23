@@ -30,6 +30,7 @@
 - **Luchtkwaliteit (EAQI) & Pollen**: Compacte velden op het dashboard (klik op *Luchtkwaliteit* of *Pollen* voor PM2.5, PM10, O₃ wereldwijd en 5 pollensoorten in Europa).
 - **Installeerbare PWA & Offline fallback**: Installeerbaar op Android, iOS en desktop, met lokale `localStorage`-cache en zonder account of tracking.
 - **Donkere & Lichte modus (Dark/Light Mode)**: Directe themaknop in de header (opgeslagen in `localStorage`) met contrastrijke kleuren voor zowel donker als fel daglicht.
+- **Persoonlijke weergrenzen (`⚙️`)**: Instelbare voorkeuren (presets *Mooi-weerfietser*, *Allround*, *Doorrijder*; max. regen, motregen toegestaan, min. gevoelstemperatuur, max. wind in Bft, max. modderscore en alleen daglicht) opgeslagen in `localStorage`. Toont een persoonlijke badge op het hoofdscherm en in GPX Check; de objectieve 0–100 score en veiligheidswaarschuwingen blijven onveranderd.
 
 ---
 

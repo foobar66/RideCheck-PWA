@@ -31,6 +31,7 @@
 - **Worldwide Support**: Works globally (Europe, US, Canada, etc.) with automatic local timezone detection for sunrise/sunset, hourly slots, and best ride windows. *(Note: pollen data is currently Europe-only via Open-Meteo CAMS; units are currently metric.)*
 - **Installable PWA & Offline Fallback**: Installable on Android, iOS, and desktop, with per-user `localStorage` caching and no account or tracking required.
 - **Dark / Light Mode**: Instant theme toggle in the header (persisted in `localStorage`) with high-contrast colors tuned for both dark and bright daylight viewing.
+- **Personal Weather Limits (`⚙️`)**: Configurable rider thresholds (presets *Fair-weather*, *All-round*, *All-weather*; max rain, drizzle allowed, min feels-like temp, max wind Bft, max mud score, daylight only) stored in `localStorage`. Shows a personal badge on both the main dashboard and GPX Check while keeping the objective 0–100 score and safety warnings unchanged.
 
 ---
 

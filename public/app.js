@@ -2385,6 +2385,18 @@
             ${wind.wind_shift_note ? `<div class="alert-note">🧭 ${wind.wind_shift_note}</div>` : ""}
             ${wind.gust_warning ? (() => { const maxGust = wind.max_gust_kmh ?? wind.gusts_kmh; return `<div class="alert-note">💨 ${tr("Sterke windstoten", "Strong gusts")} (${kmhToBft(maxGust)} Bft · ${maxGust} ${kmhUnit}) — ${tr("pas op in open veld en bosranden.", "watch out in exposed areas and forest edges.")}</div>`; })() : ""}
             ${checks.chillCheck ? `<div class="alert-note">${checks.chillCheck.text}</div>` : ""}
+            ${(() => {
+              const ev = evaluateWeatherPrefs({
+                rainMm: typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal) ? checks.rainTotal : null,
+                feelsC: typeof checks?.minApparent === "number" && Number.isFinite(checks.minApparent) ? checks.minApparent : null,
+                bft: typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) ? kmhToBft(checks.maxWind) : null,
+                mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
+                daylightOk: !needsLights,
+              });
+              return ev.ok
+                ? `<div class="alert-note" style="background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:#166534;">✓ ${tr("Binnen jouw weergrenzen", "Within your weather limits")}</div>`
+                : `<div class="alert-note">⚠️ ${tr("Boven jouw grens", "Above your limit")}: ${escapeHtml(ev.reasons.join(", "))}</div>`;
+            })()}
             ${garminRoutes.length ? `
        <details class="aq-details" style="margin-top:0.65rem;padding-top:0.65rem;">
        <summary class="aq-summary">
@@ -5894,6 +5906,64 @@
              </button>`;
                  }).join("")}
                </div>
+               ${(() => {
+                 const top = bestGpxDeps[0];
+                 const active = bestGpxDeps.find(c => c.idx === gpxSlotIdx);
+                 const ref = (active && active.idx !== top.idx) ? active : (bestGpxDeps.length >= 2 ? bestGpxDeps[1] : null);
+                 if (!ref) return "";
+                 const reasons = [];
+                 const rainDiff = (ref.rainMm ?? 0) - (top.rainMm ?? 0);
+                 if (top.rainComplete && ref.rainComplete && rainDiff >= 0.2) {
+                   reasons.push(tr(`${rainDiff.toFixed(1)} mm minder regen`, `${rainDiff.toFixed(1)} mm less rain`));
+                 }
+                 if (top.headPct !== null && ref.headPct !== null && (ref.headPct - top.headPct) >= 5) {
+                   reasons.push(tr(`${ref.headPct - top.headPct}% minder tegenwind`, `${ref.headPct - top.headPct}% less headwind`));
+                 }
+                 if (top.lightOk && !ref.lightOk) {
+                   reasons.push(tr("volledig bij daglicht", "fully in daylight"));
+                 }
+                 if (top.bft !== null && ref.bft !== null && (ref.bft - top.bft) >= 1) {
+                   reasons.push(tr(`${ref.bft - top.bft} Bft minder wind`, `${ref.bft - top.bft} Bft calmer`));
+                 }
+                 const scDiff = top.routeSc - ref.routeSc;
+                 const sameDay = top.dayLbl === ref.dayLbl;
+                 const topLbl = sameDay ? top.depHm : `${escapeHtml(top.dayLbl)} ${top.depHm}`;
+                 const refLbl = sameDay ? ref.depHm : `${escapeHtml(ref.dayLbl)} ${ref.depHm}`;
+                 const detail = reasons.length ? `: ${reasons.join(", ")}` : "";
+                 const lead = scDiff > 0
+                   ? tr(`<b>${topLbl}</b> is +${scDiff} ptn gunstiger dan ${refLbl}${detail}.`, `<b>${topLbl}</b> is +${scDiff} pts better than ${refLbl}${detail}.`)
+                   : tr(`<b>${topLbl}</b> is vergelijkbaar met ${refLbl}${detail}.`, `<b>${topLbl}</b> is comparable to ${refLbl}${detail}.`);
+                 let planBHtml = "";
+                 if (Array.isArray(winSlots) && winSlots.length >= 2) {
+                   let dryHours = 0;
+                   for (const ws of winSlots) {
+                     const p = ws?.precip_mm ?? ws?.rain_mm;
+                     if (typeof p === "number" && Number.isFinite(p) && p < 0.2) dryHours++;
+                     else break;
+                   }
+                   if (dryHours >= 1 && dryHours < winSlots.length) {
+                     const planBText = tr(
+                       `Plan B: het droge venster vanaf ${escapeHtml(winSlots[0]?.time?.slice(11, 16) || "")} is ${dryHours}u (${formatDurationHm(estHours)} gepland) — met een kortere rit van ~${dryHours}u blijf je droog.`,
+                       `Plan B: the dry window from ${escapeHtml(winSlots[0]?.time?.slice(11, 16) || "")} is ${dryHours}h (${formatDurationHm(estHours)} planned) — a shorter ~${dryHours}h ride keeps you dry.`
+                     );
+                     planBHtml = `<div style="margin-top:0.3rem;font-size:0.8rem;color:var(--text-secondary);">☂️ ${planBText}</div>`;
+                   }
+                 }
+                 let prefsBadgeHtml = "";
+                 {
+                   const evalTop = evaluateWeatherPrefs({
+                     rainMm: top.rainMm,
+                     feelsC: top.minT,
+                     bft: top.bft,
+                     mudScore: null,
+                     daylightOk: top.lightOk,
+                   });
+                   prefsBadgeHtml = evalTop.ok
+                     ? `<div style="margin-top:0.3rem;font-size:0.78rem;color:#4ade80;">✓ ${tr("Binnen jouw weergrenzen", "Within your weather limits")}</div>`
+                     : `<div style="margin-top:0.3rem;font-size:0.78rem;color:#fb923c;">⚠️ ${tr("Boven jouw grens", "Above your limit")}: ${escapeHtml(evalTop.reasons.join(", "))}</div>`;
+                 }
+                 return `<div style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-secondary);">💡 ${lead}</div>${planBHtml}${prefsBadgeHtml}`;
+               })()}
              </div>` : ""}
 
            <div class="gpx-section">
@@ -6427,6 +6497,157 @@
        gpxParamHandled = true;
        await openGpxById(gpxId, params.get("bike"), params.get("name"));
      }
+
+     // --- Private-only: Persoonlijke weergrenzen (#3) ---
+     const PREFS_KEY = "ridecheck_weather_prefs_v1";
+     const PREFS_PRESETS = {
+       fair: { maxRainMm: 0, allowDrizzle: false, minFeelsC: 10, maxBft: 3, maxMud: 30, daylightOnly: true },
+       allround: { maxRainMm: 0.5, allowDrizzle: true, minFeelsC: 5, maxBft: 4, maxMud: 50, daylightOnly: true },
+       hardcore: { maxRainMm: null, allowDrizzle: true, minFeelsC: null, maxBft: null, maxMud: null, daylightOnly: false },
+     };
+     function loadWeatherPrefs() {
+       try {
+         const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+         if (raw && typeof raw === "object") return { ...PREFS_PRESETS.allround, ...raw };
+       } catch {}
+       return { ...PREFS_PRESETS.allround };
+     }
+     function saveWeatherPrefs(p) {
+       try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch {}
+     }
+     function evaluateWeatherPrefs(ctx) {
+       const p = loadWeatherPrefs();
+       const reasons = [];
+       if (p.maxRainMm !== null && typeof ctx.rainMm === "number" && ctx.rainMm > p.maxRainMm) {
+         reasons.push(tr(`regen ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`, `rain ${ctx.rainMm.toFixed(1)} mm (max ${p.maxRainMm} mm)`));
+       } else if (p.allowDrizzle === false && typeof ctx.rainMm === "number" && ctx.rainMm > 0 && ctx.rainMm < 0.5) {
+         reasons.push(tr(`motregen (${ctx.rainMm.toFixed(1)} mm)`, `drizzle (${ctx.rainMm.toFixed(1)} mm)`));
+       }
+       if (p.minFeelsC !== null && typeof ctx.feelsC === "number" && ctx.feelsC < p.minFeelsC) {
+         reasons.push(tr(`gevoelstemp ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`, `feels-like ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`));
+       }
+       if (p.maxBft !== null && typeof ctx.bft === "number" && ctx.bft > p.maxBft) {
+         reasons.push(tr(`wind ${ctx.bft} Bft (max ${p.maxBft} Bft)`, `wind ${ctx.bft} Bft (max ${p.maxBft} Bft)`));
+       }
+       if (p.maxMud !== null && typeof ctx.mudScore === "number" && ctx.mudScore > p.maxMud) {
+         reasons.push(tr(`modder ${Math.round(ctx.mudScore)} (max ${p.maxMud})`, `mud ${Math.round(ctx.mudScore)} (max ${p.maxMud})`));
+       }
+       if (p.daylightOnly && ctx.daylightOk === false) {
+         reasons.push(tr("buiten daglicht", "outside daylight"));
+       }
+       return { ok: reasons.length === 0, reasons };
+     }
+     function renderPrefsModal() {
+       const body = document.getElementById("prefsModalBody");
+       if (!body) return;
+       const p = loadWeatherPrefs();
+       const selOpt = (val, cur, lbl) => `<option value="${val === null ? "" : val}"${cur === val ? " selected" : ""}>${lbl}</option>`;
+       body.innerHTML = `
+         <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.85rem;">
+           <button type="button" class="ghost-ctrl" data-prefs-preset="fair">☀️ ${tr("Mooi-weerfietser", "Fair-weather")}</button>
+           <button type="button" class="ghost-ctrl" data-prefs-preset="allround">🚴 ${tr("Allround", "All-round")}</button>
+           <button type="button" class="ghost-ctrl" data-prefs-preset="hardcore">🌧️ ${tr("Doorrijder", "All-weather")}</button>
+         </div>
+         <div style="display:grid;gap:0.65rem;font-size:0.88rem;">
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Max. regen tijdens rit", "Max rain during ride")}</span>
+             <select id="prefMaxRain" class="ghost-ctrl">
+               ${selOpt(0, p.maxRainMm, tr("0 mm (droog)", "0 mm (dry)"))}
+               ${selOpt(0.5, p.maxRainMm, "0.5 mm")}
+               ${selOpt(1, p.maxRainMm, "1 mm")}
+               ${selOpt(1.5, p.maxRainMm, "1.5 mm")}
+               ${selOpt(2, p.maxRainMm, "2 mm")}
+               ${selOpt(2.5, p.maxRainMm, "2.5 mm")}
+               ${selOpt(3, p.maxRainMm, "3 mm")}
+               ${selOpt(null, p.maxRainMm, tr("Geen limiet", "No limit"))}
+             </select>
+           </label>
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Motregen toegestaan", "Allow drizzle")}</span>
+             <input id="prefAllowDrizzle" type="checkbox"${p.allowDrizzle !== false ? " checked" : ""} />
+           </label>
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Min. gevoelstemperatuur", "Min feels-like temp")}</span>
+             <select id="prefMinFeels" class="ghost-ctrl">
+               ${selOpt(-5, p.minFeelsC, "-5°C")}
+               ${selOpt(0, p.minFeelsC, "0°C")}
+               ${selOpt(5, p.minFeelsC, "5°C")}
+               ${selOpt(10, p.minFeelsC, "10°C")}
+               ${selOpt(15, p.minFeelsC, "15°C")}
+               ${selOpt(null, p.minFeelsC, tr("Geen limiet", "No limit"))}
+             </select>
+           </label>
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Max. wind", "Max wind")}</span>
+             <select id="prefMaxBft" class="ghost-ctrl">
+               ${selOpt(2, p.maxBft, "2 Bft")}
+               ${selOpt(3, p.maxBft, "3 Bft")}
+               ${selOpt(4, p.maxBft, "4 Bft")}
+               ${selOpt(5, p.maxBft, "5 Bft")}
+               ${selOpt(null, p.maxBft, tr("Geen limiet", "No limit"))}
+             </select>
+           </label>
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Max. modderscore (offroad)", "Max mud score (offroad)")}</span>
+             <select id="prefMaxMud" class="ghost-ctrl">
+               ${selOpt(10, p.maxMud, "10")}
+               ${selOpt(20, p.maxMud, "20")}
+               ${selOpt(30, p.maxMud, "30")}
+               ${selOpt(40, p.maxMud, "40")}
+               ${selOpt(50, p.maxMud, "50")}
+               ${selOpt(60, p.maxMud, "60")}
+               ${selOpt(70, p.maxMud, "70")}
+               ${selOpt(80, p.maxMud, "80")}
+               ${selOpt(null, p.maxMud, tr("Geen limiet", "No limit"))}
+             </select>
+           </label>
+           <label style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+             <span>${tr("Alleen bij daglicht", "Daylight only")}</span>
+             <input id="prefDaylight" type="checkbox"${p.daylightOnly ? " checked" : ""} />
+           </label>
+         </div>
+         <div style="margin-top:0.85rem;font-size:0.78rem;color:var(--text-muted);">
+           ${tr("De objectieve score blijft onveranderd. Veiligheidswaarschuwingen (ijzel, onweer, storm) blijven altijd zichtbaar.", "The objective score stays unchanged. Safety warnings (ice, storms, thunder) always remain visible.")}
+         </div>
+         <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.85rem;">
+           <button id="prefsSaveBtn" type="button" class="ghost-ctrl" style="font-weight:700;">${tr("Opslaan", "Save")}</button>
+         </div>`;
+       body.querySelectorAll("[data-prefs-preset]").forEach((btn) => {
+         btn.addEventListener("click", () => {
+           const preset = PREFS_PRESETS[btn.dataset.prefsPreset];
+           if (preset) { saveWeatherPrefs(preset); renderPrefsModal(); }
+         });
+       });
+       document.getElementById("prefsSaveBtn")?.addEventListener("click", () => {
+         const numOrNull = (id) => {
+           const v = document.getElementById(id)?.value ?? "";
+           return v === "" ? null : Number(v);
+         };
+         saveWeatherPrefs({
+           maxRainMm: numOrNull("prefMaxRain"),
+           allowDrizzle: !!document.getElementById("prefAllowDrizzle")?.checked,
+           minFeelsC: numOrNull("prefMinFeels"),
+           maxBft: numOrNull("prefMaxBft"),
+           maxMud: numOrNull("prefMaxMud"),
+           daylightOnly: !!document.getElementById("prefDaylight")?.checked,
+         });
+         document.getElementById("prefsModal")?.classList.remove("open");
+         if (typeof render === "function" && appData) render();
+         if (typeof renderGpxModal === "function" && document.getElementById("gpxModal")?.classList.contains("open")) {
+           renderGpxModal();
+         }
+       });
+     }
+     document.getElementById("prefsBtn")?.addEventListener("click", () => {
+       renderPrefsModal();
+       document.getElementById("prefsModal")?.classList.add("open");
+     });
+     document.getElementById("prefsModalClose")?.addEventListener("click", () => {
+       document.getElementById("prefsModal")?.classList.remove("open");
+     });
+     document.getElementById("prefsModal")?.addEventListener("click", (e) => {
+       if (e.target.id === "prefsModal") document.getElementById("prefsModal")?.classList.remove("open");
+     });
 
      loadLanguageDict(lang).then(() => {
        updateStaticHeader();
