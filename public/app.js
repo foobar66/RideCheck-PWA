@@ -5957,8 +5957,16 @@
                  }
                  let prefsBadgeHtml = "";
                  {
+                   const topSlots = (typeof loc?.slots?.slice === "function" ? loc.slots.slice(top.idx, top.idx + Math.max(1, windowHours)) : winSlots) || [];
+                   const topHasDrizzle = topSlots.some(s => {
+                     const code = Number(s?.weather?.code);
+                     if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "")) return true;
+                     const pm = s?.precip_models;
+                     return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
+                   });
                    const evalTop = evaluateWeatherPrefs({
                      rainMm: top.rainMm,
+                     hasDrizzle: topHasDrizzle,
                      feelsC: top.minT,
                      bft: top.bft,
                      mudScore: null,
