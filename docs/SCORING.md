@@ -303,13 +303,13 @@ Results are grouped in stretches of 5, 10 or 20 km (routes shorter than four str
 
 ### 8.3 Best departure times (top 3)
 
-RideCheck scans up to 72 hours ahead, for departures between `07:00` and `17:00` that start no earlier than `sunrise − 30 min` and arrive by `sunset + 30 min`.
+RideCheck scans up to 72 hours ahead, for departures between `07:00` and `17:00` that start no earlier than `sunrise − 30 min` and arrive by `sunset + 15 min`.
 
 1. Start from the Offroad (gravel/MTB) or Onroad (road) window score.
 2. If average wind is `>= 12 km/h`, subtract `round((head% − tail%) / 100 × min(12, 0.4 × avg_wind))`. A tailwind-heavy route gains points.
 3. Subtract `10` if you leave before sunrise or arrive after sunset. This comes **on top of** the darkness penalty already in the window score.
 
-Ranking: complete rain data first, then score, least rain, least headwind, earliest time. The three picks are at least 2 hours apart where possible.
+Ranking: dry windows (`complete rain data` and `< 0.2 mm`) receive a `+10` ranking bonus (matching the smart planner), then dry flag, route score, least rain, least headwind, and earliest time. The three picks are at least 2 hours apart where possible.
 
 The headwind adjustment applies to these three suggestions only, not to the route's main score card.
 

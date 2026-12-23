@@ -303,13 +303,13 @@ Resultaten worden gegroepeerd in stukken van 5, 10 of 20 km (kortere routes in v
 
 ### 8.3 Beste vertrekmomenten (top 3)
 
-RideCheck scant tot 72 uur vooruit voor vertrekken tussen `07:00` en `17:00` die niet vóór `zonsopgang − 30 min` starten en uiterlijk `zonsondergang + 30 min` aankomen.
+RideCheck scant tot 72 uur vooruit voor vertrekken tussen `07:00` en `17:00` die niet vóór `zonsopgang − 30 min` starten en uiterlijk `zonsondergang + 15 min` aankomen.
 
 1. Start vanaf de Offroad- (gravel/MTB) of Onroad- (wegfiets) vensterscore.
 2. Is de gemiddelde wind `>= 12 km/u`, trek `round((tegen% − rug%) / 100 × min(12, 0,4 × gem_wind))` af. Een route met veel rugwind wint punten.
 3. Trek `10` af bij vertrek vóór zonsopgang of aankomst na zonsondergang (bovenop de eventuele duisternis-aftrek in de vensterscore).
 
-Rangschikking: volledige neerslagdata eerst, dan score, minste regen, minste tegenwind, vroegste tijd. De drie suggesties liggen waar mogelijk minstens 2 uur uit elkaar. De tegenwind-aanpassing geldt enkel voor deze top 3, niet voor de hoofdscorekaart van de route.
+Rangschikking: droge vensters (`volledige neerslagdata` en `< 0,2 mm`) krijgen een `+10` rangschikkingsbonus (gelijk aan de slimme ritplanner), daarna droogte, routescore, minste regen, minste tegenwind en vroegste tijd. De drie suggesties liggen waar mogelijk minstens 2 uur uit elkaar. De tegenwind-aanpassing geldt enkel voor deze top 3, niet voor de hoofdscorekaart van de route.
 
 ### 8.4 Modderprofiel langs de route
 
