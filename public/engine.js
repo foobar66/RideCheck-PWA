@@ -300,6 +300,8 @@ function geoDistKm(lat1, lon1, lat2, lon2) {
 function slugifyLocId(name, lat, lon) {
   const clean = String(name || "")
     .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
@@ -524,8 +526,21 @@ async function fetchOpenMeteoMinutely15(lat, lon, signal) {
     for (let i = 0; i < n; i++) {
       const t = times[i];
       const p = precs[i];
-      if (typeof t === "string" && t.length >= 13 && typeof p === "number" && Number.isFinite(p)) {
-        const key = `${t.slice(0, 13)}:00`;
+      if (typeof t === "string" && t.length >= 16 && typeof p === "number" && Number.isFinite(p)) {
+        // Open-Meteo uurslots zijn sommen over het voorgaande uur (14:00 = 13:00–14:00).
+        // 14:00 hoort bij 14:00; 14:15/14:30/14:45 horen bij het einduur 15:00.
+        let dStr = t.slice(0, 10);
+        let hh = Number(t.slice(11, 13));
+        const mm = Number(t.slice(14, 16));
+        if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
+        if (mm > 0) {
+          hh += 1;
+          if (hh >= 24) {
+            hh = 0;
+            dStr = addDaysIso(dStr, 1);
+          }
+        }
+        const key = `${dStr}T${String(hh).padStart(2, "0")}:00`;
         tbl.set(key, (tbl.get(key) || 0) + p);
       }
     }
@@ -575,15 +590,27 @@ async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
       if (bar < 0 || line.length < bar + 6) continue;
       // Lees de numerieke intensiteitswaarde (0–255) vóór het `|`-teken.
       const val = Number(line.slice(0, bar));
-      // Lees de twee uur-cijfers (`UU`) direct na het `|`-teken.
+      // Lees de twee uur-cijfers (`UU`) en minuut-cijfers (`MM`) na het `|`-teken.
       const hhStr = line.slice(bar + 1, bar + 3);
+      const mmStr = line.slice(bar + 4, bar + 6);
       const hh = Number(hhStr);
-      // Sla de regel over als waarde of uur geen geldig eindig getal is.
-      if (!Number.isFinite(val) || !Number.isFinite(hh)) continue;
+      const mm = Number(mmStr);
+      // Sla de regel over als waarde, uur of minuut geen geldig eindig getal is.
+      if (!Number.isFinite(val) || !Number.isFinite(hh) || !Number.isFinite(mm)) continue;
       // Bepaal of dit uur bij gisteren, vandaag of morgen hoort (belangrijk rond 00:00).
-      const dStr = resolveRadarDate(hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
+      let dStr = resolveRadarDate(hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
+      // Open-Meteo uurslots zijn sommen over het voorgaande uur (14:00 = 13:00–14:00).
+      // Radar van 14:05–14:55 hoort bij het einduur 15:00; 14:00 blijft 14:00.
+      let targetHh = hh;
+      if (mm > 0) {
+        targetHh += 1;
+        if (targetHh >= 24) {
+          targetHh = 0;
+          dStr = addDaysIso(dStr, 1);
+        }
+      }
       // Stel de sleutel samen als `YYYY-MM-DDTUU:00`.
-      const key = `${dStr}T${hhStr}:00`;
+      const key = `${dStr}T${String(targetHh).padStart(2, "0")}:00`;
       // Zet de logaritmische Buienradar-waarde om naar mm/uur via 10^((waarde - 109) / 32).
       const mmPerH = val <= 0 ? 0.0 : 10 ** ((val - 109.0) / 32.0);
       // Deel door 12 omdat elke regel exact één blok van 5 minuten (1/12 uur) voorstelt.
@@ -658,6 +685,7 @@ async function fetchKmiObservations(lat, lon, signal) {
 function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
   if (!kmiRaw || !Array.isArray(kmiRaw.hours) || kmiRaw.hours.length === 0) return null;
   const byTime = new Map();
+  const nowMs = Date.parse(nowStr);
   let sum24 = 0;
   let sum48 = 0;
   for (let i = 0; i < kmiRaw.hours.length; i++) {
@@ -665,8 +693,15 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
     if (!h || typeof h.time !== "string") continue;
     byTime.set(h.time, h);
     if (typeof h.precip_mm === "number" && Number.isFinite(h.precip_mm)) {
-      if (i < 24) sum24 += h.precip_mm;
-      if (i < 48) sum48 += h.precip_mm;
+      const hMs = Date.parse(h.time);
+      if (Number.isFinite(nowMs) && Number.isFinite(hMs)) {
+        const ageMs = nowMs - hMs;
+        if (ageMs >= 0 && ageMs < 24 * 3600000) sum24 += h.precip_mm;
+        if (ageMs >= 0 && ageMs < 48 * 3600000) sum48 += h.precip_mm;
+      } else {
+        if (i < 24) sum24 += h.precip_mm;
+        if (i < 48) sum48 += h.precip_mm;
+      }
     }
   }
   const latest = kmiRaw.hours[0];
@@ -1147,15 +1182,16 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
   const gustNow = safeFloat(vecRefSafe(gusts, idx), 0.0);
   const dirFromNow = fmod(safeFloat(vecRefSafe(dirs, idx), 0.0), 360.0);
 
-  // Bepaal het uurslot van de terugweg (`idx + rideHours`), begrensd tot de lengte van de array.
-  const retIdx = Math.min(Math.max(0, speeds.length - 1), idx + rideHours);
+  // Bepaal het uurslot van het keermoment (`idx + max(1, round(rideHours / 2))`), gelijk aan `computeDynamicWind` in `app.js`.
+  const retOffset = Math.max(1, Math.round(rideHours / 2));
+  const retIdx = Math.min(Math.max(0, speeds.length - 1), idx + retOffset);
   // Haal de verwachte windwaarden voor de terugweg op.
   const speedRet = safeFloat(vecRefSafe(speeds, retIdx), 0.0);
   const gustRet = safeFloat(vecRefSafe(gusts, retIdx), 0.0);
   const dirFromRet = fmod(safeFloat(vecRefSafe(dirs, retIdx), 0.0), 360.0);
 
-  // Als de wind op de terugweg wegvalt (< 8 km/u) terwijl het nu waait (>= 10 km/u), richten we ons op de huidige wind.
-  const calmReturn = speedRet < 8.0 && speedNow >= 10.0;
+  // Als de wind op de terugweg wegvalt (< 8 km/u) terwijl het nu waait (>= 8 km/u), richten we ons op de huidige wind.
+  const calmReturn = speedRet < 8.0 && speedNow >= 8.0;
   // Kies de vertrekrichting tegen de relevante wind in, zodat de terugweg (180° omgekeerd) rugwind geeft.
   const departDeg = calmReturn ? dirFromNow : dirFromRet;
   const returnDeg = fmod(departDeg + 180.0, 360.0);
@@ -1920,8 +1956,9 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const dailyTmax = daily.temperature_2m_max || [];
   const dailyWmax = daily.wind_speed_10m_max || [];
 
-  // Lookup-map voor zonsopgang/zonsondergang per dag (`dailySun`) en de 6-daagse samenvatting.
+  // Lookup-map voor zonsopgang/zonsondergang per dag (`dailySun`), dagregen (`dayRainMap`) en de 6-daagse samenvatting.
   const dailySun = {};
+  const dayRainMap = new Map();
   const dailyForecast = [];
 
   for (let i = 0; i < dailyTimes.length; i++) {
@@ -1939,10 +1976,10 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
       const ssMin = hmStrToMins(ss) ?? 1020;  // Fallback 17:00 (1020 min).
       const minStart = Math.max(420, srMin - 30); // Niet vroeger starten dan 07:00 of 30 min voor zonsopgang.
 
-      // Selecteer alle daguren op datum `dStr` waarin een rit van minstens `minRideMins` bij daglicht past.
+      // Selecteer alle daguren op datum `dStr` (binnen `slots`) waarin een rit van minstens `minRideMins` bij daglicht past.
       const filterDayHours = (minRideMins) => {
         const res = [];
-        for (let idx = currentIdx; idx < nTimes; idx++) {
+        for (let idx = currentIdx; idx < endIdx; idx++) {
           const t = times[idx];
           if (t.startsWith(dStr)) {
             const hh = Number(t.slice(11, 13));
@@ -1954,14 +1991,10 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         return res;
       };
 
-      // Probeer eerst een rit van 2 uur (120 min), dan 1 uur (60 min), en anders alle resterende uren van die dag.
+      // Probeer eerst een rit van 2 uur (120 min), dan 1 uur (60 min).
+      // Als er geen daglichturen meer over zijn (bv. 's avonds laat), sla deze dag over zodat geen nachtelijk vertrekuur wordt aangeraden.
       let dayIndices = filterDayHours(120);
       if (!dayIndices.length) dayIndices = filterDayHours(60);
-      if (!dayIndices.length) {
-        for (let idx = currentIdx; idx < nTimes; idx++) {
-          if (times[idx].startsWith(dStr)) dayIndices.push(idx);
-        }
-      }
 
       if (dayIndices.length > 0) {
         let precipSum = 0.0;
@@ -1980,76 +2013,26 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           }
         }
         const blendedPrecipSum = precipDayCount > 0 ? roundDec(precipSum, 1) : null;
+        dayRainMap.set(dStr, safeFloat(blendedPrecipSum, 0.0));
 
-        // Zoek het beste 2-uurs ritvenster (`bestDay`) binnen de geselecteerde daglichturen.
+        // Zoek het beste ritvenster (`bestDay`) met exact dezelfde vensterscore-functies als de tijdlijn.
         let bestDay = null;
         for (const idx of dayIndices) {
-          // Controleer of het tweede uur (`idx + 1`) nog op dezelfde dag valt.
-          const hasH2 = idx + 1 < nTimes && times[idx + 1].startsWith(dStr);
-          const idx2 = hasH2 ? idx + 1 : idx;
-          // Bereken modderindex en windadvies voor zowel uur 1 als uur 2 van het venster.
-          const mud0 = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
-          const mud1 = hasH2 ? computeMudAtIndex(hourly, idx2, loc.soilFactor, loc.soilType) : mud0;
-          const wind0 = computeWindAdvice(hourly, idx, 2);
-          const wind1 = hasH2 ? computeWindAdvice(hourly, idx2, 2) : wind0;
-
-          // Valideer temperatuur en neerslag voor beide uren; ontbrekende data levert strafpunten op.
-          const t0Raw = vecRefSafe(tempsArr, idx);
-          const t1Raw = hasH2 ? vecRefSafe(tempsArr, idx2) : t0Raw;
-          const t0Valid = typeof t0Raw === "number" && Number.isFinite(t0Raw);
-          const t1Valid = !hasH2 || (typeof t1Raw === "number" && Number.isFinite(t1Raw));
-          const missingT = !t0Valid || !t1Valid;
-          const t0 = t0Valid ? roundDec(t0Raw, 1) : 10.0;
-          const t1 = hasH2 ? (t1Valid ? roundDec(t1Raw, 1) : 10.0) : t0;
-          const p0Raw = vecRefSafe(precipArr, idx);
-          const p1Raw = hasH2 ? vecRefSafe(precipArr, idx2) : 0.0;
-          const p0Valid = typeof p0Raw === "number" && Number.isFinite(p0Raw);
-          const p1Valid = !hasH2 || (typeof p1Raw === "number" && Number.isFinite(p1Raw));
-          const missingP = !p0Valid || !p1Valid;
-          const p0 = p0Valid ? roundDec(p0Raw, 1) : 0.0;
-          const p1 = hasH2 && p1Valid ? roundDec(p1Raw, 1) : 0.0;
-          const pWin = roundDec(p0 + p1, 1);
-
-          // Haal luchtvochtigheid, zonnestraling en zicht op voor de asfalt-droging in beide uren.
-          const h0 = safeFloat(vecRefSafe(humArr, idx), 70.0);
-          const h1 = hasH2 ? safeFloat(vecRefSafe(humArr, idx2), 70.0) : h0;
-          const s0 = safeFloat(vecRefSafe(solarArr, idx), 0.0);
-          const s1 = hasH2 ? safeFloat(vecRefSafe(solarArr, idx2), 0.0) : s0;
-          const v0 = safeFloat(vecRefSafe(visArr, idx), 10000.0);
-          const v1 = hasH2 ? safeFloat(vecRefSafe(visArr, idx2), 10000.0) : v0;
-
-          // Bereken modelonzekerheidsstraf voor beide uren.
-          const unc0 = computeModelUncertaintyPenalty(precipModelsMap, times, idx, p0);
-          const unc1 = hasH2 ? computeModelUncertaintyPenalty(precipModelsMap, times, idx2, p1) : 0;
-
-          // Neem de strengste (worst-case) waarden over de 2 uren.
-          const worstMudSc = Math.max(mud0.score, mud1.score);
-          const anyFrozen = Boolean(mud0.frozen || mud1.frozen);
-          const maxWs = Math.max(wind0.speed_kmh, wind1.speed_kmh);
-          const anyGust = Boolean(wind0.gust_warning || wind1.gust_warning);
-          const minT = Math.min(t0, t1);
-
-          // Bereken zowel de Offroad- als de Onroad-score; de gecombineerde dagscore is de hoogste van de twee.
-          const dayRainNum = blendedPrecipSum ?? 0.0;
-          const missingPen = (missingP ? 15 : 0) + (missingT ? 25 : 0);
-          const offSc = Math.max(0, computeOffroadScore(worstMudSc, anyFrozen, pWin, maxWs, anyGust, minT) - missingPen);
-          const onSc0 = Math.max(0, computeOnroadScore(
-            pWin, mud0.rain_3h_mm, mud0.rain_6h_mm, mud0.rain_12h_mm, mud0.rain_24h_mm,
-            minT, h0, s0, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
-          ) - missingPen);
-          const onSc1 = hasH2
-            ? Math.max(0, computeOnroadScore(
-                pWin, mud1.rain_3h_mm, mud1.rain_6h_mm, mud1.rain_12h_mm, mud1.rain_24h_mm,
-                minT, h1, s1, maxWs, anyGust, Math.min(v0, v1), Math.max(unc0, unc1), dayRainNum
-              ) - missingPen)
-            : onSc0;
-          const onSc = Math.min(onSc0, onSc1);
+          const slotIdx = idx - currentIdx;
+          const slot0 = slots[slotIdx];
+          if (!slot0) continue;
+          const hasH2 = slotIdx + 1 < slots.length && (slots[slotIdx + 1].time || "").startsWith(dStr);
+          const winHours = hasH2 ? 2 : 1;
+          const offSc = computeWindowOffroadScore(slots, slotIdx, winHours, dailySun, sr, ss);
+          const onSc = computeWindowOnroadScore(slots, slotIdx, winHours, dailySun, sr, ss, dayRainMap);
+          if (offSc === null || onSc === null) continue;
           const combSc = Math.max(offSc, onSc);
 
           if (!bestDay || combSc > bestDay.combSc) {
-            bestDay = { combSc, offSc, onSc, idx, mud0, wind0 };
+            bestDay = { combSc, offSc, onSc, idx, mud0: slot0.mud, wind0: slot0.wind };
           }
         }
+        if (!bestDay) continue;
 
         // Tel hoeveel aaneengesloten droge daglichturen (< 0.05 mm/u) er vanaf `bestDay.idx` nog volgen tot zonsondergang.
         const sunsetMins = hmStrToMins(ss) ?? 17 * 60;
@@ -2103,12 +2086,6 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const todaySun = dailySun[todayDate] || {};
   const sunrise = todaySun.sunrise ?? null;
   const sunset = todaySun.sunset ?? null;
-
-  // Lookup-map van datum -> totale dagregen (gebruikt in `computeWindowOnroadScore`).
-  const dayRainMap = new Map();
-  for (const fc of dailyForecast) {
-    dayRainMap.set(fc.date, safeFloat(fc.precip_sum_mm, 0.0));
-  }
 
   // Bereken voor elk uurslot de Offroad- en Onroad-score voor ritduren van 1 t.e.m. 8 uur.
   for (let i = 0; i < slots.length; i++) {

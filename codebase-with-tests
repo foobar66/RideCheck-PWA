@@ -1,0 +1,1 @@
+rm -f volledige_code_dump.txt; find . -type f \( -name "*.html" -o -name "*.js" -o -name "*.scm" -o -name "*.json" -o -name "*.mjs" -o -name "*.ts" \) -not -path "*/build/*" -not -path "*/.git/*" -exec sh -c 'printf "FILE: %s\n" "$1" >> volledige_code_dump.txt; cat "$1" >> volledige_code_dump.txt; printf "\n\n" >> volledige_code_dump.txt' _ {} \;

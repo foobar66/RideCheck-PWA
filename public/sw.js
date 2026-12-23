@@ -1,7 +1,6 @@
 const CACHE_NAME = "ridecheck-public-v215";
 const STATIC_ASSETS = [
   "/",
-  "/index.html",
   "/theme.js",
   "/app.js",
   "/engine.js",
@@ -57,7 +56,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((resp) => {
-          if (resp.ok) {
+          if (resp.ok && !resp.redirected) {
             const copy = resp.clone();
             event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
           }
@@ -67,7 +66,7 @@ self.addEventListener("fetch", (event) => {
           caches.match(event.request).then((c) => {
             if (c) return c;
             if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
-              return caches.match("/index.html");
+              return caches.match("/");
             }
             return new Response("Offline", { status: 503, statusText: "Offline" });
           })

@@ -1,10 +1,26 @@
+/**
+ * @fileoverview RideCheck PWA — Frontend UI, State, GPX-Analyse & Kaarten (`public/app.js`).
+ *
+ * [NL] Overzicht van de frontend-architectuur:
+ * - Laadt `public/engine.js` als ES-module voor alle weer- en scoreberekeningen.
+ * - Beheert gebruikersvoorkeuren in `localStorage` (locatie, duur, taal, thema, persoonlijke weergrenzen).
+ * - Cachet de volledige locatie-payload 15 minuten lokaal (`PAYLOAD_CACHE_TTL_MS`) voor snelle herstart.
+ * - Rendert de dagkaarten, uurtijdlijn, beste ritvensters, kleding-/bandenspanningsadvies,
+ *   GPX-routeanalyse (inclusief `/api/surface` en `/api/pois`) en de live buienradar-kaart.
+ */
+
+     // Sleutels voor lokale opslag (`localStorage`) en algemene app-instellingen.
      const STORAGE_KEY = "ridecheck_location_v1";
      const CUSTOM_LOC_KEY = "ridecheck_custom_loc_v1";
      const RECENT_LOCS_KEY = "ridecheck_recent_locs_v1";
+     // Controleert of de app op een private host draait (in plaats van de publieke PWA).
      const IS_PRIVATE_HOST = document.documentElement.dataset.mode === "private";
+     // Lokale cache van berekende weerdata (15 minuten geldig om onnodige API-calls te vermijden).
      const PAYLOAD_CACHE_KEY = "ridecheck_payload_cache_v2";
      const PAYLOAD_CACHE_TTL_MS = 15 * 60 * 1000;
+     // Standaard startlocatie voor nieuwe publieke bezoekers.
      const DEFAULT_PUBLIC_LOC = { lat: 50.934, lon: 4.372, name: "Grimbergen" };
+     // Laad de reken-engine (`engine.js`) asynchroon in en herteken zodra die beschikbaar is.
      let engineMod = null;
      const enginePromise = import("/engine.js?v=100").then(m => {
        engineMod = m;
@@ -16,10 +32,12 @@
      const LANG_KEY = "ridecheck_lang_v1";
      const THEME_KEY = "ridecheck_theme_v1";
      const isLightTheme = () => document.documentElement.dataset.theme === "light";
+     // Schakelt tussen licht en donker thema, past de browser-themabalk aan en bewaart de keuze.
      function applyTheme(mode, shouldRender = false) {
        const light = mode === "light";
        if (light) document.documentElement.dataset.theme = "light";
        else delete document.documentElement.dataset.theme;
+       // Update de kleur van de mobiele statusbalk (`meta[name="theme-color"]`).
        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#a9b6c7" : "#121212");
        const tb = document.getElementById("themeBtn");
        if (tb) {
@@ -6529,16 +6547,20 @@
      function saveWeatherPrefs(p) {
        try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch {}
      }
+     // Toetst een ritvenster (`ctx`) aan de persoonlijke weergrenzen van de gebruiker (regen, motregen, gevoelstemp, wind, modder, daglicht).
      function evaluateWeatherPrefs(ctx) {
        const p = loadWeatherPrefs();
        const reasons = [];
+       // Rond neerslag eerst af op 1 decimaal zodat bv. `0.02 mm` geen valse melding "regen 0.0 mm (max 0 mm)" veroorzaakt.
        const rainRounded = typeof ctx.rainMm === "number" ? Math.round(ctx.rainMm * 10) / 10 : null;
        if (p.maxRainMm !== null && rainRounded !== null && rainRounded > p.maxRainMm) {
          reasons.push(tr(`regen ${rainRounded.toFixed(1)} mm (max ${p.maxRainMm} mm)`, `rain ${rainRounded.toFixed(1)} mm (max ${p.maxRainMm} mm)`));
        } else if (p.allowDrizzle === false && (ctx.hasDrizzle === true || (rainRounded !== null && rainRounded > 0 && rainRounded < 0.5))) {
+         // Motregen-waarschuwing als de gebruiker `allowDrizzle` heeft uitgeschakeld.
          const mmTxt = rainRounded !== null && rainRounded > 0 ? ` (${rainRounded.toFixed(1)} mm)` : "";
          reasons.push(tr(`motregen mogelijk${mmTxt}`, `possible drizzle${mmTxt}`));
        }
+       // Controleer minimale gevoelstemperatuur, maximale windkracht (Bft), maximale modderindex en daglichteis.
        if (p.minFeelsC !== null && typeof ctx.feelsC === "number" && ctx.feelsC < p.minFeelsC) {
          reasons.push(tr(`gevoelstemp ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`, `feels-like ${ctx.feelsC.toFixed(0)}°C (min ${p.minFeelsC}°C)`));
        }

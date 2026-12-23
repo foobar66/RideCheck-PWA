@@ -18,6 +18,13 @@
  * - Responses are cached per Cloudflare PoP via `caches.default` using rounded/canonical keys
  *   and tagged with `X-RideCheck-Cache: HIT | MISS`.
  * - Only `GET` requests are allowed on `/api/*`; cross-origin `Origin` headers are rejected with HTTP 403.
+ *
+ * [NL] Overzicht van de Cloudflare Worker:
+ * - Statische bestanden (`public/*`) worden direct via `env.ASSETS` uitgeserveerd.
+ * - Weerdata (Open-Meteo) haalt de browser zelf op in `engine.js`.
+ * - Deze Worker doet alleen de `/api/*`-proxy voor diensten zonder CORS of met gedeelde Edge-cache:
+ *   `/api/buienradar` (5 min), `/api/kmi-obs` (10 min), `/api/reverse` (24u), `/api/surface` (24u),
+ *   en `/api/pois` (7 dagen), beschermd met `Origin`/`Sec-Fetch-Site` check en rate limiting.
  */
 
 type AssetsFetcher = { fetch(request: Request): Promise<Response> };
@@ -785,15 +792,17 @@ export default {
   async fetch(request: Request, env: Env, ctx: WorkerCtx): Promise<Response> {
     const url = new URL(request.url);
 
+    // Alles wat niet met `/api/` begint (HTML, JS, CSS, iconen) gaat rechtstreeks naar Static Assets.
     if (!url.pathname.startsWith("/api/")) {
       return env.ASSETS.fetch(request);
     }
 
+    // Alleen GET-requests zijn toegestaan op de API-endpoints; andere methodes krijgen HTTP 405.
     if (request.method !== "GET") {
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    // Prevent abuse of the proxy endpoints from third-party origins.
+    // Blokkeer cross-origin en cross-site aanroepen van andere websites om misbruik te voorkomen (HTTP 403).
     const origin = request.headers.get("origin");
     if (origin && origin !== url.origin) {
       return jsonResponse({ error: "Cross-origin requests not allowed" }, 403);
@@ -803,15 +812,17 @@ export default {
       return jsonResponse({ error: "Cross-site requests not allowed" }, 403);
     }
 
-    // Per-IP rate limiting for proxy endpoints (excluding /api/health).
+    // Rate limiting per IP-adres (behalve `/api/health`): voorkomt overbelasting van externe API's.
     if (url.pathname !== "/api/health") {
       const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
+      // Algemene limiet: max 60 API-calls per 60 seconden per IP.
       if (env.API_LIMITER) {
         const { success } = await env.API_LIMITER.limit({ key: `api:${clientIp}` });
         if (!success) {
           return jsonResponse({ error: "Te veel verzoeken, probeer het over een minuut opnieuw." }, 429);
         }
       }
+      // Strengere limiet voor zwaardere route-analyses (`/api/surface` en `/api/pois`): max 10/min.
       if ((url.pathname === "/api/surface" || url.pathname === "/api/pois") && env.SURFACE_LIMITER) {
         const { success } = await env.SURFACE_LIMITER.limit({ key: `surface:${clientIp}` });
         if (!success) {
@@ -820,6 +831,7 @@ export default {
       }
     }
 
+    // Routeer elk `/api/*`-pad naar de bijbehorende proxy-handler.
     switch (url.pathname) {
       case "/api/health":
         return jsonResponse({ status: "ok", mode: "cloudflare-hybrid" });
