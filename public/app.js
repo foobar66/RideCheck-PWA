@@ -2002,23 +2002,26 @@
        };
        const primaryBestBanner = (bestTodayEntry && bestTodayEntry.data) ? bestTodayEntry : bestTomorrowEntry;
 
-       // Bouw neerslag-forecast vooruit vanaf start rit (inclusief einduur voor ritneerslag)
+       // Bouw neerslag-forecast vooruit vanaf start rit (open-meteo slot t is voorgaand uur t-1..t, dus start bij offset 1)
        const rainAhead = [];
        const rainAheadCount = Math.min(Math.max(7, rideHours + 1), loc.slots.length - selectedSlotIdx);
-       for (let offset = 0; offset < rainAheadCount; offset++) {
+       for (let offset = 1; offset < rainAheadCount; offset++) {
          const s = loc.slots[selectedSlotIdx + offset];
          const hasRain = typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm);
+         const endHhStr = s.time.slice(11, 13);
+         const endHh = Number(endHhStr);
+         const startHhStr = Number.isFinite(endHh) ? String((endHh + 23) % 24).padStart(2, "0") : endHhStr;
          rainAhead.push({
            label: s.time.slice(5, 10) + " " + s.time.slice(11, 16),
-           short: s.time.slice(11, 13) + "u",
+           short: `${startHhStr}u-${endHhStr}u`,
            rawMm: hasRain ? s.precip_mm : null,
            mm: hasRain ? Math.round(s.precip_mm * 10) / 10 : null,
            inRide: offset >= 1 && offset <= rideHours
          });
        }
-       const rainAheadTotal = Math.round(rainAhead.slice(1).reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
-       const rainAheadSpan = Math.max(1, rainAhead.length - 1);
-       const rainAheadComplete = rainAhead.slice(1).every(b => b.rawMm !== null);
+       const rainAheadTotal = Math.round(rainAhead.reduce((a, b) => a + (b.rawMm ?? 0), 0) * 10) / 10;
+       const rainAheadSpan = Math.max(1, rainAhead.length);
+       const rainAheadComplete = rainAhead.length > 0 && rainAhead.every(b => b.rawMm !== null);
        const maxRain = Math.max(1.5, ...rainAhead.map(b => b.mm).filter(Number.isFinite));
        const generatedMs = appData.generated_at ? Date.parse(appData.generated_at) : NaN;
        const updatedStr = formatBrusselsDateTime(generatedMs, appData.generated_at);
@@ -2348,7 +2351,7 @@
                     ${rainAhead.map(b => {
                       const pct = b.mm === null ? 5 : Math.max(5, Math.round((b.mm / maxRain) * 100));
                       const col = b.mm === null ? "#6b7280" : b.mm >= 2 ? "#f87171" : b.mm >= 0.8 ? "#facc15" : b.mm > 0 ? "#38bdf8" : "var(--border)";
-                      const shortLbl = isEn() ? b.short.replace("u", "h") : b.short;
+                      const shortLbl = isEn() ? b.short.replace(/u/g, "h") : b.short;
                       const mmTitle = b.mm === null ? tr("onbekend", "unknown") : `${b.mm} mm`;
                       const mmVal = b.mm === null ? "—" : (b.mm > 0 ? b.mm : "0");
                       return `
