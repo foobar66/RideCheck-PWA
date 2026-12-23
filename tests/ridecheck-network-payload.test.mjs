@@ -76,7 +76,7 @@ test('payload: complete forecast werkt bij uitval van alle optionele bronnen',as
   assert.ok(l.daily_forecast.length>=5);assert.ok(l.daily_forecast.every(d=>d.precip_complete&&d.precip_sum_mm===0));assert.deepEqual(raw,snapshot);
 });
 test('payload: ontbrekende temperatuur en neerslag blijven null en verlagen score',async()=>{
-  const raw=forecast(),idx=raw.hourly.time.indexOf('2026-06-01T10:00');raw.hourly.temperature_2m[idx]=null;raw.hourly.precipitation[idx]=null;
+  const raw=forecast(),idx=raw.hourly.time.indexOf('2026-06-01T10:00');raw.hourly.temperature_2m[idx]=null;raw.hourly.precipitation[idx]=null;raw.hourly.precipitation[idx+1]=null;
   const p=await payloadEngine(raw).buildRideCheckPayload(50.934,4.372,'Grimbergen');const l=p.locations.grimbergen;
   assert.equal(l.current.temp_c,null);assert.equal(l.current.precip_mm,null);assert.equal(l.current.ride_score,60);
   assert.equal(l.current.offroad_scores[0],60);assert.equal(l.current.onroad_scores[0],60);assert.equal(l.daily_forecast[0].precip_complete,false);

@@ -58,7 +58,7 @@ test('daglicht: vertrek bij zonsopgang en einde bij zonsondergang toegestaan', (
   assert.equal(e.slotWindowDark(s,0,2,sun,'06:00','20:00'),true);
 });
 test('daglicht: duisternis kost tien punten op beide rijtypes', () => {
-  const s=slots(1); s[0].time='2026-06-01T05:00'; assert.equal(off(s,0,1),90); assert.equal(on(s,0,1),90);
+  const s=slots(2); s[0].time='2026-06-01T05:00'; assert.equal(off(s,0,1),90); assert.equal(on(s,0,1),90);
 });
 test('modelonzekerheid: radar telt niet als onafhankelijk regenmodel', () => {
   assert.equal(e.countWetModels({radar:1,knmi:0.2,icon:0.19,arome:null}),1);

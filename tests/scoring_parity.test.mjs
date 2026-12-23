@@ -62,6 +62,7 @@ function loadFrontendHarness(htmlPath) {
       "buildTempSwingTip",
       "buildGearSections",
       "determineRecommendedRideType",
+      "getRideRainSlots",
       "rankRideCandidates",
     ]
       .map((n) => extractFn(frontendSrc, n))
@@ -356,13 +357,15 @@ for (const target of targets) {
       mud: { score: 5, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
     };
     const sun = { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } };
-    const dampLoc = { slots: [dampSlot], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0.6 }] };
-    const fogLoc = { slots: [fogDrySlot], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }] };
+    const dampNext = { ...dampSlot, time: "2026-06-15T11:00", precip_mm: 0 };
+    const fogNext = { ...fogDrySlot, time: "2026-06-15T11:00", precip_mm: 0 };
+    const dampLoc = { slots: [dampSlot, dampNext], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0.6 }] };
+    const fogLoc = { slots: [fogDrySlot, fogNext], sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }] };
 
     assert.equal(fe.computeOnroadRideScore(dampLoc, 0, 1), 79);
-    assert.equal(en.computeWindowOnroadScore([dampSlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0.6]])), 79);
+    assert.equal(en.computeWindowOnroadScore([dampSlot, dampNext], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0.6]])), 79);
     assert.equal(fe.computeOnroadRideScore(fogLoc, 0, 1), 88);
-    assert.equal(en.computeWindowOnroadScore([fogDrySlot], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0]])), 88);
+    assert.equal(en.computeWindowOnroadScore([fogDrySlot, fogNext], 0, 1, sun, "05:30", "21:55", new Map([["2026-06-15", 0]])), 88);
   });
 
   test(`[${target.name}] buildGearSections accounts for damp air (>=85% RH) and wet roads on leg/knee advice`, () => {

@@ -1583,12 +1583,14 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     const ms = roundInt(safeFloat(s.mud?.score, 0));
     maxMud = Math.max(maxMud, ms);
     if (s.mud?.frozen && ms >= 35) frozenWet = true;
-    if (typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm)) missingPrecip = true;
-    else rainTot += s.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
     if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
+    // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..endIdx) gebruikt `i+1`.
+    const rs = slots[i + 1];
+    if (!rs || typeof rs.precip_mm !== "number" || !Number.isFinite(rs.precip_mm)) missingPrecip = true;
+    else rainTot += rs.precip_mm;
   }
 
   // Bereken de eindscore met dezelfde strafpunten en bovengrenzen als `computeOffroadScore`.
@@ -1628,9 +1630,9 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (!hasContiguousWindow(slots, startIdx, hours)) return null;
   const endIdx = startIdx + hours;
 
-  // Tel over het venster (incl. 1 uur ervoor) het hoogste aantal modellen dat regen voorspelt.
+  // Tel over het neerslagvenster (`startIdx` t.e.m. `endIdx`) het hoogste aantal modellen dat regen voorspelt.
   let maxWetModels = 0;
-  for (let i = Math.max(0, startIdx - 1); i < endIdx; i++) {
+  for (let i = startIdx; i <= Math.min(slots.length - 1, endIdx); i++) {
     maxWetModels = Math.max(maxWetModels, countWetModels(slots[i].precip_models));
   }
 
@@ -1652,8 +1654,10 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     const vis = safeFloat(s.visibility_m, 10000.0);
     const fogPen = vis < 500.0 ? 12 : vis < 1000.0 ? 6 : 0;
     if (pen - fogPen >= 10) anyDampRoad = true;
-    if (typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm)) missingPrecip = true;
-    else rainTot += s.precip_mm;
+    // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..endIdx) gebruikt `i+1`.
+    const rs = slots[i + 1];
+    if (!rs || typeof rs.precip_mm !== "number" || !Number.isFinite(rs.precip_mm)) missingPrecip = true;
+    else rainTot += rs.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
     if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
     if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
