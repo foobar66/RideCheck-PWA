@@ -23,4 +23,11 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+      - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Validate Worker build and local Durable Object runtime
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npx --no-install wrangler deploy --dry-run --outdir "$RUNNER_TEMP/ridecheck-worker"
+          node tests/worker-runtime-smoke.mjs "$RUNNER_TEMP/ridecheck-worker/index.js"

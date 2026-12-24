@@ -279,7 +279,7 @@ async function fetchTextWithTimeout(url: string, timeoutMs: number, maxBytes = 6
     const resp = await fetch(url, {
       ...init,
       headers: { "user-agent": USER_AGENT, ...init.headers },
-      redirect: "error",
+      redirect: "manual", // Reject 3xx without following; supported on current Worker compatibility date.
       signal: controller.signal,
     });
     if (!resp.ok) {

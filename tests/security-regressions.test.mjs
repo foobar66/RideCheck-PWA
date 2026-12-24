@@ -183,3 +183,17 @@ test("payload: reject noncalendar timestamps, HTML and invalid secondary locatio
   payload.locations.other = { slots: [{ time: "<bad>" }] };
   assert.equal(app.run('validateRideCheckPayload(candidate,"grimbergen")'), null);
 });
+
+test("upstream: do not follow redirects to a different provider", async t => {
+  let redirectMode;
+  const s = setup(t, (_url, init) => {
+    redirectMode = init.redirect;
+    return new Response(null, { status: 302, headers: { location: "https://other.invalid/example" } });
+  });
+  const result = await s.call("/api/buienradar?lat=50.9&lon=4.3");
+  assert.equal(redirectMode, "manual");
+  assert.deepEqual((await result.json()).lines, []);
+  await s.flush();
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.writes.length, 0);
+});
