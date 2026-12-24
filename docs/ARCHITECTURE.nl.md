@@ -45,3 +45,7 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`docs/screenshots/`](screenshots/) | Screenshots gebruikt in de README. |
 | [`LICENSE`](../LICENSE) | Open-source MIT-licentietekst. |
 | [`.gitignore`](../.gitignore) | Sluit `node_modules/`, `.wrangler/` en `dist/` uit van Git. |
+
+## Bescherming tegen API-misbruik
+
+Het SQLite Durable Object `NOMINATIM_GATE` gebruikt één globale instantie voor opeenvolgende Nominatim-calls (minstens één seconde tussen het einde van een call en de volgende), een persistente crash-lease en een begrensde tienminutencache in het geheugen. Bij een ontbrekende of falende binding volgt een niet-gecachete coördinaatfallback. De eerste deployment vereist de Durable Object-migratie `v1`. Valhalla en Overpass hebben elk een bijkomend budget van 60 upstream-calls/minuut per IP en PoP. Wegdekanalyse accepteert maximaal 250 polyline6-punten (80 legacy-punten), 12 segmenten, 300 km per sprong en 2.000 km totaal; totale upstream-deadlines zijn 20 s voor wegdek en 18 s voor POI's. Upstream-antwoorden worden gestreamd met een bytegrens. Wegdekanalyse staat standaard uit tot toestemming.

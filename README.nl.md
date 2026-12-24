@@ -86,7 +86,7 @@
 - Klik op **🗺️ GPX Check** bovenaan en kies (of sleep) een `.gpx`-bestand.
 - **Automatische startlocatie-sync**: start je GPX meer dan **15 km** van je huidige locatie, dan schakelt RideCheck automatisch over naar de startplaats van de GPX (via `/api/reverse`) zodat weer, wind en modder exact bij de route horen.
 - Kies je fietsprofiel (**Gravel**, **MTB** of **Wegfiets**), vertrekuur, of klik op **🔄 Route omkeren** om de lus in omgekeerde richting te evalueren (tegenwind ↔ rugwind, klimmen en moddersegmenten worden direct omgekeerd zonder extra API-calls).
-- RideCheck leest de GPX lokaal in je browser en stuurt ~250 punten naar `/api/surface` (OpenStreetMap/Valhalla):
+- Als je **Wegdekanalyse** inschakelt (standaard uit), stuurt RideCheck maximaal 250 routepunten naar `/api/surface` (OpenStreetMap/Valhalla):
   - Onder het **Hoogteprofiel** toont **🛣️ Wegdektypes (OSM)** de exacte afstand (`km` & `%`) per wegdektype.
   - In **🟤 Ondergrond & Modder** combineert RideCheck de OSM-wegdektypes met de modder-index tot een balk **Moddergevoeligheid per wegdek (langs de route)** (**🟢 goede omstandigheden / 🟠 mogelijk modderig / 🔴 hoog risico op zware modder** in `km`).
   - Bij **`≥ 90%` verhard** schakelt RideCheck automatisch over op **Wegfiets** en toont asfalt-/opspattend-water-advies in plaats van het bosmodderprofiel.
@@ -113,10 +113,10 @@ RideCheck PWA draait op een **hybride serverless architectuur** binnen de **Clou
 
 RideCheck is van bij de basis ontworpen met focus op privacy en beveiliging:
 
-- **Privacy by Design**: Geen accounts, geen cookies, geen advertenties en geen tracking. Geüploade `.gpx`-bestanden worden lokaal in je browser verwerkt (alleen gesamplede routepunten gaan naar `/api/surface` voor de OSM-wegdekanalyse). Query-strings worden geanonimiseerd in Cloudflare Worker-logs (`redact_query_string: true`).
+- **Privacy by Design**: Geen accounts, geen cookies, geen advertenties en geen tracking. GPX-bestanden worden lokaal verwerkt (max. 15 MB, 100.000 track-/routepunten). Wegdekanalyse is opt-in: maximaal 250 gesamplede routepunten worden via Cloudflare naar Valhalla gestuurd, niet het volledige bestand. De voorkeur wordt opgeslagen in localStorage, net als locatie, instellingen en gecachete weerdata. Weerdata, kaarttegels, reverse geocoding en optionele POI-zoekopdrachten kunnen nog locatiegegevens of kaartgebieden met hun aanbieders delen. Cloudflare verbergt querystrings in Worker-logs; dit garandeert niet dat aanbieders zelf niets loggen. Reverse geocoding verstuurt enkel coördinaten op drie decimalen en retourneert geen coördinaatvelden. De wegdekcache gebruikt een SHA-256-sleutel van de routegeometrie (24 uur bij succes), niet de ruwe route.
 - **Transport- & DNS-beveiliging**: Verplichte **HTTPS / TLS 1.3**, **HSTS (1 jaar)**, **DNSSEC**, **CAA** en **RPKI** (**100% score op [Internet.nl](https://internet.nl/)**).
 - **Strikte Browser-hardening**: Geen inline `<script>`-blokken (`public/theme.js`, `public/app.js`, `public/engine.js`) met een strikte `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` en `Permissions-Policy` (**A+ op Mozilla HTTP Observatory & SecurityHeaders.com**).
-- **Minimaal aanvalsoppervlak**: Read-only (`GET`-only) `/api/*`-proxy met same-origin controle (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting, strikte invoervalidatie, nul runtime npm-dependencies en een [`/.well-known/security.txt`](public/.well-known/security.txt)-meldpunt.
+- **Minimaal aanvalsoppervlak**: Read-only (`GET`-only) `/api/*`-proxy met same-origin controle (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting plus een budget per aanbieder voor zware calls, strikte geometrievalidatie, begrensde upstream-antwoorden en deadlines, nul runtime npm-dependencies en een [`/.well-known/security.txt`](public/.well-known/security.txt)-meldpunt.
 
 ---
 
@@ -159,3 +159,4 @@ Feedback, bugmeldingen en ideeën zijn heel welkom (in het **Nederlands of Engel
 De broncode van RideCheck is open source onder de **[MIT-licentie](LICENSE)**. De live applicatie haalt data op bij externe diensten met hun eigen voorwaarden: **[Open-Meteo](https://open-meteo.com/)** (CC BY 4.0, gratis API enkel niet-commercieel), **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL), **[Valhalla (FOSSGIS)](https://valhalla1.openstreetmap.de/)** (ODbL), **[Buienradar](https://www.buienradar.nl/)** (optioneel, niet-commercieel) en **[KMI / RMI België](https://opendata.meteo.be/)** (CC BY 4.0).
 
 RideCheck biedt geautomatiseerde schattingen uitsluitend ter informatie; weers- en wegdekcondities (zoals ijzel, storm of omgewaaide bomen) kunnen snel veranderen. Beoordeel altijd zelf de situatie ter plaatse.
+

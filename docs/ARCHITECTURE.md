@@ -45,3 +45,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`docs/screenshots/`](screenshots/) | Application screenshots embedded in the README (`dashboard.jpg`, `ride-planner.png`, `gpx-map-elevation.jpg`, `gpx-analysis.jpg`). |
 | [`LICENSE`](../LICENSE) | Open-source MIT License text. |
 | [`.gitignore`](../.gitignore) | Excludes `node_modules/`, `.wrangler/`, and `dist/` from Git. |
+
+## API abuse protection
+
+The `NOMINATIM_GATE` SQLite Durable Object uses a single named instance for globally serialised Nominatim calls (at least one second between completion and the next request), a persistent crash lease and a bounded ten-minute in-memory result cache. Missing/failed bindings return the uncached coordinate fallback. The first deployment requires the `v1` Durable Object migration. Valhalla and Overpass each have a 60-call/minute per-IP, per-PoP upstream budget in addition to the API limits. Surface accepts up to 250 polyline6 points (80 legacy points), 12 segments, 300 km per jump and 2,000 km total; total upstream deadlines are 20 s for surface and 18 s for POIs. Upstream bodies are streamed and byte-limited. Surface analysis is disabled until opt-in.

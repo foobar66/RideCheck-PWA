@@ -88,7 +88,7 @@
 - Click **🗺️ GPX Check** in the top bar and select (or drag & drop) a `.gpx` file from your device.
 - **Automatic start-location sync**: if the GPX track starts more than **15 km** from your currently selected location, RideCheck automatically resolves the GPX start point (via `/api/reverse`) and reloads weather, wind, and mud data for the route's actual starting area.
 - Choose your bike profile (**Gravel**, **MTB**, or **Road**), start time, or click **🔄 Reverse route** to evaluate riding the loop/route in the opposite direction (headwind ↔ tailwind, climbs, and mud anchors update instantly with zero extra API calls).
-- RideCheck parses the GPX locally in your browser and sends ~250 polyline-encoded track points to `/api/surface` (OpenStreetMap/Valhalla `Cross` profile):
+- If you enable **Surface analysis** (off by default), RideCheck sends up to 250 polyline-encoded track points to `/api/surface` (OpenStreetMap/Valhalla `Cross` profile):
   - Under the **Elevation Profile**, the **🛣️ Road surface types (OSM)** card shows a grayscale bar and exact distance (`km` & `%`) per surface type (*asphalt, paved, cobbles, compacted, gravel, dirt, forest path*).
   - In **🟤 Surface & Mud**, RideCheck combines the OSM surface breakdown with the current mud index into a **Mud risk by road surface** bar (**🟢 good conditions / 🟠 possibly muddy / 🔴 high risk of heavy mud** in `km`).
   - If a route is **`≥ 90%` paved**, RideCheck automatically switches to **Road** (unless you already chose a bike manually) and suppresses the offroad mud profile — showing wet-asphalt & road-spray guidance instead even if you switch back to MTB/Gravel.
@@ -135,10 +135,10 @@ Browser (PWA: public/index.html + public/theme.js + public/app.js + public/engin
 
 RideCheck is built with privacy and defense-in-depth from the ground up:
 
-- **Privacy by Design**: No accounts, no cookies, no ads, and no cross-site tracking. Uploaded `.gpx` files are parsed locally in your browser (only sampled track coordinates are sent to `/api/surface` for OSM road-surface classification). Query strings are redacted from Cloudflare Worker logs (`redact_query_string: true`).
+- **Privacy by Design**: No accounts, no cookies, no ads, and no cross-site tracking. Uploaded GPX files are parsed locally (max. 15 MB, 100,000 track/route points). Surface analysis is opt-in: it sends up to 250 sampled route coordinates to Valhalla via Cloudflare, not the complete file. The preference is stored in browser localStorage, which also holds location/settings and cached weather payloads. Location-based weather, map tiles, reverse geocoding and optional POI lookup may still disclose coordinates or map areas to their respective providers. Cloudflare query-string redaction is enabled; this does not guarantee that upstream providers never log requests. Reverse geocoding sends only three-decimal coordinates and returns no coordinate fields. Surface cache keys use SHA-256 of route geometry (24-hour cache for successful analysis), not raw routes.
 - **Transport & DNS Security**: Enforced **HTTPS / TLS 1.3**, **1-year HSTS**, **DNSSEC**, **CAA**, and **RPKI** (**100% score on [Internet.nl](https://internet.nl/)**).
 - **Strict Browser Hardening**: Zero inline `<script>` blocks (`public/theme.js`, `public/app.js`, `public/engine.js`) with a strict `Content-Security-Policy` (`object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` (**A+ on Mozilla HTTP Observatory & SecurityHeaders.com**).
-- **Minimal Attack Surface**: Read-only (`GET`-only) `/api/*` proxy with same-origin enforcement (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting, strict coordinate/polyline validation, zero runtime npm dependencies, and a [`/.well-known/security.txt`](public/.well-known/security.txt) contact.
+- **Minimal Attack Surface**: Read-only (`GET`-only) `/api/*` proxy with same-origin enforcement (`Origin` / `Sec-Fetch-Site`), per-IP rate limiting plus a per-provider budget for expensive calls, strict decoded geometry validation, bounded upstream response bodies and deadlines, zero runtime npm dependencies, and a [`/.well-known/security.txt`](public/.well-known/security.txt) contact.
 
 ---
 

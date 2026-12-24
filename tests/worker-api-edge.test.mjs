@@ -3,6 +3,7 @@
 // Volledig offline. Vereist Node >= 22.18 (TypeScript type-stripping).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { VALID_POLY, VALID_POLY_QUERY, mockBindings } from "./_worker-fixtures.mjs";
 
 const worker = (await import("../src/index.ts")).default;
 
@@ -38,7 +39,7 @@ function call(path, { method = "GET", headers = {}, env = {}, ctx } = {}) {
   const assets = { fetch: async () => new Response("asset") };
   return worker.fetch(
     new Request(ORIGIN + path, { method, headers }),
-    { ASSETS: assets, ...env },
+    { ...mockBindings(), ASSETS: assets, ...env },
     ctx || { waitUntil() {} }
   );
 }
@@ -57,13 +58,14 @@ for (const [path, ms, status] of [
   ["/api/buienradar?lat=50.9&lon=4.3", 6000, 200],
   ["/api/kmi-obs?lat=50.8&lon=4.36", 6500, 200],
   ["/api/reverse?lat=50.9&lon=4.3", 8000, 200],
-  ["/api/surface?poly=abcd", 12000, 502],
+  [`/api/surface?poly=${VALID_POLY_QUERY}`, 12000, 502],
 ]) {
   test(`timeout: ${path.split("?")[0]} breekt af na ${ms} ms`, async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { calls, store, flush } = setup(hang);
     const pending = call(path);
-    await tick();
+    for(let i=0;i<100 && !calls.length;i++) await tick();
+    assert.equal(calls.length, 1);
     t.mock.timers.tick(ms - 1);
     assert.equal(calls[0].init.signal.aborted, false);
     t.mock.timers.tick(1);
@@ -74,11 +76,11 @@ for (const [path, ms, status] of [
   });
 }
 
-test("timeout: /api/pois probeert alle vier mirrors, elk 9 s", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("timeout: /api/pois beperkt mirrorpogingen tot 18 s totaal", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const { calls } = setup(hang);
   const pending = call("/api/pois?lat=50&lon=4");
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     await tick();
     assert.equal(calls.length, i + 1);
     t.mock.timers.tick(9000);
@@ -91,7 +93,7 @@ test("timeout: /api/pois probeert alle vier mirrors, elk 9 s", async (t) => {
 test("surface: exact 12 segmenten en 80 punten zijn geldig", async () => {
   const handler = async () => json({ edges: [] });
   let s = setup(handler);
-  assert.equal((await call(`/api/surface?poly=${Array(12).fill("ab").join(",")}`)).status, 200);
+  assert.equal((await call(`/api/surface?poly=${Array(12).fill(VALID_POLY_QUERY).join(",")}`)).status, 200);
   assert.equal(s.calls.length, 12);
   s = setup(handler);
   assert.equal((await call(`/api/surface?pts=${Array(80).fill("50,4").join(";")}`)).status, 200);
@@ -116,7 +118,7 @@ test("kmi-obs: middernacht in Brussel wordt 00:00 van de volgende dag", async ()
 
 for (const [naam, path, data] of [
   ["reverse", "/api/reverse?lat=50.9&lon=4.3", { address: { town: "X" } }],
-  ["surface (poly)", "/api/surface?poly=abcd", { edges: [{ surface: "paved", length: 1 }] }],
+  ["surface (poly)", `/api/surface?poly=${VALID_POLY_QUERY}`, { edges: [{ surface: "paved", length: 1 }] }],
   ["surface (pts)", "/api/surface?pts=50,4;51,4", { edges: [] }],
   ["pois", "/api/pois?lat=50&lon=4", { elements: [] }],
 ]) {

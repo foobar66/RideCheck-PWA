@@ -2,6 +2,7 @@
 // De body blijft hangen. Test offline op de echte Worker-endpoints (Node >=22.18).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { VALID_POLY, VALID_POLY_QUERY, mockBindings } from "./_worker-fixtures.mjs";
 const worker=(await import("../src/index.ts")).default;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(t,fetch) {
@@ -14,28 +15,31 @@ function setup(t,fetch) {
   }}});
   t.after(()=>original ? Object.defineProperty(globalThis,"caches",original) : delete globalThis.caches);
   const call=path=>worker.fetch(new Request("https://ridecheck.test"+path),
-    {ASSETS:{fetch:async()=>new Response("asset")}}, {waitUntil:p=>pending.push(p)});
+    {...mockBindings(),ASSETS:{fetch:async()=>new Response("asset")}}, {waitUntil:p=>pending.push(p)});
   return {calls,writes,call,flush:()=>Promise.all(pending)};
 }
 for(const [path,ms,status,bodyMethod] of [
   ["/api/buienradar?lat=50.9&lon=4.3",6000,200,"text"],
   ["/api/reverse?lat=50.9&lon=4.3",8000,200,"json"],
   ["/api/kmi-obs?lat=50.8&lon=4.36",6500,200,"json"],
-  ["/api/surface?poly=abcd",12000,502,"json"]
+  [`/api/surface?poly=${VALID_POLY_QUERY}`,12000,502,"json"]
 ]){
   test(`body-timeout: ${path.split("?")[0]} breekt hangende ${bodyMethod} af na ${ms} ms`,async t=>{
     t.mock.timers.enable({apis:["setTimeout"]});
     let reading=false, finish;
-    const s=setup(t,async(_url,{signal})=>({
-      ok:true,status:200,
-      [bodyMethod]:()=>new Promise((resolve,reject)=>{
-        reading=true;finish=()=>reject(new Error("cleanup"));
-        signal.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true});
-      })
-    }));
+    const s=setup(t,async(_url,{signal})=>new Response(new ReadableStream({
+      pull(controller) {
+        reading=true;
+        return new Promise(resolve => {
+          finish=()=>{try{controller.error(new Error("cleanup"));}catch{} resolve();};
+          signal.addEventListener("abort",()=>{controller.error(new DOMException("Aborted","AbortError"));resolve();},{once:true});
+        });
+      }
+    })));
     const response=s.call(path);
     try {
-      await tick();assert.equal(reading,true);
+      for(let i=0;i<100 && !reading;i++) await tick();
+      assert.equal(reading,true);
       assert.equal(s.calls.length,1);
       t.mock.timers.tick(ms-1);
       assert.equal(s.calls[0].init.signal.aborted,false);

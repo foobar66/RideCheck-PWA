@@ -102,6 +102,11 @@
     "soakedAdvice": "Die Wege ({soil}) sind völlig durchnässt. Heute besser auf Asphalt oder Radwegen bleiben."
   },
   "strings": {
+    "Route files are processed locally. Surface analysis shares up to 250 route points with Valhalla only with your consent.": "Routendateien werden lokal verarbeitet. Die Straßenbelaganalyse teilt bis zu 250 Routenpunkte nur mit Ihrer Zustimmung mit Valhalla.",
+    "GPX file too large or unsafe XML.": "GPX-Datei zu groß oder unsicheres XML.",
+    "GPX contains too many points (maximum 100,000).": "GPX enthält zu viele Punkte (maximal 100.000).",
+    "Surface analysis (share route points with Valhalla)": "Straßenbelaganalyse (Routenpunkte mit Valhalla teilen)",
+    "Without consent, no route points are sent for surface analysis.": "Ohne Zustimmung werden keine Routenpunkte zur Straßenbelaganalyse gesendet.",
     "Ride briefing": "Tourbriefing",
     "Today's ride briefing": "Tourbriefing heute",
     "fairly good": "recht gut",
