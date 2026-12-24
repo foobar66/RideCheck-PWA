@@ -39,6 +39,16 @@ test("service worker: gecachte bestanden bestaan", () => {
   }
 });
 
+test("het publieke versielabel komt overeen met de service-workercache", () => {
+  const html = readFileSync(file("index.html"), "utf8");
+  const sw = readFileSync(file("sw.js"), "utf8");
+  const label = html.match(/<small class="brand-version">(v\d+)<\/small>/);
+  const cache = sw.match(/const CACHE_NAME = "ridecheck-public-(v\d+)"/);
+  assert.ok(label, "versielabel ontbreekt");
+  assert.ok(cache, "publieke cacheversie ontbreekt");
+  assert.equal(label[1], cache[1]);
+});
+
 test("manifest: verplichte PWA-velden", () => {
   const m = json("manifest.json");
   assert.equal(m.start_url, "/");

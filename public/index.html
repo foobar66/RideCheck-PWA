@@ -364,6 +364,11 @@
        color: var(--text-primary);
        flex-shrink: 0;
      }
+     .brand-version {
+       font-size: 0.65em;
+       font-weight: 600;
+       color: var(--text-muted);
+     }
      html[data-mode="private"] .brand::after {
        content: "private";
        font-size: 0.62rem;
@@ -1806,7 +1811,7 @@
   </head>
   <body>
     <header>
-      <div class="brand">🚴 RideCheck</div>
+      <div class="brand">🚴 RideCheck <small class="brand-version">v218</small></div>
       <div id="headerMeta" class="header-meta"></div>
       <div class="controls">
         <button id="installBtn" type="button" style="display:none;background:#1d2d44;border-color:#60a5fa;">⬇ Installeer</button>
