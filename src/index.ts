@@ -821,6 +821,11 @@ export default {
 
     // Alles wat niet met `/api/` begint (HTML, JS, CSS, iconen) gaat rechtstreeks naar Static Assets.
     if (!url.pathname.startsWith("/api/")) {
+      // Serveer alle Apple touch icon varianten (precomposed / specifieke formaten) vanuit `/apple-touch-icon.png`.
+      if (/^\/apple-touch-icon(-\d+x\d+)?(-precomposed)?\.png$/.test(url.pathname)) {
+        const iconUrl = new URL("/apple-touch-icon.png", url.origin);
+        return env.ASSETS.fetch(new Request(iconUrl, request));
+      }
       return env.ASSETS.fetch(request);
     }
 
