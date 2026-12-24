@@ -11,7 +11,7 @@
 👉 **Probeer live:** **[https://ridecheck.foobar66.com](https://ridecheck.foobar66.com)** *(beschikbaar in het Nederlands, Engels, Frans, Duits & Spaans — automatisch herkend uit je browser)*
 
 > **Waarom RideCheck?** De meeste fietsweer-apps die GPX-routes en wind grondig analyseren (zoals *Epic Ride Weather* of *MyWindsock*) zitten achter een betaald abonnement — en vrijwel geen enkele combineert een **fysieke modder-index** (bodemvocht, verdamping, 7-daagse gewogen neerslag & grondsoort), **4-model weerconsensus**, **OSM-wegdekanalyse** en **rugwind- & kledingadvies** op één plek.  
-> RideCheck is volledig gratis én vrij (MIT-licentie, geen account, geen tracking, geen betaalmuur, geen advertenties, en slaat of deelt je gegevens niet). Geloof je het niet? Lees de broncode ;-)
+> RideCheck is volledig gratis én vrij (MIT-licentie, geen accounts, geen gebruikerstracking, geen betaalmuur en geen advertenties). Je voorkeuren en persoonlijke weercache worden lokaal in je browser opgeslagen. Locatie- en routecoördinaten worden alleen met externe dataproviders gedeeld voor zover nodig om de app te laten werken. GPX-wegdekanalyse gebeurt enkel met jouw toestemming. Geloof je het niet? Lees de broncode ;-)
 
 ---
 
