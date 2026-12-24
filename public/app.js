@@ -3353,7 +3353,11 @@
              } catch (_) {}
            };
            try {
-             let candidate = null;
+             const cachedEntry = !IS_PRIVATE_HOST && !force && !fromButton ? readLocalCache() : null;
+             const cachedValidation = cachedEntry && (Date.now() - Number(cachedEntry.savedAt || 0)) < PAYLOAD_CACHE_TTL_MS
+               ? validateRideCheckPayload(cachedEntry.payload, selectedLoc)
+               : null;
+             let candidate = cachedValidation ? cachedEntry.payload : null;
              if (IS_PRIVATE_HOST) {
                const isDefaultHome = !customLocation || (Math.abs(customLocation.lat - DEFAULT_PUBLIC_LOC.lat) < 0.02 && Math.abs(customLocation.lon - DEFAULT_PUBLIC_LOC.lon) < 0.02);
                const dataUrl = isDefaultHome
@@ -3372,24 +3376,18 @@
                  throw new Error(tr("Sessie verlopen — herlaad de pagina om opnieuw in te loggen.", "Session expired — reload the page to sign in again."));
                }
                candidate = JSON.parse(text);
-             } else {
-               const cachedEntry = !force && !fromButton ? readLocalCache() : null;
-               if (cachedEntry && (Date.now() - Number(cachedEntry.savedAt || 0)) < PAYLOAD_CACHE_TTL_MS) {
-                 candidate = cachedEntry.payload;
-               } else {
-                 const { buildRideCheckPayload } = await getEngine();
-                 candidate = await buildRideCheckPayload(target.lat, target.lon, target.name, {
-                   signal: controller ? controller.signal : undefined
-                 });
-                 if (mySeq !== loadSeq) return;
-                 writeLocalCache(candidate);
-               }
+             } else if (!cachedValidation) {
+               const { buildRideCheckPayload } = await getEngine();
+               candidate = await buildRideCheckPayload(target.lat, target.lon, target.name, {
+                 signal: controller ? controller.signal : undefined
+               });
              }
              if (mySeq !== loadSeq) return;
-             const validated = validateRideCheckPayload(candidate, selectedLoc);
+             const validated = cachedValidation ?? validateRideCheckPayload(candidate, selectedLoc);
              if (!validated) {
                throw new Error(tr("Ongeldige of onvolledige RideCheck-data ontvangen.", "Received invalid or incomplete RideCheck data."));
              }
+             if (!IS_PRIVATE_HOST && !cachedValidation) writeLocalCache(candidate);
              const { targetLocId, targetLoc } = validated;
              appData = candidate;
              lastLoadedAt = Date.now();

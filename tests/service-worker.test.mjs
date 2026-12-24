@@ -101,6 +101,37 @@ test("sw: network-first slaat foutieve responses niet op in de cache", async () 
   assert.deepEqual(sw.log.put, []);
 });
 
+test("sw: gebruikt gecachete appbestanden bij een serverfout", async () => {
+  for (const [path, mode] of [["/", "navigate"], ["/app.js", "no-cors"]]) {
+    const sw = loadSw({
+      fetchImpl: async () => new Response("fout", { status: 503 }),
+      cached: { [path]: okResp("gecachet") }
+    });
+    const { response } = await dispatchFetch(sw, path, { mode });
+    assert.equal(await response.text(), "gecachet");
+    assert.deepEqual(sw.log.put, []);
+  }
+});
+
+test("sw: navigatie gebruikt gecachete startpagina bij een serverfout", async () => {
+  const sw = loadSw({
+    fetchImpl: async () => new Response("fout", { status: 503 }),
+    cached: { "/": okResp("shell") }
+  });
+  const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
+  assert.equal(await response.text(), "shell");
+});
+
+test("sw: geeft een 4xx-response door bij een gecachet appbestand", async () => {
+  const sw = loadSw({
+    fetchImpl: async () => new Response("verboden", { status: 403 }),
+    cached: { "/app.js": okResp("gecachet") }
+  });
+  const { response } = await dispatchFetch(sw, "/app.js");
+  assert.equal(response.status, 403);
+  assert.deepEqual(sw.log.put, []);
+});
+
 test("sw: offline app-shell valt terug op cache", async () => {
   const sw = loadSw({ cached: { "/app.js": okResp("gecachet") } });
   const { response } = await dispatchFetch(sw, "/app.js");
@@ -111,6 +142,11 @@ test("sw: offline navigatie zonder cache-entry valt terug op /", async () => {
   const sw = loadSw({ cached: { "/": okResp("shell") } });
   const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
   assert.equal(await response.text(), "shell");
+});
+
+test("sw: offline navigatie zonder gecachete startpagina geeft 503", async () => {
+  const { response } = await dispatchFetch(loadSw(), "/", { mode: "navigate" });
+  assert.equal(response.status, 503);
 });
 
 test("sw: offline script zonder cache geeft 503 in plaats van index.html", async () => {

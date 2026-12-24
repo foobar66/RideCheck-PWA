@@ -41,3 +41,33 @@ test("offline: toekomstig uur in New York wordt niet met Belgische klok geweiger
   const a=await offline({tz:"America/New_York",time:"2026-06-15T07:00"});
   assert.ok(a.run("appData"));
 });
+
+test("opstarten haalt verse weerdata op als de recente cache ongeldig is", async () => {
+  const cacheKey = "ridecheck_payload_cache_v2";
+  const valid = makePayload();
+  const invalid = structuredClone(valid);
+  invalid.locations.grimbergen.slots[0].time += ":00";
+  const app = loadAppRuntime({ stored: {
+    [cacheKey]: JSON.stringify({ key: "50.9340,4.3720|Grimbergen", savedAt: NOW, payload: invalid })
+  } });
+  app.set("getEngine", async () => ({ buildRideCheckPayload: async () => valid }));
+  app.run("render = () => {}; updateStaticHeader = () => {};");
+
+  assert.equal(await app.run("loadData()"), true);
+  assert.deepEqual(JSON.parse(app.store.get(cacheKey)).payload, JSON.parse(JSON.stringify(valid)));
+});
+
+test("ongeldige verse data laat de geldige offlinevoorspelling intact", async () => {
+  const cacheKey = "ridecheck_payload_cache_v2";
+  const valid = makePayload();
+  const invalid = structuredClone(valid);
+  invalid.locations.grimbergen.slots[0].time += ":00";
+  const cached = JSON.stringify({ key: "50.9340,4.3720|Grimbergen", savedAt: NOW - 3600000, payload: valid });
+  const app = loadAppRuntime({ stored: { [cacheKey]: cached } });
+  app.set("getEngine", async () => ({ buildRideCheckPayload: async () => invalid }));
+  app.run("render = () => {}; updateStaticHeader = () => {};");
+
+  assert.equal(await app.run("loadData()"), false);
+  assert.equal(app.store.get(cacheKey), cached);
+  assert.match(app.element("app").children.map(c => c.textContent).join(" "), /Offline/);
+});

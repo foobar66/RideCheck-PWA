@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v216";
+const CACHE_NAME = "ridecheck-public-v217";
 const STATIC_ASSETS = [
   "/",
   "/theme.js",
@@ -45,10 +45,9 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) {
     return;
   }
+  const isNavigation = event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html";
   if (
-    event.request.mode === "navigate" ||
-    url.pathname === "/" ||
-    url.pathname === "/index.html" ||
+    isNavigation ||
     url.pathname === "/theme.js" ||
     url.pathname === "/app.js" ||
     url.pathname === "/engine.js" ||
@@ -56,22 +55,23 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(
       fetch(event.request)
-        .then((resp) => {
+        .catch(() => null)
+        .then(async (resp) => {
+          if (!resp || resp.status >= 500) {
+            const cached = await caches.match(event.request);
+            if (cached) return cached;
+            if (isNavigation) {
+              const shell = await caches.match("/");
+              if (shell) return shell;
+            }
+            return resp ?? new Response("Offline", { status: 503, statusText: "Offline" });
+          }
           if (resp.ok && !resp.redirected) {
             const copy = resp.clone();
             event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
           }
           return resp;
         })
-        .catch(() =>
-          caches.match(event.request).then((c) => {
-            if (c) return c;
-            if (event.request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
-              return caches.match("/");
-            }
-            return new Response("Offline", { status: 503, statusText: "Offline" });
-          })
-        )
     );
     return;
   }
