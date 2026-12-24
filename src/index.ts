@@ -41,6 +41,8 @@ export interface Env {
   ASSETS: AssetsFetcher;
   /** Set to `"0"` to disable the Buienradar radar proxy; enabled by default. */
   ENABLE_BUIENRADAR?: string;
+  /** Disable Nominatim in public PR previews so they cannot bypass the production-wide rate limit. */
+  ENABLE_NOMINATIM?: string;
   /** Per-IP rate limiter for general `/api/*` endpoints (60 req / 60 s). */
   API_LIMITER?: RateLimiter;
   /** Stricter per-IP rate limiter for `/api/surface` (10 req / 60 s). */
@@ -442,6 +444,7 @@ async function handleReverse(url: URL, env: Env, ctx: WorkerCtx): Promise<Respon
   const lonKey = lon.toFixed(3);
   const cacheKeyUrl = `${url.origin}/api/reverse?v=2&lat=${latKey}&lon=${lonKey}`;
   const fallback = { name: `${latKey}, ${lonKey}`, country_code: "" };
+  if (env.ENABLE_NOMINATIM === "0") return jsonResponse(fallback, 200, "no-store", "MISS");
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
     try {
       // Fail closed: never bypass the global rate limiter on deployment/config errors.

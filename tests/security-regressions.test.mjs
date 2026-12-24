@@ -66,6 +66,20 @@ test("Nominatim: missing gate and pre-upgrade cache must not leak precise locati
   assert.equal(s.calls.length, 0);
 });
 
+test("Nominatim: disabled preview cannot read cache, call the gate or make upstream requests", async t => {
+  let gateCalls = 0;
+  const s = setup(t, () => { throw Error("unexpected upstream"); }, {
+    ENABLE_NOMINATIM: "0",
+    NOMINATIM_GATE: { getByName: () => { gateCalls++; throw Error("unexpected gate"); } },
+  });
+  s.store.set(origin + "/api/reverse?v=2&lat=50.935&lon=4.372", json({ name: "cached place", country_code: "BE" }));
+  const r = await s.call("/api/reverse?lat=50.93456&lon=4.37234");
+  assert.deepEqual(await r.json(), { name: "50.935, 4.372", country_code: "" });
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.equal(gateCalls, 0);
+  assert.equal(s.calls.length, 0);
+});
+
 test("surface: reject malformed, excessive, out-of-range and implausible geometry before fetch", async t => {
   const s = setup(t, () => { throw Error("unexpected upstream"); });
   const invalid = [
