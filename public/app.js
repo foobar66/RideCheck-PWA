@@ -2088,7 +2088,7 @@
        const headerMeta = document.getElementById("headerMeta");
        if (headerMeta) {
          headerMeta.innerHTML = `
-           <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${isActualNow ? nowPrefixLbl : `${nowPrefixLbl} ${nowHm}`} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${(typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—"}, ${tr("gevoel", "feels like")} ${(typeof nowSlot.apparent_c === "number" && Number.isFinite(nowSlot.apparent_c)) ? `${nowSlot.apparent_c}°C` : ((typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—")})</span>
+           <span>📍 <strong>${escapeHtml(loc.name)}</strong> · ${isActualNow ? nowPrefixLbl : `${nowPrefixLbl} ${escapeHtml(nowHm)}`} · ${escapeHtml(nowSlot.weather?.icon || "")} ${escapeHtml(trWeather(nowSlot.weather?.text || ""))} (${(typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—"}, ${tr("gevoel", "feels like")} ${(typeof nowSlot.apparent_c === "number" && Number.isFinite(nowSlot.apparent_c)) ? `${nowSlot.apparent_c}°C` : ((typeof nowSlot.temp_c === "number" && Number.isFinite(nowSlot.temp_c)) ? `${nowSlot.temp_c}°C` : "—")})</span>
            <span>☀️ ${escapeHtml(loc.sunrise || "--:--")} – 🌙 ${escapeHtml(loc.sunset || "--:--")} · ${tr("Bijgewerkt", "Updated")}: <strong>${escapeHtml(updatedStr)}</strong></span>
            `;
        }
@@ -3286,12 +3286,20 @@
                              : (candidate.locations[candidate.default_location] ? candidate.default_location : candidate.location_order[0]);
            const targetLoc = targetLocId ? candidate.locations[targetLocId] : null;
            if (!targetLoc || !Array.isArray(targetLoc.slots) || !targetLoc.slots.length) return null;
+           const validSlotTime = time => {
+             if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return false;
+             const parsed = new Date(time + ":00Z");
+             return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 16) === time;
+           };
            const slotsValid = targetLoc.slots.every(s =>
-             s && typeof s.time === "string" && s.time.length >= 16 &&
+             s && validSlotTime(s.time) &&
              s.wind && typeof s.wind === "object" &&
              Number.isFinite(s.wind.from_deg) && Number.isFinite(s.wind.speed_kmh)
            );
-           if (!slotsValid) return null;
+           if (!slotsValid || !candidate.location_order.every(id =>
+             Object.hasOwn(candidate.locations, id) && Array.isArray(candidate.locations[id]?.slots) &&
+             candidate.locations[id].slots.every(s => s && validSlotTime(s.time))
+           )) return null;
            return { targetLocId, targetLoc };
          }
 
@@ -4171,6 +4179,15 @@
          let gpxSegStepKm = 10;
          let gpxSurfaceState = { key: null, loading: false, data: null };
          let gpxSurfaceReqSeq = 0;
+         let gpxSurfaceController = null;
+         // Explicit opt-in before sharing sampled route points with a third-party service.
+         let gpxSurfaceEnabled = safeGetStorage("ridecheck_gpx_surface_enabled") === "1";
+         function resetGpxSurface() {
+           ++gpxSurfaceReqSeq;
+           gpxSurfaceController?.abort();
+           gpxSurfaceController = null;
+           gpxSurfaceState = { key: null, loading: false, data: null, error: false };
+         }
         let gpxPoisState = { key: null, loading: false, pois: null, error: false };
         let gpxSelectedPoi = null;
          let gpxLoadSeq = 0;
@@ -4184,7 +4201,7 @@
            const p1 = lat1 * toRad, p2 = lat2 * toRad;
            const dp = (lat2 - lat1) * toRad, dl = (lon2 - lon1) * toRad;
            const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-           return 2 * R * Math.asin(Math.sqrt(a));
+           return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
          }
 
          function gpxBearing(lat1, lon1, lat2, lon2) {
@@ -4251,10 +4268,16 @@
          }
 
          function parseGpxText(xmlText, fileName) {
+           if (xmlText.length > 15 * 1024 * 1024 || /<!DOCTYPE/i.test(xmlText)) {
+             throw new Error(tr("GPX-bestand te groot of onveilige XML.", "GPX file too large or unsafe XML."));
+           }
            const parser = new DOMParser();
            const doc = parser.parseFromString(xmlText, "application/xml");
-           if (doc.querySelector("parsererror")) {
+           if (doc.querySelector("parsererror") || doc.documentElement?.localName !== "gpx") {
              throw new Error(tr("Ongeldig GPX/XML-bestand.", "Invalid GPX/XML file."));
+           }
+           if (doc.getElementsByTagNameNS("*", "trkpt").length + doc.getElementsByTagNameNS("*", "rtept").length > 100000) {
+             throw new Error(tr("GPX bevat te veel punten (maximaal 100.000).", "GPX contains too many points (maximum 100,000)."));
            }
            const rawName = getGpxChildTextNS(doc, "trk", "name")
              || getGpxChildTextNS(doc, "rte", "name")
@@ -4416,24 +4439,29 @@
            // Steilste klimmetjes (~250m venster, >= 4.5%, binnen hetzelfde segment)
            const climbs = [];
            if (hasElev) {
-             let i = 0;
-             while (i < pts.length - 1) {
-               let j = i + 1, segD = 0;
-               while (j < pts.length && !pts[j].newSeg && segD < 250) {
-                 segD += gpxHaversine(pts[j - 1].lat, pts[j - 1].lon, pts[j].lat, pts[j].lon);
-                 j++;
-               }
-               const eStart = pts[i].ele, eEnd = pts[j - 1]?.ele;
-               if (segD >= 150 && eStart !== null && eEnd !== null) {
-                 const de = eEnd - eStart;
-                 const grad = (de / segD) * 100;
-                 if (grad >= 4.5 && de >= 10) {
-                   climbs.push({ km: cumDists[i] / 1000, grad, gain: de, lenM: segD });
-                   i = j;
-                   continue;
+             // Two monotonic pointers per track segment: O(n) even for duplicate points.
+             let startIdx = 0;
+             while (startIdx < pts.length) {
+               let endIdx = startIdx + 1;
+               while (endIdx < pts.length && !pts[endIdx].newSeg) endIdx++;
+               let j = startIdx + 1;
+               for (let i = startIdx; i < endIdx - 1;) {
+                 j = Math.max(j, i + 1);
+                 while (j < endIdx && cumDists[j - 1] - cumDists[i] < 250) j++;
+                 const segD = cumDists[j - 1] - cumDists[i];
+                 const eStart = pts[i].ele, eEnd = pts[j - 1].ele;
+                 if (segD >= 150 && eStart !== null && eEnd !== null) {
+                   const de = eEnd - eStart;
+                   const grad = (de / segD) * 100;
+                   if (grad >= 4.5 && de >= 10) {
+                     climbs.push({ km: cumDists[i] / 1000, grad, gain: de, lenM: segD });
+                     i = j;
+                     continue;
+                   }
                  }
+                 i++;
                }
-               i++;
+               startIdx = endIdx;
              }
              climbs.sort((a, b) => b.grad - a.grad);
            }
@@ -5256,9 +5284,12 @@
          }
 
          async function ensureGpxSurface(gpx) {
-           if (!gpx || !gpx.surfacePts) return;
+           if (!gpxSurfaceEnabled || !gpx || !gpx.surfacePts) return;
            const key = gpx.surfacePts;
            if (gpxSurfaceState.key === key && (gpxSurfaceState.loading || gpxSurfaceState.data)) return;
+           gpxSurfaceController?.abort();
+           const controller = new AbortController();
+           gpxSurfaceController = controller;
            const mySeq = ++gpxSurfaceReqSeq;
            gpxSurfaceState = { key, loading: true, data: null, error: false };
            const el = document.getElementById("gpxSurfaceChips");
@@ -5268,7 +5299,7 @@
            const kpiLoad = document.getElementById("gpxOffroadKpi");
            if (kpiLoad) kpiLoad.innerHTML = renderGpxOffroadKpiHtml();
            try {
-             const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store" });
+             const resp = await fetch(`/api/surface?poly=${encodeURIComponent(key)}`, { cache: "no-store", signal: controller.signal });
              if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
@@ -5704,7 +5735,7 @@
                <div id="gpxDropzone" class="gpx-dropzone" role="button" tabindex="0">
                  <div style="font-size:1.8rem;">📂</div>
                  <div style="font-weight:700;font-size:0.95rem;">${tr("Kies een GPX-bestand of sleep het hierheen", "Choose a GPX file or drag & drop it here")}</div>
-                 <div style="font-size:0.78rem;color:var(--text-muted);">${tr("Route-analyse draait lokaal in je browser; ~250 routepunten worden via /api/surface (OSM/Valhalla) opgevraagd voor % onroad/offroad.", "Route analysis runs locally in your browser; ~250 sampled coordinates are sent to /api/surface (OSM/Valhalla) for % onroad/offroad.")}</div>
+                 <div style="font-size:0.78rem;color:var(--text-muted);">${tr("Routebestanden worden lokaal verwerkt. Wegdekanalyse deelt maximaal 250 routepunten met Valhalla, alleen met jouw toestemming.", "Route files are processed locally. Surface analysis shares up to 250 route points with Valhalla only with your consent.")}</div>
                </div>
                ${gpxError ? `<p class="gpx-note" style="color:#fca5a5;margin-top:0.55rem;">⚠️ ${escapeHtml(gpxError)}</p>` : ""}
                `;
@@ -6262,6 +6293,13 @@
            ${climbsHtml}
            </div>
 
+           <div class="gpx-section">
+             <label style="display:flex;align-items:center;gap:0.5rem;">
+               <input type="checkbox" id="gpxSurfaceConsent" ${gpxSurfaceEnabled ? "checked" : ""}>
+               ${tr("Wegdekanalyse (routepunten delen met Valhalla)", "Surface analysis (share route points with Valhalla)")}
+             </label>
+             <p class="gpx-note">${tr("Zonder toestemming worden geen routepunten voor wegdekanalyse verstuurd.", "Without consent, no route points are sent for surface analysis.")}</p>
+           </div>
            <div id="gpxSurfaceBreakdownBox">${renderGpxSurfaceBreakdownHtml()}</div>
 
            <div class="gpx-bottom-grid">
@@ -6483,6 +6521,7 @@
          function handleGpxFile(file) {
            if (!file) return;
            const mySeq = ++gpxLoadSeq;
+           resetGpxSurface();
            gpxLoadingRemote = false;
            gpxError = null;
            gpxAutoLocNote = null;
@@ -6500,7 +6539,7 @@
                gpxBike = gpxData.detectedBikeFromGpx || "gravel";
                gpxBikeUserChosen = false;
                gpxAutoRoadNote = false;
-               gpxSurfaceState = { key: null, loading: false, data: null, error: false };
+               resetGpxSurface();
                gpxPoisState = { key: null, loading: false, pois: null, error: false };
                gpxSelectedPoi = null;
                gpxResetMapView();
@@ -6535,6 +6574,19 @@
                gpxAutoRoadNote = false;
                renderGpxModal();
              });
+           });
+           const consent = document.getElementById("gpxSurfaceConsent");
+           if (consent) consent.addEventListener("change", () => {
+             gpxSurfaceEnabled = consent.checked;
+             safeSetStorage("ridecheck_gpx_surface_enabled", gpxSurfaceEnabled ? "1" : "0");
+             if (!gpxSurfaceEnabled) {
+               resetGpxSurface();
+               if (!gpxBikeUserChosen) {
+                 gpxBike = gpxData?.detectedBikeFromGpx || "gravel";
+                 gpxAutoRoadNote = false;
+               }
+             }
+             renderGpxModal();
            });
            const revBtn = document.getElementById("gpxReverseBtn");
            if (revBtn) revBtn.addEventListener("click", () => reverseGpxRoute());

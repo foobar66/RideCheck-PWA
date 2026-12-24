@@ -3,6 +3,7 @@
 // Vereist Node >= 22.18 (ingebouwde TypeScript type-stripping).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { VALID_POLY, VALID_POLY_QUERY, mockBindings } from "./_worker-fixtures.mjs";
 
 let worker = null;
 let importError = null;
@@ -58,6 +59,7 @@ test.afterEach(() => {
 });
 
 const env = (extra = {}) => ({
+  ...mockBindings(),
   ASSETS: { fetch: async (req) => new Response(`asset:${new URL(req.url).pathname}`) },
   ...extra,
 });
@@ -273,9 +275,9 @@ wtest("reverse: naamprioriteit en landcode in hoofdletters", async () => {
     const r = await call("/api/reverse?lat=50.93456&lon=4.37234");
     const out = await r.json();
     assert.equal(out.name, expected);
-    assert.equal(out.lat, 50.9346);
-    assert.equal(out.lon, 4.3723);
-    assert.match(calls[0].url, /lat=50\.9346&lon=4\.3723&zoom=12/);
+    assert.equal("lat" in out, false);
+    assert.equal("lon" in out, false);
+    assert.match(calls[0].url, /lat=50\.935&lon=4\.372&zoom=12/);
   }
   setup(async () => json({ address: { town: "Gent", country_code: "be" } }));
   assert.equal((await (await call("/api/reverse?lat=51&lon=3.7")).json()).country_code, "BE");
@@ -286,7 +288,7 @@ wtest("reverse: upstream-fout geeft coördinaat-fallback die niet gecachet wordt
     const { cache, ctx, flush } = setup(handler);
     const r = await call("/api/reverse?lat=50.93456&lon=4.37234", { ctx });
     assert.equal(r.status, 200);
-    assert.deepEqual(await r.json(), { name: "50.935, 4.372", country_code: "", lat: 50.9346, lon: 4.3723 });
+    assert.deepEqual(await r.json(), { name: "50.935, 4.372", country_code: "" });
     assert.equal(r.headers.get("cache-control"), "no-store");
     await flush();
     assert.equal(cache.store.size, 0);
@@ -298,7 +300,7 @@ wtest("reverse: succes wordt 24 u gecachet onder 3-decimalen-sleutel", async () 
   const r = await call("/api/reverse?lat=50.93456&lon=4.37234", { ctx });
   assert.equal(r.headers.get("cache-control"), "public, max-age=86400");
   await flush();
-  assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/reverse?lat=50.935&lon=4.372`]);
+  assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/reverse?v=2&lat=50.935&lon=4.372`]);
 });
 
 // ---------------------------------------------------------------------------
@@ -325,7 +327,7 @@ wtest("surface: classificeert Valhalla-wegdek en percentages tellen op tot 100",
     { surface: "weird", length: 0.5 }, { length: 0.5 }, { surface: "path", length: "x" },
   ];
   const { calls } = setup(async () => json({ edges }));
-  const r = await call("/api/surface?poly=_p~iF~ps|U");
+  const r = await call(`/api/surface?poly=${VALID_POLY_QUERY}`);
   assert.equal(r.status, 200);
   const d = await r.json();
   assert.equal(d.onroad_km, 4);
@@ -338,7 +340,7 @@ wtest("surface: classificeert Valhalla-wegdek en percentages tellen op tot 100",
   assert.deepEqual(d.surfaces.map((s) => s.type), ["paved_smooth", "gravel", "paved", "dirt", "unknown"]);
   assert.equal(d.surfaces.find((s) => s.type === "unknown").km, 1);
   const payload = JSON.parse(decodeURIComponent(new URL(calls[0].url).searchParams.get("json")));
-  assert.equal(payload.encoded_polyline, "_p~iF~ps|U");
+  assert.equal(payload.encoded_polyline, VALID_POLY);
   assert.equal(payload.costing, "bicycle");
   assert.equal(payload.costing_options.bicycle.bicycle_type, "Cross");
 });
@@ -356,21 +358,21 @@ wtest("surface: één Valhalla-call per segment, met legacy pts-formaat", async 
 
 wtest("surface: poly heeft voorrang op pts", async () => {
   const { calls } = setup(async () => json({ edges: [] }));
-  await call("/api/surface?poly=abcd&pts=50,4;51,4");
+  await call(`/api/surface?poly=${VALID_POLY_QUERY}&pts=50,4;51,4`);
   assert.equal(calls.length, 1);
   assert.ok(new URL(calls[0].url).searchParams.get("json").includes("encoded_polyline"));
 });
 
 wtest("surface: geen bruikbare edges geeft null-percentages", async () => {
   setup(async () => json({ edges: [{ surface: "paved", length: 0 }] }));
-  const d = await (await call("/api/surface?poly=abcd")).json();
+  const d = await (await call(`/api/surface?poly=${VALID_POLY_QUERY}`)).json();
   assert.deepEqual(d, { onroad_pct: null, offroad_pct: null, unknown_pct: null, surfaces: [], edges: 1 });
 });
 
 wtest("surface: Valhalla-fout geeft 502 en wordt niet gecachet", async () => {
   for (const handler of [async () => json({}, 500), async () => { throw new Error("offline"); }]) {
     const { cache, ctx, flush } = setup(handler);
-    const r = await call("/api/surface?poly=abcd", { ctx });
+    const r = await call(`/api/surface?poly=${VALID_POLY_QUERY}`, { ctx });
     assert.equal(r.status, 502);
     await flush();
     assert.equal(cache.store.size, 0);
@@ -380,7 +382,7 @@ wtest("surface: Valhalla-fout geeft 502 en wordt niet gecachet", async () => {
 wtest("surface: fout in tweede segment laat het hele verzoek falen (geen half resultaat)", async () => {
   let n = 0;
   setup(async () => (++n === 1 ? json({ edges: [{ surface: "paved", length: 5 }] }) : json({}, 504)));
-  const r = await call("/api/surface?poly=abcd,efgh");
+  const r = await call(`/api/surface?poly=${VALID_POLY_QUERY},${VALID_POLY_QUERY}`);
   assert.equal(r.status, 502);
 });
 

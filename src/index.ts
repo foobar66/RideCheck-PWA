@@ -41,10 +41,16 @@ export interface Env {
   ASSETS: AssetsFetcher;
   /** Set to `"0"` to disable the Buienradar radar proxy; enabled by default. */
   ENABLE_BUIENRADAR?: string;
+  /** Disable Nominatim in public PR previews so they cannot bypass the production-wide rate limit. */
+  ENABLE_NOMINATIM?: string;
   /** Per-IP rate limiter for general `/api/*` endpoints (60 req / 60 s). */
   API_LIMITER?: RateLimiter;
   /** Stricter per-IP rate limiter for `/api/surface` (10 req / 60 s). */
   SURFACE_LIMITER?: RateLimiter;
+  /** Per-IP, per-provider budget charged for each actual expensive upstream request. */
+  UPSTREAM_LIMITER?: RateLimiter;
+  /** A single globally shared Nominatim broker, independent of PoP and IP. */
+  NOMINATIM_GATE?: { getByName(name: string): { fetch(request: Request): Promise<Response> } };
 }
 
 /** Identifying User-Agent sent to Nominatim, Valhalla, and Buienradar upstreams. */
@@ -200,7 +206,7 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
 function findNearestKmiStation(lat: number, lon: number, maxKm = 35): { code: number; name: string; distance_km: number } | null {
@@ -238,40 +244,64 @@ function utcIsoToBrusselsHour(isoUtc: string): string | null {
  * @param url - Upstream endpoint URL.
  * @param timeoutMs - Request timeout in milliseconds.
  */
-async function fetchTextWithTimeout(url: string, timeoutMs: number): Promise<{ ok: boolean; status: number; text: string }> {
+/** Bound decompressed response bytes as well as time; never buffer an unlimited body. */
+async function readBoundedText(resp: Response, maxBytes: number): Promise<string> {
+  const size = Number(resp.headers.get("content-length"));
+  if (size > maxBytes) {
+    await resp.body?.cancel();
+    throw new Error("Upstream body too large");
+  }
+  if (!resp.body) return "";
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let total = 0;
+  let result = "";
+  let complete = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        complete = true;
+        return result + decoder.decode();
+      }
+      total += value.byteLength;
+      if (total > maxBytes) throw new Error("Upstream body too large");
+      result += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    if (!complete) await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+async function fetchTextWithTimeout(url: string, timeoutMs: number, maxBytes = 64 * 1024, init: RequestInit = {}): Promise<{ ok: boolean; status: number; text: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const resp = await fetch(url, {
-      headers: { "user-agent": USER_AGENT },
+      ...init,
+      headers: { "user-agent": USER_AGENT, ...init.headers },
+      redirect: "manual", // Reject 3xx without following; supported on current Worker compatibility date.
       signal: controller.signal,
     });
     if (!resp.ok) {
+      await resp.body?.cancel();
       return { ok: false, status: resp.status, text: "" };
     }
-    const text = await resp.text();
+    const text = await readBoundedText(resp, maxBytes);
     return { ok: true, status: resp.status, text };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function fetchJsonWithTimeout<T = unknown>(url: string, timeoutMs: number): Promise<{ ok: boolean; status: number; data: T | null }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const resp = await fetch(url, {
-      headers: { "user-agent": USER_AGENT },
-      signal: controller.signal,
-    });
-    if (!resp.ok) {
-      return { ok: false, status: resp.status, data: null };
-    }
-    const data = (await resp.json()) as T;
-    return { ok: true, status: resp.status, data };
-  } finally {
-    clearTimeout(timer);
-  }
+async function fetchJsonWithTimeout<T = unknown>(url: string, timeoutMs: number, maxBytes = 512 * 1024, init: RequestInit = {}): Promise<{ ok: boolean; status: number; data: T | null }> {
+  const resp = await fetchTextWithTimeout(url, timeoutMs, maxBytes, init);
+  return { ok: resp.ok, status: resp.status, data: resp.ok ? JSON.parse(resp.text) as T : null };
+}
+
+async function takeUpstreamBudget(env: Env, ip: string, provider: string): Promise<boolean> {
+  return !!env.UPSTREAM_LIMITER && (await env.UPSTREAM_LIMITER.limit({ key: `upstream:${provider}:${ip}` })).success;
 }
 
 // ============================================================================
@@ -324,7 +354,7 @@ async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Res
         cacheable: lines.length > 0,
       };
     } catch (err) {
-      console.warn(JSON.stringify({ event: "buienradar_error", message: String(err) }));
+      console.warn(JSON.stringify({ event: "buienradar_error" }));
       return {
         response: jsonResponse({ in_zone: true, lines: [], error: "Buienradar tijdelijk onbereikbaar" }, 200, "no-store", "MISS"),
         cacheable: false,
@@ -341,64 +371,94 @@ async function handleBuienradar(url: URL, env: Env, ctx: WorkerCtx): Promise<Res
  * 3 decimals (~110 m) for the 24-hour Edge cache. Falls back gracefully to formatted
  * coordinates when Nominatim is unreachable.
  */
-async function handleReverse(url: URL, ctx: WorkerCtx): Promise<Response> {
+type ReverseResult = { name: string; country_code: string };
+type GateStorage = {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+};
+
+/**
+ * One Durable Object for the entire application, including requests from different
+ * IPs and regions. No request coordinates are persisted. A stored crash lease
+ * prevents a restart from immediately issuing another upstream request.
+ */
+export class NominatimGate {
+  private active = false;
+  private recent = new Map<string, { value: ReverseResult; expires: number }>();
+  private state: { storage: GateStorage };
+  constructor(state: { storage: GateStorage }) { this.state = state; }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
+    const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
+    if (request.method !== "GET" || url.pathname !== "/reverse" || lat === null || lon === null) {
+      return jsonResponse({ error: "Invalid request" }, 400);
+    }
+    const latKey = lat.toFixed(3);
+    const lonKey = lon.toFixed(3);
+    const key = `${latKey},${lonKey}`;
+    const cached = this.recent.get(key);
+    if (cached && cached.expires > Date.now()) return jsonResponse(cached.value);
+    if (this.active) return jsonResponse({ error: "Busy" }, 429);
+    this.active = true;
+    try {
+      const next = await this.state.storage.get<number>("nextAllowed");
+      if (next !== undefined && next > Date.now()) return jsonResponse({ error: "Busy" }, 429);
+      await this.state.storage.put("nextAllowed", Date.now() + 10000);
+      try {
+        const upstream = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latKey}&lon=${lonKey}&zoom=12&addressdetails=1`;
+        const resp = await fetchJsonWithTimeout<{
+          name?: unknown;
+          address?: Record<string, unknown>;
+        }>(upstream, 8000, 128 * 1024);
+        if (!resp.ok || !resp.data) return jsonResponse({ error: "Unavailable" }, 502);
+        const addr = resp.data.address || {};
+        const name = [addr.municipality, addr.town, addr.city, addr.village, addr.suburb, addr.county, resp.data.name]
+          .find(v => typeof v === "string" && v.trim()) as string | undefined;
+        if (!name) return jsonResponse({ error: "Unavailable" }, 502);
+        const cc = typeof addr.country_code === "string" && /^[a-z]{2}$/i.test(addr.country_code) ? addr.country_code.toUpperCase() : "";
+        const value = { name: name.slice(0, 160), country_code: cc };
+        // Bounded short-lived memory cache also avoids redundant calls across PoPs.
+        this.recent.delete(key);
+        if (this.recent.size >= 128) this.recent.delete(this.recent.keys().next().value!);
+        this.recent.set(key, { value, expires: Date.now() + 10 * 60 * 1000 });
+        return jsonResponse(value);
+      } finally {
+        // At least one full second after completion, even when the upstream failed.
+        await this.state.storage.put("nextAllowed", Date.now() + 1000);
+      }
+    } catch {
+      return jsonResponse({ error: "Unavailable" }, 502);
+    } finally {
+      this.active = false;
+    }
+  }
+}
+
+async function handleReverse(url: URL, env: Env, ctx: WorkerCtx): Promise<Response> {
   const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
   const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
-  if (lat === null || lon === null) {
-    return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
-  }
-
+  if (lat === null || lon === null) return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
   const latKey = lat.toFixed(3);
   const lonKey = lon.toFixed(3);
-  const cacheKeyUrl = `${url.origin}/api/reverse?lat=${latKey}&lon=${lonKey}`;
-
-  const fallback = {
-    name: `${latKey}, ${lonKey}`,
-    country_code: "",
-    lat: roundDec(lat, 4),
-    lon: roundDec(lon, 4),
-  };
-
+  const cacheKeyUrl = `${url.origin}/api/reverse?v=2&lat=${latKey}&lon=${lonKey}`;
+  const fallback = { name: `${latKey}, ${lonKey}`, country_code: "" };
+  if (env.ENABLE_NOMINATIM === "0") return jsonResponse(fallback, 200, "no-store", "MISS");
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
-    const upstream = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&zoom=12&addressdetails=1`;
     try {
-      const resp = await fetchJsonWithTimeout<{
-        name?: string;
-        address?: Record<string, string | undefined>;
-      }>(upstream, 8000);
-      if (!resp.ok || !resp.data) {
-        return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
+      // Fail closed: never bypass the global rate limiter on deployment/config errors.
+      const resp = await env.NOMINATIM_GATE?.getByName("global").fetch(
+        new Request(`https://nominatim-gate.invalid/reverse?lat=${latKey}&lon=${lonKey}`)
+      );
+      if (resp?.ok) {
+        const value = JSON.parse(await readBoundedText(resp, 4096)) as ReverseResult;
+        return { response: jsonResponse(value, 200, "public, max-age=86400", "MISS"), cacheable: true };
       }
-      const data = resp.data;
-      const addr = data?.address || {};
-      const name =
-        addr.municipality ||
-        addr.town ||
-        addr.city ||
-        addr.village ||
-        addr.suburb ||
-        addr.county ||
-        data?.name ||
-        fallback.name;
-      const cc = (addr.country_code || "").toUpperCase();
-      return {
-        response: jsonResponse(
-          {
-            name,
-            country_code: cc,
-            lat: roundDec(lat, 4),
-            lon: roundDec(lon, 4),
-          },
-          200,
-          "public, max-age=86400",
-          "MISS"
-        ),
-        cacheable: true,
-      };
-    } catch (err) {
-      console.warn(JSON.stringify({ event: "reverse_error", message: String(err) }));
-      return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
+    } catch {
+      console.warn(JSON.stringify({ event: "reverse_error" }));
     }
+    return { response: jsonResponse(fallback, 200, "no-store", "MISS"), cacheable: false };
   });
 }
 
@@ -466,18 +526,60 @@ function classifyValhallaSurface(surf: unknown): "onroad" | "offroad" | "unknown
  * - Segments are delimited by `,` (ASCII 44, which never appears in polyline6 ASCII `63..126`).
  * - 1 to 12 segments, total length `<= 4000` characters.
  */
+function decodeSurfacePolyline(poly: string): CoordPair[] | null {
+  let pos = 0, lat = 0, lon = 0;
+  const pts: CoordPair[] = [];
+  function readDelta(): number | null {
+    let value = 0;
+    for (let group = 0; group < 6 && pos < poly.length; group++) {
+      const char = poly.charCodeAt(pos++) - 63;
+      if (char < 0 || char > 63) return null;
+      value += (char & 31) * 32 ** group;
+      if (char < 32) {
+        if (group > 0 && char === 0) return null; // Non-canonical encoding.
+        return value % 2 ? -(value + 1) / 2 : value / 2;
+      }
+    }
+    return null;
+  }
+  while (pos < poly.length) {
+    const dLat = readDelta(), dLon = readDelta();
+    if (dLat === null || dLon === null) return null;
+    lat += dLat;
+    lon += dLon;
+    if (Math.abs(lat) > 90e6 || Math.abs(lon) > 180e6) return null;
+    pts.push({ lat: lat / 1e6, lon: lon / 1e6 });
+    if (pts.length > 250) return null;
+  }
+  return pts.length >= 2 ? pts : null;
+}
+
+function validSurfaceGeometry(segs: CoordPair[][], maxPoints: number): boolean {
+  let totalPts = 0, totalKm = 0;
+  for (const pts of segs) {
+    totalPts += pts.length;
+    if (totalPts > maxPoints) return false;
+    for (let i = 1; i < pts.length; i++) {
+      const km = haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+      totalKm += km;
+      if (km > 300 || totalKm > 2000) return false;
+    }
+  }
+  return true;
+}
+
 function parseSurfacePolylines(polyStr: string | null): string[] | null {
   if (!polyStr || polyStr.length > 4000) return null;
   const segs = polyStr.split(",");
-  if (segs.length < 1 || segs.length > 12) return null;
-  for (const s of segs) {
-    if (!s || s.length < 2) return null;
-    for (let i = 0; i < s.length; i++) {
-      const code = s.charCodeAt(i);
-      if (code < 63 || code > 126) return null;
-    }
-  }
+  if (segs.length > 12) return null;
+  const decoded = segs.map(decodeSurfacePolyline);
+  if (decoded.some(s => s === null) || !validSurfaceGeometry(decoded as CoordPair[][], 250)) return null;
   return segs;
+}
+
+async function routeHash(value: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -488,20 +590,19 @@ function parseSurfacePolylines(polyStr: string | null): string[] | null {
  * aggregates edge lengths into `onroad_pct`, `offroad_pct`, and `unknown_pct`
  * (plus distances in km). Cached at the Edge for 24 hours.
  */
-async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
+async function handleSurface(url: URL, env: Env, ip: string, ctx: WorkerCtx): Promise<Response> {
   const polyParam = url.searchParams.get("poly");
   const polySegs = polyParam ? parseSurfacePolylines(polyParam) : null;
   const ptSegs = !polyParam ? parseSurfaceSegments(url.searchParams.get("pts")) : null;
 
-  if (!polySegs && !ptSegs) {
+  if (!polySegs && (!ptSegs || !validSurfaceGeometry(ptSegs, 80))) {
     return jsonResponse({ error: "Ongeldige poly/pts-parameter (verwacht 1..12 segmenten)" }, 400);
   }
 
-  const cacheKeyUrl = polySegs
-    ? `${url.origin}/api/surface?v=2&poly=${encodeURIComponent(polySegs.join(","))}`
-    : `${url.origin}/api/surface?v=2&pts=${encodeURIComponent(
-        ptSegs!.map((seg) => seg.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";")).join("|")
-      )}`;
+  const geometry = polySegs
+    ? `poly:${polySegs.join(",")}`
+    : `pts:${ptSegs!.map(seg => seg.map(p => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(";")).join("|")}`;
+  const cacheKeyUrl = `${url.origin}/api/surface?v=3&route=${await routeHash(geometry)}`;
 
   return cachedJsonHandler(cacheKeyUrl, ctx, async () => {
     let onKm = 0;
@@ -527,9 +628,15 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
             filters: { attributes: ["edge.length", "edge.surface"], action: "include" },
           }));
 
+      const deadline = Date.now() + 20000;
       for (const payload of requests) {
+        if (!await takeUpstreamBudget(env, ip, "valhalla")) {
+          return { response: jsonResponse({ error: "Upstream rate limit" }, 429, "no-store", "MISS"), cacheable: false };
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new Error("Surface time budget exhausted");
         const upstream = `https://valhalla1.openstreetmap.de/trace_attributes?json=${encodeURIComponent(JSON.stringify(payload))}`;
-        const resp = await fetchJsonWithTimeout<{ edges?: Array<{ surface?: string; length?: number }> }>(upstream, 12000);
+        const resp = await fetchJsonWithTimeout<{ edges?: Array<{ surface?: string; length?: number }> }>(upstream, Math.min(12000, remaining), 2 * 1024 * 1024);
         if (!resp.ok || !resp.data) {
           throw new Error(`Valhalla HTTP ${resp.status}`);
         }
@@ -537,7 +644,7 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
         const edges = Array.isArray(data?.edges) ? data.edges : [];
         nEdges += edges.length;
         for (const e of edges) {
-          const len = Number.isFinite(Number(e?.length)) ? Number(e.length) : 0;
+          const len = typeof e?.length === "number" && Number.isFinite(e.length) && e.length > 0 && e.length <= 2000 ? e.length : 0;
           const rawSurf = String(e?.surface ?? "").trim().toLowerCase();
           const cls = classifyValhallaSurface(rawSurf);
           const bucket = cls === "unknown" ? "unknown" : rawSurf;
@@ -587,7 +694,7 @@ async function handleSurface(url: URL, ctx: WorkerCtx): Promise<Response> {
         cacheable: true,
       };
     } catch (err) {
-      console.warn(JSON.stringify({ event: "surface_error", message: String(err) }));
+      console.warn(JSON.stringify({ event: "surface_error" }));
       return {
         response: jsonResponse({ error: "Wegdekanalyse tijdelijk niet beschikbaar" }, 502, "no-store", "MISS"),
         cacheable: false,
@@ -676,7 +783,7 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
         cacheable: true,
       };
     } catch (err) {
-      console.warn(JSON.stringify({ event: "kmi_obs_error", code: nearest.code, message: String(err) }));
+      console.warn(JSON.stringify({ event: "kmi_obs_error", code: nearest.code }));
       return {
         response: jsonResponse({ in_zone: true, station: nearest.name, code: nearest.code, hours: [] }, 200, "public, max-age=120", "MISS"),
         cacheable: false,
@@ -702,7 +809,7 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
  * around a GPX route's midpoint. Coordinates are rounded to 3 decimals (~110 m)
  * and radius to the nearest 500 m (clamped to 500..4000 m) for 24 h Edge caching.
  */
-async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
+async function handlePois(url: URL, env: Env, ip: string, ctx: WorkerCtx): Promise<Response> {
   const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
   const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
   if (lat === null || lon === null) {
@@ -731,31 +838,26 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
       "https://overpass.private.coffee/api/interpreter",
     ];
     let rawJson: { elements?: Array<Record<string, unknown>>; remark?: string } | null = null;
+    const deadline = Date.now() + 18000;
     for (const endpoint of endpoints) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
       try {
-        const resp = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "user-agent": USER_AGENT,
-            "content-type": "application/x-www-form-urlencoded",
-          },
-          body: `data=${encodeURIComponent(query)}`,
-          signal: controller.signal,
-        });
-        if (resp.ok) {
-          const parsed = (await resp.json()) as { elements?: Array<Record<string, unknown>>; remark?: string };
-          if (typeof parsed?.remark === "string" && parsed.remark.trim()) {
-            continue;
-          }
-          rawJson = parsed;
+        if (!await takeUpstreamBudget(env, ip, "overpass")) break;
+        const budget = deadline - Date.now();
+        if (budget <= 0) break;
+        const resp = await fetchJsonWithTimeout<{ elements?: Array<Record<string, unknown>>; remark?: string }>(
+          endpoint, Math.min(9000, budget), 512 * 1024, {
+            method: "POST",
+            headers: { "content-type": "application/x-www-form-urlencoded" },
+            body: `data=${encodeURIComponent(query)}`,
+          });
+        if (resp.ok && Array.isArray(resp.data?.elements) && !resp.data.remark?.trim()) {
+          rawJson = resp.data;
           break;
         }
       } catch {
-        // Try fallback Overpass mirror
-      } finally {
-        clearTimeout(timer);
+        // Try fallback mirror within the total time and upstream budget.
       }
     }
 
@@ -771,7 +873,7 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
     for (const el of rawJson.elements) {
       const pLat = typeof el.lat === "number" ? el.lat : (el.center as { lat?: number } | undefined)?.lat;
       const pLon = typeof el.lon === "number" ? el.lon : (el.center as { lon?: number } | undefined)?.lon;
-      if (typeof pLat !== "number" || typeof pLon !== "number" || !Number.isFinite(pLat) || !Number.isFinite(pLon)) {
+      if (typeof pLat !== "number" || typeof pLon !== "number" || !Number.isFinite(pLat) || !Number.isFinite(pLon) || Math.abs(pLat) > 90 || Math.abs(pLon) > 180) {
         continue;
       }
       const tags = (el.tags || {}) as Record<string, unknown>;
@@ -795,6 +897,7 @@ async function handlePois(url: URL, ctx: WorkerCtx): Promise<Response> {
       };
       if (hours) item.hours = hours;
       pois.push(item);
+      if (pois.length >= 60) break;
     }
 
     return {
@@ -845,8 +948,8 @@ export default {
     }
 
     // Rate limiting per IP-adres (behalve `/api/health`): voorkomt overbelasting van externe API's.
+    const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
     if (url.pathname !== "/api/health") {
-      const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
       // Algemene limiet: max 60 API-calls per 60 seconden per IP.
       if (env.API_LIMITER) {
         const { success } = await env.API_LIMITER.limit({ key: `api:${clientIp}` });
@@ -872,11 +975,11 @@ export default {
       case "/api/kmi-obs":
         return handleKmiObs(url, ctx);
       case "/api/reverse":
-        return handleReverse(url, ctx);
+        return handleReverse(url, env, ctx);
       case "/api/surface":
-        return handleSurface(url, ctx);
+        return handleSurface(url, env, clientIp, ctx);
       case "/api/pois":
-        return handlePois(url, ctx);
+        return handlePois(url, env, clientIp, ctx);
       default:
         return jsonResponse({ error: "Not found" }, 404);
     }

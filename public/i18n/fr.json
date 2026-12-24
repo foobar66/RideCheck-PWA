@@ -102,6 +102,11 @@
     "soakedAdvice": "Les chemins ({soil}) sont saturés. Mieux vaut rester sur l'asphalte ou les voies vertes aujourd'hui."
   },
   "strings": {
+    "Route files are processed locally. Surface analysis shares up to 250 route points with Valhalla only with your consent.": "Les fichiers de parcours sont traités localement. L’analyse du revêtement partage jusqu’à 250 points avec Valhalla uniquement avec votre consentement.",
+    "GPX file too large or unsafe XML.": "Fichier GPX trop volumineux ou XML non sécurisé.",
+    "GPX contains too many points (maximum 100,000).": "Le GPX contient trop de points (100 000 maximum).",
+    "Surface analysis (share route points with Valhalla)": "Analyse du revêtement (partager les points du parcours avec Valhalla)",
+    "Without consent, no route points are sent for surface analysis.": "Sans consentement, aucun point du parcours n’est envoyé pour l’analyse du revêtement.",
     "Ride briefing": "Briefing vélo",
     "Today's ride briefing": "Briefing vélo du jour",
     "fairly good": "plutôt bon",

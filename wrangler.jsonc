@@ -14,7 +14,9 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "observability": {
     "enabled": true,
@@ -39,9 +41,74 @@
         "limit": 10,
         "period": 60
       }
+    },
+    {
+      "name": "UPSTREAM_LIMITER",
+      "namespace_id": "1003",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
     }
   ],
   "vars": {
-    "ENABLE_BUIENRADAR": "1"
+    "ENABLE_BUIENRADAR": "1",
+    "ENABLE_NOMINATIM": "1"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NOMINATIM_GATE",
+        "class_name": "NominatimGate"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "NominatimGate"
+      ]
+    }
+  ],
+  "previews": {
+    "vars": {
+      "ENABLE_BUIENRADAR": "1",
+      "ENABLE_NOMINATIM": "0"
+    },
+    "ratelimits": [
+      {
+        "name": "API_LIMITER",
+        "namespace_id": "661001",
+        "simple": {
+          "limit": 60,
+          "period": 60
+        }
+      },
+      {
+        "name": "SURFACE_LIMITER",
+        "namespace_id": "661002",
+        "simple": {
+          "limit": 10,
+          "period": 60
+        }
+      },
+      {
+        "name": "UPSTREAM_LIMITER",
+        "namespace_id": "661003",
+        "simple": {
+          "limit": 60,
+          "period": 60
+        }
+      }
+    ],
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "NOMINATIM_GATE",
+          "class_name": "NominatimGate"
+        }
+      ]
+    }
   }
 }
