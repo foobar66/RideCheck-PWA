@@ -143,6 +143,12 @@ test("0.2 mm dryness threshold is consistent around 0.14, 0.15, 0.10+0.05, 0.16 
     assert.doesNotMatch(app.element("app").innerHTML, /Mogelijk motregen/, `${label}: no drizzle hint`);
     assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 58, `${label}: onroad cap 58`);
     assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 59, `${label}: offroad cap 59`);
+    if (label === "0.15" || label === "0.10+0.05") {
+      const onRow = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).rows.find(r => r[0].includes('Regen tijdens rit'))");
+      const offRow = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).rows.find(r => r[0].includes('Regen tijdens rit'))");
+      assert.equal(onRow[2], "0.15 × 14 = 2.1 → −2 (max −35)", `${label}: onroad formula uses unrounded 0.15`);
+      assert.equal(offRow[2], "0.15 × 12 = 1.8 → −2 (max −30)", `${label}: offroad formula uses unrounded 0.15`);
+    }
     const ranked = app.run(`rankRideCandidates([{ dateStr: "2026-06-15", startIdx: 0, offroadScore: 59, onroadScore: 58, rainComplete: true, rainTotal: ${s1Mm + s2Mm}, hasFullWindow: true, inDaylight: true }], "onroad")`);
     assert.equal(ranked[0].isDry, false, `${label}: planner isDry=false`);
     assert.equal(ranked[0].rankScore, 58, `${label}: planner no +10 dry bonus`);

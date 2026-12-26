@@ -1421,7 +1421,7 @@
        if (rPen > 0) rows.push([
          `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
          `−${rPen}`,
-         `${roundRainMm(rainTotal).toFixed(1)} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
+         `${Number(rainTotal.toFixed(2))} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
        ]);
        if ((mudScore >= 40 || isWetRainMm(rainTotal)) && score > 59) {
          score = 59;
@@ -1837,7 +1837,7 @@
        if (rPen > 0) rows.push([
          `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
          `−${rPen}`,
-         `${roundRainMm(rainTotal).toFixed(1)} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
+         `${Number(rainTotal.toFixed(2))} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
        ]);
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
        score -= uncPen;
@@ -2565,7 +2565,7 @@
            );
          } else if (tomorrowObj) {
            const tomDry = tomorrowObj.rainComplete
-             ? (Number(tomorrowObj.rainTotal.toFixed(1)) === 0 ? tr("droog", "dry") : `${tomorrowObj.rainTotal.toFixed(1)} mm`)
+             ? (!isWetRainMm(tomorrowObj.rainTotal) ? tr("droog", "dry") : `${roundRainMm(tomorrowObj.rainTotal).toFixed(1)} mm`)
              : tr("onzekere neerslag", "uncertain rain");
            parts.push(
              `${tr("Beste optie morgen", "Best option tomorrow")}: ${tomorrowObj.startHm}–${tomorrowObj.endHm} (${tomDry}), ` +
@@ -2602,7 +2602,7 @@
        <div class="best-banner">
        <div>
        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (Number(primaryBestBanner.data.rainTotal.toFixed(1)) === 0 ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${primaryBestBanner.data.rainTotal.toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (!isWetRainMm(primaryBestBanner.data.rainTotal) ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${roundRainMm(primaryBestBanner.data.rainTotal).toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
        </div>
        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
@@ -7202,7 +7202,7 @@
                const tempTxt = c.minT !== null && c.maxT !== null
                  ? (Math.abs(c.maxT - c.minT) >= 0.5 ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : `${c.minT.toFixed(0)}°C`)
                  : "—";
-               const rainTxt = c.rainComplete ? `${c.rainMm.toFixed(1)} mm` : `~${c.rainMm.toFixed(1)} mm*`;
+               const rainTxt = c.rainComplete ? `${roundRainMm(c.rainMm).toFixed(1)} mm` : `~${roundRainMm(c.rainMm).toFixed(1)} mm*`;
                const windTxt = c.headPct !== null
                  ? `${c.headPct}% ${tr("tegenwind", "headwind")}`
                  : tr("wind onbekend", "wind N/A");

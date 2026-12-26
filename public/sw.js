@@ -1,4 +1,4 @@
-const CACHE_NAME = "ridecheck-public-v253";
+const CACHE_NAME = "ridecheck-public-v254";
 const NETWORK_TIMEOUT_MS = 3000;
 const STATIC_ASSETS = [
   "/theme.js",
