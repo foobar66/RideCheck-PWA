@@ -1493,12 +1493,18 @@
 
        // Droogfactor op basis van zon, wind, temperatuur en luchtvochtigheid
        // (in koud/vochtig winterweer droogt asfalt veel trager dan in de zomer)
+       const solarTerm = solar >= 220 ? 0.9 : solar >= 100 ? 0.45 : 0.0;
+       const windTerm = wind >= 18 ? 0.5 : wind >= 10 ? 0.25 : 0.0;
        const tempFactor = temp < 5 ? 0.25 : temp < 10 ? 0.45 : temp < 16 ? 0.75 : 1.0;
        const humFactor = hum >= 95 ? 0.0 : hum >= 90 ? 0.10 : hum >= 82 ? 0.40 : hum >= 72 ? 0.70 : 1.0;
-       const dryRate = ((solar >= 220 ? 0.9 : solar >= 100 ? 0.45 : 0.0)
-                      + (wind >= 18 ? 0.5 : wind >= 10 ? 0.25 : 0.0)) * tempFactor * humFactor;
+       const dryRate = (solarTerm + windTerm) * tempFactor * humFactor;
        const effR3 = Math.max(0, r3 - dryRate * 0.5);
        const effR6 = Math.max(0, r6 - dryRate);
+       const makeBreakdown = (roadPenalty, trigger) => ({
+         pNow, r3, r6, r12, r24, temp, hum, solar, wind, vis, wmo,
+         solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6,
+         fogPenalty, roadPenalty, trigger
+       });
 
        const fogPenalty = vis < 500 ? 12 : vis < 1000 ? 6 : 0;
        const fogSuffix = vis < 500
@@ -1524,7 +1530,8 @@
            note: tr(
              `IJzelkans bij ${tRnd}°C (${icyCause}) — let op bruggen, bochten en schaduwstroken.`,
              `Ice risk at ${tRnd}°C (${icyCause}) — watch out on bridges, corners and shaded roads.`
-           ) + fogSuffix
+           ) + fogSuffix,
+           breakdown: makeBreakdown(55, `T ${temp.toFixed(1)}°C ≤ 1.0°C (${icyCause})`)
          };
        }
        if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
@@ -1537,13 +1544,17 @@
                          `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                          `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
                        );
+         const pudTrigger = pNow >= 0.5 ? `P ${pNow.toFixed(2)} ≥ 0.5 mm/u`
+           : effR3 >= 1.5 ? `effR3 ${effR3.toFixed(2)} ≥ 1.5 mm`
+           : `effR6 ${effR6.toFixed(2)} ≥ 3.0 mm`;
          return {
            level: "puddles",
            penalty: 40 + fogPenalty,
            wetness: 80,
            label: tr("Nat / plassen", "Wet / puddles"),
            color: "#f87171",
-           note: pudNote + fogSuffix
+           note: pudNote + fogSuffix,
+           breakdown: makeBreakdown(40, pudTrigger)
          };
        }
        if (
@@ -1579,13 +1590,20 @@
                          `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
                          `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
                        );
+         const wetTrigger = pNow >= 0.1 ? `P ${pNow.toFixed(2)} ≥ 0.1 mm`
+           : effR3 >= 0.3 ? `effR3 ${effR3.toFixed(2)} ≥ 0.3 mm`
+           : effR6 >= 1.0 ? `effR6 ${effR6.toFixed(2)} ≥ 1.0 mm`
+           : (heavyDrizzle && hum >= 85) ? `WMO ${wmo} (${tr("motregen", "drizzle")}) + ${hRnd}% ≥ 85%`
+           : (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ? `${hRnd}% ≥ 93%, ${temp.toFixed(1)}°C < 10°C, r6=${r6.toFixed(1)}/r12=${r12.toFixed(1)}`
+           : `r24 ${r24.toFixed(1)} mm + ${temp.toFixed(1)}°C + ${hRnd}%`;
          return {
            level: "wet",
            penalty: 32 + fogPenalty,
            wetness: 55,
            label: tr("Nat", "Wet"),
            color: "#fb923c",
-           note: wetNote + fogSuffix
+           note: wetNote + fogSuffix,
+           breakdown: makeBreakdown(32, wetTrigger)
          };
        }
        if (
@@ -1607,13 +1625,20 @@
                                `Overal licht vochtig na ${rainSpanNl} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
                                `Evenly damp after ${rainSpanEn} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
                              );
+         const damp14Trigger = effR6 >= 0.35 ? `effR6 ${effR6.toFixed(2)} ≥ 0.35 mm`
+           : heavyDrizzle ? `WMO ${wmo} (${tr("motregen", "drizzle")})`
+           : (lightDrizzle && hum >= 88) ? `WMO 51 + ${hRnd}% ≥ 88%`
+           : (r6 >= 0.4 && hum >= 82 && temp < 12) ? `r6 ${r6.toFixed(1)} ≥ 0.4, ${hRnd}% ≥ 82%, ${temp.toFixed(1)}°C < 12°C`
+           : (r12 >= 0.8 && temp < 10 && hum >= 85) ? `r12 ${r12.toFixed(1)} ≥ 0.8, ${temp.toFixed(1)}°C < 10°C, ${hRnd}% ≥ 85%`
+           : `${hRnd}% ≥ 93%, zon ${Math.round(solar)} < 100 W/m², r6/12/24`;
          return {
            level: "damp",
            penalty: 14 + fogPenalty,
            wetness: 42,
            label: tr("Licht vochtig", "Damp"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
-           note: dampHeavyNote + fogSuffix
+           note: dampHeavyNote + fogSuffix,
+           breakdown: makeBreakdown(14, damp14Trigger)
          };
        }
        if (
@@ -1657,13 +1682,21 @@
              `Slightly damp to dry: at ${hRnd}% humidity and ${tRnd}°C, residual moisture from the past 24h dries slowly in shade and under trees.`
            );
          }
+         const damp10Trigger = pNow >= 0.05 ? `P ${pNow.toFixed(2)} ≥ 0.05 mm`
+           : effR3 >= 0.1 ? `effR3 ${effR3.toFixed(2)} ≥ 0.1 mm`
+           : effR6 >= 0.2 ? `effR6 ${effR6.toFixed(2)} ≥ 0.2 mm`
+           : lightDrizzle ? `WMO 51 (${tr("lichte motregen", "light drizzle")})`
+           : (r12 >= 0.4 && temp < 12 && hum >= 78) ? `r12 ${r12.toFixed(1)} ≥ 0.4, ${temp.toFixed(1)}°C < 12°C, ${hRnd}% ≥ 78%`
+           : (hum >= 95 && solar < 80) ? `${hRnd}% ≥ 95%, zon ${Math.round(solar)} < 80 W/m², r12=${r12.toFixed(1)}/r24=${r24.toFixed(1)}`
+           : `r24 ${r24.toFixed(1)} mm (${temp.toFixed(1)}°C, ${hRnd}%)`;
          return {
            level: "damp",
            penalty: 10 + fogPenalty,
            wetness: 30,
            label: tr("Licht vochtig", "Slightly damp"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
-           note: dampNote + fogSuffix
+           note: dampNote + fogSuffix,
+           breakdown: makeBreakdown(10, damp10Trigger)
          };
        }
        if (!hasPrecipNow && !hasRecentRain) {
@@ -1673,7 +1706,8 @@
            wetness: 0,
            label: tr("Onbekend", "Unknown"),
            color: "#94a3b8",
-           note: tr("Onvoldoende neerslaggegevens voor een betrouwbaar wegdekadvies.", "Insufficient precipitation data for a reliable road-surface estimate.") + fogSuffix
+           note: tr("Onvoldoende neerslaggegevens voor een betrouwbaar wegdekadvies.", "Insufficient precipitation data for a reliable road-surface estimate.") + fogSuffix,
+           breakdown: makeBreakdown(0, tr("Geen neerslaggegevens", "No precipitation data"))
          };
        }
        return {
@@ -1692,7 +1726,8 @@
                    : tr(
                      `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                      `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
-         )) + fogSuffix
+         )) + fogSuffix,
+         breakdown: makeBreakdown(0, tr("Geen nat-wegdekregel getriggerd", "No wet-road rule triggered"))
        };
      }
 
@@ -3183,13 +3218,180 @@
            if (modal) modal.classList.remove("open");
          }
 
-         function openScoreInfoModal(mode, loc, startIdx, hours) {
+         function buildScoreDetailsSubView(mode, loc, startIdx, hours, winSlots, rows, activeScore, offScore, onScore) {
+           const isOff = mode === "offroad";
+           const hU = isEn() ? "h" : "u";
+           const kmhU = isEn() ? "km/h" : "km/u";
+           const secHdr = (txt) => `<div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin:0.85rem 0 0.35rem;">${escapeHtml(txt)}</div>`;
+
+           // 1. Hour-by-hour inputs + core physical model breakdown
+           let hourlyHtml = "";
+           if (!isOff) {
+             const statuses = winSlots.map(s => ({ slot: s, st: computeAsphaltStatus(s) }));
+             const worstEntry = statuses.reduce((w, cur) => (cur.st.penalty > w.st.penalty ? cur : w), statuses[0]);
+             const wb = worstEntry?.st?.breakdown;
+             const worstHm = worstEntry?.slot?.time ? worstEntry.slot.time.slice(11, 16) : "";
+             hourlyHtml = `
+               ${secHdr(tr("1. Wegdek & droogmodel per uur", "1. Road surface & drying model per hour"))}
+               <div style="overflow-x:auto;margin-bottom:0.65rem;">
+                 <table class="beaufort-table">
+                   <thead>
+                     <tr>
+                       <th>${tr("Uur", "Hour")}</th>
+                       <th>T / RV</th>
+                       <th>${tr("Zon / Wind", "Sun / Wind")}</th>
+                       <th>WMO</th>
+                       <th>P / r3 / r6 / r24</th>
+                       <th>${tr("Wegdek", "Road")}</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     ${statuses.map(({ slot: sl, st }) => {
+                       const b = st.breakdown || {};
+                       const isWorst = sl === worstEntry?.slot && st.penalty > 0;
+                       const sHm = sl?.time ? sl.time.slice(11, 16) : "—";
+                       const wmoTxt = b.wmo >= 0 ? String(b.wmo) : "—";
+                       return `<tr class="${isWorst ? "in-ride-row" : ""}">
+                         <td style="white-space:nowrap;font-weight:${isWorst ? "700" : "500"};">${escapeHtml(sHm)}${isWorst ? " ★" : ""}</td>
+                         <td style="white-space:nowrap;">${Number(b.temp ?? 0).toFixed(1)}° / ${Math.round(b.hum ?? 0)}%</td>
+                         <td style="white-space:nowrap;">${Math.round(b.solar ?? 0)} W/m² · ${Math.round(b.wind ?? 0)} ${kmhU}</td>
+                         <td style="white-space:nowrap;">${escapeHtml(wmoTxt)}</td>
+                         <td style="white-space:nowrap;">${Number(b.pNow ?? 0).toFixed(2)} / ${Number(b.r3 ?? 0).toFixed(1)} / ${Number(b.r6 ?? 0).toFixed(1)} / ${Number(b.r24 ?? 0).toFixed(1)}</td>
+                         <td style="white-space:nowrap;font-weight:600;color:${st.color};">${escapeHtml(st.label)} (−${st.penalty})</td>
+                       </tr>`;
+                     }).join("")}
+                   </tbody>
+                 </table>
+               </div>
+               ${wb ? `<div style="border:1px solid var(--border);border-radius:10px;padding:0.55rem 0.7rem;background:rgba(148,163,184,0.06);font-size:0.78rem;line-height:1.5;margin-bottom:0.75rem;">
+                 <div style="font-weight:700;margin-bottom:0.25rem;">${tr(`Bepalend uur (${worstHm})`, `Governing hour (${worstHm})`)}: ${escapeHtml(worstEntry.st.label)} (−${worstEntry.st.penalty})</div>
+                 <div><code>dryRate = (${wb.solarTerm.toFixed(2)} + ${wb.windTerm.toFixed(2)}) × ${wb.tempFactor.toFixed(2)} × ${wb.humFactor.toFixed(2)} = ${wb.dryRate.toFixed(2)}</code></div>
+                 <div><code>effR3 = max(0, ${wb.r3.toFixed(2)} − 0.5 × ${wb.dryRate.toFixed(2)}) = ${wb.effR3.toFixed(2)} mm</code> · <code>effR6 = max(0, ${wb.r6.toFixed(2)} − ${wb.dryRate.toFixed(2)}) = ${wb.effR6.toFixed(2)} mm</code></div>
+                 <div style="margin-top:0.2rem;color:var(--text-secondary);"><strong>${tr("Getriggerde regel", "Triggered rule")}:</strong> ${escapeHtml(wb.trigger)}${wb.fogPenalty > 0 ? ` · ${tr("Mist", "Fog")} (${Math.round(wb.vis)} m): −${wb.fogPenalty}` : ""}</div>
+               </div>` : ""}
+             `;
+           } else {
+             const worstMudSlot = winSlots.reduce((best, s) => ((s?.mud?.score ?? 0) > (best?.mud?.score ?? -1) ? s : best), winSlots[0]);
+             const m = worstMudSlot?.mud;
+             const mb = m?.breakdown;
+             const worstHm = worstMudSlot?.time ? worstMudSlot.time.slice(11, 16) : "";
+             const subSum = mb ? (Number(mb.rain_pts || 0) + Number(mb.soil_pts || 0) + Number(mb.drizzle_pts || 0) + Number(mb.fresh_pts || 0) + Number(mb.winter_pts || 0)).toFixed(1) : "0.0";
+             const soilLbl = trSoil(m?.soil_type || "zandleem");
+             hourlyHtml = `
+               ${secHdr(tr("1. Modder-index & invoer per uur", "1. Mud Index & inputs per hour"))}
+               <div style="overflow-x:auto;margin-bottom:0.65rem;">
+                 <table class="beaufort-table">
+                   <thead>
+                     <tr>
+                       <th>${tr("Uur", "Hour")}</th>
+                       <th>${tr("Modder", "Mud")}</th>
+                       <th>${tr("Bodemvocht", "Soil moist.")}</th>
+                       <th>r6 / r48 / r7d</th>
+                       <th>ET₀ 48u</th>
+                       <th>P / ${tr("Wind", "Wind")} / ${tr("Gevoel", "Feels")}</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     ${winSlots.map(sl => {
+                       const sm = sl?.mud || {};
+                       const isWorst = sl === worstMudSlot;
+                       const sHm = sl?.time ? sl.time.slice(11, 16) : "—";
+                       const smPct = Math.round((sm.soil_moisture ?? 0) * 100);
+                       const pTxt = typeof sl?.precip_mm === "number" ? sl.precip_mm.toFixed(1) : "—";
+                       const wTxt = Math.round(sl?.wind?.speed_kmh ?? 0);
+                       const apTxt = typeof sl?.apparent_c === "number" ? `${sl.apparent_c.toFixed(1)}°` : "—";
+                       return `<tr class="${isWorst ? "in-ride-row" : ""}">
+                         <td style="white-space:nowrap;font-weight:${isWorst ? "700" : "500"};">${escapeHtml(sHm)}${isWorst ? " ★" : ""}</td>
+                         <td style="white-space:nowrap;font-weight:600;">${sm.score ?? "—"}/100</td>
+                         <td style="white-space:nowrap;">${smPct}%</td>
+                         <td style="white-space:nowrap;">${Number(sm.rain_6h_mm ?? 0).toFixed(1)} / ${Number(sm.rain_48h_mm ?? 0).toFixed(1)} / ${Number(sm.rain_7d_mm ?? sm.rain_72h_mm ?? 0).toFixed(1)}</td>
+                         <td style="white-space:nowrap;">${Number(sm.et0_48h_mm ?? 0).toFixed(1)} mm</td>
+                         <td style="white-space:nowrap;">${pTxt} mm · ${wTxt} ${kmhU} · ${apTxt}</td>
+                       </tr>`;
+                     }).join("")}
+                   </tbody>
+                 </table>
+               </div>
+               ${(m && mb) ? `<div style="border:1px solid var(--border);border-radius:10px;padding:0.55rem 0.7rem;background:rgba(148,163,184,0.06);font-size:0.78rem;line-height:1.5;margin-bottom:0.75rem;">
+                 <div style="font-weight:700;margin-bottom:0.25rem;">${tr(`Opbouw Modder-index (${worstHm})`, `Mud Index breakdown (${worstHm})`)}: ${m.score} / 100 (${escapeHtml(soilLbl)})</div>
+                 <div>${tr("Gewogen 7d-regen − 0.75×ET₀", "Weighted 7d rain − 0.75×ET₀")}: <strong>+${mb.rain_pts}/48</strong> · ${tr("Bodemvocht", "Soil moisture")}: <strong>+${mb.soil_pts}/30</strong></div>
+                 <div>${tr("Natte uren (36u)", "Wet hours (36h)")}: <strong>+${mb.drizzle_pts}/12</strong> (${mb.wet_hours_36h ?? 0} × 0.85) · ${tr("Verse regen (6u)", "Fresh rain (6h)")}: <strong>+${mb.fresh_pts}/8</strong>${Number(mb.winter_pts || 0) > 0 ? ` · ${tr("Winterbonus", "Winter boost")}: <strong>+${mb.winter_pts}</strong>` : ""}${Number(mb.thaw_pts || 0) > 0 ? ` · ${tr("Opdooi", "Thaw")}: <strong>+${mb.thaw_pts}</strong>` : ""}</div>
+                 <div style="margin-top:0.2rem;"><code>modder = (${subSum}) × ${Number(mb.soil_factor ?? 1).toFixed(2)}${Number(mb.thaw_pts || 0) > 0 ? ` + ${mb.thaw_pts}` : ""} = ${m.score} / 100</code></div>
+               </div>` : ""}
+             `;
+           }
+
+           // 2. Ground & airport calibration sources (KMI + METAR + precipitation models)
+           const kmi = loc?.kmi_obs;
+           const metar = loc?.metar_obs;
+           const calItems = [];
+           if (kmi?.station) {
+             calItems.push(`<li><strong>KMI ${escapeHtml(kmi.station)}</strong>${typeof kmi.distance_km === "number" ? ` (${kmi.distance_km} km)` : ""}: ${typeof kmi.precip_1h_mm === "number" ? `${kmi.precip_1h_mm.toFixed(1)} mm/${hU}` : "—"}, ${typeof kmi.precip_24h_mm === "number" ? `${kmi.precip_24h_mm.toFixed(1)} mm/24${hU}` : "—"}, ${typeof kmi.precip_48h_mm === "number" ? `${kmi.precip_48h_mm.toFixed(1)} mm/48${hU}` : "—"}, ${typeof kmi.humidity_pct === "number" ? `${kmi.humidity_pct}% RV` : "—"}${typeof kmi.temp_c === "number" ? `, ${kmi.temp_c.toFixed(1)}°C` : ""}${typeof kmi.soil_temp_5cm_c === "number" ? `, ${tr("bodem 5cm", "soil 5cm")} ${kmi.soil_temp_5cm_c.toFixed(1)}°C` : ""} (${kmi.applied_hours ?? 0} ${tr("uren bijgestuurd", "hours adjusted")}).</li>`);
+           }
+           if (metar?.icao) {
+             const wxTxt = metar.wx_string ? escapeHtml(metar.wx_string) : tr("geen neerslag gemeld", "no precipitation reported");
+             const statusTxt = metar.applied ? tr("toegepast op huidig uur", "applied to current hour") : tr("informatief", "informational");
+             calItems.push(`<li><strong>METAR ${escapeHtml(metar.icao)}${metar.station ? ` (${escapeHtml(metar.station)})` : ""}</strong>${typeof metar.distance_km === "number" ? ` (${metar.distance_km} km)` : ""}: <code>${wxTxt}</code> · ${metar.wet_reports_3h ?? 0} ${tr("natte berichten", "wet reports")} / ${metar.wet_hours_3h ?? 0}${hU} · WMO ${metar.wmo_code ?? "—"}${typeof metar.temp_c === "number" && typeof metar.dewp_c === "number" ? ` · ${metar.temp_c}°C / ${tr("dauwpunt", "dewpoint")} ${metar.dewp_c}°C` : ""} (${statusTxt}).</li>`);
+           }
+           const modelKeys = ["knmi", "arome", "icon", "ecmwf", "radar"];
+           const modelSummary = winSlots.map(sl => {
+             const pm = sl?.precip_models;
+             if (!pm || typeof pm !== "object") return null;
+             const sHm = sl?.time ? sl.time.slice(11, 16) : "";
+             const parts = modelKeys.filter(k => typeof pm[k] === "number").map(k => `${k.toUpperCase()} ${pm[k].toFixed(2)}`);
+             return parts.length ? `${sHm}: ${parts.join(" · ")}` : null;
+           }).filter(Boolean);
+           if (modelSummary.length) {
+             calItems.push(`<li><strong>${tr("Weermodellen (mm/u)", "Weather models (mm/h)")}:</strong><div style="font-size:0.74rem;color:var(--text-muted);margin-top:0.15rem;">${modelSummary.map(s => escapeHtml(s)).join("<br>")}</div></li>`);
+           }
+           const calHtml = calItems.length
+             ? `${secHdr(tr("2. Meetbronnen & weermodellen", "2. Observations & weather models"))}<ul style="margin:0 0 0.75rem 1.1rem;padding:0;font-size:0.78rem;line-height:1.5;display:flex;flex-direction:column;gap:0.3rem;">${calItems.join("")}</ul>`
+             : "";
+
+           // 3. Full window sum + caps
+           const sumHtml = `
+             ${secHdr(tr("3. Volledige venstersom & plafonds", "3. Full window sum & caps"))}
+             <div style="overflow-x:auto;margin-bottom:0.75rem;">
+               <table class="beaufort-table">
+                 <tbody>
+                   ${rows.map(([lbl, val, detail]) => `<tr><td style="text-align:left;"><div>${escapeHtml(lbl)}</div>${detail ? `<div style="font-size:0.73rem;color:var(--text-muted);margin-top:0.08rem;">${escapeHtml(detail)}</div>` : ""}</td><td style="text-align:right;font-weight:600;white-space:nowrap;vertical-align:top;">${escapeHtml(val)}</td></tr>`).join("")}
+                   <tr>
+                     <td style="text-align:left;font-weight:700;">${tr("Eindscore", "Final score")}</td>
+                     <td style="text-align:right;font-weight:700;white-space:nowrap;color:${scoreColor(activeScore)};">${activeScore !== null ? `${activeScore} / 100 · ` : ""}${escapeHtml(scoreLabel(activeScore))}</td>
+                   </tr>
+                 </tbody>
+               </table>
+             </div>
+           `;
+
+           const docsUrl = isEn()
+             ? "https://github.com/foobar66/RideCheck-PWA/blob/main/docs/SCORING.md"
+             : "https://github.com/foobar66/RideCheck-PWA/blob/main/docs/SCORING.nl.md";
+
+           return `
+             <div style="display:flex;gap:0.45rem;margin-bottom:0.65rem;align-items:center;">
+               <button type="button" class="score-back-btn" style="padding:0.4rem 0.65rem;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:0.8rem;cursor:pointer;white-space:nowrap;">← ${tr("Terug", "Back")}</button>
+               <button type="button" class="score-tab-btn" data-mode="offroad" style="flex:1;padding:0.4rem 0.5rem;border-radius:8px;border:1px solid ${isOff ? "var(--accent)" : "var(--border)"};background:${isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.8rem;cursor:pointer;">🌲 Offroad (${offScore !== null ? `${offScore}/100` : "—"})</button>
+               <button type="button" class="score-tab-btn" data-mode="onroad" style="flex:1;padding:0.4rem 0.5rem;border-radius:8px;border:1px solid ${!isOff ? "var(--accent)" : "var(--border)"};background:${!isOff ? "rgba(56,189,248,0.14)" : "transparent"};color:var(--text);font-weight:600;font-size:0.8rem;cursor:pointer;">🛣️ Onroad (${onScore !== null ? `${onScore}/100` : "—"})</button>
+             </div>
+             ${hourlyHtml}
+             ${calHtml}
+             ${sumHtml}
+             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;padding-top:0.45rem;border-top:1px solid var(--border);">
+               <button type="button" class="score-back-btn" style="padding:0.4rem 0.7rem;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);font-weight:600;font-size:0.8rem;cursor:pointer;">← ${tr("Terug naar overzicht", "Back to summary")}</button>
+               <a href="${docsUrl}" target="_blank" rel="noopener noreferrer" style="font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600;">${tr("Volledige methodologie (GitHub) ↗", "Full methodology (GitHub) ↗")}</a>
+             </div>
+           `;
+         }
+
+         function openScoreInfoModal(mode, loc, startIdx, hours, view = "summary") {
            const modal = document.getElementById("scoreInfoModal");
            const titleEl = document.getElementById("scoreInfoTitle");
            const bodyEl = document.getElementById("scoreInfoBody");
            if (!modal || !bodyEl || !loc) return;
 
            const isOff = mode === "offroad";
+           const isDetails = view === "details";
            const hU = isEn() ? "h" : "u";
            const endIdx = Math.min(loc.slots.length, startIdx + hours);
            const winSlots = loc.slots.slice(startIdx, endIdx);
@@ -3203,9 +3405,12 @@
            const activeScore = isOff ? offScore : onScore;
 
            if (titleEl) {
-             titleEl.textContent = isOff
-                                 ? `🌲 ${tr("Offroad-scoring & kwalificatie", "Offroad scoring & rating")} · ${hm} (${durLbl})`
-                                 : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")} · ${hm} (${durLbl})`;
+             const baseTitle = isOff
+               ? `🌲 ${tr("Offroad-scoring & kwalificatie", "Offroad scoring & rating")}`
+               : `🛣️ ${tr("Onroad-scoring & kwalificatie", "Onroad scoring & rating")}`;
+             titleEl.textContent = isDetails
+               ? `${baseTitle} · ${tr("Details", "Details")} · ${hm} (${durLbl})`
+               : `${baseTitle} · ${hm} (${durLbl})`;
            }
 
            const details = isOff
@@ -3214,6 +3419,19 @@
            const rows = [...details.rows];
            if (activeScore !== null && details.score !== null && details.score !== activeScore) {
              rows.push([tr("Backend-afstemming (cached dataset)", "Backend calibration (cached dataset)"), `${activeScore - details.score >= 0 ? "+" : "−"}${Math.abs(activeScore - details.score)}`]);
+           }
+
+           if (isDetails) {
+             bodyEl.innerHTML = buildScoreDetailsSubView(mode, loc, startIdx, hours, winSlots, rows, activeScore, offScore, onScore);
+             bodyEl.querySelectorAll(".score-tab-btn").forEach(btn => {
+               btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours, "details"));
+             });
+             bodyEl.querySelectorAll(".score-back-btn").forEach(btn => {
+               btn.addEventListener("click", () => openScoreInfoModal(mode, loc, startIdx, hours, "summary"));
+             });
+             bodyEl.scrollTop = 0;
+             modal.classList.add("open");
+             return;
            }
 
            const scaleRows = isOff ? [
@@ -3320,10 +3538,17 @@
                "In de praktijk kom je op 0/100 uit bij extreme combinaties: bv. Offroad met zware modder + flinke regen + harde wind/stoten, of Onroad bij ijzel (−55) of nat/plassen (−40) + regen + harde wind/stoten + koude/donker.",
                "In practice, 0/100 is reached under extreme combinations: e.g. Offroad with heavy mud + significant rain + strong wind/gusts, or Onroad with ice (−55) or puddles (−40) + rain + strong wind/gusts + cold/darkness."
              ))}</p>
+             <div style="display:flex;justify-content:flex-end;margin-top:0.75rem;padding-top:0.5rem;border-top:1px solid var(--border);">
+               <button type="button" class="score-details-btn" style="padding:0.45rem 0.8rem;border-radius:8px;border:1px solid var(--accent);background:rgba(56,189,248,0.12);color:var(--text);font-weight:600;font-size:0.82rem;cursor:pointer;">🔍 ${tr("Details — volledige berekening ↗", "Details — full calculation ↗")}</button>
+             </div>
                    `;
            bodyEl.querySelectorAll(".score-tab-btn").forEach(btn => {
-             btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours));
+             btn.addEventListener("click", () => openScoreInfoModal(btn.dataset.mode, loc, startIdx, hours, "summary"));
            });
+           const detailsBtn = bodyEl.querySelector(".score-details-btn");
+           if (detailsBtn) {
+             detailsBtn.addEventListener("click", () => openScoreInfoModal(mode, loc, startIdx, hours, "details"));
+           }
            modal.classList.add("open");
          }
 
