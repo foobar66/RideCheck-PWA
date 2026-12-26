@@ -1756,11 +1756,17 @@
 
        let score = 100;
        score -= worstRoad.penalty;
-       if (worstRoad.penalty > 0) rows.push([
-         `${tr("Wegdek / mist", "Road surface / fog")} (${worstRoad.label})`,
-         `−${worstRoad.penalty}`,
-         tr("Droog 0 · Licht vochtig −10/−14 · Nat −32 · Plassen −40 · IJzel −55 (+mist −6/−12)", "Dry 0 · Damp −10/−14 · Wet −32 · Puddles −40 · Icy −55 (+fog −6/−12)")
-       ]);
+       if (worstRoad.penalty > 0) {
+         const metarObs = loc?.metar_obs;
+         const metarTag = metarObs?.icao && metarObs.applied && metarObs.wx_string && startIdx <= 2
+           ? ` · METAR ${metarObs.icao} (${metarObs.wx_string}${metarObs.wet_hours_3h >= 2 ? `, ${metarObs.wet_hours_3h}${isEn() ? "h" : "u"}` : ""})`
+           : "";
+         rows.push([
+           `${tr("Wegdek / mist", "Road surface / fog")} (${worstRoad.label})`,
+           `−${worstRoad.penalty}`,
+           tr("Droog 0 · Licht vochtig −10/−14 · Nat −32 · Plassen −40 · IJzel −55 (+mist −6/−12)", "Dry 0 · Damp −10/−14 · Wet −32 · Puddles −40 · Icy −55 (+fog −6/−12)") + metarTag
+         ]);
+       }
        const rPen = Math.min(35, Math.round(rainTotal * 14));
        score -= rPen;
        if (rPen > 0) rows.push([
@@ -3232,8 +3238,8 @@
                            "The Offroad score starts at 100 and is driven primarily by the physical Mud Index (7-day weighted rain minus 48h evapotranspiration ET₀, 0–7 cm soil moisture, soil type and frost/thaw), plus forecast ride rain, wind, cold and daylight. In Belgium, real KMI/RMI rain gauge observations from the past 24–48h refine the Mud Index (measured history, while ride rain comes from the forecast models)."
                          )
                          : tr(
-                           "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −32, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België verfijnen echte KMI-grondmetingen (laatste uur, 24u-totaal en actuele luchtvochtigheid) de huidige wegdekstatus, terwijl de voorspelde regen tijdens je rit uit de weermodellen en 2u-radar komt.",
-                           "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −32, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium, real KMI/RMI ground observations (past hour, 24h total and current humidity) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
+                           "De Onroad-score vertrekt op 100 en beoordeelt eerst het slechtste wegdek tijdens je rit (Droog 0, Licht vochtig −10/−14, Nat −32, Nat/plassen −40, IJzel −55; mist −6/−12) op basis van recente regen, zon, wind, temperatuur en luchtvochtigheid. Bij ≥0.2 mm actieve regen tijdens de rit wordt de score begrensd op max 58 (Matig). In België en de Benelux verfijnen echte KMI-grondmetingen (laatste uur, 24u-totaal en actuele luchtvochtigheid) én luchthaven-METAR weerswaarnemingen (bv. fijne motregen die regenmeters en radar missen) de huidige wegdekstatus, terwijl de voorspelde regen tijdens je rit uit de weermodellen en 2u-radar komt.",
+                           "The Onroad score starts at 100 and first evaluates the worst road surface during your ride (Dry 0, Damp −10/−14, Wet −32, Puddles −40, Icy −55; fog −6/−12) from recent rain, sun, wind, temperature and humidity. Active rain ≥0.2 mm during the ride caps the score at 58 (Fair). In Belgium and the Benelux, real KMI/RMI ground observations (past hour, 24h total and current humidity) and airport METAR present-weather reports (e.g. fine drizzle missed by rain gauges and radar) refine current road wetness, while forecast rain during your ride comes from the weather models and 2h radar."
                          );
 
            const worstMudSlot = isOff && winSlots.length
