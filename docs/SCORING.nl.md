@@ -32,15 +32,32 @@ RideCheck combineert vier weermodellen per regio:
 
 Alleen het huidige uur en toekomstige uren worden samengevoegd. Voorbije uren behouden de basiswaarden van Open-Meteo (aangevuld met KMI-calibratie, zie 2.4).
 
-### 2.1 Mediaan en weercode
+### 2.1 Mediaan en weercode (WMO)
 
-Voor elk uur is de neerslag de **mediaan** van de beschikbare modellen. De weercode volgt vervolgens het samengevoegde neerslagbedrag:
+Voor elk uur is de neerslag de **mediaan** (middelste waarde) van de beschikbare weermodellen. De **WMO-weercode** (internationale standaard van de *World Meteorological Organization*) wordt daarna gekozen volgens onderstaande prioriteitsvolgorde (de eerste passende regel wint):
 
-| Samengevoegde neerslag | Gebruikte weercode |
-| --- | --- |
-| `< 0,15 mm` en `>= 2` modellen melden motregen (WMO `51–57`) | Mediaan van de motregencodes, zodat mist en motregen niet verdwijnen |
-| `< 0,15 mm`, overige gevallen | Mediaan van de droge codes (`< 51`); als elk model een natte code geeft en de basiscode ook nat is, wordt het `2` (gedeeltelijk bewolkt) |
-| `>= 0,15 mm` | Mediaan van de natte codes (`>= 51`), of van alle codes als er geen natte code is |
+| Prioriteit | Situatie | Gekozen weercode |
+| --- | --- | --- |
+| 1 | **Gevaarlijk weer bevestigd:** minstens `2` modellen (of minstens de helft van de modellen) melden onweer (`95–99`), aanvriezende neerslag (`56, 57, 66, 67`) of sneeuw (`71–77, 85, 86`) | Mediaan van die gevaarlijke codes (ook bij lage neerslag, zodat waarschuwingen nooit verdwijnen) |
+| 2 | **Motregen bij weinig mm:** samengevoegde neerslag `< 0,15 mm` én `>= 2` modellen melden motregen (`51–57`) | Mediaan van de motregencodes, zodat fijne motregen niet wordt weggefilterd |
+| 3 | **Droog weer:** samengevoegde neerslag `< 0,15 mm`, overige gevallen | Mediaan van de droge codes (`< 51`, bv. helder/bewolkt/mist); als álle modellen én de basiscode een gewone regencode geven, valt RideCheck terug op `2` (*Half bewolkt*) |
+| 4 | **Nat weer:** samengevoegde neerslag `>= 0,15 mm` | Mediaan van de natte codes (`>= 51`), of van alle modelcodes als geen enkel model een natte code gaf |
+
+*(Bij een even aantal codes kiest de mediaan de bovenste van de twee middelste codes, zodat de keuze licht conservatief blijft.)*
+
+#### Overzicht van WMO-weercodes in RideCheck
+
+| Categorie | WMO-codes | Betekenis & icoon in de app |
+| --- | --- | --- |
+| **Droog (`< 51`)** | `0`, `1`, `2`, `3` | ☀️ Helder (`0`), 🌤️ Licht bewolkt (`1`), ⛅ Half bewolkt (`2`), ☁️ Bewolkt (`3`) |
+| **Mist (`< 51`)** | `45`, `48` | 🌫️ Mist (`45`), 🌫️ Rijpmist (`48`) |
+| **Motregen (`51–57`)** | `51`, `53`, `55` | 🌦️ Lichte motregen (`51`), 🌦️ Motregen (`53`), 🌧️ Dichte motregen (`55`) |
+| **IJzel / aanvriezend** | `56`, `57`, `66`, `67` | 🌧️ IJzel / motregen (`56`), Zware ijzel (`57`), Aanvriezende regen (`66`, `67`) — **gevaarlijk** |
+| **Regen (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Lichte/matige/zware regen (`61/63/65`), 🌦️/🌧️/⛈️ Buien (`80/81/82`) |
+| **Sneeuw (`71–77`, `85–86`)** | `71`, `73`, `75`, `77`, `85`, `86` | 🌨️ Lichte/matige sneeuw (`71/73`), ❄️ Zware sneeuw (`75`), Sneeuwkorrels (`77`), Sneeuwbuien (`85/86`) — **gevaarlijk** |
+| **Onweer (`95–99`)** | `95`, `96`, `99` | ⛈️ Onweer (`95`), Onweer met hagel (`96`), Zwaar onweer met hagel (`99`) — **gevaarlijk** |
+
+Op het actuele uur kan een **radar-voorrang** (sectie 2.2) of **luchthaven-METAR** (sectie 2.5) een droge weercode alsnog opschalen naar de werkelijk gemeten neerslag of motregen.
 
 ### 2.2 Radar-voorrang
 

@@ -30,15 +30,32 @@ RideCheck blends four models per region:
 
 Only the current and future hours are blended. Past hours keep the primary Open-Meteo values (plus KMI calibration, see 2.4).
 
-### 2.1 Median and weather code
+### 2.1 Median and weather code (WMO)
 
-For each hour, precipitation is the **median** of the available models. The weather code then follows the blended amount:
+For each hour, precipitation is the **median** (middle value) of the available models. The **WMO weather code** (World Meteorological Organization standard) is then selected in the following priority order (first matching row wins):
 
-| Blended precipitation | Weather code used |
-| --- | --- |
-| `< 0.15 mm` and `>= 2` models report drizzle (WMO `51–57`) | Median drizzle code, so mist and drizzle are not hidden |
-| `< 0.15 mm`, otherwise | Median of the dry codes (`< 51`); if every model code is wet and the base code is wet too, `2` (partly cloudy) |
-| `>= 0.15 mm` | Median of the wet codes (`>= 51`), or of all codes if none is wet |
+| Priority | Condition | Weather code used |
+| --- | --- | --- |
+| 1 | **Severe weather confirmed:** at least `2` models (or at least half of available models) report thunderstorm (`95–99`), freezing precipitation (`56, 57, 66, 67`), or snow (`71–77, 85, 86`) | Median of those severe codes (kept even at low precipitation so safety warnings are never hidden) |
+| 2 | **Drizzle at trace amounts:** blended precipitation `< 0.15 mm` and `>= 2` models report drizzle (`51–57`) | Median of the drizzle codes, so fine drizzle is not filtered out |
+| 3 | **Dry weather:** blended precipitation `< 0.15 mm`, otherwise | Median of the dry codes (`< 51`, e.g. clear/cloudy/fog); if every model and the base forecast only give non-severe rain codes, falls back to `2` (*Partly cloudy*) |
+| 4 | **Wet weather:** blended precipitation `>= 0.15 mm` | Median of the wet codes (`>= 51`), or of all model codes if none is wet |
+
+*(When there is an even number of codes, the upper middle code is chosen so selection remains slightly conservative.)*
+
+#### WMO weather code reference in RideCheck
+
+| Category | WMO codes | Meaning & icon in the app |
+| --- | --- | --- |
+| **Dry (`< 51`)** | `0`, `1`, `2`, `3` | ☀️ Clear (`0`), 🌤️ Mainly clear (`1`), ⛅ Partly cloudy (`2`), ☁️ Overcast (`3`) |
+| **Fog (`< 51`)** | `45`, `48` | 🌫️ Fog (`45`), 🌫️ Depositing rime fog (`48`) |
+| **Drizzle (`51–57`)** | `51`, `53`, `55` | 🌦️ Light drizzle (`51`), 🌦️ Moderate drizzle (`53`), 🌧️ Dense drizzle (`55`) |
+| **Freezing / ice** | `56`, `57`, `66`, `67` | 🌧️ Freezing drizzle (`56`, `57`), Freezing rain (`66`, `67`) — **severe** |
+| **Rain (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Light/moderate/heavy rain (`61/63/65`), 🌦️/🌧️/⛈️ Rain showers (`80/81/82`) |
+| **Snow (`71–77`, `85–86`)** | `71`, `73`, `75`, `77`, `85`, `86` | 🌨️ Light/moderate snow (`71/73`), ❄️ Heavy snow (`75`), Snow grains (`77`), Snow showers (`85/86`) — **severe** |
+| **Thunderstorm (`95–99`)** | `95`, `96`, `99` | ⛈️ Thunderstorm (`95`), Thunderstorm with hail (`96`, `99`) — **severe** |
+
+For the current hour, a **radar override** (section 2.2) or **airport METAR** (section 2.5) can further upgrade a dry weather code to the actually observed rain or drizzle.
 
 ### 2.2 Radar override
 
