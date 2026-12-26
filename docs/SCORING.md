@@ -59,14 +59,22 @@ For the current hour, a **radar override** (section 2.2) or **airport METAR** (s
 
 ### 2.2 Radar override
 
-Radar replaces the model median when it is `>= 0.05 mm` **and** higher than that median. If the radar value is `>= 0.08 mm` and the weather code is still dry, the code becomes `61` (light rain, from `0.5 mm`) or `51` (light drizzle).
+Radar replaces the model median when it is `>= 0.05 mm` **and** strictly higher than that median. A dry weather code (`< 51`) is upgraded only when that radar override is active (`radar > model median`) **and** the radar value is `>= 0.08 mm`: to `61` (light rain, from `0.5 mm`) or `51` (light drizzle).
 
 - **Benelux** (`49.4–53.6° N`, `2.5–7.3° E`): Buienradar 5-minute data via `/api/buienradar`, summed per hour
 - **Elsewhere, or if Buienradar fails**: Open-Meteo `minutely_15` (next 3 hours), summed per hour
 
 ### 2.3 Model uncertainty penalty (`0–14 pts`)
 
-Used by the Onroad score when individual models see rain that the median may hide. RideCheck takes the largest number of models predicting `>= 0.2 mm` in any single hour of `[start − 1h, end)`. Radar does not count as a model.
+Used by the Onroad score when individual models see rain that the median may hide. Because Open-Meteo reports precipitation at hour `t` as the sum over the preceding hour (`t − 1` to `t`), RideCheck inspects array slots `start` through `end` (inclusive). Radar does not count as a model.
+
+Example for a ride from **10:00 to 12:00** (`start = 10:00`, `end = 12:00`):
+
+| Calculation | Hourly slots used |
+| --- | --- |
+| Temperature, wind and road surface | `10:00`, `11:00` |
+| Total ride rain ($R_{\text{ride}}$) | `11:00`, `12:00` |
+| Model uncertainty ($P_{\text{unc}}$) | `10:00`, `11:00`, `12:00` |
 
 | Models seeing rain | Raw penalty |
 | --- | --- |
@@ -138,17 +146,17 @@ Space-separated tokens in `wxString` are evaluated in priority order (highest se
 
 #### Current-hour blending & persistent drizzle escalation
 
-- **Freshness & severity-ranked WMO upgrade:** Current-hour WMO codes and dewpoint humidity are only applied when the latest METAR report is fresh (within 60 minutes of the current hour); older reports still feed the past-hour drying model. Upgrades compare meteorological severity rank (thunderstorm > freezing drizzle/rain > rain > snow > drizzle > fog) rather than raw WMO numbers, so freezing drizzle (`56`) overrides rain (`61`) and snow (`73`) never overwrites freezing rain (`66`).
-- **Consecutive light drizzle escalation:** A single `-DZ` report (`51`) marks the road as *Damp* (`−14` at `H >= 88%`). Only when drizzle persists **consecutively** (no dry gap or unrelated earlier rain) across **`>= 2` distinct hours** or **`>= 3` half-hour reports** is it escalated to WMO **`53`** (moderate drizzle, `−32` *Wet road* at `H >= 85%`, capped at `68`).
-- **Trace moisture floor for drying carry-over:** For each past or current hour (`<= now`) with METAR-confirmed falling precipitation (excluding dry `TS` or fog-only reports) where rain gauges and models read `0.0 mm`, RideCheck applies a conservative max-blended trace moisture floor (`0.08 mm` for `-DZ`, `0.15 mm` for `DZ`/`+DZ`, `0.25 mm` for `RA`). Keeping `-DZ` at `0.08 mm` (`< 0.1 mm`) preserves the distinction between a single `-DZ` (*Damp −14*) and persistent `-DZ` (*Wet −32*) while carrying residual dampness into the next 1–2 hours.
-- **Dewpoint humidity floor:** When a fresh METAR includes air temperature ($T$) and dewpoint ($T_d$) in °C, relative humidity is computed via the Magnus approximation and applied as a conservative floor ($\max(\text{RH}_{\text{model}}, \text{RH}_{\text{METAR}})$) on the current hour (marking `applied: true`):
+- **Freshness & severity-ranked WMO upgrade:** Current-hour WMO codes and dewpoint humidity are only applied when the latest METAR report is fresh relative to the **exact current timestamp** (age within `[-5, 60]` minutes — stale reports and reports more than 5 minutes in the future are rejected); older reports still feed the past-hour drying model. Upgrades compare meteorological severity rank (thunderstorm > freezing drizzle/rain > rain > snow > drizzle > fog) rather than raw WMO numbers, so freezing drizzle (`56`) overrides rain (`61`) and snow (`73`) never overwrites freezing rain (`66`).
+- **Consecutive light drizzle escalation:** A single `-DZ` report (`51`) marks the road as *Damp* (`−14` when `H >= 88%`, or `−10` at lower RH, provided no heavier road rule applies). Only when drizzle persists **consecutively** — without a dry report, non-drizzle rain, or a **time gap greater than 60 minutes** — across **`>= 2` distinct hours** or **`>= 3` half-hour reports** is it escalated to WMO **`53`** (moderate drizzle, `−32` *Wet road* at `H >= 85%`, capped at `68`).
+- **Trace moisture floor for drying carry-over:** For each non-future past or current hour (`<= now`, max 5 min clock skew) with METAR-confirmed falling precipitation (excluding dry `TS` or fog-only reports), RideCheck applies a conservative max-blended trace moisture floor (`max(existing, floor)` with `0.08 mm` for `-DZ`, `0.15 mm` for `DZ`/`+DZ`, `0.25 mm` for `RA` — raising both `0.0 mm` and smaller positive values below the floor). Keeping `-DZ` at `0.08 mm` (`< 0.1 mm`) preserves the distinction between a single `-DZ` (*Damp −14*) and persistent `-DZ` (*Wet −32*) while carrying residual dampness into the next 1–2 hours.
+- **Dewpoint humidity floor:** When a fresh METAR includes air temperature ($T$) and dewpoint ($T_d$) in °C, relative humidity is computed via the Magnus approximation and applied as a conservative floor ($\max(\text{RH}_{\text{model}}, \text{RH}_{\text{METAR}})$) on the current hour (marking `applied_current: true`):
 
 $$
 \text{RH}_{\text{METAR}} = \mathrm{round}\left(\mathrm{clamp}\left(100 \cdot \frac{\exp\left(\frac{17.625 T_d}{243.04 + T_d}\right)}{\exp\left(\frac{17.625 T}{243.04 + T}\right)}, 0, 100\right)\right)
 $$
 
   Where **$T$** is air temperature (°C), **$T_d$** is dewpoint temperature (°C), **$\exp(x) = e^x$** approximates saturation vapour pressure (Magnus formula), **$\mathrm{clamp}(x, 0, 100)$** bounds the result to `[0, 100]`, and **$\mathrm{round}$** rounds to whole percent.
-- **UI transparency:** Whenever METAR upgrades the current slot, the Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).`
+- **UI transparency:** Metadata distinguishes **`applied_current`** (current hour modified) from **`applied_history`** (only recent hours modified for the drying model). The Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).` only when `applied_current` is true (with `wx_string`), and the Details sub-view differentiates *applied to current hour*, *applied to recent hours (drying model)*, and *informational*.
 
 ### 2.6 Confidence indicator
 
@@ -275,19 +283,29 @@ The mud trend compares today with tomorrow: a change of `10` points or more show
 
 ## 4. Offroad / Gravel Score (`0–100`)
 
-Calculated over the ride window $[t_0, t_0 + H)$, starting from **`100`**:
+Calculated in two stages over the ride window $[t_0, t_0 + H)$, starting from **`100`**. First, mud, frost, and ride rain are deducted and capped at the mud/rain ceiling $C_{\text{mud}}$; **then** wind, gusts, cold, darkness, missing data, and the severe-weather ceiling $C_{\text{sev}}$ are applied:
 
 $$
-S_{\text{offroad}} = \mathrm{clamp}\left(\min\left(100 - \mathrm{round}(0.62 M_{\max}) - P_{\text{tier}} - P_{\text{frozen}} - P_{\text{rain}} - P_{\text{wind}} - P_{\text{gust}} - P_{\text{cold}} - P_{\text{dark}} - P_{\text{miss}},  C_{\text{sev}}\right),  0,  100\right)
+S_{\text{base}} = \min\left(100 - \mathrm{round}(0.62 M_{\max}) - P_{\text{tier}} - P_{\text{frozen}} - P_{\text{rain}}, C_{\text{mud}}\right)
+$$
+
+$$
+S_{\text{offroad}} = \mathrm{clamp}\left(\min\left(S_{\text{base}} - P_{\text{wind}} - P_{\text{gust}} - P_{\text{cold}} - P_{\text{dark}} - P_{\text{miss}}, C_{\text{sev}}\right), 0, 100\right)
 $$
 
 with:
 
 $$
-P_{\text{rain}} = \min\left(30,  \mathrm{round}(12 R_{\text{ride}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\left(18,  \mathrm{round}(0.7 (W_{\max} - 22))\right) & W_{\max} > 22 \\ 0 & W_{\max} \le 22 \end{cases}
+P_{\text{rain}} = \min\left(30, \mathrm{round}(12 R_{\text{ride}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\left(18, \mathrm{round}(0.7 (W_{\max} - 22))\right) & W_{\max} > 22 \\ 0 & W_{\max} \le 22 \end{cases}
 $$
 
-and severe-weather cap $C_{\text{sev}} = 25$ for thunderstorm ($\text{WMO} \ge 95$), $35$ for freezing precipitation ($\text{WMO} \in \{56, 57, 66, 67\}$), else $100$.
+| Cap | Condition (first matching row applies) | Maximum score |
+| --- | --- | --- |
+| Mud/rain cap ($C_{\text{mud}}$, before wind/cold/dark) | $M_{\max} \ge 40$ or $R_{\text{ride}} \ge 0.2\text{ mm}$ | `59` |
+| Mud/rain cap ($C_{\text{mud}}$, before wind/cold/dark) | $M_{\max} \ge 20$ | `79` |
+| Mud/rain cap ($C_{\text{mud}}$, before wind/cold/dark) | $M_{\max} \ge 10$ | `89` |
+| Severe-weather cap ($C_{\text{sev}}$, at the end) | Thunderstorm (`WMO >= 95`) | `25` |
+| Severe-weather cap ($C_{\text{sev}}$, at the end) | Freezing precipitation (`WMO 56/57/66/67`) | `35` |
 
 | Factor | Penalty |
 | --- | --- |
@@ -428,7 +446,7 @@ Candidate windows must be consecutive hours on one date that:
 - start before `18:00` and before sunset;
 - end no later than `sunset + 15 min`.
 
-Candidates are ranked by: **dry first** (`< 0.2 mm`, complete data), then score, least rain and earliest time. In *best* mode the score is the higher of Offroad and Onroad.
+Candidates are ranked by **ranking score**: dry windows (`< 0.2 mm` and complete rain data) receive a **`+10` ranking bonus** on top of their ride score (favouring dry slots when scores are close, while allowing a much higher-scoring slot with more than a 10-point lead to win), followed by dry flag, ride score, least rain and earliest time. In *best* mode the score is the higher of Offroad and Onroad.
 
 - The **planner** shows the top 3, at least 2 hours apart on the same day.
 - **Best time of day** takes the longest dry window up to your chosen duration. If there is no dry window, it takes the best-ranked window of the longest duration that fits.
@@ -583,10 +601,10 @@ Because of these caps, a slightly damp road can never score `82` or `88` (everyt
 
 1. **Many-to-one compression**: `6` (Offroad) to `13` (Onroad) input parameters are compressed into a single `0–100` integer.
 2. **Interchangeable penalties**: different weather factors can sum to the same total deduction. For example, **Onroad = `79`** can result from:
-   - Dry road + strong wind (`~41 km/h`, `−21` pts) → **`79`**
-   - Dry road + cold `< 2 °C` (`−10` pts) + moderate wind (`~30 km/h`, `−11` pts) → **`79`**
-   - Slightly damp road (`road_penalty = 10`) → clamped to **`79`**
-3. **Clamping at the top and bottom**: any situation with `>= 0.2 mm/h` rain or `mud_score >= 40` is compressed onto **`59`** (Offroad) or **`58`** (Onroad), and any combination with `>= 100` total penalty points collapses onto **`0`**.
+   - Dry road + strong wind (`40 km/h`, `round((40 − 14) × 0.8) = −21` pts) → **`79`**
+   - Dry road + cold `1 °C` (`−10` pts) + wind `28 km/h` (`round((28 − 14) × 0.8) = −11` pts) → **`79`**
+   - Slightly damp road (`road_penalty = 10`, otherwise ideal) → capped at **`79`**
+3. **Clamping at the top and bottom**: caps act as **maximum scores** (lower scores remain possible). Any window with `>= 0.2 mm` total ride rain is capped at **`59`** (Offroad) or **`58`** (Onroad), a mud score `>= 40` caps only **Offroad** at **`59`** (mud does not affect Onroad), and any combination with `>= 100` total penalty points collapses onto **`0`**.
 
 A score is therefore a **summary rideability index**, not a unique weather fingerprint — which is why the UI always displays the underlying parameters (rain, mud, wind, warnings) alongside it.
 
