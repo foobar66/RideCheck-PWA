@@ -374,7 +374,7 @@
          const code = Number(w?.code ?? -1);
          const ic = w?.icon || "";
          // Aanvriezende regen/motregen (56, 57, 66, 67) en onweer altijd hoogste prioriteit
-         if (ic === "⛈️" || code === 95 || code === 96 || code === 99) return 6;
+         if ((typeof w?.code === "number" && Number.isFinite(w.code) && w.code >= 0) ? w.code >= 95 : ic === "⛈️") return 6;
          if (code === 56 || code === 57 || code === 66 || code === 67) return 5;
          if (ic === "🌨️" || ic === "❄️") return 4;
          if (ic === "🌧️") return 3;
@@ -1024,10 +1024,7 @@
          }
        }
        let severeCheck = null;
-       const hasThunder = windowSlots.some(s => {
-         const c = Number(s.weather?.code);
-         return c >= 95 || s.weather?.icon === "⛈️";
-       });
+       const hasThunder = windowSlots.some(s => (typeof s?.weather?.code === "number" && Number.isFinite(s.weather.code) && s.weather.code >= 0) ? s.weather.code >= 95 : s?.weather?.icon === "⛈️");
        const hasFreezingPrecip = windowSlots.some(s => {
          const c = Number(s.weather?.code);
          return c === 56 || c === 57 || c === 66 || c === 67;
@@ -1432,7 +1429,7 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       const hasThunder = windowSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+       const hasThunder = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
        const hasFreezing = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
        if (hasThunder && score > 25) {
          score = 25;
@@ -1452,7 +1449,7 @@
        for (let i = startIdx; i < endIdx; i++) {
          const sl = loc.slots[i];
          const wc = Number(sl?.weather?.code);
-         if (wc >= 95 || sl?.weather?.icon === "⛈️") hasThunder = true;
+         if ((typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️") hasThunder = true;
          else if ([56, 57, 66, 67].includes(wc)) hasFreezing = true;
        }
        if (hasThunder) return Math.min(score, 25);
@@ -1857,7 +1854,7 @@
          score = Math.min(score, 90);
          if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
        }
-       const hasThunderOn = windowSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+       const hasThunderOn = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
        const hasFreezingOn = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
        if (hasThunderOn && score > 25) {
          score = 25;
@@ -4763,7 +4760,7 @@
                  : `🛣️ <strong>${escapeHtml(opt.asphalt.label)}</strong>`;
                const surfNum = opt.effMode === "offroad" ? (opt.worstMud?.score ?? 0) : (opt.asphalt.penalty ?? 0);
                const optSlots = loc.slots.slice(opt.startIdx, opt.startIdx + opt.durHours);
-               const hasThunder = optSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
+               const hasThunder = optSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
                const hasFreezing = optSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
                return {
                  opt, idx, dayLbl, modeIcon, modeLbl, tempStr, rainStr, bft, windSpd, windDir,

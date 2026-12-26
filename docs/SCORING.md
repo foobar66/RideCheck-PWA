@@ -51,7 +51,7 @@ For each hour, precipitation is the **median** (middle value) of the available m
 | **Fog (`< 51`)** | `45`, `48` | 🌫️ Fog (`45`), 🌫️ Depositing rime fog (`48`) |
 | **Drizzle (`51–57`)** | `51`, `53`, `55` | 🌦️ Light drizzle (`51`), 🌦️ Moderate drizzle (`53`), 🌧️ Dense drizzle (`55`) |
 | **Freezing / ice** | `56`, `57`, `66`, `67` | 🌧️ Freezing drizzle (`56`, `57`), Freezing rain (`66`, `67`) — **severe** |
-| **Rain (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Light/moderate/heavy rain (`61/63/65`), 🌦️/🌧️/⛈️ Rain showers (`80/81/82`) |
+| **Rain (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Light/moderate/heavy rain (`61/63/65`), 🌦️/🌧️/🌧️ Rain showers (`80/81/82`) |
 | **Snow (`71–77`, `85–86`)** | `71`, `73`, `75`, `77`, `85`, `86` | 🌨️ Light/moderate snow (`71/73`), ❄️ Heavy snow (`75`), Snow grains (`77`), Snow showers (`85/86`) — **severe** |
 | **Thunderstorm (`95–99`)** | `95`, `96`, `99` | ⛈️ Thunderstorm (`95`), Thunderstorm with hail (`96`, `99`) — **severe** |
 

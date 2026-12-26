@@ -45,3 +45,10 @@ for(const mode of ["onroad","offroad"]){
     assert.ok(/onweer/i.test(html),"Expliciete uitleg over de weersgebonden aftrek ontbreekt");
   });
 }
+test("engine: WMO 82 (Hevige buien) gebruikt regenicoon en triggert geen onweerplafond van 25",()=>{
+  const e=loadEngine();
+  assert.equal(e.wmoInfo(82).icon,"🌧️");
+  const ss=slots(4,{weather:{code:82,icon:"⛈️",text:"Hevige buien"}});
+  assert.ok(e.computeWindowOffroadScore(ss,0,2,sun,"06:00","20:00")>25);
+  assert.ok(e.computeWindowOnroadScore(ss,0,2,sun,"06:00","20:00",new Map())>25);
+});

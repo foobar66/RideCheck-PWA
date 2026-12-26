@@ -152,7 +152,7 @@ const WMO_TABLE = {
   77: { text: "Sneeuwkorrels", icon: "🌨️" },
   80: { text: "Lichte buien", icon: "🌦️" },
   81: { text: "Matige buien", icon: "🌧️" },
-  82: { text: "Hevige buien", icon: "⛈️" },
+  82: { text: "Hevige buien", icon: "🌧️" },
   85: { text: "Sneeuwbuien", icon: "🌨️" },
   86: { text: "Zware sneeuwbuien", icon: "❄️" },
   95: { text: "Onweer", icon: "⛈️" },
@@ -1870,7 +1870,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   let hasFreezing = false;
   for (let i = startIdx; i < endIdx; i++) {
     const wc = roundInt(safeFloat(slots[i]?.weather?.code, -1));
-    if (wc >= 95 || slots[i]?.weather?.icon === "⛈️") hasThunder = true;
+    if (wc >= 95 || (wc < 0 && slots[i]?.weather?.icon === "⛈️")) hasThunder = true;
     else if (wc === 56 || wc === 57 || wc === 66 || wc === 67) hasFreezing = true;
   }
   if (hasThunder) score = Math.min(score, 25);
@@ -1964,7 +1964,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let hasFreezing = false;
   for (let i = startIdx; i < endIdx; i++) {
     const wc = roundInt(safeFloat(slots[i]?.weather?.code, -1));
-    if (wc >= 95 || slots[i]?.weather?.icon === "⛈️") hasThunder = true;
+    if (wc >= 95 || (wc < 0 && slots[i]?.weather?.icon === "⛈️")) hasThunder = true;
     else if (wc === 56 || wc === 57 || wc === 66 || wc === 67) hasFreezing = true;
   }
   if (hasThunder) score = Math.min(score, 25);

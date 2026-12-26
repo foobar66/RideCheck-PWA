@@ -53,7 +53,7 @@ Voor elk uur is de neerslag de **mediaan** (middelste waarde) van de beschikbare
 | **Mist (`< 51`)** | `45`, `48` | 🌫️ Mist (`45`), 🌫️ Rijpmist (`48`) |
 | **Motregen (`51–57`)** | `51`, `53`, `55` | 🌦️ Lichte motregen (`51`), 🌦️ Motregen (`53`), 🌧️ Dichte motregen (`55`) |
 | **IJzel / aanvriezend** | `56`, `57`, `66`, `67` | 🌧️ IJzel / motregen (`56`), Zware ijzel (`57`), Aanvriezende regen (`66`, `67`) — **gevaarlijk** |
-| **Regen (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Lichte/matige/zware regen (`61/63/65`), 🌦️/🌧️/⛈️ Buien (`80/81/82`) |
+| **Regen (`61–65`, `80–82`)** | `61`, `63`, `65`, `80–82` | 🌧️ Lichte/matige/zware regen (`61/63/65`), 🌦️/🌧️/🌧️ Buien (`80/81/82`) |
 | **Sneeuw (`71–77`, `85–86`)** | `71`, `73`, `75`, `77`, `85`, `86` | 🌨️ Lichte/matige sneeuw (`71/73`), ❄️ Zware sneeuw (`75`), Sneeuwkorrels (`77`), Sneeuwbuien (`85/86`) — **gevaarlijk** |
 | **Onweer (`95–99`)** | `95`, `96`, `99` | ⛈️ Onweer (`95`), Onweer met hagel (`96`), Zwaar onweer met hagel (`99`) — **gevaarlijk** |
 
