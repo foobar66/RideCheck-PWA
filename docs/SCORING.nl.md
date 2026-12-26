@@ -12,11 +12,11 @@ RideCheck berekent al zijn scores transparant in de browser: de weerengine staat
 
 | Gegevens | Bron | Bereik |
 | --- | --- | --- |
-| Uurlijks weer, bodemvocht, ET₀, zonnestraling, zicht | Open-Meteo Forecast | 7 voorbije dagen + 6 dagen vooruit |
+| Uurlijks weer, bodemvocht, ET₀ (referentie-evapotranspiratie / verdamping), zonnestraling, zicht | Open-Meteo Forecast | 7 voorbije dagen + 6 dagen vooruit |
 | Neerslag en weercode per weermodel | Open-Meteo (4 modellen) | 6 dagen vooruit |
 | Radar / nowcast | Buienradar (Benelux) of Open-Meteo `minutely_15` | ca. 2–3 uur |
-| Grondmetingen (België) | KMI/RMI automatische weerstations (AWS) | recente voorbije uren |
-| Luchthaven-weerswaarnemingen (Benelux & grensstreek) | NOAA AviationWeather.gov METAR (`/api/metar`) | laatste 3 uur |
+| Grondmetingen (België) | KMI (Koninklijk Meteorologisch Instituut) / RMI automatische weerstations (AWS, *Automatic Weather Station*) | recente voorbije uren |
+| Luchthaven-weerswaarnemingen (Benelux & grensstreek) | NOAA (*National Oceanic and Atmospheric Administration*) AviationWeather.gov METAR (*Meteorological Aerodrome Report*, `/api/metar`) | laatste 3 uur |
 | Luchtkwaliteit en pollen | Open-Meteo Air Quality | 5 dagen |
 
 De model-, luchtkwaliteit-, radar-, KMI- en METAR-aanvragen zijn optioneel: als er één faalt, wordt de dataset toch opgebouwd zonder die bron. Op publieke hosts kan een gewone start een voorspelling van minder dan 15 minuten oud hergebruiken. Zie de [gebruikershandleiding](../README.nl.md#7-onderweg-zonder-verbinding) voor offlineherstel.
@@ -114,7 +114,7 @@ Fijne motregen (`-DZ`) uit laaghangende stratusbewolking is een klassieke blinde
 - **Weermodellen (KNMI, AROME, ICON, ECMWF)** ronden zulke lichte stratus-motregen vaak af op `0,0 mm` en WMO-code `3` (*Bewolkt*).
 - **Luchthaven-METAR-stations** gebruiken optische *present weather*-sensoren (forward-scatter / disdrometers) én menselijke waarnemers die individuele druppeltjes op grootte en valsnelheid detecteren en direct `-DZ` of `DZ` melden.
 
-Binnen de Benelux- en grensstreekzone (`49,2–53,8° N`, `2,3–7,5° O`) vraagt RideCheck via `/api/metar` de laatste 3 uur aan METAR-berichten op van het dichtstbijzijnde van **22 luchthavenstations binnen 45 km** via de gratis publieke NOAA/AWC `aviationweather.gov` Data API (10 minuten Cloudflare Edge-cache per ICAO-code):
+Binnen de Benelux- en grensstreekzone (`49,2–53,8° N`, `2,3–7,5° O`) vraagt RideCheck via `/api/metar` de laatste 3 uur aan METAR-berichten op van het dichtstbijzijnde van **22 luchthavenstations binnen 45 km** via de gratis publieke NOAA/AWC (*Aviation Weather Center*) `aviationweather.gov` Data API (10 minuten Cloudflare Edge-cache per ICAO-code, *International Civil Aviation Organization*):
 
 | Regio | ICAO-stations |
 | --- | --- |
@@ -587,3 +587,39 @@ Door die bovengrenzen zie je bij een licht vochtig wegdek bijvoorbeeld nooit een
 3. **Afkappen onder- en bovenaan**: elke situatie met `>= 0,2 mm/u` regen of `mud_score >= 40` wordt samengedrukt op **`59`** (Offroad) of **`58`** (Onroad), en elke combinatie met `>= 100` totale strafpunten valt samen op **`0`**.
 
 Een score is dus een **samenvattende fietsbaarheidsindex**, geen unieke vingerafdruk van het weer — daarom toont de UI er ook altijd de onderliggende parameters (regen, modder, wind, waarschuwingen) naast.
+
+---
+
+## 11. Afkortingenlijst
+
+| Afkorting | Betekenis |
+| --- | --- |
+| **API** | *Application Programming Interface* — programmatische interface waarmee RideCheck weerdata ophaalt |
+| **AROME** | *Application of Research to Operations at Mesoscale* — fijnmazig weermodel van Météo-France |
+| **AWC** | *Aviation Weather Center* — luchtvaartweerdienst van NOAA |
+| **AWS** | *Automatic Weather Station* — automatisch grondweerstation (o.a. KMI) |
+| **Bft** | *Beaufort* — windkrachtschaal (`0–12`) |
+| **DWD** | *Deutscher Wetterdienst* — Duitse meteorologische dienst (beheerder van ICON) |
+| **EAQI / AQI** | *European Air Quality Index* — Europese luchtkwaliteitsindex |
+| **ECMWF** | *European Centre for Medium-Range Weather Forecasts* — Europees weermodelcentrum (IFS) |
+| **ET₀** | *Referentie-evapotranspiratie* (FAO-standaard, in mm) — maat voor verdamping / droging van bodem |
+| **GEM** | *Global Environmental Multiscale* — Canadees weermodel (Environment Canada) |
+| **GFS / HRRR** | *Global Forecast System* / *High-Resolution Rapid Refresh* — Amerikaanse weermodellen van NOAA |
+| **GPX** | *GPS Exchange Format* — standaard bestandsformaat voor fietsroutes |
+| **ICAO** | *International Civil Aviation Organization* — 4-letterige luchthavencode (bv. `EBBR` voor Brussel-Nationaal) |
+| **ICON** | *Icosahedral Nonhydrostatic* — weermodel van DWD (`ICON-EU` en `ICON Global`) |
+| **KMI / RMI** | *Koninklijk Meteorologisch Instituut van België* / *Royal Meteorological Institute* |
+| **KNMI** | *Koninklijk Nederlands Meteorologisch Instituut* (beheerder van HARMONIE) |
+| **METAR** | *Meteorological Aerodrome Report* — gestandaardiseerd halfuurlijks luchthaven-weerbericht |
+| **MTB** | *Mountainbike* |
+| **NOAA** | *National Oceanic and Atmospheric Administration* — Amerikaanse weer- en oceaanorganisatie |
+| **NWP** | *Numerical Weather Prediction* — numeriek (rooster)weermodel |
+| **OSM** | *OpenStreetMap* — open kaartdatabase voor kaarten, wegdektypes en POI's |
+| **PM₂.₅ / PM₁₀** | *Particulate Matter* — fijnstofdeeltjes kleiner dan `2,5 µm` resp. `10 µm` |
+| **POI** | *Point of Interest* — nuttig punt langs een route (café, bakkerij, drinkwaterpunt) |
+| **PWA** | *Progressive Web App* — installeerbare webapplicatie met offline-ondersteuning |
+| **RV / RH** | *Relatieve luchtvochtigheid* / *Relative Humidity* (in `%`) |
+| **UI** | *User Interface* — gebruikersinterface |
+| **UTC** | *Coordinated Universal Time* — internationale standaard-wereldtijd |
+| **UV** | *Ultraviolet* — zonkrachtindex |
+| **WMO** | *World Meteorological Organization* — internationale standaard voor weercodes (`0–99`) |

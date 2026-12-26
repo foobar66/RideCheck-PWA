@@ -10,11 +10,11 @@ RideCheck computes its scores transparently in the browser: the weather engine l
 
 | Data | Source | Range |
 | --- | --- | --- |
-| Hourly weather, soil moisture, ET₀, radiation, visibility | Open-Meteo Forecast | 7 past days + 6 forecast days |
+| Hourly weather, soil moisture, ET₀ (reference evapotranspiration), radiation, visibility | Open-Meteo Forecast | 7 past days + 6 forecast days |
 | Precipitation and weather code per model | Open-Meteo (4 models) | 6 forecast days |
 | Radar / nowcast | Buienradar (Benelux) or Open-Meteo `minutely_15` | about 2–3 h |
-| Ground observations (Belgium) | KMI/RMI automatic weather stations | recent hours |
-| Airport present weather (Benelux & border) | NOAA AviationWeather.gov METAR (`/api/metar`) | last 3 hours |
+| Ground observations (Belgium) | KMI / RMI (Royal Meteorological Institute of Belgium) Automatic Weather Stations (AWS) | recent hours |
+| Airport present weather (Benelux & border) | NOAA (National Oceanic and Atmospheric Administration) AviationWeather.gov METAR (Meteorological Aerodrome Report, `/api/metar`) | last 3 hours |
 | Air quality and pollen | Open-Meteo Air Quality | 5 days |
 
 The model, air-quality, radar, KMI and METAR requests are optional: if one fails, the payload is still built without it. On public hosts a normal start can reuse a forecast saved less than 15 minutes ago. See the [user guide](../README.md#7-riding-offline) for offline recovery.
@@ -111,10 +111,10 @@ Fine drizzle (`-DZ`) falling from low stratus clouds is a well-known blind spot 
 
 - **Automatic rain gauges (e.g. KMI tipping buckets)** measure liquid volume and often stay at `0.0 mm/h` during prolonged light drizzle (`0.01–0.03 mm/h`) because droplets evaporate or fail to trip the ~`0.1 mm` bucket threshold.
 - **Weather radar (e.g. Buienradar)** scales with the sixth power of droplet diameter ($D^6$) and scans above low stratus (~`250 m`), so fine drizzle produces virtually no radar echo.
-- **NWP models (KNMI, AROME, ICON, ECMWF)** frequently round trace stratus drizzle down to `0.0 mm` and WMO code `3` (*Overcast*).
+- **NWP (Numerical Weather Prediction) models (KNMI, AROME, ICON, ECMWF)** frequently round trace stratus drizzle down to `0.0 mm` and WMO code `3` (*Overcast*).
 - **Airport METAR stations** use optical forward-scatter present-weather sensors (disdrometers) and human observers that detect individual droplets by size and fall speed, immediately reporting `-DZ` or `DZ`.
 
-Within the Benelux & border bounding box (`49.2–53.8° N`, `2.3–7.5° E`), RideCheck queries `/api/metar` for the nearest of **22 airport stations within 45 km** via the free public NOAA/AWC `aviationweather.gov` Data API (last 3 hours, 10-minute Cloudflare Edge cache per ICAO station):
+Within the Benelux & border bounding box (`49.2–53.8° N`, `2.3–7.5° E`), RideCheck queries `/api/metar` for the nearest of **22 airport stations within 45 km** via the free public NOAA/AWC (Aviation Weather Center) `aviationweather.gov` Data API (last 3 hours, 10-minute Cloudflare Edge cache per ICAO — International Civil Aviation Organization — station):
 
 | Country | ICAO stations |
 | --- | --- |
@@ -589,3 +589,39 @@ Because of these caps, a slightly damp road can never score `82` or `88` (everyt
 3. **Clamping at the top and bottom**: any situation with `>= 0.2 mm/h` rain or `mud_score >= 40` is compressed onto **`59`** (Offroad) or **`58`** (Onroad), and any combination with `>= 100` total penalty points collapses onto **`0`**.
 
 A score is therefore a **summary rideability index**, not a unique weather fingerprint — which is why the UI always displays the underlying parameters (rain, mud, wind, warnings) alongside it.
+
+---
+
+## 11. Glossary of Abbreviations
+
+| Abbreviation | Meaning |
+| --- | --- |
+| **API** | Application Programming Interface — programmatic endpoint used to fetch weather data |
+| **AROME** | Application of Research to Operations at Mesoscale — high-resolution Météo-France weather model |
+| **AWC** | Aviation Weather Center — NOAA's aviation meteorology service |
+| **AWS** | Automatic Weather Station — automated ground observation station (e.g. KMI/RMI) |
+| **Bft** | Beaufort — wind force scale (`0–12`) |
+| **DWD** | Deutscher Wetterdienst — German Meteorological Service (operator of ICON) |
+| **EAQI / AQI** | European Air Quality Index |
+| **ECMWF** | European Centre for Medium-Range Weather Forecasts (IFS model) |
+| **ET₀** | Reference evapotranspiration (FAO standard, in mm) — measure of soil drying/evaporation |
+| **GEM** | Global Environmental Multiscale — Environment Canada weather model |
+| **GFS / HRRR** | Global Forecast System / High-Resolution Rapid Refresh — NOAA US weather models |
+| **GPX** | GPS Exchange Format — standard file format for cycling routes |
+| **ICAO** | International Civil Aviation Organization — 4-letter airport identifier (e.g. `EBBR` for Brussels Airport) |
+| **ICON** | Icosahedral Nonhydrostatic — DWD weather model (`ICON-EU` and `ICON Global`) |
+| **KMI / RMI** | Koninklijk Meteorologisch Instituut / Royal Meteorological Institute of Belgium |
+| **KNMI** | Royal Netherlands Meteorological Institute (operator of HARMONIE) |
+| **METAR** | Meteorological Aerodrome Report — standardized half-hourly airport weather observation |
+| **MTB** | Mountain bike |
+| **NOAA** | National Oceanic and Atmospheric Administration |
+| **NWP** | Numerical Weather Prediction — grid-based computer weather forecast model |
+| **OSM** | OpenStreetMap — open map database used for tiles, road surfaces, and POIs |
+| **PM₂.₅ / PM₁₀** | Particulate Matter — airborne fine dust smaller than `2.5 µm` / `10 µm` |
+| **POI** | Point of Interest — useful stop along a route (café, bakery, drinking water) |
+| **PWA** | Progressive Web App — installable web application with offline support |
+| **RH / RV** | Relative Humidity / *Relatieve luchtvochtigheid* (in `%`) |
+| **UI** | User Interface |
+| **UTC** | Coordinated Universal Time |
+| **UV** | Ultraviolet — solar UV index |
+| **WMO** | World Meteorological Organization — international standard for weather codes (`0–99`) |
