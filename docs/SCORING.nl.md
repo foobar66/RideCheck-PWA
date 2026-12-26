@@ -87,7 +87,13 @@ Fijne motregen (`-DZ`) uit laaghangende stratusbewolking is een klassieke blinde
 - **Weermodellen (KNMI, AROME, ICON, ECMWF)** ronden zulke lichte stratus-motregen vaak af op `0,0 mm` en WMO-code `3` (*Bewolkt*).
 - **Luchthaven-METAR-stations** gebruiken optische *present weather*-sensoren (forward-scatter / disdrometers) én menselijke waarnemers die individuele druppeltjes op grootte en valsnelheid detecteren en direct `-DZ` of `DZ` melden.
 
-Binnen de Benelux- en grensstreekzone (`49,2–53,8° N`, `2,3–7,5° O`) vraagt RideCheck via `/api/metar` de laatste 3 uur aan METAR-berichten op van het dichtstbijzijnde van **22 luchthavenstations binnen 45 km** (`EBBR`, `EBAW`, `EBCI`, `EBLG`, `EBOS`, `EBKT`, `EBBE`, `EBBL`, `EBFS`, `EBCV`, `EHAM`, `EHRD`, `EHEH`, `EHBK`, `EHWO`, `EHGR`, `EHGG`, `EHLW`, `ELLX`, `LFQQ`, `EDDK`, `EDDL`) via de gratis publieke NOAA/AWC `aviationweather.gov` Data API (10 minuten Cloudflare Edge-cache per ICAO-code).
+Binnen de Benelux- en grensstreekzone (`49,2–53,8° N`, `2,3–7,5° O`) vraagt RideCheck via `/api/metar` de laatste 3 uur aan METAR-berichten op van het dichtstbijzijnde van **22 luchthavenstations binnen 45 km** via de gratis publieke NOAA/AWC `aviationweather.gov` Data API (10 minuten Cloudflare Edge-cache per ICAO-code):
+
+| Regio | ICAO-stations |
+| --- | --- |
+| **België (10)** | `EBBR` Brussel-Nationaal (Zaventem), `EBAW` Antwerpen (Deurne), `EBCI` Charleroi (Brussels South), `EBLG` Luik (Bierset), `EBOS` Oostende–Brugge, `EBKT` Kortrijk–Wevelgem, `EBBE` Bevekom (Beauvechain), `EBBL` Kleine-Brogel, `EBFS` Florennes, `EBCV` Chièvres |
+| **Nederland (8)** | `EHAM` Amsterdam Schiphol, `EHRD` Rotterdam The Hague, `EHEH` Eindhoven, `EHBK` Maastricht Aachen, `EHWO` Woensdrecht, `EHGR` Gilze-Rijen, `EHGG` Groningen Eelde, `EHLW` Leeuwarden |
+| **Grensstreek (4)** | `ELLX` Luxemburg (Findel, LU), `LFQQ` Rijsel / Lille–Lesquin (FR), `EDDK` Keulen/Bonn (DE), `EDDL` Düsseldorf (DE) |
 
 #### Vertaling van METAR `wxString` naar WMO-weercode
 

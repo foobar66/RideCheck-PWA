@@ -87,7 +87,13 @@ Fine drizzle (`-DZ`) falling from low stratus clouds is a well-known blind spot 
 - **NWP models (KNMI, AROME, ICON, ECMWF)** frequently round trace stratus drizzle down to `0.0 mm` and WMO code `3` (*Overcast*).
 - **Airport METAR stations** use optical forward-scatter present-weather sensors (disdrometers) and human observers that detect individual droplets by size and fall speed, immediately reporting `-DZ` or `DZ`.
 
-Within the Benelux & border bounding box (`49.2–53.8° N`, `2.3–7.5° E`), RideCheck queries `/api/metar` for the nearest of **22 airport stations within 45 km** (`EBBR`, `EBAW`, `EBCI`, `EBLG`, `EBOS`, `EBKT`, `EBBE`, `EBBL`, `EBFS`, `EBCV`, `EHAM`, `EHRD`, `EHEH`, `EHBK`, `EHWO`, `EHGR`, `EHGG`, `EHLW`, `ELLX`, `LFQQ`, `EDDK`, `EDDL`) via the free public NOAA/AWC `aviationweather.gov` Data API (last 3 hours, 10-minute Cloudflare Edge cache per ICAO station).
+Within the Benelux & border bounding box (`49.2–53.8° N`, `2.3–7.5° E`), RideCheck queries `/api/metar` for the nearest of **22 airport stations within 45 km** via the free public NOAA/AWC `aviationweather.gov` Data API (last 3 hours, 10-minute Cloudflare Edge cache per ICAO station):
+
+| Country | ICAO stations |
+| --- | --- |
+| **Belgium (10)** | `EBBR` Brussels Airport (Zaventem), `EBAW` Antwerp (Deurne), `EBCI` Charleroi (Brussels South), `EBLG` Liège (Bierset), `EBOS` Ostend–Bruges, `EBKT` Kortrijk–Wevelgem, `EBBE` Beauvechain, `EBBL` Kleine-Brogel, `EBFS` Florennes, `EBCV` Chièvres |
+| **Netherlands (8)** | `EHAM` Amsterdam Schiphol, `EHRD` Rotterdam The Hague, `EHEH` Eindhoven, `EHBK` Maastricht Aachen, `EHWO` Woensdrecht, `EHGR` Gilze-Rijen, `EHGG` Groningen Eelde, `EHLW` Leeuwarden |
+| **Border (4)** | `ELLX` Luxembourg (Findel, LU), `LFQQ` Lille–Lesquin (FR), `EDDK` Cologne/Bonn (DE), `EDDL` Düsseldorf (DE) |
 
 #### METAR `wxString` to WMO code mapping
 
