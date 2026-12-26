@@ -444,6 +444,13 @@
        return { hasThunder, hasFreezing };
      }
 
+     function getSevereWeatherCap(slots) {
+       const { hasThunder, hasFreezing } = getSevereWeatherFlags(slots);
+       if (hasThunder) return { limit: 25, reason: "thunder" };
+       if (hasFreezing) return { limit: 35, reason: "freezing" };
+       return null;
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1553,13 +1560,14 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       const { hasThunder, hasFreezing } = getSevereWeatherFlags(windowSlots);
-       if (hasThunder && score > 25) {
-         score = 25;
-         rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
-       } else if (hasFreezing && score > 35) {
-         score = 35;
-         rows.push([tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]);
+       const severeCap = getSevereWeatherCap(windowSlots);
+       if (severeCap && score > severeCap.limit) {
+         score = severeCap.limit;
+         rows.push(
+           severeCap.reason === "thunder"
+             ? [tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]
+             : [tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]
+         );
        }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }
@@ -1568,10 +1576,8 @@
        if (score === null || score === undefined) return score;
        const slots = Array.isArray(loc?.slots) ? loc.slots : [];
        const endIdx = Math.min(slots.length, startIdx + hours);
-       const { hasThunder, hasFreezing } = getSevereWeatherFlags(slots.slice(startIdx, endIdx));
-       if (hasThunder) return Math.min(score, 25);
-       if (hasFreezing) return Math.min(score, 35);
-       return score;
+       const cap = getSevereWeatherCap(slots.slice(startIdx, endIdx));
+       return cap ? Math.min(score, cap.limit) : score;
      }
 
      function computeOffroadRideScore(loc, startIdx, hours) {
@@ -1971,13 +1977,14 @@
          score = Math.min(score, 90);
          if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
        }
-       const { hasThunder: hasThunderOn, hasFreezing: hasFreezingOn } = getSevereWeatherFlags(windowSlots);
-       if (hasThunderOn && score > 25) {
-         score = 25;
-         rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
-       } else if (hasFreezingOn && score > 35) {
-         score = 35;
-         rows.push([tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]);
+       const severeCap = getSevereWeatherCap(windowSlots);
+       if (severeCap && score > severeCap.limit) {
+         score = severeCap.limit;
+         rows.push(
+           severeCap.reason === "thunder"
+             ? [tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]
+             : [tr("Aanvriezende regen/ijzel: maximumscore 35", "Freezing rain/ice: max score 35"), "max 35"]
+         );
        }
        return { score: Math.max(0, Math.min(100, score)), rows };
      }

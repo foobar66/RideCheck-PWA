@@ -368,3 +368,72 @@ test("getRideWeatherExtremes handles temperatures, gusts, missing data, and keep
   assert.equal(offMissing.score, 75);
   assert.equal(onMissing.score, 75);
 });
+
+test("getSevereWeatherCap centralizes thunderstorm (25) and freezing (35) caps across scoring and details", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+
+  // Direct unit checks
+  const thunder = app.run('getSevereWeatherCap([{ weather: { code: 95 } }])');
+  assert.deepEqual({ limit: thunder.limit, reason: thunder.reason }, { limit: 25, reason: "thunder" });
+
+  const freezing = app.run('getSevereWeatherCap([{ weather: { code: 66 } }])');
+  assert.deepEqual({ limit: freezing.limit, reason: freezing.reason }, { limit: 35, reason: "freezing" });
+
+  // Thunderstorm takes precedence over freezing precipitation when both appear in window
+  const both = app.run('getSevereWeatherCap([{ weather: { code: 66 } }, { weather: { code: 99 } }])');
+  assert.deepEqual({ limit: both.limit, reason: both.reason }, { limit: 25, reason: "thunder" });
+
+  // WMO 82 with legacy ⛈️ icon and normal weather produce no cap
+  assert.equal(app.run('getSevereWeatherCap([{ weather: { code: 82, icon: "⛈️" } }])'), null);
+  assert.equal(app.run('getSevereWeatherCap([{ weather: { code: 1, icon: "🌤️" } }])'), null);
+  assert.equal(app.run("getSevereWeatherCap([])"), null);
+
+  // Integration check across Offroad/Onroad details and applySevereWeatherCap
+  const reset = () => {
+    for (let i = 0; i <= 2; i++) {
+      loc.slots[i].precip_mm = 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+      loc.slots[i].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+    }
+  };
+
+  // Freezing precipitation caps both at 35 with matching row
+  reset();
+  loc.slots[0].weather = { code: 56, icon: "🌧️", text: "Aanvriezende motregen" };
+  const offFreeze = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onFreeze = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offFreeze.score, 35);
+  assert.equal(onFreeze.score, 35);
+  assert.ok(offFreeze.rows.some(r => r[1] === "max 35"));
+  assert.ok(onFreeze.rows.some(r => r[1] === "max 35"));
+  assert.equal(app.run("applySevereWeatherCap(appData.locations.grimbergen, 0, 2, 90)"), 35);
+  assert.equal(app.run("applySevereWeatherCap(appData.locations.grimbergen, 0, 2, 20)"), 20);
+
+  // Thunderstorm + freezing caps both at 25 (thunder wins) and skips cap row if score already <= 25
+  reset();
+  loc.slots[0].weather = { code: 66, icon: "🌧️", text: "Aanvriezende regen" };
+  loc.slots[1].weather = { code: 95, icon: "⛈️", text: "Onweer" };
+  const offThunder = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onThunder = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offThunder.score, 25);
+  assert.equal(onThunder.score, 25);
+  assert.ok(offThunder.rows.some(r => r[1] === "max 25"));
+  assert.ok(onThunder.rows.some(r => r[1] === "max 25"));
+  assert.equal(app.run("applySevereWeatherCap(appData.locations.grimbergen, 0, 2, 90)"), 25);
+
+  // When score is already <= 25 (e.g., extreme mud + rain + wind + cold), no cap row is appended
+  loc.slots[0].mud.score = 95;
+  loc.slots[0].mud.frozen = true;
+  loc.slots[0].temp_c = 0;
+  loc.slots[0].wind = { speed_kmh: 50, gusts_kmh: 60, bft: 7 };
+  loc.slots[1].precip_mm = 5;
+  const offAlreadyLow = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.ok(offAlreadyLow.score <= 25);
+  assert.ok(!offAlreadyLow.rows.some(r => r[1] === "max 25" || r[1] === "max 35"));
+});
