@@ -714,18 +714,62 @@ test("buildAsphaltPresentation builds labels, colors, notes, fog suffixes, and t
   const base = {
     pNow: 0, r3: 0, r6: 0, r12: 0, r24: 0, effR3: 0, effR6: 0,
     temp: 15, hum: 65, solar: 200, wind: 10, vis: 10000, wmo: 1,
-    heavyDrizzle: false, lightDrizzle: false,
+    heavyDrizzle: false,
   };
   const pres = (overrides) => app.run(`buildAsphaltPresentation(${JSON.stringify({ ...base, ...overrides })})`);
 
-  assert.equal(pres({ level: "dry", roadPenalty: 0 }).label, "Droog");
-  assert.equal(pres({ level: "dry", roadPenalty: 0, vis: 400 }).label, "Droog (mist)");
-  assert.match(pres({ level: "dry", roadPenalty: 0, vis: 400 }).note, /Dichte mist/);
-  assert.match(pres({ level: "dry", roadPenalty: 0, vis: 800 }).note, /Mistig/);
-  assert.equal(pres({ level: "unknown", roadPenalty: 0 }).label, "Onbekend");
-  assert.equal(pres({ level: "damp", roadPenalty: 10, lightDrizzle: true }).label, "Licht vochtig");
-  assert.equal(pres({ level: "damp", roadPenalty: 14, heavyDrizzle: true, wmo: 53 }).label, "Licht vochtig");
-  assert.equal(pres({ level: "wet", roadPenalty: 32, pNow: 0.2 }).label, "Nat");
-  assert.equal(pres({ level: "puddles", roadPenalty: 40, pNow: 0.8 }).label, "Nat / plassen");
-  assert.equal(pres({ level: "icy", roadPenalty: 55, temp: 0.5, hum: 92 }).label, "Glad / ijzelkans");
+  assert.equal(pres({ level: "dry", roadPenalty: 0, reason: "dry" }).label, "Droog");
+  assert.equal(pres({ level: "dry", roadPenalty: 0, reason: "dry", vis: 400 }).label, "Droog (mist)");
+  assert.match(pres({ level: "dry", roadPenalty: 0, reason: "dry", vis: 400 }).note, /Dichte mist/);
+  assert.match(pres({ level: "dry", roadPenalty: 0, reason: "dry", vis: 800 }).note, /Mistig/);
+  assert.equal(pres({ level: "unknown", roadPenalty: 0, reason: "missingData" }).label, "Onbekend");
+  assert.equal(pres({ level: "damp", roadPenalty: 10, reason: "damp10Drizzle" }).label, "Licht vochtig");
+  assert.equal(pres({ level: "damp", roadPenalty: 14, reason: "damp14HeavyDrizzle", heavyDrizzle: true, wmo: 53 }).label, "Licht vochtig");
+  assert.equal(pres({ level: "wet", roadPenalty: 32, reason: "wetPrecip", pNow: 0.2 }).label, "Nat");
+  assert.equal(pres({ level: "puddles", roadPenalty: 40, reason: "puddlesPrecip", pNow: 0.8 }).label, "Nat / plassen");
+  assert.equal(pres({ level: "icy", roadPenalty: 55, reason: "icyHumidity", temp: 0.5, hum: 92 }).label, "Glad / ijzelkans");
+});
+
+test("classifyAsphalt reason fixes icy-drizzle, dew trigger localization, and puddles 6h vs 3h presentation", () => {
+  const app = loadAppRuntime();
+
+  // 1. Icy due to light drizzle at 1°C and 80% RH (humidity < 90%) -> reason icyDrizzle
+  const icySlot = { precip_mm: 0, temp_c: 1.0, humidity_pct: 80, solar_wm2: 0, wind: { speed_kmh: 5 }, visibility_m: 10000, weather: { code: 51 }, mud: {} };
+  const icyNl = app.run(`computeAsphaltStatus(${JSON.stringify(icySlot)})`);
+  assert.equal(icyNl.level, "icy");
+  assert.equal(icyNl.breakdown.reason, "icyDrizzle");
+  assert.match(icyNl.note, /lichte motregen/);
+  assert.doesNotMatch(icyNl.note, /80% luchtvochtigheid/);
+  assert.match(icyNl.breakdown.trigger, /lichte motregen/);
+
+  // 2. Dew at 97% RH, 0 solar, 5 km/h wind, no recent rain -> reason damp10Dew with wind < 12 and localized sun
+  const dewSlot = { precip_mm: 0, temp_c: 12, humidity_pct: 97, solar_wm2: 0, wind: { speed_kmh: 5 }, visibility_m: 10000, weather: { code: 3 }, mud: {} };
+  const dewNl = app.run(`computeAsphaltStatus(${JSON.stringify(dewSlot)})`);
+  assert.equal(dewNl.level, "damp");
+  assert.equal(dewNl.penalty, 10);
+  assert.equal(dewNl.breakdown.reason, "damp10Dew");
+  assert.match(dewNl.breakdown.trigger, /97% ≥ 97%, zon 0 < 80 W\/m², wind 5 < 12 km\/u/);
+
+  // 3. Puddles triggered by effR6 (3.2 >= 3.0) while effR3 (0.9 < 1.5) -> note cites 4.6 mm in 6u, NOT 1.6 mm in 3u
+  const pudSlot = { precip_mm: 0, temp_c: 20, humidity_pct: 60, solar_wm2: 300, wind: { speed_kmh: 20 }, visibility_m: 10000, weather: { code: 2 }, mud: { rain_3h_mm: 1.6, rain_6h_mm: 4.6 } };
+  const pudNl = app.run(`computeAsphaltStatus(${JSON.stringify(pudSlot)})`);
+  assert.equal(pudNl.level, "puddles");
+  assert.equal(pudNl.breakdown.reason, "puddlesEffR6");
+  assert.match(pudNl.note, /4\.6 mm in 6u/);
+  assert.doesNotMatch(pudNl.note, /1\.6 mm in 3u/);
+  assert.match(pudNl.breakdown.trigger, /effR6 3\.20 ≥ 3\.0 mm/);
+
+  // Verify English localization (no Dutch "zon" leaking, accurate drizzle & 6h note)
+  app.set("lang", "en");
+  const icyEn = app.run(`computeAsphaltStatus(${JSON.stringify(icySlot)})`);
+  assert.match(icyEn.note, /light drizzle/);
+  assert.doesNotMatch(icyEn.note, /80% humidity/);
+
+  const dewEn = app.run(`computeAsphaltStatus(${JSON.stringify(dewSlot)})`);
+  assert.match(dewEn.breakdown.trigger, /sun 0 < 80 W\/m², wind 5 < 12 km\/h/);
+  assert.doesNotMatch(dewEn.breakdown.trigger, /\bzon\b/);
+
+  const pudEn = app.run(`computeAsphaltStatus(${JSON.stringify(pudSlot)})`);
+  assert.match(pudEn.note, /4\.6 mm in 6h/);
+  assert.doesNotMatch(pudEn.note, /1\.6 mm in 3h/);
 });

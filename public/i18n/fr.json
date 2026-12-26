@@ -507,6 +507,8 @@
     "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Les mesures pluviométriques réelles de l'IRM (48h) affinent l'indice de boue et l'état de la chaussée.",
     "drizzle": "bruine",
     "light drizzle": "bruine légère",
+    "sun": "soleil",
+    "wind": "vent",
     "No precipitation data": "Aucune donnée de précipitation",
     "No wet-road rule triggered": "Aucune règle de chaussée mouillée déclenchée",
     "Details — full calculation ↗": "Détails — calcul complet ↗",
@@ -785,6 +787,10 @@
     [
       "^(.+) mm/h precip$",
       "$1 mm/h de précip."
+    ],
+    [
+      "^(.+) mm rain in 3h$",
+      "$1 mm de pluie en 3h"
     ],
     [
       "^(.+) mm rain in 6h$",

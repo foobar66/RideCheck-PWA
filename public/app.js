@@ -1651,59 +1651,67 @@
        heavyDrizzle, lightDrizzle,
        hasPrecipNow, hasRecentRain
      }) {
-       if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
-         return { level: "icy", roadPenalty: 55, wetness: 90 };
+       if (temp <= 1.0) {
+         if (pNow >= 0.05) return { level: "icy", roadPenalty: 55, wetness: 90, reason: "icyPrecip" };
+         if (effR3 >= 0.15) return { level: "icy", roadPenalty: 55, wetness: 90, reason: "icyEffR3" };
+         if (effR6 >= 0.3) return { level: "icy", roadPenalty: 55, wetness: 90, reason: "icyEffR6" };
+         if (hum >= 90) return { level: "icy", roadPenalty: 55, wetness: 90, reason: "icyHumidity" };
+         if (lightDrizzle || heavyDrizzle) return { level: "icy", roadPenalty: 55, wetness: 90, reason: "icyDrizzle" };
        }
-       if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
-         return { level: "puddles", roadPenalty: 40, wetness: 80 };
+       if (pNow >= 0.5) return { level: "puddles", roadPenalty: 40, wetness: 80, reason: "puddlesPrecip" };
+       if (effR3 >= 1.5) return { level: "puddles", roadPenalty: 40, wetness: 80, reason: "puddlesEffR3" };
+       if (effR6 >= 3.0) return { level: "puddles", roadPenalty: 40, wetness: 80, reason: "puddlesEffR6" };
+
+       if (pNow >= 0.1) return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetPrecip" };
+       if (effR3 >= 0.3) return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetEffR3" };
+       if (effR6 >= 1.0) return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetEffR6" };
+       if (heavyDrizzle && hum >= 85) return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetDrizzle" };
+       if (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetSaturated" };
+       if ((r24 >= 5.0 && temp < 10 && hum >= 78) || (r24 >= 3.0 && temp < 6 && hum >= 82)) {
+         return { level: "wet", roadPenalty: 32, wetness: 55, reason: "wetDayRain" };
        }
+
+       if (effR6 >= 0.35) return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14EffR6" };
+       if (heavyDrizzle) return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14HeavyDrizzle" };
+       if (lightDrizzle && hum >= 88) return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14LightDrizzle" };
+       if (r6 >= 0.4 && hum >= 82 && temp < 12) return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14Rain6" };
+       if (r12 >= 0.8 && temp < 10 && hum >= 85) return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14Rain12" };
+       if (hum >= 93 && solar < 100 && (r6 >= 0.2 || r12 >= 0.6 || r24 >= 2.0)) {
+         return { level: "damp", roadPenalty: 14, wetness: 42, reason: "damp14Saturated" };
+       }
+
+       if (pNow >= 0.05) return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Precip" };
+       if (effR3 >= 0.1) return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10EffR3" };
+       if (effR6 >= 0.2) return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10EffR6" };
+       if (lightDrizzle) return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Drizzle" };
+       if (r12 >= 0.4 && temp < 12 && hum >= 78) return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Rain12" };
        if (
-         pNow >= 0.1 ||
-         effR3 >= 0.3 ||
-         effR6 >= 1.0 ||
-         (heavyDrizzle && hum >= 85) ||
-         (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ||
-         (r24 >= 5.0 && temp < 10 && hum >= 78) ||
-         (r24 >= 3.0 && temp < 6 && hum >= 82)
-       ) {
-         return { level: "wet", roadPenalty: 32, wetness: 55 };
-       }
-       if (
-         effR6 >= 0.35 ||
-         heavyDrizzle ||
-         (lightDrizzle && hum >= 88) ||
-         (r6 >= 0.4 && hum >= 82 && temp < 12) ||
-         (r12 >= 0.8 && temp < 10 && hum >= 85) ||
-         (hum >= 93 && solar < 100 && (r6 >= 0.2 || r12 >= 0.6 || r24 >= 2.0))
-       ) {
-         return { level: "damp", roadPenalty: 14, wetness: 42 };
-       }
-       if (
-         pNow >= 0.05 ||
-         effR3 >= 0.1 ||
-         effR6 >= 0.2 ||
-         lightDrizzle ||
-         (r12 >= 0.4 && temp < 12 && hum >= 78) ||
          (r24 >= 0.8 && temp < 10 && hum >= 85) ||
          (r24 >= 1.5 && temp < 8 && hum >= 65) ||
          (r24 >= 2.0 && temp < 12 && hum >= 72) ||
-         (r24 >= 4.0 && temp < 10) ||
-         (hum >= 95 && solar < 80 && (r24 >= 0.2 || r12 >= 0.1 || (hum >= 97 && wind < 12)))
+         (r24 >= 4.0 && temp < 10)
        ) {
-         return { level: "damp", roadPenalty: 10, wetness: 30 };
+         return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Rain24" };
        }
+       if (hum >= 95 && solar < 80 && (r24 >= 0.2 || r12 >= 0.1)) {
+         return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Saturated" };
+       }
+       if (hum >= 97 && solar < 80 && wind < 12) {
+         return { level: "damp", roadPenalty: 10, wetness: 30, reason: "damp10Dew" };
+       }
+
        if (!hasPrecipNow && !hasRecentRain) {
-         return { level: "unknown", roadPenalty: 0, wetness: 0 };
+         return { level: "unknown", roadPenalty: 0, wetness: 0, reason: "missingData" };
        }
-       return { level: "dry", roadPenalty: 0, wetness: 8 };
+       return { level: "dry", roadPenalty: 0, wetness: 8, reason: "dry" };
      }
 
-     // Presentatielaag voor wegdekstatus: labels, kleuren, uitlegteksten en detail-trigger.
+     // Presentatielaag voor wegdekstatus: labels, kleuren, uitlegteksten en detail-trigger op basis van `reason`.
      function buildAsphaltPresentation({
-       level, roadPenalty,
+       level, roadPenalty, reason,
        pNow, r3, r6, r12, r24, effR3, effR6,
        temp, hum, solar, wind, vis, wmo,
-       heavyDrizzle, lightDrizzle
+       heavyDrizzle
      }) {
        const fogSuffix = vis < 500
                              ? tr(" 🌫️ Dichte mist (<500 m) — zet je fietslichten aan!", " 🌫️ Dense fog (<500 m) — turn on your bike lights!")
@@ -1713,10 +1721,14 @@
        const tRnd = Math.round(temp);
        const hRnd = Math.round(hum);
        if (level === "icy") {
-         const icyCause = pNow >= 0.05
+         const icyCause = reason === "icyPrecip"
                         ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
-                        : r6 >= 0.2
+                        : reason === "icyEffR3"
+                        ? tr(`${r3.toFixed(1)} mm regen in 3u`, `${r3.toFixed(1)} mm rain in 3h`)
+                        : reason === "icyEffR6"
                         ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
+                        : reason === "icyDrizzle"
+                        ? (heavyDrizzle ? tr("motregen", "drizzle") : tr("lichte motregen", "light drizzle"))
                         : tr(`${hRnd}% luchtvochtigheid`, `${hRnd}% humidity`);
          return {
            label: tr("Glad / ijzelkans", "Icy / slippery"),
@@ -1729,17 +1741,17 @@
          };
        }
        if (level === "puddles") {
-         const pudNote = pNow >= 0.5
+         const pudNote = reason === "puddlesPrecip"
                        ? tr(
                          `Actieve regen (${pNow.toFixed(1)} mm/u) met plassen en opspattend water op het wegdek.`,
                          `Active rain (${pNow.toFixed(1)} mm/h) with puddles and road spray.`
                        )
                        : tr(
-                         `Nat wegdek met plassen na ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
-                         `Wet road with puddles after ${r3 >= 1.5 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
+                         `Nat wegdek met plassen na ${reason === "puddlesEffR3" ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} (droogt traag bij ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
+                         `Wet road with puddles after ${reason === "puddlesEffR3" ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} (slow drying at ${tRnd}°C and ${hRnd}% RH).`
                        );
-         const pudTrigger = pNow >= 0.5 ? `P ${pNow.toFixed(2)} ≥ 0.5 mm/u`
-           : effR3 >= 1.5 ? `effR3 ${effR3.toFixed(2)} ≥ 1.5 mm`
+         const pudTrigger = reason === "puddlesPrecip" ? `P ${pNow.toFixed(2)} ≥ 0.5 mm/u`
+           : reason === "puddlesEffR3" ? `effR3 ${effR3.toFixed(2)} ≥ 1.5 mm`
            : `effR6 ${effR6.toFixed(2)} ≥ 3.0 mm`;
          return {
            label: tr("Nat / plassen", "Wet / puddles"),
@@ -1749,22 +1761,22 @@
          };
        }
        if (level === "wet") {
-         const wetNote = pNow >= 0.1
+         const wetNote = reason === "wetPrecip"
                        ? tr(
                          `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
                          `Wet road from active rain (${pNow.toFixed(1)} mm/h); mudguard recommended.`
                        )
-                       : (effR3 >= 0.3 || effR6 >= 1.0)
+                       : (reason === "wetEffR3" || reason === "wetEffR6")
                        ? tr(
-                         `Nat wegdek na ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% luchtvochtigheid; spatbordje is aangenaam.`,
-                         `Wet road after ${effR3 >= 0.3 ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
+                         `Nat wegdek na ${reason === "wetEffR3" ? `${r3.toFixed(1)} mm in 3u` : `${r6.toFixed(1)} mm in 6u`} bij ${tRnd}°C en ${hRnd}% luchtvochtigheid; spatbordje is aangenaam.`,
+                         `Wet road after ${reason === "wetEffR3" ? `${r3.toFixed(1)} mm in 3h` : `${r6.toFixed(1)} mm in 6h`} at ${tRnd}°C and ${hRnd}% RH; mudguard is nice to have.`
                        )
-                       : (heavyDrizzle && hum >= 85)
+                       : reason === "wetDrizzle"
                        ? tr(
                          `Nat wegdek door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; spatbordje is aangenaam.`,
                          `Wet road from drizzle at ${hRnd}% humidity and ${tRnd}°C; mudguard is nice to have.`
                        )
-                       : (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0))
+                       : reason === "wetSaturated"
                        ? tr(
                          `Nat wegdek na ${r6 >= 0.4 ? `${r6.toFixed(1)} mm in 6u` : `${r12.toFixed(1)} mm in 12u`} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C (verzadigde lucht, droogt niet op).`,
                          `Wet road after ${r6 >= 0.4 ? `${r6.toFixed(1)} mm in 6h` : `${r12.toFixed(1)} mm in 12h`} at ${hRnd}% RH and ${tRnd}°C (saturated air, not drying).`
@@ -1773,11 +1785,11 @@
                          `Nog nat wegdek na ${r24.toFixed(1)} mm in 24u bij ${tRnd}°C en ${hRnd}% luchtvochtigheid (droogt traag).`,
                          `Still wet after ${r24.toFixed(1)} mm in 24h at ${tRnd}°C and ${hRnd}% RH (slow drying).`
                        );
-         const wetTrigger = pNow >= 0.1 ? `P ${pNow.toFixed(2)} ≥ 0.1 mm`
-           : effR3 >= 0.3 ? `effR3 ${effR3.toFixed(2)} ≥ 0.3 mm`
-           : effR6 >= 1.0 ? `effR6 ${effR6.toFixed(2)} ≥ 1.0 mm`
-           : (heavyDrizzle && hum >= 85) ? `WMO ${wmo} (${tr("motregen", "drizzle")}) + ${hRnd}% ≥ 85%`
-           : (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ? `${hRnd}% ≥ 93%, ${temp.toFixed(1)}°C < 10°C, r6=${r6.toFixed(1)}/r12=${r12.toFixed(1)}`
+         const wetTrigger = reason === "wetPrecip" ? `P ${pNow.toFixed(2)} ≥ 0.1 mm`
+           : reason === "wetEffR3" ? `effR3 ${effR3.toFixed(2)} ≥ 0.3 mm`
+           : reason === "wetEffR6" ? `effR6 ${effR6.toFixed(2)} ≥ 1.0 mm`
+           : reason === "wetDrizzle" ? `WMO ${wmo} (${tr("motregen", "drizzle")}) + ${hRnd}% ≥ 85%`
+           : reason === "wetSaturated" ? `${hRnd}% ≥ 93%, ${temp.toFixed(1)}°C < 10°C, r6=${r6.toFixed(1)}/r12=${r12.toFixed(1)}`
            : `r24 ${r24.toFixed(1)} mm + ${temp.toFixed(1)}°C + ${hRnd}%`;
          return {
            label: tr("Nat", "Wet"),
@@ -1789,7 +1801,7 @@
        if (level === "damp" && roadPenalty === 14) {
          const rainSpanNl = r6 >= 0.2 ? `${r6.toFixed(1)} mm in 6u` : r12 >= 0.6 ? `${r12.toFixed(1)} mm in 12u` : `${r24.toFixed(1)} mm in 24u`;
          const rainSpanEn = r6 >= 0.2 ? `${r6.toFixed(1)} mm in 6h` : r12 >= 0.6 ? `${r12.toFixed(1)} mm in 12h` : `${r24.toFixed(1)} mm in 24h`;
-         const dampHeavyNote = (heavyDrizzle || (lightDrizzle && hum >= 88))
+         const dampHeavyNote = (reason === "damp14HeavyDrizzle" || reason === "damp14LightDrizzle")
                              ? tr(
                                `Overal licht vochtig door motregen bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
                                `Evenly damp from drizzle at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
@@ -1798,12 +1810,12 @@
                                `Overal licht vochtig na ${rainSpanNl} bij ${hRnd}% luchtvochtigheid en ${tRnd}°C; droogt traag op.`,
                                `Evenly damp after ${rainSpanEn} at ${hRnd}% RH and ${tRnd}°C; drying slowly.`
                              );
-         const damp14Trigger = effR6 >= 0.35 ? `effR6 ${effR6.toFixed(2)} ≥ 0.35 mm`
-           : heavyDrizzle ? `WMO ${wmo} (${tr("motregen", "drizzle")})`
-           : (lightDrizzle && hum >= 88) ? `WMO 51 + ${hRnd}% ≥ 88%`
-           : (r6 >= 0.4 && hum >= 82 && temp < 12) ? `r6 ${r6.toFixed(1)} ≥ 0.4, ${hRnd}% ≥ 82%, ${temp.toFixed(1)}°C < 12°C`
-           : (r12 >= 0.8 && temp < 10 && hum >= 85) ? `r12 ${r12.toFixed(1)} ≥ 0.8, ${temp.toFixed(1)}°C < 10°C, ${hRnd}% ≥ 85%`
-           : `${hRnd}% ≥ 93%, zon ${Math.round(solar)} < 100 W/m², r6/12/24`;
+         const damp14Trigger = reason === "damp14EffR6" ? `effR6 ${effR6.toFixed(2)} ≥ 0.35 mm`
+           : reason === "damp14HeavyDrizzle" ? `WMO ${wmo} (${tr("motregen", "drizzle")})`
+           : reason === "damp14LightDrizzle" ? `WMO 51 + ${hRnd}% ≥ 88%`
+           : reason === "damp14Rain6" ? `r6 ${r6.toFixed(1)} ≥ 0.4, ${hRnd}% ≥ 82%, ${temp.toFixed(1)}°C < 12°C`
+           : reason === "damp14Rain12" ? `r12 ${r12.toFixed(1)} ≥ 0.8, ${temp.toFixed(1)}°C < 10°C, ${hRnd}% ≥ 85%`
+           : `${hRnd}% ≥ 93%, ${tr("zon", "sun")} ${Math.round(solar)} < 100 W/m², r6/12/24`;
          return {
            label: tr("Licht vochtig", "Damp"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
@@ -1815,17 +1827,17 @@
          const lowSun = solar < 80;
          const calmWind = wind < 12;
          let dampNote;
-         if (pNow >= 0.05) {
+         if (reason === "damp10Precip") {
            dampNote = tr(
              `Licht vochtig door heel lichte neerslag/motregen (${pNow.toFixed(1)} mm/u).`,
              `Slightly damp from very light precipitation/drizzle (${pNow.toFixed(1)} mm/h).`
            );
-         } else if (lightDrizzle) {
+         } else if (reason === "damp10Drizzle") {
            dampNote = tr(
              "Licht vochtig door lichte motregen, vooral op schaduwstroken en onder bomen.",
              "Slightly damp from light drizzle, especially in shaded areas and under trees."
            );
-         } else if (effR3 >= 0.1 || effR6 >= 0.2) {
+         } else if (reason === "damp10EffR3" || reason === "damp10EffR6") {
            dampNote = tr(
              "Licht vochtig tot droog na recente buien, met natte plekken in schaduw en onder bomen.",
              "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees."
@@ -1841,12 +1853,13 @@
              `Slightly damp to dry: at ${hRnd}% humidity and ${tRnd}°C, residual moisture from the past 24h dries slowly in shade and under trees.`
            );
          }
-         const damp10Trigger = pNow >= 0.05 ? `P ${pNow.toFixed(2)} ≥ 0.05 mm`
-           : effR3 >= 0.1 ? `effR3 ${effR3.toFixed(2)} ≥ 0.1 mm`
-           : effR6 >= 0.2 ? `effR6 ${effR6.toFixed(2)} ≥ 0.2 mm`
-           : lightDrizzle ? `WMO 51 (${tr("lichte motregen", "light drizzle")})`
-           : (r12 >= 0.4 && temp < 12 && hum >= 78) ? `r12 ${r12.toFixed(1)} ≥ 0.4, ${temp.toFixed(1)}°C < 12°C, ${hRnd}% ≥ 78%`
-           : (hum >= 95 && solar < 80) ? `${hRnd}% ≥ 95%, zon ${Math.round(solar)} < 80 W/m², r12=${r12.toFixed(1)}/r24=${r24.toFixed(1)}`
+         const damp10Trigger = reason === "damp10Precip" ? `P ${pNow.toFixed(2)} ≥ 0.05 mm`
+           : reason === "damp10EffR3" ? `effR3 ${effR3.toFixed(2)} ≥ 0.1 mm`
+           : reason === "damp10EffR6" ? `effR6 ${effR6.toFixed(2)} ≥ 0.2 mm`
+           : reason === "damp10Drizzle" ? `WMO 51 (${tr("lichte motregen", "light drizzle")})`
+           : reason === "damp10Rain12" ? `r12 ${r12.toFixed(1)} ≥ 0.4, ${temp.toFixed(1)}°C < 12°C, ${hRnd}% ≥ 78%`
+           : reason === "damp10Saturated" ? `${hRnd}% ≥ 95%, ${tr("zon", "sun")} ${Math.round(solar)} < 80 W/m², r12=${r12.toFixed(1)}/r24=${r24.toFixed(1)}`
+           : reason === "damp10Dew" ? `${hRnd}% ≥ 97%, ${tr("zon", "sun")} ${Math.round(solar)} < 80 W/m², ${tr("wind", "wind")} ${Math.round(wind)} < 12 ${tr("km/u", "km/h")}`
            : `r24 ${r24.toFixed(1)} mm (${temp.toFixed(1)}°C, ${hRnd}%)`;
          return {
            label: tr("Licht vochtig", "Slightly damp"),
@@ -1909,7 +1922,7 @@
        } = computeAsphaltDrying({ solar, wind, temp, hum, r3, r6 });
 
        // 3. Wegdekclassificatie (exclusief mist)
-       const { level, roadPenalty, wetness } = classifyAsphalt({
+       const { level, roadPenalty, wetness, reason } = classifyAsphalt({
          pNow, r3, r6, r12, r24,
          effR3, effR6,
          temp, hum, solar, wind,
@@ -1922,10 +1935,10 @@
 
        // 5. Presentatieteksten, label, kleur en trigger opbouwen
        const { label, color, note, trigger } = buildAsphaltPresentation({
-         level, roadPenalty,
+         level, roadPenalty, reason,
          pNow, r3, r6, r12, r24, effR3, effR6,
          temp, hum, solar, wind, vis, wmo,
-         heavyDrizzle, lightDrizzle
+         heavyDrizzle
        });
 
        // 6. Resultaat samenstellen
@@ -1939,7 +1952,7 @@
          breakdown: {
            pNow, r3, r6, r12, r24, temp, hum, solar, wind, vis, wmo,
            solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6,
-           fogPenalty, roadPenalty, trigger
+           fogPenalty, roadPenalty, reason, trigger
          }
        };
      }

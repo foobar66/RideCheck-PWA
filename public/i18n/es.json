@@ -507,6 +507,8 @@
     "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Las mediciones reales de lluvia del KMI/RMI (48h) afinan el índice de barro y la humedad del asfalto.",
     "drizzle": "llovizna",
     "light drizzle": "llovizna ligera",
+    "sun": "sol",
+    "wind": "viento",
     "No precipitation data": "Sin datos de precipitación",
     "No wet-road rule triggered": "Ninguna regla de asfalto mojado activada",
     "Details — full calculation ↗": "Detalles — cálculo completo ↗",
@@ -785,6 +787,10 @@
     [
       "^(.+) mm/h precip$",
       "$1 mm/h de precip."
+    ],
+    [
+      "^(.+) mm rain in 3h$",
+      "$1 mm de lluvia en 3h"
     ],
     [
       "^(.+) mm rain in 6h$",

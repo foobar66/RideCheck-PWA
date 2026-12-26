@@ -507,6 +507,8 @@
     "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Echte KMI/RMI-Regenmessungen (48h) verfeinern den Schlammindex und die Straßennässe.",
     "drizzle": "Nieselregen",
     "light drizzle": "leichter Nieselregen",
+    "sun": "Sonne",
+    "wind": "Wind",
     "No precipitation data": "Keine Niederschlagsdaten",
     "No wet-road rule triggered": "Keine Nässe-Regel ausgelöst",
     "Details — full calculation ↗": "Details — vollständige Berechnung ↗",
@@ -785,6 +787,10 @@
     [
       "^(.+) mm/h precip$",
       "$1 mm/h Niederschlag"
+    ],
+    [
+      "^(.+) mm rain in 3h$",
+      "$1 mm Regen in 3h"
     ],
     [
       "^(.+) mm rain in 6h$",
