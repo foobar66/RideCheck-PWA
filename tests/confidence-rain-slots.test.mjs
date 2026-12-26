@@ -664,3 +664,47 @@ test("computeAsphaltDrying covers all solar, wind, temp, humidity boundaries and
   assert.ok(Math.abs(mid.effR3 - 0.395) < 1e-12);
   assert.ok(Math.abs(mid.effR6 - 0.79) < 1e-12);
 });
+
+test("classifyAsphalt preserves exact 7-level priority, multi-rule precedence, and unknown placement", () => {
+  const app = loadAppRuntime();
+  const base = {
+    pNow: 0, r3: 0, r6: 0, r12: 0, r24: 0,
+    effR3: 0, effR6: 0,
+    temp: 15, hum: 65, solar: 200, wind: 10,
+    heavyDrizzle: false, lightDrizzle: false,
+    hasPrecipNow: true, hasRecentRain: true,
+  };
+  const cls = (overrides = {}) => {
+    const r = app.run(`classifyAsphalt(${JSON.stringify({ ...base, ...overrides })})`);
+    return { level: r.level, roadPenalty: r.roadPenalty, wetness: r.wetness };
+  };
+
+  // All 7 baseline levels
+  assert.deepEqual(cls({}), { level: "dry", roadPenalty: 0, wetness: 8 });
+  assert.deepEqual(cls({ hasPrecipNow: false, hasRecentRain: false }), { level: "unknown", roadPenalty: 0, wetness: 0 });
+  assert.deepEqual(cls({ lightDrizzle: true, hum: 80 }), { level: "damp", roadPenalty: 10, wetness: 30 });
+  assert.deepEqual(cls({ lightDrizzle: true, hum: 88 }), { level: "damp", roadPenalty: 14, wetness: 42 });
+  assert.deepEqual(cls({ pNow: 0.2 }), { level: "wet", roadPenalty: 32, wetness: 55 });
+  assert.deepEqual(cls({ pNow: 0.6 }), { level: "puddles", roadPenalty: 40, wetness: 80 });
+  assert.deepEqual(cls({ temp: 0.5, hum: 92 }), { level: "icy", roadPenalty: 55, wetness: 90 });
+
+  // Multi-rule precedence: icy beats puddles
+  assert.deepEqual(cls({ temp: 0.5, pNow: 2.0, effR3: 3.0, effR6: 5.0 }), { level: "icy", roadPenalty: 55, wetness: 90 });
+
+  // Heavy drizzle boundary: hum 85 -> wet (32), hum 84 -> damp (14)
+  assert.deepEqual(cls({ heavyDrizzle: true, hum: 85 }), { level: "wet", roadPenalty: 32, wetness: 55 });
+  assert.deepEqual(cls({ heavyDrizzle: true, hum: 84 }), { level: "damp", roadPenalty: 14, wetness: 42 });
+
+  // Missing precipitation data AFTER humidity/dew rules: saturated dew with missing precip still classifies as damp (10), not unknown
+  assert.deepEqual(
+    cls({ hasPrecipNow: false, hasRecentRain: false, hum: 97, solar: 0, wind: 5 }),
+    { level: "damp", roadPenalty: 10, wetness: 30 }
+  );
+
+  // Fog penalty stays strictly separate from classifyAsphalt and is added in computeAsphaltStatus
+  const dryFog = app.run('computeAsphaltStatus({ precip_mm: 0, temp_c: 15, humidity_pct: 65, solar_wm2: 200, wind: { speed_kmh: 10 }, visibility_m: 400, weather: { code: 45 }, mud: {} })');
+  assert.equal(dryFog.level, "dry");
+  assert.equal(dryFog.breakdown.roadPenalty, 0);
+  assert.equal(dryFog.breakdown.fogPenalty, 12);
+  assert.equal(dryFog.penalty, 12);
+});

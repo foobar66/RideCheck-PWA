@@ -1643,6 +1643,61 @@
        };
      }
 
+     // Zuivere wegdekclassificatie (strafpunten exclusief mist) in vaste prioriteitsvolgorde.
+     function classifyAsphalt({
+       pNow, r3, r6, r12, r24,
+       effR3, effR6,
+       temp, hum, solar, wind,
+       heavyDrizzle, lightDrizzle,
+       hasPrecipNow, hasRecentRain
+     }) {
+       if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
+         return { level: "icy", roadPenalty: 55, wetness: 90 };
+       }
+       if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
+         return { level: "puddles", roadPenalty: 40, wetness: 80 };
+       }
+       if (
+         pNow >= 0.1 ||
+         effR3 >= 0.3 ||
+         effR6 >= 1.0 ||
+         (heavyDrizzle && hum >= 85) ||
+         (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ||
+         (r24 >= 5.0 && temp < 10 && hum >= 78) ||
+         (r24 >= 3.0 && temp < 6 && hum >= 82)
+       ) {
+         return { level: "wet", roadPenalty: 32, wetness: 55 };
+       }
+       if (
+         effR6 >= 0.35 ||
+         heavyDrizzle ||
+         (lightDrizzle && hum >= 88) ||
+         (r6 >= 0.4 && hum >= 82 && temp < 12) ||
+         (r12 >= 0.8 && temp < 10 && hum >= 85) ||
+         (hum >= 93 && solar < 100 && (r6 >= 0.2 || r12 >= 0.6 || r24 >= 2.0))
+       ) {
+         return { level: "damp", roadPenalty: 14, wetness: 42 };
+       }
+       if (
+         pNow >= 0.05 ||
+         effR3 >= 0.1 ||
+         effR6 >= 0.2 ||
+         lightDrizzle ||
+         (r12 >= 0.4 && temp < 12 && hum >= 78) ||
+         (r24 >= 0.8 && temp < 10 && hum >= 85) ||
+         (r24 >= 1.5 && temp < 8 && hum >= 65) ||
+         (r24 >= 2.0 && temp < 12 && hum >= 72) ||
+         (r24 >= 4.0 && temp < 10) ||
+         (hum >= 95 && solar < 80 && (r24 >= 0.2 || r12 >= 0.1 || (hum >= 97 && wind < 12)))
+       ) {
+         return { level: "damp", roadPenalty: 10, wetness: 30 };
+       }
+       if (!hasPrecipNow && !hasRecentRain) {
+         return { level: "unknown", roadPenalty: 0, wetness: 0 };
+       }
+       return { level: "dry", roadPenalty: 0, wetness: 8 };
+     }
+
      function computeAsphaltStatus(slot) {
        const finNum = (v, fb) => (typeof v === "number" && Number.isFinite(v) ? v : fb);
        const hasPrecipNow = typeof slot?.precip_mm === "number" && Number.isFinite(slot.precip_mm);
@@ -1680,28 +1735,36 @@
                                    ? tr(" 🌫️ Mistig (<1 km) — verlichting aangeraden.", " 🌫️ Foggy (<1 km) — lights recommended.")
                                    : "";
 
+       const { level, roadPenalty, wetness } = classifyAsphalt({
+         pNow, r3, r6, r12, r24,
+         effR3, effR6,
+         temp, hum, solar, wind,
+         heavyDrizzle, lightDrizzle,
+         hasPrecipNow, hasRecentRain
+       });
+
        const tRnd = Math.round(temp);
        const hRnd = Math.round(hum);
-       if (temp <= 1.0 && (pNow >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90 || lightDrizzle || heavyDrizzle)) {
+       if (level === "icy") {
          const icyCause = pNow >= 0.05
                         ? tr(`${pNow.toFixed(1)} mm/u neerslag`, `${pNow.toFixed(1)} mm/h precip`)
                         : r6 >= 0.2
                         ? tr(`${r6.toFixed(1)} mm regen in 6u`, `${r6.toFixed(1)} mm rain in 6h`)
                         : tr(`${hRnd}% luchtvochtigheid`, `${hRnd}% humidity`);
          return {
-           level: "icy",
-           penalty: 55 + fogPenalty,
-           wetness: 90,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Glad / ijzelkans", "Icy / slippery"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#0369a1" : "#38bdf8",
            note: tr(
              `IJzelkans bij ${tRnd}°C (${icyCause}) — let op bruggen, bochten en schaduwstroken.`,
              `Ice risk at ${tRnd}°C (${icyCause}) — watch out on bridges, corners and shaded roads.`
            ) + fogSuffix,
-           breakdown: makeBreakdown(55, `T ${temp.toFixed(1)}°C ≤ 1.0°C (${icyCause})`)
+           breakdown: makeBreakdown(roadPenalty, `T ${temp.toFixed(1)}°C ≤ 1.0°C (${icyCause})`)
          };
        }
-       if (pNow >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
+       if (level === "puddles") {
          const pudNote = pNow >= 0.5
                        ? tr(
                          `Actieve regen (${pNow.toFixed(1)} mm/u) met plassen en opspattend water op het wegdek.`,
@@ -1715,24 +1778,16 @@
            : effR3 >= 1.5 ? `effR3 ${effR3.toFixed(2)} ≥ 1.5 mm`
            : `effR6 ${effR6.toFixed(2)} ≥ 3.0 mm`;
          return {
-           level: "puddles",
-           penalty: 40 + fogPenalty,
-           wetness: 80,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Nat / plassen", "Wet / puddles"),
            color: "#f87171",
            note: pudNote + fogSuffix,
-           breakdown: makeBreakdown(40, pudTrigger)
+           breakdown: makeBreakdown(roadPenalty, pudTrigger)
          };
        }
-       if (
-         pNow >= 0.1 ||
-         effR3 >= 0.3 ||
-         effR6 >= 1.0 ||
-         (heavyDrizzle && hum >= 85) ||
-         (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ||
-         (r24 >= 5.0 && temp < 10 && hum >= 78) ||
-         (r24 >= 3.0 && temp < 6 && hum >= 82)
-       ) {
+       if (level === "wet") {
          const wetNote = pNow >= 0.1
                        ? tr(
                          `Nat wegdek door actieve regen (${pNow.toFixed(1)} mm/u); spatbordje aangeraden.`,
@@ -1764,23 +1819,16 @@
            : (hum >= 93 && temp < 10 && (r6 >= 0.4 || r12 >= 1.0)) ? `${hRnd}% ≥ 93%, ${temp.toFixed(1)}°C < 10°C, r6=${r6.toFixed(1)}/r12=${r12.toFixed(1)}`
            : `r24 ${r24.toFixed(1)} mm + ${temp.toFixed(1)}°C + ${hRnd}%`;
          return {
-           level: "wet",
-           penalty: 32 + fogPenalty,
-           wetness: 55,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Nat", "Wet"),
            color: "#fb923c",
            note: wetNote + fogSuffix,
-           breakdown: makeBreakdown(32, wetTrigger)
+           breakdown: makeBreakdown(roadPenalty, wetTrigger)
          };
        }
-       if (
-         effR6 >= 0.35 ||
-         heavyDrizzle ||
-         (lightDrizzle && hum >= 88) ||
-         (r6 >= 0.4 && hum >= 82 && temp < 12) ||
-         (r12 >= 0.8 && temp < 10 && hum >= 85) ||
-         (hum >= 93 && solar < 100 && (r6 >= 0.2 || r12 >= 0.6 || r24 >= 2.0))
-       ) {
+       if (level === "damp" && roadPenalty === 14) {
          const rainSpanNl = r6 >= 0.2 ? `${r6.toFixed(1)} mm in 6u` : r12 >= 0.6 ? `${r12.toFixed(1)} mm in 12u` : `${r24.toFixed(1)} mm in 24u`;
          const rainSpanEn = r6 >= 0.2 ? `${r6.toFixed(1)} mm in 6h` : r12 >= 0.6 ? `${r12.toFixed(1)} mm in 12h` : `${r24.toFixed(1)} mm in 24h`;
          const dampHeavyNote = (heavyDrizzle || (lightDrizzle && hum >= 88))
@@ -1799,27 +1847,16 @@
            : (r12 >= 0.8 && temp < 10 && hum >= 85) ? `r12 ${r12.toFixed(1)} ≥ 0.8, ${temp.toFixed(1)}°C < 10°C, ${hRnd}% ≥ 85%`
            : `${hRnd}% ≥ 93%, zon ${Math.round(solar)} < 100 W/m², r6/12/24`;
          return {
-           level: "damp",
-           penalty: 14 + fogPenalty,
-           wetness: 42,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Licht vochtig", "Damp"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
            note: dampHeavyNote + fogSuffix,
-           breakdown: makeBreakdown(14, damp14Trigger)
+           breakdown: makeBreakdown(roadPenalty, damp14Trigger)
          };
        }
-       if (
-         pNow >= 0.05 ||
-         effR3 >= 0.1 ||
-         effR6 >= 0.2 ||
-         lightDrizzle ||
-         (r12 >= 0.4 && temp < 12 && hum >= 78) ||
-         (r24 >= 0.8 && temp < 10 && hum >= 85) ||
-         (r24 >= 1.5 && temp < 8 && hum >= 65) ||
-         (r24 >= 2.0 && temp < 12 && hum >= 72) ||
-         (r24 >= 4.0 && temp < 10) ||
-         (hum >= 95 && solar < 80 && (r24 >= 0.2 || r12 >= 0.1 || (hum >= 97 && wind < 12)))
-       ) {
+       if (level === "damp") {
          const lowSun = solar < 80;
          const calmWind = wind < 12;
          let dampNote;
@@ -1857,30 +1894,30 @@
            : (hum >= 95 && solar < 80) ? `${hRnd}% ≥ 95%, zon ${Math.round(solar)} < 80 W/m², r12=${r12.toFixed(1)}/r24=${r24.toFixed(1)}`
            : `r24 ${r24.toFixed(1)} mm (${temp.toFixed(1)}°C, ${hRnd}%)`;
          return {
-           level: "damp",
-           penalty: 10 + fogPenalty,
-           wetness: 30,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Licht vochtig", "Slightly damp"),
            color: (typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15",
            note: dampNote + fogSuffix,
-           breakdown: makeBreakdown(10, damp10Trigger)
+           breakdown: makeBreakdown(roadPenalty, damp10Trigger)
          };
        }
-       if (!hasPrecipNow && !hasRecentRain) {
+       if (level === "unknown") {
          return {
-           level: "unknown",
-           penalty: fogPenalty,
-           wetness: 0,
+           level,
+           penalty: roadPenalty + fogPenalty,
+           wetness,
            label: tr("Onbekend", "Unknown"),
            color: "#94a3b8",
            note: tr("Onvoldoende neerslaggegevens voor een betrouwbaar wegdekadvies.", "Insufficient precipitation data for a reliable road-surface estimate.") + fogSuffix,
-           breakdown: makeBreakdown(0, tr("Geen neerslaggegevens", "No precipitation data"))
+           breakdown: makeBreakdown(roadPenalty, tr("Geen neerslaggegevens", "No precipitation data"))
          };
        }
        return {
-         level: "dry",
-         penalty: fogPenalty,
-         wetness: 8,
+         level,
+         penalty: roadPenalty + fogPenalty,
+         wetness,
          label: vis < 500 ? tr("Droog (mist)", "Dry (fog)") : tr("Droog", "Dry"),
          color: vis < 500
            ? ((typeof isLightTheme === "function" && isLightTheme()) ? "#854d0e" : "#facc15")
@@ -1894,7 +1931,7 @@
                      `Droog en snel asfalt (geen recente regen, ${tRnd}°C en ${hRnd}% luchtvochtigheid).`,
                      `Dry and fast asphalt (no recent rain, ${tRnd}°C and ${hRnd}% RH).`
          )) + fogSuffix,
-         breakdown: makeBreakdown(0, tr("Geen nat-wegdekregel getriggerd", "No wet-road rule triggered"))
+         breakdown: makeBreakdown(roadPenalty, tr("Geen nat-wegdekregel getriggerd", "No wet-road rule triggered"))
        };
      }
 

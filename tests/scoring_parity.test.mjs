@@ -51,6 +51,7 @@ function loadFrontendHarness(htmlPath) {
       "hmToMinutes",
       "hasContiguousWindow",
       "computeAsphaltDrying",
+      "classifyAsphalt",
       "computeAsphaltStatus",
       "getRideAsphaltSummary",
       "computeWorstAsphaltStatus",
