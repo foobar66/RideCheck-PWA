@@ -643,28 +643,28 @@
       "🌿 Pollen élevé$1"
     ],
     [
-      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
-      "🎯 Fiabilité élevée (les $1 modèles météo prévoient un temps sec$2)"
+      "^🎯 Strong model agreement \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Fort accord entre modèles (les $1 modèles météo prévoient un temps sec$2)"
     ],
     [
-      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
-      "🎯 Fiabilité élevée (les $1 modèles météo prévoient de la pluie)"
+      "^🎯 Strong model agreement \\(all (.+) weather models predict rain\\)$",
+      "🎯 Fort accord entre modèles (les $1 modèles météo prévoient de la pluie)"
     ],
     [
-      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
-      "🎯 Fiabilité moyenne (1 modèle météo voit de la pluie et $1 non)"
+      "^🎯 Moderate model agreement \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Accord modéré entre modèles (1 modèle météo voit de la pluie et $1 non)"
     ],
     [
-      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
-      "🎯 Fiabilité moyenne (les $1 modèles météo voient de la pluie, quantité incertaine)"
+      "^🎯 Moderate model agreement \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Accord modéré entre modèles (les $1 modèles météo voient de la pluie, quantité incertaine)"
     ],
     [
-      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
-      "🎯 Fiabilité moyenne ($1 modèles météo voient de la pluie et $2 non)"
+      "^🎯 Moderate model agreement \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Accord modéré entre modèles ($1 modèles météo voient de la pluie et $2 non)"
     ],
     [
-      "^⚠️ Low confidence \\(weather models disagree\\)$",
-      "⚠️ Fiabilité faible (les modèles météo ne sont pas d'accord)"
+      "^⚠️ Weak model agreement \\(weather models disagree\\)$",
+      "⚠️ Faible accord entre modèles (les modèles météo ne sont pas d'accord)"
     ],
     [
       "^Drying out \\(tomorrow (.+) pts\\)$",

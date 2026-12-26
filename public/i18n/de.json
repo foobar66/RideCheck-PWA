@@ -643,28 +643,28 @@
       "🌿 Hohe Pollenbelastung$1"
     ],
     [
-      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
-      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen trockenes Wetter voraus$2)"
+      "^🎯 Strong model agreement \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Starke Modellübereinstimmung (alle $1 Wettermodelle sagen trockenes Wetter voraus$2)"
     ],
     [
-      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
-      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen Regen voraus)"
+      "^🎯 Strong model agreement \\(all (.+) weather models predict rain\\)$",
+      "🎯 Starke Modellübereinstimmung (alle $1 Wettermodelle sagen Regen voraus)"
     ],
     [
-      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
-      "🎯 Mittlere Sicherheit (1 Wettermodell sieht Regen und $1 nicht)"
+      "^🎯 Moderate model agreement \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Mittlere Modellübereinstimmung (1 Wettermodell sieht Regen und $1 nicht)"
     ],
     [
-      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
-      "🎯 Mittlere Sicherheit (alle $1 Wettermodelle sehen Regen, Menge unsicher)"
+      "^🎯 Moderate model agreement \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Mittlere Modellübereinstimmung (alle $1 Wettermodelle sehen Regen, Menge unsicher)"
     ],
     [
-      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
-      "🎯 Mittlere Sicherheit ($1 Wettermodelle sehen Regen und $2 nicht)"
+      "^🎯 Moderate model agreement \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Mittlere Modellübereinstimmung ($1 Wettermodelle sehen Regen und $2 nicht)"
     ],
     [
-      "^⚠️ Low confidence \\(weather models disagree\\)$",
-      "⚠️ Geringe Sicherheit (Wettermodelle sind sich uneinig)"
+      "^⚠️ Weak model agreement \\(weather models disagree\\)$",
+      "⚠️ Geringe Modellübereinstimmung (Wettermodelle sind sich uneinig)"
     ],
     [
       "^Drying out \\(tomorrow (.+) pts\\)$",

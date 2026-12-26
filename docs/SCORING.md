@@ -160,16 +160,16 @@ $$
   Where **$T$** is air temperature (°C), $`T_d`$ is dewpoint temperature (°C), **$\exp(x) = e^x$** approximates saturation vapour pressure (Magnus formula), **$\mathrm{clamp}(x, 0, 100)$** bounds the result to `[0, 100]`, and **$\mathrm{round}$** rounds to whole percent.
 - **UI transparency:** Metadata distinguishes **`applied_current`** (current hour modified) from **`applied_history`** (only recent hours modified for the drying model). The Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).` only when `applied_current` is true (with `wx_string`), and the Details sub-view differentiates *applied to current hour*, *applied to recent hours (drying model)*, and *informational*.
 
-### 2.6 Confidence indicator
+### 2.6 Model agreement (precipitation)
 
-The ride checks show how much the models agree on the ride total. This is informational and does not change the score. It needs at least two models covering every hour of the window.
+The ride checks show how much the models agree on the ride total. This is informational and does not change the score. It uses the exact same ride rain slots (`[start + 1h, end]`) as the ride rain total and requires at least two models covering every hour of the ride.
 
 | Indicator | Condition (the first matching row applies) |
 | --- | --- |
 | Warning: radar sees rain | All models dry, radar total `>= 0.2 mm` |
-| High confidence | All dry with spread `< 0.2 mm` and ride total `< 0.2 mm`, or all wet with spread `<= 1.5 mm` |
-| Medium confidence | Only one model differs on wet/dry with spread `<= 2.5 mm`, or all wet with spread `<= 3.5 mm` |
-| Low confidence | Everything else |
+| Strong model agreement | All dry with spread `< 0.2 mm` and ride total `< 0.2 mm`, or all wet with spread `<= 1.5 mm` |
+| Moderate model agreement | Only one model differs on wet/dry with spread `<= 2.5 mm`, or all wet with spread `<= 3.5 mm` |
+| Weak model agreement | Everything else |
 
 A model counts as wet from `0.2 mm`; spread is the difference between the highest and lowest model total.
 

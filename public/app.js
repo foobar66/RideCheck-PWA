@@ -1127,8 +1127,8 @@
        const modelCounts = {};
        let hasRadar = false;
        let radarSum = 0;
-       for (const s of windowSlots) {
-         const pm = s.precip_models;
+       for (const s of rainSlots) {
+         const pm = s?.precip_models;
          if (!pm || typeof pm !== "object") continue;
          for (const [k, v] of Object.entries(pm)) {
            if (typeof v !== "number" || !Number.isFinite(v)) continue;
@@ -1141,7 +1141,7 @@
            }
          }
        }
-       const minHoursRequired = Math.max(1, windowSlots.length);
+       const minHoursRequired = Math.max(1, rainSlots.length);
        const modelEntries = Object.entries(modelSums).filter(([k]) => (modelCounts[k] || 0) >= minHoursRequired);
        let confidenceCheck = null;
        if (modelEntries.length >= 2) {
@@ -1168,24 +1168,24 @@
            confidenceCheck = {
              cls: "ok",
              text: allDry
-                 ? tr(`🎯 Hoge betrouwbaarheid (alle ${modelCount} weermodellen voorspellen droog weer${hasRadar ? " + radar" : ""})`, `🎯 High confidence (all ${modelCount} weather models predict dry weather${hasRadar ? " + radar" : ""})`)
-                 : tr(`🎯 Hoge betrouwbaarheid (alle ${modelCount} weermodellen voorspellen regen)`, `🎯 High confidence (all ${modelCount} weather models predict rain)`),
+                 ? tr(`🎯 Sterke overeenstemming (alle ${modelCount} weermodellen voorspellen droog weer${hasRadar ? " + radar" : ""})`, `🎯 Strong model agreement (all ${modelCount} weather models predict dry weather${hasRadar ? " + radar" : ""})`)
+                 : tr(`🎯 Sterke overeenstemming (alle ${modelCount} weermodellen voorspellen regen)`, `🎯 Strong model agreement (all ${modelCount} weather models predict rain)`),
              title: tooltip
            };
          } else if (((wetCount === 1 || dryCount === 1) && spreadMm <= 2.5) || (allWet && spreadMm <= 3.5)) {
            confidenceCheck = {
              cls: "warn",
              text: wetCount === 1
-                 ? tr(`🎯 Gemiddelde betrouwbaarheid (1 weermodel ziet regen en ${dryCount} niet)`, `🎯 Medium confidence (1 weather model sees rain and ${dryCount} don't)`)
+                 ? tr(`🎯 Matige overeenstemming (1 weermodel ziet regen en ${dryCount} niet)`, `🎯 Moderate model agreement (1 weather model sees rain and ${dryCount} don't)`)
                  : allWet
-                 ? tr(`🎯 Gemiddelde betrouwbaarheid (alle ${modelCount} weermodellen zien regen, hoeveelheid onzeker)`, `🎯 Medium confidence (all ${modelCount} weather models see rain, amount uncertain)`)
-                 : tr(`🎯 Gemiddelde betrouwbaarheid (${wetCount} weermodellen zien regen en ${dryCount} niet)`, `🎯 Medium confidence (${wetCount} weather models see rain and ${dryCount} don't)`),
+                 ? tr(`🎯 Matige overeenstemming (alle ${modelCount} weermodellen zien regen, hoeveelheid onzeker)`, `🎯 Moderate model agreement (all ${modelCount} weather models see rain, amount uncertain)`)
+                 : tr(`🎯 Matige overeenstemming (${wetCount} weermodellen zien regen en ${dryCount} niet)`, `🎯 Moderate model agreement (${wetCount} weather models see rain and ${dryCount} don't)`),
              title: tooltip
            };
          } else {
            confidenceCheck = {
              cls: "err",
-             text: tr("⚠️ Lage betrouwbaarheid (weermodellen zijn het oneens)", "⚠️ Low confidence (weather models disagree)"),
+             text: tr("⚠️ Zwakke overeenstemming (weermodellen zijn het oneens)", "⚠️ Weak model agreement (weather models disagree)"),
              title: tooltip
            };
          }

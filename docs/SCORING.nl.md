@@ -160,16 +160,16 @@ $$
   Waarbij **$T$** de luchttemperatuur (°C) is, $`T_d`$ het dauwpunt (°C), **$\exp(x) = e^x$** de verzadigingsdampdruk benadert (Magnus-formule), **$\mathrm{clamp}(x, 0, 100)$** de uitkomst begrenst tussen `0%` en `100%`, en **$\mathrm{round}$** afrondt op hele procenten.
 - **Transparantie in de UI:** De metadata onderscheidt **`applied_current`** (actueel uur bijgestuurd) en **`applied_history`** (enkel recente uren voor het droogmodel bijgestuurd). Alleen bij `applied_current` (met `wx_string`) toont de Onroad-uitleg `Incl. METAR <ICAO> (<wxString>).`; de Details-subview toont het onderscheid tussen *toegepast op huidig uur*, *toegepast op recente uren (droogmodel)* en *informatief*.
 
-### 2.6 Betrouwbaarheidsindicator
+### 2.6 Modelovereenstemming (neerslag)
 
-De ritchecks tonen hoe eensgezind de modellen zijn over de totale ritregen. Dit is informatief en verandert de score niet. Er zijn minstens twee modellen nodig die elk uur van het ritvenster dekken.
+De ritchecks tonen hoe eensgezind de modellen zijn over de totale ritregen. Dit is informatief en verandert de score niet. De berekening gebruikt exact dezelfde neerslagslots als het rittotaal (`[start + 1u, einde]`) en vereist minstens twee modellen die elk uur van de rit dekken.
 
 | Indicator | Voorwaarde (eerste passende rij geldt) |
 | --- | --- |
 | Waarschuwing: radar ziet regen | Alle modellen droog, radartotaal `>= 0,2 mm` |
-| Hoge betrouwbaarheid | Alle droog met spreiding `< 0,2 mm` en rittotaal `< 0,2 mm`, of alle nat met spreiding `<= 1,5 mm` |
-| Gemiddelde betrouwbaarheid | Slechts één model wijkt af (nat/droog) met spreiding `<= 2,5 mm`, of alle nat met spreiding `<= 3,5 mm` |
-| Lage betrouwbaarheid | Alle overige gevallen |
+| Sterke overeenstemming | Alle droog met spreiding `< 0,2 mm` en rittotaal `< 0,2 mm`, of alle nat met spreiding `<= 1,5 mm` |
+| Matige overeenstemming | Slechts één model wijkt af (nat/droog) met spreiding `<= 2,5 mm`, of alle nat met spreiding `<= 3,5 mm` |
+| Zwakke overeenstemming | Alle overige gevallen |
 
 Een model telt als nat vanaf `0,2 mm`; spreiding is het verschil tussen het hoogste en laagste modeltotaal.
 
