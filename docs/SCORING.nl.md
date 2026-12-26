@@ -62,14 +62,24 @@ Gebruikt door de Onroad-score wanneer individuele weermodellen regen zien die do
 De aftrek wordt verminderd met `round(regen_totaal × 14)` (minimum `0`), zodat regen die al meegeteld is niet dubbel wordt bestraft:
 
 $$
-P_{\text{unc}} = \max\left(0,  P_{\text{raw}} - \mathrm{round}\left(14 \cdot R_{\text{rit}}\right)\right)
+P_{\text{unc}} = \max\left(0, P_{\text{raw}} - \mathrm{round}\left(14 \cdot R_{\text{rit}}\right)\right)
 $$
+
+Waarbij:
+- **$P_{\text{unc}}$**: uiteindelijke aftrek voor modelonzekerheid (minimaal `0`).
+- **$P_{\text{raw}}$**: ruwe onzekerheidsaftrek uit de tabel hierboven (`0`, `8` of `14`).
+- **$R_{\text{rit}}$**: totale voorspelde regen tijdens de rit (in mm); $\mathrm{round}(\cdot)$ rondt af op het dichtstbijzijnde gehele getal.
 
 Voor Benelux-radarnowcasts (Buienradar 5-minuten reflectiewaarden $V \in [0, 255]$) worden neerslagintensiteit $I$ (mm/u) en uurtotaal omgerekend met:
 
 $$
 I = \begin{cases} 0 & V = 0 \\ 10^{\frac{V - 109}{32}} & V > 0 \end{cases} \qquad P_{\text{radar,u}} = \sum_{k} \frac{I_k}{12}
 $$
+
+Waarbij:
+- **$V$**: ruwe Buienradar-waarde (`0–255`) voor een 5-minutenblok (`0` = droog).
+- **$I$** (en **$I_k$**): omgerekende regenintensiteit in mm/u voor blok $k$.
+- **$P_{\text{radar,u}}$**: som van alle 5-minutenblokken in dat klok-uur (delen door `12` omdat één uur 12 blokken van 5 minuten telt).
 
 ### 2.4 KMI / RMI-grondmetingen (België)
 
@@ -117,8 +127,10 @@ Spatiegescheiden tokens in `wxString` worden op ernst geprioriteerd (hoogste ern
 - **Dauwpunt-luchtvochtigheidsvloer:** Bevat een verse METAR luchttemperatuur ($T$) en dauwpunt ($T_d$) in °C, dan wordt via de Magnus-benadering de relatieve luchtvochtigheid berekend en als conservatieve ondergrens ($\max(\text{RV}_{\text{model}}, \text{RV}_{\text{METAR}})$) toegepast op het huidige uur (met `applied: true`):
 
 $$
-\text{RV}_{\text{METAR}} = \mathrm{round}\left(\mathrm{clamp}\left(100 \cdot \frac{\exp\left(\frac{17.625 T_d}{243.04 + T_d}\right)}{\exp\left(\frac{17.625 T}{243.04 + T}\right)},  0,  100\right)\right)
+\text{RV}_{\text{METAR}} = \mathrm{round}\left(\mathrm{clamp}\left(100 \cdot \frac{\exp\left(\frac{17.625 T_d}{243.04 + T_d}\right)}{\exp\left(\frac{17.625 T}{243.04 + T}\right)}, 0, 100\right)\right)
 $$
+
+  Waarbij **$T$** de luchttemperatuur (°C) is, **$T_d$** het dauwpunt (°C), **$\exp(x) = e^x$** de verzadigingsdampdruk benadert (Magnus-formule), **$\mathrm{clamp}(x, 0, 100)$** de uitkomst begrenst tussen `0%` en `100%`, en **$\mathrm{round}$** afrondt op hele procenten.
 - **Transparantie in de UI:** Wanneer METAR het huidige uurslot bijstuurt, vermeldt de Onroad-uitleg `Incl. METAR <ICAO> (<wxString>).`
 
 ### 2.6 Betrouwbaarheidsindicator
@@ -176,7 +188,17 @@ $$
 S_{\text{winter}} = \begin{cases} 6 & \text{als } \theta \ge 0.35  \land  \text{ET}_{0,48\text{u}} < 1.5  \land  R_{48\text{u}} \ge 2.0 \\ 0 & \text{anders} \end{cases}, \qquad S_{\text{opdooi}} = \begin{cases} 15 & \text{als } T_{\min,12\text{u}} \le 0  \land  T \ge 1.5  \land  \theta \ge 0.30 \\ 0 & \text{anders} \end{cases}
 $$
 
-waarbij $N_{\text{nat},36\text{u}}$ het aantal uren in de voorbije 36u is met neerslag $\ge 0.1\text{ mm}$.
+waarbij:
+- **$S_{\text{regen}}, S_{\text{bodem}}, S_{\text{motregen}}, S_{\text{vers}}, S_{\text{winter}}$**: de vijf deelscores die samen de ruwe modderscore vormen.
+- **$f_{\text{grond}}$**: grondfactor (zie 3.1: `0,80` zandgrond, `1,00` zandleem, `1,12` leem).
+- **$S_{\text{opdooi}}$**: extra toeslag (`+15`) bij opdooimodder na nachtvorst.
+- **$\text{ET}_{0,48\text{u}}, \text{ET}_{0,72\text{u}}$**: totale referentie-verdamping (in mm) over de voorbije 48 en 72 uur.
+- **$c_{\text{koud}}$**: koudepersistentiefactor tussen `0,25` (warm/zonnig) en `1,0` (koud/somber); bepaalt hoe sterk regen van 3–7 dagen geleden blijft meetellen.
+- **$R_{a\text{–}b}$**: regen gevallen tussen $a$ en $b$ uur geleden (mm); **$R_w$** = gewogen som; **$R_{\text{eff}}$** = effectieve regen na aftrek van verdamping.
+- **$\theta_{0\text{–}1}, \theta_{1\text{–}3}, \theta_{3\text{–}9}$**: bodemvocht (in $\text{m}^3/\text{m}^3$) op 0–1, 1–3 en 3–9 cm diepte; **$\theta$** = gewogen gemiddelde.
+- **$N_{\text{nat},36\text{u}}$**: aantal uren in de voorbije 36 uur met neerslag $\ge 0,1\text{ mm}$.
+- **$T, T_{\min,12\text{u}}$**: huidige luchttemperatuur en laagste temperatuur in de voorbije 12 uur (°C).
+- **$\land$** betekent logische *EN* (alle voorwaarden gelden tegelijk); **$\mathrm{clamp}(x, a, b)$** begrenst $x$ tussen minimum $a$ en maximum $b$.
 
 | Component | Bereik | Formule / fysieke basis |
 | --- | --- | --- |
@@ -434,8 +456,10 @@ RideCheck scant tot 72 uur vooruit voor vertrekken tussen `07:00` en `17:00` die
 2. Is de gemiddelde wind $\bar{W} \ge 12\text{ km/u}$, pas dan de tegen-/rugwindaanpassing toe (een route met veel rugwind wint punten):
 
 $$
-\Delta S_{\text{wind}} = -\mathrm{round}\left(\frac{\text{tegen}\% - \text{rug}\%}{100} \cdot \min\left(12,  0.4 \bar{W}\right)\right)
+\Delta S_{\text{wind}} = -\mathrm{round}\left(\frac{\text{tegen}\% - \text{rug}\%}{100} \cdot \min\left(12, 0.4 \bar{W}\right)\right)
 $$
+
+   Waarbij **$\Delta S_{\text{wind}}$** de score-aanpassing is (negatief bij overwegend tegenwind, positief bij overwegend rugwind), **$\text{tegen}\%$** en **$\text{rug}\%$** het aandeel tegen- en rugwind op de route zijn, en **$\bar{W}$** de gemiddelde windsnelheid (km/u).
 3. Trek `10` af bij vertrek vóór zonsopgang of aankomst na zonsondergang (bovenop de eventuele duisternis-aftrek in de vensterscore).
 
 Rangschikking: droge vensters (`volledige neerslagdata` en `< 0,2 mm`) krijgen een `+10` rangschikkingsbonus (gelijk aan de slimme ritplanner), daarna droogte, routescore, minste regen, minste tegenwind en vroegste tijd. De drie suggesties liggen waar mogelijk minstens 2 uur uit elkaar. De tegenwind-aanpassing geldt enkel voor deze top 3, niet voor de hoofdscorekaart van de route.

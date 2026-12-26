@@ -60,14 +60,24 @@ Used by the Onroad score when individual models see rain that the median may hid
 The penalty is reduced by `round(rain_total × 14)`, floored at `0`, so rain that is already counted is not penalised twice:
 
 $$
-P_{\text{unc}} = \max\left(0,  P_{\text{raw}} - \mathrm{round}\left(14 \cdot R_{\text{ride}}\right)\right)
+P_{\text{unc}} = \max\left(0, P_{\text{raw}} - \mathrm{round}\left(14 \cdot R_{\text{ride}}\right)\right)
 $$
+
+Where:
+- **$P_{\text{unc}}$**: final model uncertainty penalty (floored at `0`).
+- **$P_{\text{raw}}$**: raw uncertainty penalty from the table above (`0`, `8`, or `14`).
+- **$R_{\text{ride}}$**: total forecast rain during the ride (mm); $\mathrm{round}(\cdot)$ rounds to the nearest integer.
 
 For Benelux radar nowcasts (Buienradar 5-minute reflectivity values $V \in [0, 255]$), rain intensity $I$ (mm/h) and hourly accumulation are converted as:
 
 $$
 I = \begin{cases} 0 & V = 0 \\ 10^{\frac{V - 109}{32}} & V > 0 \end{cases} \qquad P_{\text{radar,h}} = \sum_{k} \frac{I_k}{12}
 $$
+
+Where:
+- **$V$**: raw Buienradar reflectivity integer (`0–255`) for a 5-minute block (`0` = dry).
+- **$I$** (and **$I_k$**): converted rain rate in mm/h for 5-minute block $k$.
+- **$P_{\text{radar,h}}$**: hourly radar rainfall total in mm (divided by `12` because there are 12 five-minute blocks per hour).
 
 ### 2.4 KMI / RMI ground-station calibration (Belgium)
 
@@ -117,8 +127,10 @@ Space-separated tokens in `wxString` are evaluated in priority order (highest se
 - **Dewpoint humidity floor:** When a fresh METAR includes air temperature ($T$) and dewpoint ($T_d$) in °C, relative humidity is computed via the Magnus approximation and applied as a conservative floor ($\max(\text{RH}_{\text{model}}, \text{RH}_{\text{METAR}})$) on the current hour (marking `applied: true`):
 
 $$
-\text{RH}_{\text{METAR}} = \mathrm{round}\left(\mathrm{clamp}\left(100 \cdot \frac{\exp\left(\frac{17.625 T_d}{243.04 + T_d}\right)}{\exp\left(\frac{17.625 T}{243.04 + T}\right)},  0,  100\right)\right)
+\text{RH}_{\text{METAR}} = \mathrm{round}\left(\mathrm{clamp}\left(100 \cdot \frac{\exp\left(\frac{17.625 T_d}{243.04 + T_d}\right)}{\exp\left(\frac{17.625 T}{243.04 + T}\right)}, 0, 100\right)\right)
 $$
+
+  Where **$T$** is air temperature (°C), **$T_d$** is dewpoint temperature (°C), **$\exp(x) = e^x$** approximates saturation vapour pressure (Magnus formula), **$\mathrm{clamp}(x, 0, 100)$** bounds the result to `[0, 100]`, and **$\mathrm{round}$** rounds to whole percent.
 - **UI transparency:** Whenever METAR upgrades the current slot, the Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).`
 
 ### 2.6 Confidence indicator
@@ -176,7 +188,17 @@ $$
 S_{\text{winter}} = \begin{cases} 6 & \text{if } \theta \ge 0.35  \land  \text{ET}_{0,48\text{h}} < 1.5  \land  R_{48\text{h}} \ge 2.0 \\ 0 & \text{otherwise} \end{cases}, \qquad S_{\text{thaw}} = \begin{cases} 15 & \text{if } T_{\min,12\text{h}} \le 0  \land  T \ge 1.5  \land  \theta \ge 0.30 \\ 0 & \text{otherwise} \end{cases}
 $$
 
-where $N_{\text{wet},36\text{h}}$ is the number of hours in the past 36 h with precipitation $\ge 0.1\text{ mm}$.
+where:
+- **$S_{\text{rain}}, S_{\text{soil}}, S_{\text{drizzle}}, S_{\text{fresh}}, S_{\text{winter}}$**: the five component sub-scores.
+- **$f_{\text{soil}}$**: soil drainage multiplier (section 3.1: `0.80` sand, `1.00` sandy loam, `1.12` loam).
+- **$S_{\text{thaw}}$**: extra penalty (`+15`) for thaw mud after overnight frost.
+- **$\text{ET}_{0,48\text{h}}, \text{ET}_{0,72\text{h}}$**: total FAO reference evapotranspiration (mm) over the past 48 and 72 hours.
+- **$c_{\text{cold}}$**: cold-persistence factor in `[0.25, 1.0]` (`1.0` in cold/dull weather, `0.25` in warm/sunny weather), controlling how much 3–7 day old rain lingers.
+- **$R_{a\text{–}b}$**: rainfall between $a$ and $b$ hours ago (mm); **$R_w$** = weighted sum; **$R_{\text{eff}}$** = effective rain after subtracting evaporation.
+- **$\theta_{0\text{–}1}, \theta_{1\text{–}3}, \theta_{3\text{–}9}$**: volumetric soil moisture ($\text{m}^3/\text{m}^3$) at 0–1, 1–3, and 3–9 cm depth; **$\theta$** = weighted average.
+- **$N_{\text{wet},36\text{h}}$**: number of hours in the past 36 h with precipitation $\ge 0.1\text{ mm}$.
+- **$T, T_{\min,12\text{h}}$**: current air temperature and minimum temperature over the past 12 h (°C).
+- **$\land$** denotes logical *AND* (all conditions must hold simultaneously); **$\mathrm{clamp}(x, a, b)$** bounds $x$ between $a$ and $b$.
 
 | Component | Range | Formula / physical basis |
 | --- | --- | --- |
@@ -434,8 +456,10 @@ RideCheck scans up to 72 hours ahead, for departures between `07:00` and `17:00`
 2. If average wind $\bar{W} \ge 12\text{ km/h}$, apply the headwind/tailwind adjustment (a tailwind-heavy route gains points):
 
 $$
-\Delta S_{\text{wind}} = -\mathrm{round}\left(\frac{\text{head}\% - \text{tail}\%}{100} \cdot \min\left(12,  0.4 \bar{W}\right)\right)
+\Delta S_{\text{wind}} = -\mathrm{round}\left(\frac{\text{head}\% - \text{tail}\%}{100} \cdot \min\left(12, 0.4 \bar{W}\right)\right)
 $$
+
+   Where **$\Delta S_{\text{wind}}$** is the score adjustment (negative for net headwind, positive for net tailwind), **$\text{head}\%$** and **$\text{tail}\%$** are the headwind and tailwind shares along the route, and **$\bar{W}$** is the average wind speed (km/h).
 3. Subtract `10` if you leave before sunrise or arrive after sunset. This comes **on top of** the darkness penalty already in the window score.
 
 Ranking: dry windows (`complete rain data` and `< 0.2 mm`) receive a `+10` ranking bonus (matching the smart planner), then dry flag, route score, least rain, least headwind, and earliest time. The three picks are at least 2 hours apart where possible.
