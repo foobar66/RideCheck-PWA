@@ -615,26 +615,26 @@ Een score is dus een **samenvattende fietsbaarheidsindex**, geen unieke vingeraf
 | Afkorting | Betekenis |
 | --- | --- |
 | **API** | *Application Programming Interface* — programmatische interface waarmee RideCheck weerdata ophaalt |
-| **AROME** | *Application of Research to Operations at Mesoscale* — fijnmazig weermodel van Météo-France |
-| **AWC** | *Aviation Weather Center* — luchtvaartweerdienst van NOAA |
-| **AWS** | *Automatic Weather Station* — automatisch grondweerstation (o.a. KMI) |
-| **Bft** | *Beaufort* — windkrachtschaal (`0–12`) |
-| **DWD** | *Deutscher Wetterdienst* — Duitse meteorologische dienst (beheerder van ICON) |
-| **EAQI / AQI** | *European Air Quality Index* — Europese luchtkwaliteitsindex |
-| **ECMWF** | *European Centre for Medium-Range Weather Forecasts* — Europees weermodelcentrum (IFS) |
-| **ET₀** | *Referentie-evapotranspiratie* (FAO-standaard, in mm) — maat voor verdamping / droging van bodem |
-| **GEM** | *Global Environmental Multiscale* — Canadees weermodel (Environment Canada) |
-| **GFS / HRRR** | *Global Forecast System* / *High-Resolution Rapid Refresh* — Amerikaanse weermodellen van NOAA |
-| **GPX** | *GPS Exchange Format* — standaard bestandsformaat voor fietsroutes |
-| **ICAO** | *International Civil Aviation Organization* — 4-letterige luchthavencode (bv. `EBBR` voor Brussel-Nationaal) |
-| **ICON** | *Icosahedral Nonhydrostatic* — weermodel van DWD (`ICON-EU` en `ICON Global`) |
-| **KMI / RMI** | *Koninklijk Meteorologisch Instituut van België* / *Royal Meteorological Institute* |
-| **KNMI** | *Koninklijk Nederlands Meteorologisch Instituut* (beheerder van HARMONIE) |
-| **METAR** | *Meteorological Aerodrome Report* — gestandaardiseerd halfuurlijks luchthaven-weerbericht |
+| **AROME** | *Application of Research to Operations at Mesoscale* — fijnmazig weermodel van [Météo-France](https://meteofrance.com/) |
+| **AWC** | *[Aviation Weather Center](https://aviationweather.gov/)* — luchtvaartweerdienst van NOAA |
+| **AWS** | *Automatic Weather Station* — automatisch grondweerstation (o.a. [KMI Open Data](https://opendata.meteo.be/)) |
+| **Bft** | *[Beaufort](https://nl.wikipedia.org/wiki/Schaal_van_Beaufort)* — windkrachtschaal (`0–12`) |
+| **DWD** | *[Deutscher Wetterdienst](https://www.dwd.de/)* — Duitse meteorologische dienst (beheerder van ICON) |
+| **EAQI / AQI** | *[European Air Quality Index](https://airindex.eea.europa.eu/)* — Europese luchtkwaliteitsindex (EEA) |
+| **ECMWF** | *[European Centre for Medium-Range Weather Forecasts](https://www.ecmwf.int/)* — Europees weermodelcentrum (IFS) |
+| **ET₀** | *Referentie-evapotranspiratie* ([FAO-standaard](https://www.fao.org/4/x0490e/x0490e00.htm), in mm) — maat voor verdamping / droging van bodem |
+| **GEM** | *Global Environmental Multiscale* — Canadees weermodel ([Environment Canada](https://weather.gc.ca/)) |
+| **GFS / HRRR** | *[Global Forecast System](https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast)* / *High-Resolution Rapid Refresh* — Amerikaanse weermodellen van NOAA |
+| **GPX** | *[GPS Exchange Format](https://www.topografix.com/gpx.asp)* — standaard bestandsformaat voor fietsroutes |
+| **ICAO** | *[International Civil Aviation Organization](https://www.icao.int/)* — 4-letterige luchthavencode (bv. `EBBR` voor Brussel-Nationaal) |
+| **ICON** | *[Icosahedral Nonhydrostatic](https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html)* — weermodel van DWD (`ICON-EU` en `ICON Global`) |
+| **KMI / RMI** | *[Koninklijk Meteorologisch Instituut van België](https://www.meteo.be/)* / *Royal Meteorological Institute* ([opendata.meteo.be](https://opendata.meteo.be/)) |
+| **KNMI** | *[Koninklijk Nederlands Meteorologisch Instituut](https://www.knmi.nl/)* (beheerder van HARMONIE) |
+| **METAR** | *[Meteorological Aerodrome Report](https://aviationweather.gov/data/metar/)* — gestandaardiseerd halfuurlijks luchthaven-weerbericht |
 | **MTB** | *Mountainbike* |
-| **NOAA** | *National Oceanic and Atmospheric Administration* — Amerikaanse weer- en oceaanorganisatie |
+| **NOAA** | *[National Oceanic and Atmospheric Administration](https://www.noaa.gov/)* — Amerikaanse weer- en oceaanorganisatie |
 | **NWP** | *Numerical Weather Prediction* — numeriek (rooster)weermodel |
-| **OSM** | *OpenStreetMap* — open kaartdatabase voor kaarten, wegdektypes en POI's |
+| **OSM** | *[OpenStreetMap](https://www.openstreetmap.org/)* — open kaartdatabase voor kaarten, wegdektypes en POI's |
 | **PM₂.₅ / PM₁₀** | *Particulate Matter* — fijnstofdeeltjes kleiner dan `2,5 µm` resp. `10 µm` |
 | **POI** | *Point of Interest* — nuttig punt langs een route (café, bakkerij, drinkwaterpunt) |
 | **PWA** | *Progressive Web App* — installeerbare webapplicatie met offline-ondersteuning |
@@ -642,4 +642,4 @@ Een score is dus een **samenvattende fietsbaarheidsindex**, geen unieke vingeraf
 | **UI** | *User Interface* — gebruikersinterface |
 | **UTC** | *Coordinated Universal Time* — internationale standaard-wereldtijd |
 | **UV** | *Ultraviolet* — zonkrachtindex |
-| **WMO** | *World Meteorological Organization* — internationale standaard voor weercodes (`0–99`) |
+| **WMO** | *[World Meteorological Organization](https://wmo.int/)* — internationale standaard voor weercodes (`0–99`) |

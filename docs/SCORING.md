@@ -617,26 +617,26 @@ A score is therefore a **summary rideability index**, not a unique weather finge
 | Abbreviation | Meaning |
 | --- | --- |
 | **API** | Application Programming Interface — programmatic endpoint used to fetch weather data |
-| **AROME** | Application of Research to Operations at Mesoscale — high-resolution Météo-France weather model |
-| **AWC** | Aviation Weather Center — NOAA's aviation meteorology service |
-| **AWS** | Automatic Weather Station — automated ground observation station (e.g. KMI/RMI) |
-| **Bft** | Beaufort — wind force scale (`0–12`) |
-| **DWD** | Deutscher Wetterdienst — German Meteorological Service (operator of ICON) |
-| **EAQI / AQI** | European Air Quality Index |
-| **ECMWF** | European Centre for Medium-Range Weather Forecasts (IFS model) |
-| **ET₀** | Reference evapotranspiration (FAO standard, in mm) — measure of soil drying/evaporation |
-| **GEM** | Global Environmental Multiscale — Environment Canada weather model |
-| **GFS / HRRR** | Global Forecast System / High-Resolution Rapid Refresh — NOAA US weather models |
-| **GPX** | GPS Exchange Format — standard file format for cycling routes |
-| **ICAO** | International Civil Aviation Organization — 4-letter airport identifier (e.g. `EBBR` for Brussels Airport) |
-| **ICON** | Icosahedral Nonhydrostatic — DWD weather model (`ICON-EU` and `ICON Global`) |
-| **KMI / RMI** | Koninklijk Meteorologisch Instituut / Royal Meteorological Institute of Belgium |
-| **KNMI** | Royal Netherlands Meteorological Institute (operator of HARMONIE) |
-| **METAR** | Meteorological Aerodrome Report — standardized half-hourly airport weather observation |
+| **AROME** | Application of Research to Operations at Mesoscale — high-resolution [Météo-France](https://meteofrance.com/) weather model |
+| **AWC** | [Aviation Weather Center](https://aviationweather.gov/) — NOAA's aviation meteorology service |
+| **AWS** | Automatic Weather Station — automated ground observation station (e.g. [KMI/RMI Open Data](https://opendata.meteo.be/)) |
+| **Bft** | [Beaufort](https://en.wikipedia.org/wiki/Beaufort_scale) — wind force scale (`0–12`) |
+| **DWD** | [Deutscher Wetterdienst](https://www.dwd.de/) — German Meteorological Service (operator of ICON) |
+| **EAQI / AQI** | [European Air Quality Index](https://airindex.eea.europa.eu/) (EEA) |
+| **ECMWF** | [European Centre for Medium-Range Weather Forecasts](https://www.ecmwf.int/) (IFS model) |
+| **ET₀** | Reference evapotranspiration ([FAO standard](https://www.fao.org/4/x0490e/x0490e00.htm), in mm) — measure of soil drying/evaporation |
+| **GEM** | Global Environmental Multiscale — [Environment Canada](https://weather.gc.ca/) weather model |
+| **GFS / HRRR** | [Global Forecast System](https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast) / High-Resolution Rapid Refresh — NOAA US weather models |
+| **GPX** | [GPS Exchange Format](https://www.topografix.com/gpx.asp) — standard file format for cycling routes |
+| **ICAO** | [International Civil Aviation Organization](https://www.icao.int/) — 4-letter airport identifier (e.g. `EBBR` for Brussels Airport) |
+| **ICON** | [Icosahedral Nonhydrostatic](https://www.dwd.de/EN/ourservices/nwp_forecast_data/nwp_forecast_data.html) — DWD weather model (`ICON-EU` and `ICON Global`) |
+| **KMI / RMI** | [Koninklijk Meteorologisch Instituut / Royal Meteorological Institute of Belgium](https://www.meteo.be/) ([opendata.meteo.be](https://opendata.meteo.be/)) |
+| **KNMI** | [Royal Netherlands Meteorological Institute](https://www.knmi.nl/) (operator of HARMONIE) |
+| **METAR** | [Meteorological Aerodrome Report](https://aviationweather.gov/data/metar/) — standardized half-hourly airport weather observation |
 | **MTB** | Mountain bike |
-| **NOAA** | National Oceanic and Atmospheric Administration |
+| **NOAA** | [National Oceanic and Atmospheric Administration](https://www.noaa.gov/) |
 | **NWP** | Numerical Weather Prediction — grid-based computer weather forecast model |
-| **OSM** | OpenStreetMap — open map database used for tiles, road surfaces, and POIs |
+| **OSM** | [OpenStreetMap](https://www.openstreetmap.org/) — open map database used for tiles, road surfaces, and POIs |
 | **PM₂.₅ / PM₁₀** | Particulate Matter — airborne fine dust smaller than `2.5 µm` / `10 µm` |
 | **POI** | Point of Interest — useful stop along a route (café, bakery, drinking water) |
 | **PWA** | Progressive Web App — installable web application with offline support |
@@ -644,4 +644,4 @@ A score is therefore a **summary rideability index**, not a unique weather finge
 | **UI** | User Interface |
 | **UTC** | Coordinated Universal Time |
 | **UV** | Ultraviolet — solar UV index |
-| **WMO** | World Meteorological Organization — international standard for weather codes (`0–99`) |
+| **WMO** | [World Meteorological Organization](https://wmo.int/) — international standard for weather codes (`0–99`) |
