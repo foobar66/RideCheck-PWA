@@ -339,6 +339,21 @@ function parseMetarWxToWmo(wxString: unknown): number | null {
   return best;
 }
 
+/**
+ * Return true only when a non-vicinity (`VC*`) token in `wxString` indicates actual
+ * falling precipitation (e.g. `DZ`, `RA`, `SN`, `GR`, `PL`, `GS`, `SG`, `UP`).
+ * Standalone `TS` (dry thunderstorm), `FG`, or `BR` return `false`.
+ */
+function parseMetarHasPrecip(wxString: unknown): boolean {
+  if (typeof wxString !== "string" || !wxString.trim()) return false;
+  const tokens = wxString.trim().toUpperCase().split(/\s+/);
+  for (const tok of tokens) {
+    if (!tok || tok.startsWith("VC")) continue;
+    if (/(DZ|RA|SN|SG|PL|GS|GR|UP)/.test(tok)) return true;
+  }
+  return false;
+}
+
 function utcIsoToBrusselsHour(isoUtc: string): string | null {
   const dt = new Date(isoUtc);
   if (Number.isNaN(dt.getTime())) return null;
@@ -993,6 +1008,7 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
         local_hour: string;
         wx_string: string | null;
         wmo_code: number | null;
+        has_precip: boolean;
         temp_c: number | null;
         dewp_c: number | null;
         raw: string | null;
@@ -1011,6 +1027,7 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
           local_hour: localHour,
           wx_string: wxStr,
           wmo_code: wmo,
+          has_precip: parseMetarHasPrecip(wxStr),
           temp_c: num(m.temp),
           dewp_c: num(m.dewp),
           raw: typeof m.rawOb === "string" ? m.rawOb : null,
@@ -1022,7 +1039,7 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
       const wetHours = new Set<string>();
       let wetReports = 0;
       for (const item of parsed) {
-        if (typeof item.wmo_code === "number" && item.wmo_code >= 51) {
+        if (item.has_precip && typeof item.wmo_code === "number" && item.wmo_code >= 51) {
           wetReports++;
           wetHours.add(item.local_hour);
         }
@@ -1040,6 +1057,7 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
               local_hour: p.local_hour,
               wx_string: p.wx_string,
               wmo_code: p.wmo_code,
+              has_precip: p.has_precip,
             })),
             wet_reports_3h: wetReports,
             wet_hours_3h: wetHours.size,

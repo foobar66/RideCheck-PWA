@@ -792,6 +792,48 @@ async function fetchMetarObservations(lat, lon, signal) {
   }
 }
 
+function wmoSeverityRank(code) {
+  if (typeof code !== "number" || !Number.isFinite(code) || code < 0) return 0;
+  if (code >= 95) return 7;
+  if (code === 56 || code === 57 || code === 66 || code === 67) return 6;
+  if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) return 5;
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 4;
+  if (code >= 51 && code <= 55) return 3;
+  if (code === 45 || code === 48) return 2;
+  return 0;
+}
+
+function metarItemHasPrecip(item) {
+  if (!item || typeof item !== "object") return false;
+  if (typeof item.has_precip === "boolean") return item.has_precip;
+  if (typeof item.wx_string === "string" && item.wx_string.trim()) {
+    const tokens = item.wx_string.trim().toUpperCase().split(/\s+/);
+    for (const tok of tokens) {
+      if (!tok || tok.startsWith("VC")) continue;
+      if (/(DZ|RA|SN|SG|PL|GS|GR|UP)/.test(tok)) return true;
+    }
+    return false;
+  }
+  const wc = typeof item.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : -1;
+  return wc >= 51 && wc <= 86;
+}
+
+function isMetarObservationFresh(latest, nowStr) {
+  if (!latest || typeof latest.local_hour !== "string" || typeof nowStr !== "string") return false;
+  const nowMs = Date.parse(nowStr);
+  const obsHourMs = Date.parse(latest.local_hour);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(obsHourMs)) return false;
+  let obsMs = obsHourMs;
+  if (typeof latest.time_utc === "string") {
+    const utcDt = new Date(latest.time_utc);
+    if (!Number.isNaN(utcDt.getTime())) {
+      obsMs = obsHourMs + utcDt.getUTCMinutes() * 60000;
+    }
+  }
+  const ageMin = (nowMs - obsMs) / 60000;
+  return ageMin >= -60 && ageMin <= 60;
+}
+
 /**
  * Blend airport METAR present-weather (e.g. `-DZ`/`DZ`/`RA`) and dewpoint humidity
  * into the current hourly slot (`nowStr`) so fine drizzle missed by rain gauges and
@@ -802,14 +844,44 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
   const latest = metarRaw.latest;
   const wetHours = roundInt(safeFloat(metarRaw.wet_hours_3h, 0));
   const wetReports = roundInt(safeFloat(metarRaw.wet_reports_3h, 0));
+  const hasRecentList = Array.isArray(metarRaw.recent_wx) && metarRaw.recent_wx.length > 0;
+  const recentList = hasRecentList ? metarRaw.recent_wx : [latest];
+  const isFresh = isMetarObservationFresh(latest, nowStr);
+
   let effWmo = typeof latest.wmo_code === "number" && Number.isFinite(latest.wmo_code)
     ? roundInt(latest.wmo_code)
     : null;
 
-  // Persistent light drizzle (-DZ over >=2 hours or >=3 half-hour reports) saturates
-  // asphalt similarly to moderate drizzle (WMO 53).
-  if (effWmo === 51 && (wetHours >= 2 || wetReports >= 3)) {
-    effWmo = 53;
+  // Escalate light drizzle (-DZ, WMO 51) to moderate drizzle (WMO 53) only when
+  // drizzle has persisted consecutively (no dry gap or unrelated earlier rain).
+  if (effWmo === 51) {
+    let consecReports = 0;
+    const consecHours = new Set();
+    if (hasRecentList) {
+      const sorted = recentList.slice().sort((a, b) => {
+        const ka = a?.time_utc || a?.local_hour || "";
+        const kb = b?.time_utc || b?.local_hour || "";
+        return ka < kb ? 1 : ka > kb ? -1 : 0;
+      });
+      for (const item of sorted) {
+        const wc = typeof item?.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : -1;
+        if (wc >= 51 && wc <= 57 && metarItemHasPrecip(item)) {
+          consecReports++;
+          if (typeof item.local_hour === "string") consecHours.add(item.local_hour);
+        } else {
+          break;
+        }
+      }
+    } else {
+      consecReports = wetReports;
+      if (wetHours >= 2) {
+        consecHours.add("h1");
+        consecHours.add("h2");
+      }
+    }
+    if (consecHours.size >= 2 || consecReports >= 3) {
+      effWmo = 53;
+    }
   }
 
   const curIdx = times.indexOf(nowStr);
@@ -819,22 +891,23 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
   const precipArr = hasPrecip ? hourly.precipitation.slice() : null;
   let applied = false;
 
-  // Apply a realistic trace-moisture floor to past/current METAR-confirmed wet hours
-  // (<= nowStr) where tipping-bucket rain gauges and NWP models read 0.0 mm, so the
-  // asphalt drying model carries residual wetness naturally into the next 1–2 hours
-  // (e.g. damp at 12:00 after persistent drizzle at 09:00–11:00) without touching future hours.
+  // Apply a conservative trace-moisture floor to past/current METAR-confirmed
+  // precipitation hours (<= nowStr) where rain gauges/models read 0.0 mm.
+  // Light drizzle (-DZ) uses 0.08 mm (< 0.1 mm wet threshold) so a single -DZ stays
+  // Damp (-14) rather than immediately jumping to Wet (-32), while 3h of -DZ
+  // (0.24 mm) still carries dampness into the next 1–2 hours.
   if (precipArr) {
     const wetByHour = new Map();
-    const recentList = Array.isArray(metarRaw.recent_wx) && metarRaw.recent_wx.length > 0
-      ? metarRaw.recent_wx
-      : [latest];
     for (const item of recentList) {
       if (!item || typeof item.local_hour !== "string") continue;
       if (item.local_hour > nowStr) continue;
+      if (!metarItemHasPrecip(item)) continue;
       const wc = typeof item.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : null;
       if (wc !== null && wc >= 51) {
         const prevWc = wetByHour.get(item.local_hour) ?? -1;
-        if (wc > prevWc) wetByHour.set(item.local_hour, wc);
+        if (wmoSeverityRank(wc) > wmoSeverityRank(prevWc) || (wmoSeverityRank(wc) === wmoSeverityRank(prevWc) && wc > prevWc)) {
+          wetByHour.set(item.local_hour, wc);
+        }
       }
     }
     for (let i = 0; i < times.length; i++) {
@@ -842,7 +915,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
       if (tStr > nowStr) break;
       const wc = wetByHour.get(tStr);
       if (wc === undefined) continue;
-      const traceFloor = wc >= 61 ? 0.25 : wc >= 53 ? 0.15 : 0.1;
+      const traceFloor = (wc >= 61 && wc <= 99) ? 0.25 : wc >= 53 ? 0.15 : 0.08;
       const prevP = precipArr[i];
       if (typeof prevP !== "number" || !Number.isFinite(prevP) || traceFloor > prevP) {
         precipArr[i] = traceFloor;
@@ -851,10 +924,14 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
     }
   }
 
-  if (curIdx >= 0) {
+  // Only apply current-hour WMO code and dewpoint RH floor when the latest METAR
+  // observation is fresh (within 60 minutes of nowStr).
+  if (curIdx >= 0 && isFresh) {
     if (effWmo !== null) {
       const prevWmo = roundInt(safeFloat(wmoArr[curIdx], -1));
-      if (prevWmo < 45 || effWmo > prevWmo) {
+      const effRank = wmoSeverityRank(effWmo);
+      const prevRank = wmoSeverityRank(prevWmo);
+      if (effRank > prevRank || (effRank === prevRank && effWmo > prevWmo)) {
         wmoArr[curIdx] = effWmo;
         applied = true;
       }
@@ -871,6 +948,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
       const prevH = humArr[curIdx];
       if (typeof prevH !== "number" || !Number.isFinite(prevH) || rh > prevH) {
         humArr[curIdx] = rh;
+        applied = true;
       }
     }
   }
@@ -885,7 +963,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
     distance_km: typeof metarRaw.distance_km === "number" ? metarRaw.distance_km : null,
     timestamp: latest.local_hour || latest.time_utc || null,
     wx_string: latest.wx_string || null,
-    wmo_code: effWmo,
+    wmo_code: isFresh ? effWmo : null,
     wet_hours_3h: wetHours,
     wet_reports_3h: wetReports,
     temp_c: typeof latest.temp_c === "number" ? latest.temp_c : null,
