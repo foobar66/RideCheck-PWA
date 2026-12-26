@@ -364,6 +364,38 @@
        return out;
      }
 
+     const RIDE_RAIN_WET_THRESHOLD_MM = 0.2;
+     function roundRainMm(mm) {
+       return typeof mm === "number" && Number.isFinite(mm) ? Number(mm.toFixed(1)) : 0;
+     }
+     function isWetRainMm(mm) {
+       return roundRainMm(mm) >= RIDE_RAIN_WET_THRESHOLD_MM;
+     }
+
+     // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
+     // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
+     function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
+       const span = Math.max(1, hours || 1);
+       const wSlots = Array.isArray(loc?.slots)
+         ? loc.slots.slice(startIdx, startIdx + span)
+         : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
+       const hasWeatherCodeDrizzle = wSlots.some(s => {
+         const code = Number(s?.weather?.code);
+         return [51, 53, 55, 56, 57].includes(code)
+           || s?.weather?.icon === "🌦️"
+           || s?.weather?.icon === "🌧️"
+           || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "");
+       });
+       if (hasWeatherCodeDrizzle) return true;
+       const rSlots = Array.isArray(loc?.slots)
+         ? getRideRainSlots(loc, startIdx, span)
+         : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
+       return rSlots.some(s => {
+         const pm = s?.precip_models;
+         return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && Number.isFinite(v) && v >= 0.1);
+       });
+     }
+
      function computeRideWeather(loc, startIdx, hours) {
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
@@ -921,11 +953,11 @@
        const firstRainSlot = rainSlots.find(s => (s?.precip_mm || 0) > 0) || windowSlots[0];
 
        const rainComplete = hasFullCoverage && rainSlots.every(s => s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
-       const displayedRain = Number(rainTotal.toFixed(1));
+       const displayedRain = roundRainMm(rainTotal);
        let rainCheck;
        if (!rainComplete) {
          rainCheck = { cls: "warn", text: tr("⚠️ Neerslagvoorspelling onvolledig", "⚠️ Incomplete precipitation forecast") };
-       } else if (displayedRain < 0.2) {
+       } else if (!isWetRainMm(rainTotal)) {
          rainCheck = { cls: "ok", text: tr(`✅ Droog tijdens je rit (${hours}u)`, `✅ Dry during your ride (${hours}h)`) };
        } else if (displayedRain < 1.5) {
          rainCheck = {
@@ -1147,14 +1179,14 @@
        if (modelEntries.length >= 2) {
          const modelCount = modelEntries.length;
          const vals = modelEntries.map(([, v]) => v);
-         const wetCount = vals.filter(v => v >= 0.2).length;
+         const wetCount = vals.filter(v => isWetRainMm(v)).length;
          const dryCount = modelCount - wetCount;
          const minMm = Math.min(...vals);
          const maxMm = Math.max(...vals);
          const spreadMm = maxMm - minMm;
          const allDry = wetCount === 0;
          const allWet = wetCount === modelCount;
-         const radarShowsRain = hasRadar && radarSum >= 0.2;
+         const radarShowsRain = hasRadar && isWetRainMm(radarSum);
          const detailParts = modelEntries.map(([k, v]) => `${modelLabels[k] || k.toUpperCase()} ${v.toFixed(1)} mm`);
          if (hasRadar) detailParts.push(`${tr("Radar actief", "Radar active")} (${radarSum.toFixed(1)} mm)`);
          const tooltip = `${tr("Neerslagconsensus", "Precipitation consensus")}: ${detailParts.join(" · ")}`;
@@ -1164,7 +1196,7 @@
              text: tr("⚠️ Radar ziet regen (modellen droog)", "⚠️ Radar detects rain (models dry)"),
              title: tooltip
            };
-         } else if ((allDry && spreadMm < 0.2 && rainTotal < 0.2) || (allWet && spreadMm <= 1.5)) {
+         } else if ((allDry && spreadMm < RIDE_RAIN_WET_THRESHOLD_MM && !isWetRainMm(rainTotal)) || (allWet && spreadMm <= 1.5)) {
            confidenceCheck = {
              cls: "ok",
              text: allDry
@@ -2717,14 +2749,8 @@
                     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:0.18rem;flex-shrink:0;">
                       <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</span>
                       ${(() => {
-                        if (checks.rainTotal >= 0.2) return "";
-                        const rideSlots = (loc.slots || []).slice(selectedSlotIdx, selectedSlotIdx + Math.max(1, rideHours));
-                        const hasDrizzleHint = rideSlots.some(s => {
-                          const code = Number(s?.weather?.code);
-                          if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle/i.test(s?.weather?.text || "")) return true;
-                          const pm = s?.precip_models;
-                          return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
-                        });
+                        if (isWetRainMm(checks.rainTotal)) return "";
+                        const hasDrizzleHint = hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours));
                         return hasDrizzleHint ? `<span style="font-size:0.74rem;font-weight:500;color:#93c5fd;text-transform:none;letter-spacing:0;white-space:nowrap;">🌦️ ${tr("Mogelijk motregen", "Possible drizzle")}</span>` : "";
                       })()}
                     </span>
@@ -2882,12 +2908,7 @@
             ${(() => {
               const ev = evaluateWeatherPrefs({
                 rainMm: (checks?.rainComplete && typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal)) ? checks.rainTotal : null,
-                hasDrizzle: rideWindowSlots.some(s => {
-                  const code = Number(s?.weather?.code);
-                  if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "")) return true;
-                  const pm = s?.precip_models;
-                  return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
-                }),
+                hasDrizzle: hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours)),
                 feelsC: typeof checks?.minApparent === "number" && Number.isFinite(checks.minApparent) ? checks.minApparent : null,
                 bft: typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) ? kmhToBft(checks.maxWind) : null,
                 mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
@@ -7339,12 +7360,7 @@
                  let prefsBadgeHtml = "";
                  {
                    const topSlots = (typeof loc?.slots?.slice === "function" ? loc.slots.slice(top.idx, top.idx + Math.max(1, windowHours)) : winSlots) || [];
-                   const topHasDrizzle = topSlots.some(s => {
-                     const code = Number(s?.weather?.code);
-                     if ([51, 53, 55, 56, 57].includes(code) || s?.weather?.icon === "🌦️" || s?.weather?.icon === "🌧️" || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "")) return true;
-                     const pm = s?.precip_models;
-                     return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1);
-                   });
+                   const topHasDrizzle = hasRideDrizzleHint(loc, top.idx, Math.max(1, windowHours), winSlots);
                    const topFeelsVals = topSlots.map(s => (typeof s?.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : (typeof s?.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : null)).filter(v => v !== null);
                    const topFeels = topFeelsVals.length ? Math.min(...topFeelsVals) : null;
                    const topBftVals = topSlots.map(s => (typeof s?.wind?.bft === "number" && Number.isFinite(s.wind.bft)) ? s.wind.bft : null).filter(v => v !== null);

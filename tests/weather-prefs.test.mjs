@@ -141,12 +141,17 @@ test("weather-prefs: allowDrizzle=false meldt ook motregen bij 0 mm regen (hasDr
 
 test("weather-prefs: hoofdscherm detecteert motregen ook via precip_models >= 0.1 mm", () => {
   assert.ok(
-    appSrc.includes('Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && v >= 0.1)'),
+    appSrc.includes("function hasRideDrizzleHint(") &&
+      appSrc.includes('Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && Number.isFinite(v) && v >= 0.1)'),
     "precip_models check for drizzle missing in app.js"
   );
   assert.ok(
     appSrc.includes("s?.weather?.text || s?.weather?.label"),
     "weather.text drizzle check missing in app.js"
+  );
+  assert.ok(
+    appSrc.includes("hasDrizzle: hasRideDrizzleHint("),
+    "evaluateWeatherPrefs must use centralized hasRideDrizzleHint"
   );
 });
 
