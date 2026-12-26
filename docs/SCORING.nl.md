@@ -59,12 +59,14 @@ Voor elk uur is de neerslag de **mediaan** (middelste waarde) van de beschikbare
 
 Op het actuele uur kan een **radar-voorrang** (sectie 2.2) of **luchthaven-METAR** (sectie 2.5) een droge weercode alsnog opschalen naar de werkelijk gemeten neerslag of motregen.
 
-### 2.2 Radar-voorrang
+### 2.2 Neerslagradar-voorrang (nowcast)
 
-De radar vervangt de modelmediaan zodra die `>= 0,05 mm` is **én** strikt hoger ligt dan de mediaan. Een droge weercode (`< 51`) wordt alleen opgeschaald wanneer die radar-voorrang actief is (`radar > modelmediaan`) én de radarwaarde `>= 0,08 mm` bedraagt: naar `61` (lichte regen, vanaf `0,5 mm`) of `51` (lichte motregen).
+Voor de korte termijn (de komende 2 à 3 uur) gebruikt RideCheck een **live neerslagradar-nowcast** naast de vier weermodellen:
 
-- **Benelux** (`49,4–53,6° N`, `2,5–7,3° O`): Buienradar 5-minuten data via `/api/buienradar`, opgeteld per uur
-- **Elders, of als Buienradar faalt**: Open-Meteo `minutely_15` (komende 3 uur), opgeteld per uur
+- **Benelux** (`49,4–53,6° N`, `2,5–7,3° O`): de **Buienradar 5-minuten neerslagradar** (via `/api/buienradar`, opgeteld per klok-uur over de komende ~2 uur).
+- **Buiten de Benelux, of als Buienradar niet beschikbaar is**: **Open-Meteo `minutely_15`** (15-minuten neerslagnowcast over de komende 3 uur, opgeteld per klok-uur).
+
+Deze neerslagradar vervangt de modelmediaan zodra de radarwaarde `>= 0,05 mm` is **én** strikt hoger ligt dan de mediaan. Een droge weercode (`< 51`) wordt alleen opgeschaald wanneer die radar-voorrang actief is (`radar > modelmediaan`) én de radarwaarde `>= 0,08 mm` bedraagt: naar `61` (lichte regen, vanaf `0,5 mm`) of `51` (lichte motregen).
 
 ### 2.3 Model-onzekerheidsaftrek (`0–14 ptn`)
 

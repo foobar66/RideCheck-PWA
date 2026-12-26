@@ -57,12 +57,14 @@ For each hour, precipitation is the **median** (middle value) of the available m
 
 For the current hour, a **radar override** (section 2.2) or **airport METAR** (section 2.5) can further upgrade a dry weather code to the actually observed rain or drizzle.
 
-### 2.2 Radar override
+### 2.2 Precipitation radar override (nowcast)
 
-Radar replaces the model median when it is `>= 0.05 mm` **and** strictly higher than that median. A dry weather code (`< 51`) is upgraded only when that radar override is active (`radar > model median`) **and** the radar value is `>= 0.08 mm`: to `61` (light rain, from `0.5 mm`) or `51` (light drizzle).
+For the short term (the next 2–3 hours), RideCheck uses a **live precipitation radar nowcast** alongside the four weather models:
 
-- **Benelux** (`49.4–53.6° N`, `2.5–7.3° E`): Buienradar 5-minute data via `/api/buienradar`, summed per hour
-- **Elsewhere, or if Buienradar fails**: Open-Meteo `minutely_15` (next 3 hours), summed per hour
+- **Benelux** (`49.4–53.6° N`, `2.5–7.3° E`): the **Buienradar 5-minute precipitation radar** (via `/api/buienradar`, summed per clock hour over the next ~2 hours).
+- **Outside the Benelux, or if Buienradar is unavailable**: **Open-Meteo `minutely_15`** (15-minute precipitation nowcast over the next 3 hours, summed per clock hour).
+
+This precipitation radar replaces the model median when it is `>= 0.05 mm` **and** strictly higher than that median. A dry weather code (`< 51`) is upgraded only when that radar override is active (`radar > model median`) **and** the radar value is `>= 0.08 mm`: to `61` (light rain, from `0.5 mm`) or `51` (light drizzle).
 
 ### 2.3 Model uncertainty penalty (`0–14 pts`)
 
