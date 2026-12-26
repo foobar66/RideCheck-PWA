@@ -569,3 +569,58 @@ test("Onroad score cap helpers preserve road, ride-rain, day-rain, and backend-s
   setupOnroad({ rain3h: 0.5, backendScore: 92 });
   assert.equal(app.run("computeOnroadRideScore(appData.locations.grimbergen, 0, 2)"), 68);
 });
+
+test("getRideAsphaltSummary prevents dense fog from masking a damp road in another hour", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+  const dateStr = loc.slots[0].time.slice(0, 10);
+  loc.daily_forecast = [{ date: dateStr, precip_sum_mm: 0 }];
+
+  // Hour 0: dry road + dense fog (400 m, WMO 45) -> roadPenalty 0, fogPenalty 12, total 12
+  loc.slots[0].precip_mm = 0;
+  loc.slots[0].temp_c = 15;
+  loc.slots[0].humidity_pct = 80;
+  loc.slots[0].solar_wm2 = 200;
+  loc.slots[0].visibility_m = 400;
+  loc.slots[0].weather = { code: 45, icon: "🌫️", text: "Mist" };
+  loc.slots[0].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+  loc.slots[0].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+  loc.slots[0].onroad_scores = [88, 79];
+
+  // Hour 1: damp road (WMO 51) + clear visibility -> roadPenalty 10, fogPenalty 0, total 10
+  loc.slots[1].precip_mm = 0;
+  loc.slots[1].temp_c = 15;
+  loc.slots[1].humidity_pct = 80;
+  loc.slots[1].solar_wm2 = 200;
+  loc.slots[1].visibility_m = 10000;
+  loc.slots[1].weather = { code: 51, icon: "🌦️", text: "Lichte motregen" };
+  loc.slots[1].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+  loc.slots[1].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+
+  loc.slots[2].precip_mm = 0;
+  loc.slots[2].temp_c = 15;
+  loc.slots[2].humidity_pct = 80;
+  loc.slots[2].solar_wm2 = 200;
+  loc.slots[2].visibility_m = 10000;
+  loc.slots[2].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+  loc.slots[2].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+  loc.slots[2].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+
+  const sum = app.run("getRideAsphaltSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(sum.worstPenalty, 12);
+  assert.equal(sum.worstStatus.level, "dry");
+  assert.equal(sum.anyDampRoad, true);
+  assert.equal(sum.anyWetRoad, false);
+
+  // computeOnroadScoreDetails now matches engine (79) instead of 88, with damp cap row and no false backend reconciliation
+  const details = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(details.score, 79);
+  assert.ok(details.rows.some(r => r[1] === "max 79"));
+
+  app.run('openScoreInfoModal("onroad", appData.locations.grimbergen, 0, 2)');
+  assert.doesNotMatch(app.element("scoreInfoBody").innerHTML, /Backend-afstemming/);
+
+  // Also verify computeOnroadRideScore applies damp cap even if backend score was higher
+  loc.slots[0].onroad_scores = [88, 95];
+  assert.equal(app.run("computeOnroadRideScore(appData.locations.grimbergen, 0, 2)"), 79);
+});

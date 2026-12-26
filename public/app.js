@@ -1885,14 +1885,42 @@
        };
      }
 
-     function computeWorstAsphaltStatus(loc, startIdx, hours) {
-       const endIdx = Math.min(loc.slots.length, startIdx + hours);
-       const windowSlots = loc.slots.slice(startIdx, endIdx);
-       if (!windowSlots.length) return computeAsphaltStatus(loc.slots[startIdx]);
-       return windowSlots.reduce((worst, s) => {
+     function getRideAsphaltSummary(loc, startIdx, hours) {
+       const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+       const endIdx = Math.min(slots.length, startIdx + hours);
+       const windowSlots = slots.slice(startIdx, endIdx);
+       if (!windowSlots.length) {
+         const st = computeAsphaltStatus(slots[startIdx]);
+         const roadPen = st?.breakdown?.roadPenalty ?? 0;
+         return {
+           worstStatus: st,
+           worstPenalty: st?.penalty ?? 0,
+           anyDampRoad: roadPen >= 10,
+           anyWetRoad: roadPen >= 32,
+         };
+       }
+       let worstStatus = null;
+       let anyDampRoad = false;
+       let anyWetRoad = false;
+       for (const s of windowSlots) {
          const st = computeAsphaltStatus(s);
-         return st.penalty > worst.penalty ? st : worst;
-       }, computeAsphaltStatus(windowSlots[0]));
+         const roadPen = st?.breakdown?.roadPenalty ?? 0;
+         if (roadPen >= 10) anyDampRoad = true;
+         if (roadPen >= 32) anyWetRoad = true;
+         if (!worstStatus || st.penalty > worstStatus.penalty) {
+           worstStatus = st;
+         }
+       }
+       return {
+         worstStatus,
+         worstPenalty: worstStatus.penalty,
+         anyDampRoad,
+         anyWetRoad,
+       };
+     }
+
+     function computeWorstAsphaltStatus(loc, startIdx, hours) {
+       return getRideAsphaltSummary(loc, startIdx, hours).worstStatus;
      }
 
      function computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal) {
@@ -1930,7 +1958,8 @@
        const windowSlots = loc.slots.slice(startIdx, endIdx);
        const rows = [[tr("Basisscore", "Base score"), "100"]];
 
-       const worstRoad = computeWorstAsphaltStatus(loc, startIdx, hours);
+       const asphaltSummary = getRideAsphaltSummary(loc, startIdx, hours);
+       const worstRoad = asphaltSummary.worstStatus;
        const rain = getRideRainSummary(loc, startIdx, hours);
        const missingPrecip = !rain.complete;
        const rainTotal = rain.total;
@@ -1983,11 +2012,12 @@
        if (gustWarn) { score -= 12; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]); }
        if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
-       else if (anyHumid && worstRoad.level !== "dry") { score -= 3; rows.push([tr("Verzadigde lucht op nat wegdek (≥93% RV)", "Saturated air on wet road (≥93% RH)"), "−3"]); }
+       else if (anyHumid && asphaltSummary.anyDampRoad) { score -= 3; rows.push([tr("Verzadigde lucht op nat wegdek (≥93% RV)", "Saturated air on wet road (≥93% RH)"), "−3"]); }
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       const roadCap = getRoadSurfaceCap(worstRoad.level);
+       const roadCapLevel = asphaltSummary.anyWetRoad ? "wet" : asphaltSummary.anyDampRoad ? "damp" : "dry";
+       const roadCap = getRoadSurfaceCap(roadCapLevel);
        if (roadCap && score > roadCap.limit) {
          score = roadCap.limit;
          rows.push(
@@ -2033,7 +2063,9 @@
        let score;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
          score = backendScores[hours - 1];
-         const roadCap = getRoadSurfaceCap(computeWorstAsphaltStatus(loc, startIdx, hours).level);
+         const asphaltSummary = getRideAsphaltSummary(loc, startIdx, hours);
+         const roadCapLevel = asphaltSummary.anyWetRoad ? "wet" : asphaltSummary.anyDampRoad ? "damp" : "dry";
+         const roadCap = getRoadSurfaceCap(roadCapLevel);
          if (roadCap) score = Math.min(score, roadCap.limit);
        } else {
          score = computeOnroadScoreDetails(loc, startIdx, hours).score;

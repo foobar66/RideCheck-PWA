@@ -51,6 +51,7 @@ function loadFrontendHarness(htmlPath) {
       "hmToMinutes",
       "hasContiguousWindow",
       "computeAsphaltStatus",
+      "getRideAsphaltSummary",
       "computeWorstAsphaltStatus",
       "computeOffroadScoreDetails",
       "computeOnroadScoreDetails",
@@ -501,5 +502,46 @@ for (const target of targets) {
       assert.equal(fe.computeOffroadRideScore(loc, 0, 2), expOff);
       assert.equal(en.computeWindowOffroadScore(slots, 0, 2, sun, "05:30", "21:55"), expOff);
     }
+  });
+
+  test(`[${target.name}] Fog on dry road does not mask damp road in another hour (engine parity)`, () => {
+    const sun = { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } };
+    const fogDry = {
+      time: "2026-06-15T10:00",
+      precip_mm: 0,
+      temp_c: 15,
+      humidity_pct: 80,
+      solar_wm2: 200,
+      visibility_m: 400,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      weather: { code: 45 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+    };
+    const dampClear = {
+      time: "2026-06-15T11:00",
+      precip_mm: 0,
+      temp_c: 15,
+      humidity_pct: 80,
+      solar_wm2: 200,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      weather: { code: 51 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+    };
+    const tail = { ...dampClear, time: "2026-06-15T12:00", weather: { code: 1 } };
+    const slots = [fogDry, dampClear, tail];
+    const loc = { slots, sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: 0 }] };
+    const dayMap = new Map([["2026-06-15", 0]]);
+
+    // Fog (-12, dry) in hour 1 + light drizzle (-10, damp) in hour 2 -> both engine and frontend cap at 79
+    assert.equal(en.computeWindowOnroadScore(slots, 0, 2, sun, "05:30", "21:55", dayMap), 79);
+    assert.equal(fe.computeOnroadRideScore(loc, 0, 2), 79);
+
+    // Same window with 94% RH in hour 1 and 25 km/h wind (-9): both engine and frontend apply -3 humid-on-damp penalty -> 76
+    const fogHumid = { ...fogDry, humidity_pct: 94, wind: { speed_kmh: 25, gusts_kmh: 30 } };
+    const slotsHumid = [fogHumid, dampClear, tail];
+    const locHumid = { ...loc, slots: slotsHumid };
+    assert.equal(en.computeWindowOnroadScore(slotsHumid, 0, 2, sun, "05:30", "21:55", dayMap), 76);
+    assert.equal(fe.computeOnroadRideScore(locHumid, 0, 2), 76);
   });
 }
