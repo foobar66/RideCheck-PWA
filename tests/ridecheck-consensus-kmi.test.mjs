@@ -170,6 +170,21 @@ test('METAR: enkel RV-verhoging markeert applied als true',()=>{
   assert.ok(h.relative_humidity_2m[1]>=93);
   assert.equal(meta.applied,true);
 });
+test('METAR: toekomstige waarneming (>5 min in de toekomst) wordt geweigerd voor actueel uur én spoorneerslag',()=>{
+  const t3=['2026-12-26T08:00','2026-12-26T09:00','2026-12-26T10:00'];
+  const h={weather_code:[3,3,3],relative_humidity_2m:[70,70,70],precipitation:[0,0,0]};
+  const nowMs=Date.parse('2026-12-26T09:00:00.000Z'); // 10:00 CET
+  const meta=e.applyMetarObservations(h,t3,'2026-12-26T10:00',{
+    in_zone:true,icao:'EBBR',wet_hours_3h:1,wet_reports_3h:1,
+    latest:{local_hour:'2026-12-26T10:00',time_utc:'2026-12-26T09:50:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true,temp_c:9,dewp_c:8},
+    recent_wx:[{local_hour:'2026-12-26T10:00',time_utc:'2026-12-26T09:50:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true}],
+  },nowMs);
+  assert.equal(h.weather_code[2],3);
+  assert.equal(h.relative_humidity_2m[2],70);
+  assert.deepEqual(plain(h.precipitation),[0,0,0]);
+  assert.equal(meta.applied,false);
+  assert.equal(meta.wmo_code,null);
+});
 test('asfalt: 95% RV + 22 W/m² zon + 0.4 mm/24u is licht vochtig (10), niet droog',()=>{
   const pen=e.slotAsphaltPenalty({
     precip_mm:0,temp_c:10.7,humidity_pct:95,solar_wm2:22,visibility_m:9400,

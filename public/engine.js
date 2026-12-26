@@ -832,15 +832,23 @@ function parseMetarTimestampMs(item) {
   return null;
 }
 
+function isMetarItemFuture(item, nowMs) {
+  if (typeof nowMs !== "number" || !Number.isFinite(nowMs)) return false;
+  if (!item || typeof item.time_utc !== "string") return false;
+  const obsUtcMs = Date.parse(item.time_utc);
+  if (!Number.isFinite(obsUtcMs)) return false;
+  return (nowMs - obsUtcMs) / 60000 < -5;
+}
+
 function isMetarObservationFresh(latest, nowStr, nowMs = null) {
   if (!latest || typeof latest !== "object") return false;
   // Prefer comparing exact UTC report timestamp against the actual current instant in ms
-  // so 09:20 at 10:55 (95 min old) is properly treated as stale regardless of the rounded hour.
+  // so 09:20 at 10:55 (95 min old) is stale and future reports (>5 min clock skew) are rejected.
   if (typeof latest.time_utc === "string" && typeof nowMs === "number" && Number.isFinite(nowMs)) {
     const obsUtcMs = Date.parse(latest.time_utc);
     if (Number.isFinite(obsUtcMs)) {
       const ageMin = (nowMs - obsUtcMs) / 60000;
-      return ageMin >= -60 && ageMin <= 60;
+      return ageMin >= -5 && ageMin <= 60;
     }
   }
   if (typeof latest.local_hour !== "string" || typeof nowStr !== "string") return false;
@@ -932,6 +940,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
     for (const item of recentList) {
       if (!item || typeof item.local_hour !== "string") continue;
       if (item.local_hour > nowStr) continue;
+      if (isMetarItemFuture(item, nowMs)) continue;
       if (!metarItemHasPrecip(item)) continue;
       const wc = typeof item.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : null;
       if (wc !== null && wc >= 51) {
