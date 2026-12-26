@@ -94,6 +94,8 @@ for (const target of targets) {
       const isEn = () => lang === "en";
       const trSoil = (s) => s;
       ${[
+        "roundRainMm",
+        "isWetRainMm",
         "computeAsphaltStatus",
         "computeModelUncertaintyPenalty",
         "isFutureForecastSlot",

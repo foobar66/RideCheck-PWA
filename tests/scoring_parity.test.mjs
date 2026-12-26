@@ -63,6 +63,8 @@ function loadFrontendHarness(htmlPath) {
       "buildGearSections",
       "determineRecommendedRideType",
       "getRideRainSlots",
+      "roundRainMm",
+      "isWetRainMm",
       "applySevereWeatherCap",
       "rankRideCandidates",
     ]
@@ -76,6 +78,8 @@ function loadFrontendHarness(htmlPath) {
       computeOnroadRideScore,
       buildTempSwingTip,
       buildGearSections,
+      roundRainMm,
+      isWetRainMm,
       rankRideCandidates,
       setLang: (l) => { lang = l; },
     };
@@ -102,6 +106,8 @@ vm.runInContext(
   ${[
     "safeFloat",
     "roundInt",
+    "roundRainMm",
+    "isWetRainMm",
     "hmStrToMins",
     "countWetModels",
     "computeOnroadScore",
@@ -113,7 +119,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { computeOnroadScore, slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -442,5 +448,47 @@ for (const target of targets) {
 
     const damp10 = fe.buildGearSections(10, 0, 12, 10, 2, 3, false, "dry", null, 88);
     assert.ok(damp10.clothing.some((c) => c.includes("dunne lange broek")), "10C at 88% RH should advise light tights/leg warmers");
+  });
+
+  test(`[${target.name}] Half-up 0.2 mm dryness threshold parity (0.14 vs 0.15 vs 0.10+0.05 vs 0.16)`, () => {
+    for (const [val, expectedRound, expectedWet] of [
+      [0.14, 0.1, false],
+      [0.15, 0.2, true],
+      [0.10 + 0.05, 0.2, true],
+      [0.16, 0.2, true],
+      [0.20, 0.2, true],
+    ]) {
+      assert.equal(fe.roundRainMm(val), expectedRound);
+      assert.equal(en.roundRainMm(val), expectedRound);
+      assert.equal(fe.isWetRainMm(val), expectedWet);
+      assert.equal(en.isWetRainMm(val), expectedWet);
+    }
+
+    const sun = { "2026-06-15": { sunrise: "05:30", sunset: "21:55" } };
+    const mk = (t, p) => ({
+      time: t,
+      precip_mm: p,
+      temp_c: 18,
+      humidity_pct: 55,
+      solar_wm2: 400,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      weather: { code: 1 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+    });
+    for (const [s1, s2, expOn, expOff] of [
+      [0, 0.14, 98, 98],
+      [0, 0.15, 58, 59],
+      [0.10, 0.05, 58, 59],
+      [0, 0.16, 58, 59],
+    ]) {
+      const slots = [mk("2026-06-15T10:00", 0), mk("2026-06-15T11:00", s1), mk("2026-06-15T12:00", s2)];
+      const loc = { slots, sunrise: "05:30", sunset: "21:55", daily_sun: sun, daily_forecast: [{ date: "2026-06-15", precip_sum_mm: s1 + s2 }] };
+      const dayMap = new Map([["2026-06-15", s1 + s2]]);
+      assert.equal(fe.computeOnroadRideScore(loc, 0, 2), expOn);
+      assert.equal(en.computeWindowOnroadScore(slots, 0, 2, sun, "05:30", "21:55", dayMap), expOn);
+      assert.equal(fe.computeOffroadRideScore(loc, 0, 2), expOff);
+      assert.equal(en.computeWindowOffroadScore(slots, 0, 2, sun, "05:30", "21:55"), expOff);
+    }
   });
 }

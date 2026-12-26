@@ -184,6 +184,20 @@ function roundInt(val) {
   return Math.round(val);
 }
 
+/**
+ * Deterministic half-up rounding to 0.1 mm (`0.15` and `0.10 + 0.05` both round to `0.2`).
+ * Used for ride-level dry/wet classification and rain display after aggregating ride rain slots.
+ */
+function roundRainMm(mm) {
+  if (typeof mm !== "number" || !Number.isFinite(mm) || mm <= 0) return 0;
+  return Math.floor(mm * 10 + 0.5 + 1e-9) / 10;
+}
+
+/** `true` if aggregated ride rain rounds to at least `0.2 mm` (effective from `0.15 mm`). */
+function isWetRainMm(mm) {
+  return roundRainMm(mm) >= 0.2;
+}
+
 function vecRefSafe(arr, idx) {
   if (!Array.isArray(arr) || idx < 0 || idx >= arr.length) return null;
   const v = arr[idx];
@@ -1854,7 +1868,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   else if (maxMud >= 45) score -= 4;
   if (frozenWet) score -= 18;
   score -= Math.min(30, roundInt(rainTot * 12.0));
-  if (maxMud >= 40 || rainTot >= 0.2) score = Math.min(score, 59);
+  if (maxMud >= 40 || isWetRainMm(rainTot)) score = Math.min(score, 59);
   else if (maxMud >= 20) score = Math.min(score, 79);
   else if (maxMud >= 10) score = Math.min(score, 89);
   if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
@@ -1956,7 +1970,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
   if (anyWetRoad) score = Math.min(score, 68);
   else if (anyDampRoad) score = Math.min(score, 79);
-  if (rainTot >= 0.2) score = Math.min(score, 58);
+  if (isWetRainMm(rainTot)) score = Math.min(score, 58);
   if (dayRain >= 1.0) score = Math.min(score, 85);
   else if (dayRain >= 0.5) score = Math.min(score, 90);
   // Gevaarlijke weercodes (onweer >= 95, aanvriezende regen 56/57/66/67) begrenzen de score hard.

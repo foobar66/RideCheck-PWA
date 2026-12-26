@@ -63,6 +63,8 @@ for (const lang of LANGS) {
       }
       ${[
         "scoreLabel",
+        "roundRainMm",
+        "isWetRainMm",
         "computeAsphaltStatus",
         "isFutureForecastSlot",
         "buildOffroadExplanation",

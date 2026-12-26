@@ -41,6 +41,8 @@ function loadSolarApi(lang = "nl", dict = null) {
     "getSunBoundsForDate",
     "computeRideLowSunWarning",
     "computeGpxLowSunWarning",
+    "roundRainMm",
+    "isWetRainMm",
     "buildTempSwingTip",
     "buildGearSections",
   ];

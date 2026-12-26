@@ -171,7 +171,18 @@ De ritchecks tonen hoe eensgezind de modellen zijn over de totale ritregen. Dit 
 | Matige overeenstemming | Slechts één model wijkt af (nat/droog) met spreiding `<= 2,5 mm`, of alle nat met spreiding `<= 3,5 mm` |
 | Zwakke overeenstemming | Alle overige gevallen |
 
-Een model telt als nat vanaf `0,2 mm`; spreiding is het verschil tussen het hoogste en laagste modeltotaal.
+Een model telt als nat vanaf een afgerond totaal van `0,2 mm`; spreiding is het verschil tussen het hoogste en laagste modeltotaal.
+
+#### Centrale droogtedrempel (`0,2 mm` na half-up afronding)
+
+Om de weergave en alle beslissingen volledig gelijk te houden, telt RideCheck eerst de neerslag over alle rit-neerslagslots (`[start + 1u, einde]`) op en rondt dat totaal één keer deterministisch **half-up** af op `0,1 mm`:
+
+$$
+R_{\text{afgerond}} = \frac{\lfloor 10 \cdot R_{\text{rit}} + 0.5 + 10^{-9} \rfloor}{10}
+$$
+
+- **Classificatie (`R_afgerond >= 0,2 mm`, effectief vanaf `0,15 mm`):** bepaalt uniform de regencheck, de modelovereenstemming, de droogtebonus (`+10`) in de ritplanner en GPX-rangschikking, én de regenplafonds op de eindscore (`max 58` Onroad, `max 59` Offroad) — identiek in JavaScript (`engine.js`, `app.js`) en Guile (`ride_check.scm`). Zo stemt elke weergave van `0,2 mm` altijd overeen met *nat*.
+- **Fysieke berekeningen behouden ruwe precisie:** de Modder-Index, het asfalt-droogmodel, verdamping en de lineaire regenstraf (`12 × R_rit` / `14 × R_rit`) blijven rekenen met de onafgeronde millimeterwaarden.
 
 ---
 

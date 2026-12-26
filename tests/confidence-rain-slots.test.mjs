@@ -95,30 +95,73 @@ test("drizzle hint uses ride rain slots for precip_models and window slots for W
   assert.equal(app.run("hasRideDrizzleHint(appData.locations.grimbergen, 0, 2)"), true);
 });
 
-test("0.2 mm dryness threshold is consistent around 0.16 mm and 0.14 mm rounding boundary", () => {
+test("0.2 mm dryness threshold is consistent around 0.14, 0.15, 0.10+0.05, 0.16 and 0.20 mm", () => {
   const app = loadAppRuntime();
   const loc = installPayload(app);
-  for (let i = 0; i <= 3; i++) {
-    loc.slots[i].weather = { code: 2, icon: "⛅", text: "Deels bewolkt" };
-    setModelRain(loc.slots[i], { knmi: 0.0, arome: 0.0, icon: 0.0, ecmwf: 0.0 });
+  const resetSlots = () => {
+    for (let i = 0; i <= 3; i++) {
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].apparent_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+      loc.slots[i].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+      setModelRain(loc.slots[i], { knmi: 0.0, arome: 0.0, icon: 0.0, ecmwf: 0.0 });
+    }
+  };
+
+  // Floating-point half-up rounding parity: 0.15 and 0.10 + 0.05 must both round to 0.2
+  assert.equal(app.run("roundRainMm(0.14)"), 0.1);
+  assert.equal(app.run("isWetRainMm(0.14)"), false);
+  assert.equal(app.run("roundRainMm(0.15)"), 0.2);
+  assert.equal(app.run("isWetRainMm(0.15)"), true);
+  assert.equal(app.run("roundRainMm(0.10 + 0.05)"), 0.2);
+  assert.equal(app.run("isWetRainMm(0.10 + 0.05)"), true);
+  assert.equal(app.run("roundRainMm(0.16)"), 0.2);
+  assert.equal(app.run("isWetRainMm(0.16)"), true);
+
+  // 0.15, 0.10+0.05, 0.16, 0.20 mm all display 0.2 mm, classify as wet, get 0 dry bonus, and cap Onroad/Offroad at 58/59
+  for (const [label, s1Mm, s2Mm] of [
+    ["0.15", 0, 0.15],
+    ["0.10+0.05", 0.10, 0.05],
+    ["0.16", 0, 0.16],
+    ["0.20", 0, 0.20],
+  ]) {
+    resetSlots();
+    setModelRain(loc.slots[1], { knmi: s1Mm, arome: s1Mm, icon: s1Mm, ecmwf: s1Mm });
+    setModelRain(loc.slots[2], { knmi: s2Mm, arome: s2Mm, icon: s2Mm, ecmwf: s2Mm });
+    app.set("rideHours", 2);
+    app.run("render()");
+    const checks = app.run("computeRideWindowChecks(appData.locations.grimbergen, 0, 2)");
+    assert.match(checks.rainCheck.text, /Lichte neerslag \(0\.2 mm\)/, `${label}: rainCheck`);
+    assert.equal(checks.confidenceCheck.cls, "ok", `${label}: confidenceCheck cls`);
+    assert.match(checks.confidenceCheck.text, /Sterke overeenstemming/, `${label}: confidenceCheck label`);
+    assert.match(checks.confidenceCheck.text, /voorspellen regen/, `${label}: confidenceCheck wet`);
+    assert.match(app.element("app").innerHTML, /Rit: 0\.2 mm/, `${label}: badge`);
+    assert.doesNotMatch(app.element("app").innerHTML, /Mogelijk motregen/, `${label}: no drizzle hint`);
+    assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 58, `${label}: onroad cap 58`);
+    assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 59, `${label}: offroad cap 59`);
+    const ranked = app.run(`rankRideCandidates([{ dateStr: "2026-06-15", startIdx: 0, offroadScore: 59, onroadScore: 58, rainComplete: true, rainTotal: ${s1Mm + s2Mm}, hasFullWindow: true, inDaylight: true }], "onroad")`);
+    assert.equal(ranked[0].isDry, false, `${label}: planner isDry=false`);
+    assert.equal(ranked[0].rankScore, 58, `${label}: planner no +10 dry bonus`);
   }
 
-  // 0.16 mm rounds to displayed 0.2 mm: rainCheck, model agreement and drizzle hint must all agree it is wet
-  setModelRain(loc.slots[1], { knmi: 0.16, arome: 0.16, icon: 0.16, ecmwf: 0.16 });
+  // 0.14 mm rounds to 0.1 mm: dry across rainCheck, model agreement, planner (+10), and no rain cap (98/98)
+  resetSlots();
+  setModelRain(loc.slots[2], { knmi: 0.14, arome: 0.14, icon: 0.14, ecmwf: 0.14 });
   app.set("rideHours", 2);
   app.run("render()");
-  const wet = app.run("computeRideWindowChecks(appData.locations.grimbergen, 0, 2)");
-  assert.match(wet.rainCheck.text, /Lichte neerslag/);
-  assert.equal(wet.confidenceCheck.cls, "ok");
-  assert.match(wet.confidenceCheck.text, /Sterke overeenstemming/);
-  assert.match(wet.confidenceCheck.text, /voorspellen regen/);
-  assert.doesNotMatch(app.element("app").innerHTML, /Mogelijk motregen/);
-
-  // 0.14 mm rounds to displayed 0.1 mm: rainCheck and model agreement must both agree it is dry
-  setModelRain(loc.slots[1], { knmi: 0.14, arome: 0.14, icon: 0.14, ecmwf: 0.14 });
   const dry = app.run("computeRideWindowChecks(appData.locations.grimbergen, 0, 2)");
   assert.match(dry.rainCheck.text, /Droog tijdens je rit/);
   assert.equal(dry.confidenceCheck.cls, "ok");
   assert.match(dry.confidenceCheck.text, /Sterke overeenstemming/);
   assert.match(dry.confidenceCheck.text, /droog weer/);
+  assert.match(app.element("app").innerHTML, /Rit: 0\.1 mm/);
+  assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 98);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 98);
+  const dryRanked = app.run(`rankRideCandidates([{ dateStr: "2026-06-15", startIdx: 0, offroadScore: 98, onroadScore: 98, rainComplete: true, rainTotal: 0.14, hasFullWindow: true, inDaylight: true }], "onroad")`);
+  assert.equal(dryRanked[0].isDry, true);
+  assert.equal(dryRanked[0].rankScore, 108);
 });

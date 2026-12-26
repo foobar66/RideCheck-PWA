@@ -364,12 +364,12 @@
        return out;
      }
 
-     const RIDE_RAIN_WET_THRESHOLD_MM = 0.2;
      function roundRainMm(mm) {
-       return typeof mm === "number" && Number.isFinite(mm) ? Number(mm.toFixed(1)) : 0;
+       if (typeof mm !== "number" || !Number.isFinite(mm) || mm <= 0) return 0;
+       return Math.floor(mm * 10 + 0.5 + 1e-9) / 10;
      }
      function isWetRainMm(mm) {
-       return roundRainMm(mm) >= RIDE_RAIN_WET_THRESHOLD_MM;
+       return roundRainMm(mm) >= 0.2;
      }
 
      // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
@@ -428,7 +428,7 @@
        // Onweer, aanvriezende neerslag en sneeuw altijd tonen ongeacht mm
        if (worstRank >= 4) return worstPrecipSlot.weather;
        // Regen/buien tonen zodra er >= 0.2 mm valt, of bij expliciete motregen (51/53/55)
-       if (worstRank >= 2 && rainTotal >= 0.2) return worstPrecipSlot.weather;
+       if (worstRank >= 2 && isWetRainMm(rainTotal)) return worstPrecipSlot.weather;
        if (worstRank >= 2) {
          const worstCode = Number(worstPrecipSlot?.weather?.code ?? -1);
          const drizzleCount = windowSlots.filter(s => {
@@ -963,16 +963,16 @@
          rainCheck = {
            cls: "warn",
            text: tr(
-             `🌦️ Lichte neerslag (${rainTotal.toFixed(1)} mm) rond ${firstRainSlot.time.slice(11, 16)}`,
-             `🌦️ Light rain (${rainTotal.toFixed(1)} mm) around ${firstRainSlot.time.slice(11, 16)}`
+             `🌦️ Lichte neerslag (${displayedRain.toFixed(1)} mm) rond ${firstRainSlot.time.slice(11, 16)}`,
+             `🌦️ Light rain (${displayedRain.toFixed(1)} mm) around ${firstRainSlot.time.slice(11, 16)}`
            )
          };
        } else {
          rainCheck = {
            cls: "err",
            text: tr(
-             `🌧️ ${rainTotal.toFixed(1)} mm regen tijdens je rit (vanaf ${firstRainSlot.time.slice(11, 16)})`,
-             `🌧️ ${rainTotal.toFixed(1)} mm rain during your ride (from ${firstRainSlot.time.slice(11, 16)})`
+             `🌧️ ${displayedRain.toFixed(1)} mm regen tijdens je rit (vanaf ${firstRainSlot.time.slice(11, 16)})`,
+             `🌧️ ${displayedRain.toFixed(1)} mm rain during your ride (from ${firstRainSlot.time.slice(11, 16)})`
            )
          };
        }
@@ -1196,7 +1196,7 @@
              text: tr("⚠️ Radar ziet regen (modellen droog)", "⚠️ Radar detects rain (models dry)"),
              title: tooltip
            };
-         } else if ((allDry && spreadMm < RIDE_RAIN_WET_THRESHOLD_MM && !isWetRainMm(rainTotal)) || (allWet && spreadMm <= 1.5)) {
+         } else if ((allDry && spreadMm < 0.2 && !isWetRainMm(rainTotal)) || (allWet && spreadMm <= 1.5)) {
            confidenceCheck = {
              cls: "ok",
              text: allDry
@@ -1419,11 +1419,11 @@
        const rPen = Math.min(30, Math.round(rainTotal * 12));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
          `−${rPen}`,
-         `${rainTotal.toFixed(1)} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
+         `${roundRainMm(rainTotal).toFixed(1)} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
        ]);
-       if ((mudScore >= 40 || rainTotal >= 0.2) && score > 59) {
+       if ((mudScore >= 40 || isWetRainMm(rainTotal)) && score > 59) {
          score = 59;
          rows.push([
            mudScore >= 40
@@ -1835,9 +1835,9 @@
        const rPen = Math.min(35, Math.round(rainTotal * 14));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${rainTotal.toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
          `−${rPen}`,
-         `${rainTotal.toFixed(1)} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
+         `${roundRainMm(rainTotal).toFixed(1)} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
        ]);
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
        score -= uncPen;
@@ -1873,7 +1873,7 @@
            rows.push([tr("Plafond bij licht vochtig wegdek", "Damp road cap"), "max 79"]);
          }
        }
-       if (rainTotal >= 0.2) {
+       if (isWetRainMm(rainTotal)) {
          score = Math.min(score, 58);
          rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
        }
@@ -1881,10 +1881,10 @@
        const dayRain = getDayPrecipSum(loc, dateStr);
        if (dayRain >= 1.0) {
          score = Math.min(score, 85);
-         if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
+         if (!isWetRainMm(rainTotal)) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
        } else if (dayRain >= 0.5) {
          score = Math.min(score, 90);
-         if (rainTotal < 0.2) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+         if (!isWetRainMm(rainTotal)) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
        }
        const hasThunderOn = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
        const hasFreezingOn = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
@@ -1959,7 +1959,7 @@
          );
        }
        const extras = [];
-       if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit`, `${checks.rainTotal.toFixed(1)} mm rain during ride`));
+       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${roundRainMm(checks.rainTotal).toFixed(1)} mm regen tijdens rit`, `${roundRainMm(checks.rainTotal).toFixed(1)} mm rain during ride`));
        if (checks.maxWind > 22) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
@@ -1985,7 +1985,7 @@
      function buildOnroadExplanation(loc, startIdx, hours, asphalt, checks, wind, needsLights) {
        const kmhU = isEn() ? "km/h" : "km/u";
        const extras = [];
-       if (checks.rainTotal >= 0.2) extras.push(tr(`${checks.rainTotal.toFixed(1)} mm regen tijdens rit (max 58)`, `${checks.rainTotal.toFixed(1)} mm rain during ride (capped at 58)`));
+       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${roundRainMm(checks.rainTotal).toFixed(1)} mm regen tijdens rit (max 58)`, `${roundRainMm(checks.rainTotal).toFixed(1)} mm rain during ride (capped at 58)`));
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, checks.rainTotal);
        if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 10 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 10 ? "multiple models see rain" : "1 model sees rain"})`));
        const winSlotsEx = (loc?.slots || []).slice(startIdx, Math.min((loc?.slots || []).length, startIdx + hours));
@@ -2024,7 +2024,7 @@
            const on = c.onroadScore ?? c.on ?? 0;
            const effMode = determineRecommendedRideType(off, on, rideType);
            const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
-           const isDry = Boolean(c.rainComplete && (c.rainTotal ?? 0) < 0.2);
+           const isDry = Boolean(c.rainComplete && !isWetRainMm(c.rainTotal ?? 0));
            // Droog weer krijgt +10 rangschikkingsbonus: binnen 10 ptn wint droog, bij >10 ptn verschil wint hoogste score.
            const rankScore = primaryScore + (isDry ? 10 : 0);
            return { ...c, effMode, primaryScore, isDry, rankScore };
@@ -2131,9 +2131,9 @@
                         : null;
          if (swingTip) clothing.push(swingTip);
        }
-       if (rainTotal >= 1.5) {
+       if (roundRainMm(rainTotal) >= 1.5) {
          clothing.push(tr("🌧️ Waterdichte regenjas", "🌧️ Waterproof rain jacket"));
-       } else if (rainTotal >= 0.2) {
+       } else if (isWetRainMm(rainTotal)) {
          clothing.push(tr("🌦️ Compact regen-/windjasje", "🌦️ Packable rain/wind shell"));
        }
        if (needsLights) {
@@ -2747,7 +2747,7 @@
                       </span>
                     </span>
                     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:0.18rem;flex-shrink:0;">
-                      <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${checks.rainTotal.toFixed(1)} mm` : `~${checks.rainTotal.toFixed(1)} mm*`}</span>
+                      <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${roundRainMm(checks.rainTotal).toFixed(1)} mm` : `~${roundRainMm(checks.rainTotal).toFixed(1)} mm*`}</span>
                       ${(() => {
                         if (isWetRainMm(checks.rainTotal)) return "";
                         const hasDrizzleHint = hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours));
@@ -3683,7 +3683,7 @@
            if (asphaltLvl === "icy") {
              roadDelta = -0.5;
              roadReason = tr("−0,5 bar toegepast (ijzelkans)", "−0.5 bar applied (ice risk)");
-           } else if (asphaltLvl === "wet" || asphaltLvl === "puddles" || rainTot >= 0.2) {
+           } else if (asphaltLvl === "wet" || asphaltLvl === "puddles" || isWetRainMm(rainTot)) {
              roadDelta = -0.3;
              roadReason = tr("−0,3 bar toegepast (nat wegdek / regen)", "−0.3 bar applied (wet road / rain)");
            } else if (asphaltLvl === "damp") {
@@ -4654,7 +4654,7 @@
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
                  hasFullWindow: true, inDaylight,
-                 off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && rainTotal < 0.2,
+                 off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && !isWetRainMm(rainTotal),
                  wind, weather, minT, maxT, worstMud, asphalt, routeMatch
                });
              }
@@ -4769,7 +4769,7 @@
                const tempStr = opt.minT !== null && opt.maxT !== null
                  ? (Math.abs(opt.maxT - opt.minT) >= 0.1 ? `${opt.minT.toFixed(1)}–${opt.maxT.toFixed(1)}°C` : `${opt.minT.toFixed(1)}°C`)
                  : "—";
-               const rainStr = opt.rainComplete ? `${opt.rainTotal.toFixed(1)} mm` : `~${opt.rainTotal.toFixed(1)} mm*`;
+               const rainStr = opt.rainComplete ? `${roundRainMm(opt.rainTotal).toFixed(1)} mm` : `~${roundRainMm(opt.rainTotal).toFixed(1)} mm*`;
                const bft = opt.wind.bft ?? kmhToBft(opt.wind.speed_kmh);
                const windSpd = Math.round(opt.wind.speed_kmh);
                const windDir = trCompass(opt.wind.depart_compass);
@@ -6894,7 +6894,7 @@
                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <span class="badge" style="background:${worstMud?.color || "#a3e635"};color:#111;">${tr("Modder", "Mud")}: ${mudSc}/100 · ${escapeHtml(mudLbl)}</span>
                    <span style="color:var(--text-muted);">${tr("72u regen", "72h rain")}: <strong style="color:var(--text-primary);">${(worstMud?.rain_72h_mm ?? 0).toFixed(1)} mm</strong></span>
-                   <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${rainTotal.toFixed(1)} mm</strong></span>
+                   <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${roundRainMm(rainTotal).toFixed(1)} mm</strong></span>
                  </div>
                  ${muniSummary}
                  <div id="gpxMudRiskBox" data-mud-score="${mudSc}">${renderGpxMudRiskSummaryHtml(mudSc)}</div>
@@ -6920,7 +6920,7 @@
                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;">
                      <span class="badge" style="background:${scoreColor(rideScore)};">${escapeHtml(worstAsphalt.label)}</span>
-                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${gpxRainComplete ? `${rainTotal.toFixed(1)} mm` : `~${rainTotal.toFixed(1)} mm*`}</strong></span>
+                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${gpxRainComplete ? `${roundRainMm(rainTotal).toFixed(1)} mm` : `~${roundRainMm(rainTotal).toFixed(1)} mm*`}</strong></span>
                    </div>
                    <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
                  </div>
@@ -6950,7 +6950,7 @@
            }
            if (maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
            if (rainTotal >= 0.3) gearTips.push(tr("🌧️ Regenjasje meenemen", "🌧️ Pack a rain jacket"));
-           if ((isOffroad && (mudSc >= 20 || gpxData.loamPct >= 45)) || (!isOffroad && rainTotal >= 0.2)) {
+           if ((isOffroad && (mudSc >= 20 || gpxData.loamPct >= 45)) || (!isOffroad && isWetRainMm(rainTotal))) {
              gearTips.push(tr("🛡️ Spatbordje / overschoenen handig", "🛡️ Mudguard / overshoes handy"));
            }
            if (darkUntilKm !== null && lightFromKm !== null) {
@@ -7055,7 +7055,7 @@
                });
              }
              cands.forEach(c => {
-               c.isDry = Boolean(c.rainComplete && c.rainMm < 0.2);
+               c.isDry = Boolean(c.rainComplete && !isWetRainMm(c.rainMm));
                c.rankScore = c.routeSc + (c.isDry ? 10 : 0);
              });
              cands.sort((a, b) =>

@@ -171,7 +171,18 @@ The ride checks show how much the models agree on the ride total. This is inform
 | Moderate model agreement | Only one model differs on wet/dry with spread `<= 2.5 mm`, or all wet with spread `<= 3.5 mm` |
 | Weak model agreement | Everything else |
 
-A model counts as wet from `0.2 mm`; spread is the difference between the highest and lowest model total.
+A model counts as wet from a rounded total of `0.2 mm`; spread is the difference between the highest and lowest model total.
+
+#### Central dryness threshold (`0.2 mm` after half-up rounding)
+
+To keep what the cyclist sees 100% consistent with every decision, RideCheck first sums precipitation across all ride rain slots (`[start + 1h, end]`) and then rounds that total once deterministically **half-up** to `0.1 mm`:
+
+$$
+R_{\text{rounded}} = \frac{\lfloor 10 \cdot R_{\text{ride}} + 0.5 + 10^{-9} \rfloor}{10}
+$$
+
+- **Classification (`R_rounded >= 0.2 mm`, effective from `0.15 mm`):** uniformly governs the rain check, model agreement, the `+10` dry-window ranking bonus in the planner and GPX ranking, and the active-rain score caps (`max 58` Onroad, `max 59` Offroad) — identically in JavaScript (`engine.js`, `app.js`) and Guile (`ride_check.scm`). Anything displayed as `0.2 mm` is always treated as *wet*.
+- **Physical calculations keep raw precision:** the Mud Index, asphalt drying model, evapotranspiration, and linear rain penalties (`12 × R_ride` / `14 × R_ride`) continue to use unrounded millimetre values.
 
 ---
 
