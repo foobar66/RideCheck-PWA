@@ -509,6 +509,7 @@
     "light drizzle": "llovizna ligera",
     "sun": "sol",
     "wind": "viento",
+    "mm/h": "mm/h",
     "No precipitation data": "Sin datos de precipitación",
     "No wet-road rule triggered": "Ninguna regla de asfalto mojado activada",
     "Details — full calculation ↗": "Detalles — cálculo completo ↗",

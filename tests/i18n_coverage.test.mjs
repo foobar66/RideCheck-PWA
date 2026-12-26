@@ -109,6 +109,7 @@ for (const lang of LANGS) {
       { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, weather: { code: 53 }, mud: {} },
       { precip_mm: 0, temp_c: 7, humidity_pct: 80, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_24h_mm: 6.0 } },
       { precip_mm: 0, temp_c: 7, humidity_pct: 90, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 0.6 } },
+      { precip_mm: 0, temp_c: 8, humidity_pct: 86, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_6h_mm: 0.2, rain_12h_mm: 0.9 } },
       { precip_mm: 0, temp_c: 6, humidity_pct: 97, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: { rain_24h_mm: 0.9 } },
       { precip_mm: 0, temp_c: 12, humidity_pct: 97, solar_wm2: 0, wind: { speed_kmh: 5 }, mud: {} },
       { precip_mm: 0, temp_c: 12.4, humidity_pct: 98, solar_wm2: 0, wind: { speed_kmh: 16.9 }, mud: { rain_6h_mm: 0.0, rain_12h_mm: 0.0, rain_24h_mm: 2.5 } },

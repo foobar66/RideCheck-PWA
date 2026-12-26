@@ -509,6 +509,7 @@
     "light drizzle": "bruine légère",
     "sun": "soleil",
     "wind": "vent",
+    "mm/h": "mm/h",
     "No precipitation data": "Aucune donnée de précipitation",
     "No wet-road rule triggered": "Aucune règle de chaussée mouillée déclenchée",
     "Details — full calculation ↗": "Détails — calcul complet ↗",

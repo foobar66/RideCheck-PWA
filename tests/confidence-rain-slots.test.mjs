@@ -773,3 +773,46 @@ test("classifyAsphalt reason fixes icy-drizzle, dew trigger localization, and pu
   assert.match(pudEn.note, /4\.6 mm in 6h/);
   assert.doesNotMatch(pudEn.note, /1\.6 mm in 3h/);
 });
+
+test("step 6d.3 fixes damp14Rain12 span, dew <threshold rounding, 0.15 mm half-up display, and puddles mm/h unit", () => {
+  const app = loadAppRuntime();
+
+  // 1. damp14Rain12 cites 0.9 mm in 12u (12h), NOT 0.2 mm in 6u (6h)
+  const r12Slot = { precip_mm: 0, temp_c: 8, humidity_pct: 86, solar_wm2: 0, wind: { speed_kmh: 5 }, visibility_m: 10000, weather: { code: 3 }, mud: { rain_6h_mm: 0.2, rain_12h_mm: 0.9 } };
+  const r12Nl = app.run(`computeAsphaltStatus(${JSON.stringify(r12Slot)})`);
+  assert.equal(r12Nl.breakdown.reason, "damp14Rain12");
+  assert.match(r12Nl.note, /0\.9 mm in 12u/);
+  assert.doesNotMatch(r12Nl.note, /0\.2 mm in 6u/);
+
+  // 2. Dew boundary 79.6 W/m² and 11.8 km/h never produces mathematically impossible "80 < 80" or "12 < 12"
+  const dewEdgeSlot = { precip_mm: 0, temp_c: 12, humidity_pct: 97, solar_wm2: 79.6, wind: { speed_kmh: 11.8 }, visibility_m: 10000, weather: { code: 3 }, mud: {} };
+  const dewEdgeNl = app.run(`computeAsphaltStatus(${JSON.stringify(dewEdgeSlot)})`);
+  assert.equal(dewEdgeNl.breakdown.reason, "damp10Dew");
+  assert.match(dewEdgeNl.breakdown.trigger, /zon 79\.6 < 80 W\/m², wind 11\.8 < 12 km\/u/);
+  assert.doesNotMatch(dewEdgeNl.breakdown.trigger, /80 < 80|12 < 12/);
+
+  // 3. 0.15 mm displays as 0.2 mm/u (half-up via roundRainMm) while keeping raw 0.15 in trigger
+  const rain15Slot = { precip_mm: 0.15, temp_c: 15, humidity_pct: 70, solar_wm2: 100, wind: { speed_kmh: 10 }, visibility_m: 10000, weather: { code: 61 }, mud: {} };
+  const rain15Nl = app.run(`computeAsphaltStatus(${JSON.stringify(rain15Slot)})`);
+  assert.equal(rain15Nl.breakdown.reason, "wetPrecip");
+  assert.match(rain15Nl.note, /0\.2 mm\/u/);
+  assert.doesNotMatch(rain15Nl.note, /0\.1 mm\/u/);
+  assert.match(rain15Nl.breakdown.trigger, /P 0\.15 ≥ 0\.1 mm/);
+
+  // 4. Puddles active-rain trigger localizes mm/u (NL) vs mm/h (EN)
+  const pudActiveSlot = { precip_mm: 0.5, temp_c: 15, humidity_pct: 80, solar_wm2: 50, wind: { speed_kmh: 10 }, visibility_m: 10000, weather: { code: 61 }, mud: {} };
+  const pudActiveNl = app.run(`computeAsphaltStatus(${JSON.stringify(pudActiveSlot)})`);
+  assert.match(pudActiveNl.breakdown.trigger, /P 0\.50 ≥ 0\.5 mm\/u/);
+
+  // English checks for all 4 fixes
+  app.set("lang", "en");
+  const r12En = app.run(`computeAsphaltStatus(${JSON.stringify(r12Slot)})`);
+  assert.match(r12En.note, /0\.9 mm in 12h/);
+  const dewEdgeEn = app.run(`computeAsphaltStatus(${JSON.stringify(dewEdgeSlot)})`);
+  assert.match(dewEdgeEn.breakdown.trigger, /sun 79\.6 < 80 W\/m², wind 11\.8 < 12 km\/h/);
+  const rain15En = app.run(`computeAsphaltStatus(${JSON.stringify(rain15Slot)})`);
+  assert.match(rain15En.note, /0\.2 mm\/h/);
+  const pudActiveEn = app.run(`computeAsphaltStatus(${JSON.stringify(pudActiveSlot)})`);
+  assert.match(pudActiveEn.breakdown.trigger, /P 0\.50 ≥ 0\.5 mm\/h/);
+  assert.doesNotMatch(pudActiveEn.breakdown.trigger, /mm\/u/);
+});

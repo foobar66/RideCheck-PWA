@@ -509,6 +509,7 @@
     "light drizzle": "leichter Nieselregen",
     "sun": "Sonne",
     "wind": "Wind",
+    "mm/h": "mm/h",
     "No precipitation data": "Keine Niederschlagsdaten",
     "No wet-road rule triggered": "Keine Nässe-Regel ausgelöst",
     "Details — full calculation ↗": "Details — vollständige Berechnung ↗",
