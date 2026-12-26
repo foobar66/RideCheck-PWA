@@ -171,3 +171,65 @@ test("0.2 mm dryness threshold is consistent around 0.14, 0.15, 0.10+0.05, 0.16 
   assert.equal(dryRanked[0].isDry, true);
   assert.equal(dryRanked[0].rankScore, 108);
 });
+
+test("getRideRainSummary centralizes totals, half-up rounding, completeness, and wet/dry flags", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+  for (let i = 0; i <= 4; i++) {
+    loc.slots[i].precip_mm = 0;
+  }
+
+  // Pre-ride rain in slots[0] is excluded; 0.14 mm in ride window is dry
+  loc.slots[0].precip_mm = 5.0;
+  loc.slots[1].precip_mm = 0.0;
+  loc.slots[2].precip_mm = 0.14;
+  const dry = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(dry.slots.length, 2);
+  assert.equal(dry.total, 0.14);
+  assert.equal(dry.rounded, 0.1);
+  assert.equal(dry.complete, true);
+  assert.equal(dry.isWet, false);
+  assert.equal(dry.isDry, true);
+
+  // Floating-point sum 0.10 + 0.05 rounds half-up to 0.2 -> wet, not dry
+  loc.slots[1].precip_mm = 0.10;
+  loc.slots[2].precip_mm = 0.05;
+  const boundary = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(boundary.rounded, 0.2);
+  assert.equal(boundary.complete, true);
+  assert.equal(boundary.isWet, true);
+  assert.equal(boundary.isDry, false);
+
+  // Incomplete window with known rain (>= 0.2 mm) is still isWet=true, complete=false, isDry=false
+  loc.slots[1].precip_mm = 2.0;
+  loc.slots[2].precip_mm = null;
+  const partialWet = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(partialWet.total, 2.0);
+  assert.equal(partialWet.rounded, 2.0);
+  assert.equal(partialWet.complete, false);
+  assert.equal(partialWet.isWet, true);
+  assert.equal(partialWet.isDry, false);
+
+  // Incomplete window without rain cannot claim isDry=true
+  loc.slots[1].precip_mm = 0.0;
+  loc.slots[2].precip_mm = null;
+  const partialDry = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(partialDry.total, 0);
+  assert.equal(partialDry.rounded, 0);
+  assert.equal(partialDry.complete, false);
+  assert.equal(partialDry.isWet, false);
+  assert.equal(partialDry.isDry, false);
+
+  // Missing tail slots past array length
+  const lastIdx = loc.slots.length - 1;
+  const tail = app.run(`getRideRainSummary(appData.locations.grimbergen, ${lastIdx}, 2)`);
+  assert.equal(tail.complete, false);
+  assert.equal(tail.isDry, false);
+
+  // Zero-hour request never claims complete/dry
+  const zero = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 0)");
+  assert.equal(zero.slots.length, 0);
+  assert.equal(zero.complete, false);
+  assert.equal(zero.isWet, false);
+  assert.equal(zero.isDry, false);
+});

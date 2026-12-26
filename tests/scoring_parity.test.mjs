@@ -65,6 +65,7 @@ function loadFrontendHarness(htmlPath) {
       "getRideRainSlots",
       "roundRainMm",
       "isWetRainMm",
+      "getRideRainSummary",
       "applySevereWeatherCap",
       "rankRideCandidates",
     ]

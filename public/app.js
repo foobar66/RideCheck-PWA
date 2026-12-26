@@ -372,6 +372,33 @@
        return roundRainMm(mm) >= 0.2;
      }
 
+     // Centrale ritneerslag-samenvatting over [startIdx+1..startIdx+hours]:
+     // sommeert eerst ruwe mm, rondt daarna eenmalig half-up af voor weergave/classificatie.
+     function getRideRainSummary(loc, startIdx, hours) {
+       const expectedHours = Math.max(0, Number(hours) || 0);
+       const slots = getRideRainSlots(loc, startIdx, expectedHours);
+       let total = 0;
+       let complete = expectedHours > 0 && slots.length === expectedHours;
+       for (const slot of slots) {
+         const mm = slot?.precip_mm;
+         if (typeof mm !== "number" || !Number.isFinite(mm)) {
+           complete = false;
+           continue;
+         }
+         total += mm;
+       }
+       const rounded = roundRainMm(total);
+       const wet = isWetRainMm(total);
+       return {
+         slots,
+         total,
+         rounded,
+         complete,
+         isWet: wet,
+         isDry: complete && !wet,
+       };
+     }
+
      // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
      // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
      function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
@@ -414,8 +441,8 @@
          if (ic === "🌫️") return 1;
          return 0;
        };
-       const rainSlots = getRideRainSlots(loc, startIdx, hours);
-       const rainTotal = rainSlots.reduce((acc, s) => acc + (s?.precip_mm || 0), 0);
+       const rain = getRideRainSummary(loc, startIdx, hours);
+       const rainTotal = rain.total;
        let worstPrecipSlot = null;
        let worstRank = 0;
        for (const s of windowSlots) {
@@ -428,7 +455,7 @@
        // Onweer, aanvriezende neerslag en sneeuw altijd tonen ongeacht mm
        if (worstRank >= 4) return worstPrecipSlot.weather;
        // Regen/buien tonen zodra er >= 0.2 mm valt, of bij expliciete motregen (51/53/55)
-       if (worstRank >= 2 && isWetRainMm(rainTotal)) return worstPrecipSlot.weather;
+       if (worstRank >= 2 && rain.isWet) return worstPrecipSlot.weather;
        if (worstRank >= 2) {
          const worstCode = Number(worstPrecipSlot?.weather?.code ?? -1);
          const drizzleCount = windowSlots.filter(s => {
@@ -948,16 +975,17 @@
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
        const hasFullCoverage = hasContiguousWindow(loc.slots, startIdx, hours);
-       const rainSlots = getRideRainSlots(loc, startIdx, hours);
-       const rainTotal = rainSlots.reduce((acc, s) => acc + (s?.precip_mm || 0), 0);
+       const rain = getRideRainSummary(loc, startIdx, hours);
+       const rainSlots = rain.slots;
+       const rainTotal = rain.total;
        const firstRainSlot = rainSlots.find(s => (s?.precip_mm || 0) > 0) || windowSlots[0];
 
-       const rainComplete = hasFullCoverage && rainSlots.every(s => s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
-       const displayedRain = roundRainMm(rainTotal);
+       const rainComplete = hasFullCoverage && rain.complete;
+       const displayedRain = rain.rounded;
        let rainCheck;
        if (!rainComplete) {
          rainCheck = { cls: "warn", text: tr("⚠️ Neerslagvoorspelling onvolledig", "⚠️ Incomplete precipitation forecast") };
-       } else if (!isWetRainMm(rainTotal)) {
+       } else if (!rain.isWet) {
          rainCheck = { cls: "ok", text: tr(`✅ Droog tijdens je rit (${hours}u)`, `✅ Dry during your ride (${hours}h)`) };
        } else if (displayedRain < 1.5) {
          rainCheck = {
@@ -1380,9 +1408,9 @@
 
        const mudScore = Math.max(...windowSlots.map(s => s.mud?.score ?? 0));
        const frozenWet = windowSlots.some(s => Boolean(s.mud?.frozen) && (s.mud?.score ?? 0) >= 35);
-       const rainSlots = getRideRainSlots(loc, startIdx, hours);
-       const missingPrecip = rainSlots.some(s => !s || typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
-       const rainTotal = rainSlots.reduce((acc, s) => acc + (s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
+       const rain = getRideRainSummary(loc, startIdx, hours);
+       const missingPrecip = !rain.complete;
+       const rainTotal = rain.total;
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
@@ -1419,11 +1447,11 @@
        const rPen = Math.min(30, Math.round(rainTotal * 12));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${rain.rounded.toFixed(1)} mm)`,
          `−${rPen}`,
          `${Number(rainTotal.toFixed(2))} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
        ]);
-       if ((mudScore >= 40 || isWetRainMm(rainTotal)) && score > 59) {
+       if ((mudScore >= 40 || rain.isWet) && score > 59) {
          score = 59;
          rows.push([
            mudScore >= 40
@@ -1806,9 +1834,9 @@
        const rows = [[tr("Basisscore", "Base score"), "100"]];
 
        const worstRoad = computeWorstAsphaltStatus(loc, startIdx, hours);
-       const rainSlots = getRideRainSlots(loc, startIdx, hours);
-       const missingPrecip = rainSlots.some(s => !s || typeof s.precip_mm !== "number" || !Number.isFinite(s.precip_mm));
-       const rainTotal = rainSlots.reduce((acc, s) => acc + (s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
+       const rain = getRideRainSummary(loc, startIdx, hours);
+       const missingPrecip = !rain.complete;
+       const rainTotal = rain.total;
        const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
        const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
        const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
@@ -1835,7 +1863,7 @@
        const rPen = Math.min(35, Math.round(rainTotal * 14));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${roundRainMm(rainTotal).toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${rain.rounded.toFixed(1)} mm)`,
          `−${rPen}`,
          `${Number(rainTotal.toFixed(2))} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
        ]);
@@ -1873,7 +1901,7 @@
            rows.push([tr("Plafond bij licht vochtig wegdek", "Damp road cap"), "max 79"]);
          }
        }
-       if (isWetRainMm(rainTotal)) {
+       if (rain.isWet) {
          score = Math.min(score, 58);
          rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
        }
@@ -1881,10 +1909,10 @@
        const dayRain = getDayPrecipSum(loc, dateStr);
        if (dayRain >= 1.0) {
          score = Math.min(score, 85);
-         if (!isWetRainMm(rainTotal)) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
+         if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
        } else if (dayRain >= 0.5) {
          score = Math.min(score, 90);
-         if (!isWetRainMm(rainTotal)) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+         if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
        }
        const hasThunderOn = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
        const hasFreezingOn = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
@@ -2349,9 +2377,9 @@
                }
              }
            }
-           const rainSlots = getRideRainSlots(loc, startIdx, dur);
-           const rainComplete = rainSlots.every(s => s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
-           const rainTotal = rainSlots.reduce((acc, s) => acc + (s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
+           const rain = getRideRainSummary(loc, startIdx, dur);
+           const rainComplete = rain.complete;
+           const rainTotal = rain.total;
            const inDaylight = (sMin + dur * 60) <= dSsMin + 15;
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
@@ -4635,9 +4663,9 @@
                const on = computeOnroadRideScore(loc, i, durHours);
                const effMode = determineRecommendedRideType(off, on, rideType);
                const primaryScore = rideType === "offroad" ? off : rideType === "onroad" ? on : Math.max(off, on);
-               const rainSlots = getRideRainSlots(loc, i, durHours);
-               const rainComplete = rainSlots.every(s => s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
-               const rainTotal = rainSlots.reduce((acc, s) => acc + (s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm) ? s.precip_mm : 0), 0);
+               const rain = getRideRainSummary(loc, i, durHours);
+               const rainComplete = rain.complete;
+               const rainTotal = rain.total;
                const wind = computeDynamicWind(loc, i, durHours);
                const weather = computeRideWeather(loc, i, durHours);
                const temps = w.map(s => s.temp_c).filter(Number.isFinite);
@@ -4654,7 +4682,7 @@
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
                  hasFullWindow: true, inDaylight,
-                 off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rainComplete && !isWetRainMm(rainTotal),
+                 off, on, effMode, primaryScore, rainComplete, rainTotal, isDry: rain.isDry,
                  wind, weather, minT, maxT, worstMud, asphalt, routeMatch
                });
              }
@@ -6727,8 +6755,9 @@
              bodyEl.innerHTML = `<p class="modal-note">${tr("Geen voorspellingsuren beschikbaar voor dit vertrekmoment.", "No forecast hours available for this departure time.")}</p>`;
              return;
            }
-           const gpxRainSlots = getRideRainSlots(loc, gpxSlotIdx, winSlots.length);
-           const gpxRainComplete = gpxRainSlots.every(s => s && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm));
+           const gpxRain = getRideRainSummary(loc, gpxSlotIdx, winSlots.length);
+           const gpxRainSlots = gpxRain.slots;
+           const gpxRainComplete = gpxRain.complete;
            const forecastIncomplete = winSlots.length < windowHours || !gpxRainComplete;
 
            const isOffroad = gpxBike !== "road";
@@ -6737,7 +6766,7 @@
                            : computeOnroadRideScore(loc, gpxSlotIdx, winSlots.length);
 
            // Weer & wind gemiddeld over het ritvenster
-           const rainTotal = gpxRainSlots.reduce((a, s) => a + (s?.precip_mm || 0), 0);
+           const rainTotal = gpxRain.total;
            const gpxValidTemps = winSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
            const minTemp = gpxValidTemps.length ? Math.min(...gpxValidTemps) : null;
            const maxTemp = gpxValidTemps.length ? Math.max(...gpxValidTemps) : null;
@@ -7023,15 +7052,16 @@
                const baseSc = isOffroad
                             ? computeOffroadRideScore(loc, idx, windowHours)
                             : computeOnroadRideScore(loc, idx, windowHours);
-               const cRainSlots = getRideRainSlots(loc, idx, windowHours);
+               const cRain = getRideRainSummary(loc, idx, windowHours);
+               const cRainSlots = cRain.slots;
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots, true);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
                const lightOk = depMin >= srMin && arrMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
                const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
-               const rainComplete = cRainSlots.every(sl => sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm));
-               const rainMm = cRainSlots.reduce((acc, sl) => acc + (sl && typeof sl.precip_mm === "number" && Number.isFinite(sl.precip_mm) ? sl.precip_mm : 0), 0);
+               const rainComplete = cRain.complete;
+               const rainMm = cRain.total;
                const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
                const minT = temps.length ? Math.min(...temps) : null;
                const maxT = temps.length ? Math.max(...temps) : null;
@@ -7045,6 +7075,7 @@
                  routeSc,
                  rainComplete,
                  rainMm,
+                 isDry: cRain.isDry,
                  headPct: cWb.headPct,
                  bft: kmhToBft(avgWind),
                  minT,
@@ -7055,7 +7086,6 @@
                });
              }
              cands.forEach(c => {
-               c.isDry = Boolean(c.rainComplete && !isWetRainMm(c.rainMm));
                c.rankScore = c.routeSc + (c.isDry ? 10 : 0);
              });
              cands.sort((a, b) =>
