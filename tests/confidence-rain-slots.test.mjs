@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadAppRuntime, installPayload } from "./_ridecheck-runtime-regression.mjs";
+import { loadAppRuntime, installPayload, setupGpx } from "./_ridecheck-runtime-regression.mjs";
 
 function setModelRain(slot, values) {
   slot.precip_models = { ...values };
@@ -232,4 +232,28 @@ test("getRideRainSummary centralizes totals, half-up rounding, completeness, and
   assert.equal(zero.complete, false);
   assert.equal(zero.isWet, false);
   assert.equal(zero.isDry, false);
+});
+
+test("GPX Plan B uses cumulative half-up dryness threshold rather than per-hour < 0.2 mm", () => {
+  const app = loadAppRuntime();
+  const loc = setupGpx(app);
+
+  // Direct unit checks for computeDryPrefixHours
+  assert.equal(app.run("computeDryPrefixHours([{ precip_mm: 0.10 }, { precip_mm: 0.10 }, { precip_mm: 0.40 }])"), 1);
+  assert.equal(app.run("computeDryPrefixHours([{ precip_mm: 0.10 }, { precip_mm: 0.05 }, { precip_mm: 0.40 }])"), 1);
+  assert.equal(app.run("computeDryPrefixHours([{ precip_mm: 0.06 }, { precip_mm: 0.06 }, { precip_mm: 0.40 }])"), 2);
+  assert.equal(app.run("computeDryPrefixHours([{ precip_mm: 0.0 }, { precip_mm: null }, { precip_mm: 0.0 }])"), 1);
+
+  // End-to-end GPX modal check for 3h ride with 0.10 + 0.10 + 0.40 mm -> Plan B must advise ~1u, not ~2u
+  app.run("gpxData.distKm = 60; gpxSpeed = 20; gpxSlotIdx = 0;");
+  for (let i = 0; i <= 5; i++) {
+    loc.slots[i].precip_mm = 0;
+  }
+  loc.slots[1].precip_mm = 0.10;
+  loc.slots[2].precip_mm = 0.10;
+  loc.slots[3].precip_mm = 0.40;
+  app.run("renderGpxModal()");
+  const html = app.element("gpxModalBody").innerHTML;
+  assert.match(html, /Plan B: het droge venster vanaf \d\d:\d\d is 1u/);
+  assert.doesNotMatch(html, /Plan B: het droge venster vanaf \d\d:\d\d is 2u/);
 });

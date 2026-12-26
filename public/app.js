@@ -399,6 +399,21 @@
        };
      }
 
+     // Tel hoeveel aaneengesloten starturen van een rit cumulatief droog blijven (< 0.2 mm na half-up afronding).
+     function computeDryPrefixHours(rainSlots) {
+       if (!Array.isArray(rainSlots)) return 0;
+       let dryHours = 0;
+       let cumRain = 0;
+       for (const ws of rainSlots) {
+         const p = ws?.precip_mm ?? ws?.rain_mm;
+         if (typeof p !== "number" || !Number.isFinite(p)) break;
+         cumRain += p;
+         if (!isWetRainMm(cumRain)) dryHours++;
+         else break;
+       }
+       return dryHours;
+     }
+
      // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
      // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
      function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
@@ -7373,12 +7388,7 @@
                  let planBHtml = "";
                  const planBRainSlots = getRideRainSlots(loc, gpxSlotIdx, winSlots.length);
                  if (Array.isArray(planBRainSlots) && planBRainSlots.length >= 2) {
-                   let dryHours = 0;
-                   for (const ws of planBRainSlots) {
-                     const p = ws?.precip_mm ?? ws?.rain_mm;
-                     if (typeof p === "number" && Number.isFinite(p) && p < 0.2) dryHours++;
-                     else break;
-                   }
+                   const dryHours = computeDryPrefixHours(planBRainSlots);
                    if (dryHours >= 1 && dryHours < planBRainSlots.length) {
                      const planBText = tr(
                        `Plan B: het droge venster vanaf ${escapeHtml(winSlots[0]?.time?.slice(11, 16) || "")} is ${dryHours}u (${formatDurationHm(estHours)} gepland) — met een kortere rit van ~${dryHours}u blijf je droog.`,
