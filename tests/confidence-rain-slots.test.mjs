@@ -310,3 +310,61 @@ test("centralized WMO severe weather helpers handle codes, icon fallbacks, and G
   app.run("renderGpxModal()");
   assert.match(app.element("gpxModalBody").innerHTML, /Onweer verwacht — niet veilig om te fietsen/);
 });
+
+test("getRideWeatherExtremes handles temperatures, gusts, missing data, and keeps 10°C fallback strictly inside scoring", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+
+  // Normal window
+  const normal = app.run(`getRideWeatherExtremes([
+    { temp_c: 8.5, wind: { speed_kmh: 18, gusts_kmh: 34 } },
+    { temp_c: 12.2, wind: { speed_kmh: 24, gusts_kmh: 48 } }
+  ])`);
+  assert.deepEqual(
+    { minTemp: normal.minTemp, maxTemp: normal.maxTemp, missingTemp: normal.missingTemp, maxWind: normal.maxWind, maxGust: normal.maxGust },
+    { minTemp: 8.5, maxTemp: 12.2, missingTemp: false, maxWind: 24, maxGust: 48 }
+  );
+
+  // Partial missing temperature: minTemp/maxTemp use finite values, missingTemp is true
+  const partial = app.run(`getRideWeatherExtremes([
+    { temp_c: null, wind: { speed_kmh: 15, gusts_kmh: 25 } },
+    { temp_c: 1.5, wind: { speed_kmh: 20, gusts_kmh: 46 } }
+  ])`);
+  assert.deepEqual(
+    { minTemp: partial.minTemp, maxTemp: partial.maxTemp, missingTemp: partial.missingTemp, maxWind: partial.maxWind, maxGust: partial.maxGust },
+    { minTemp: 1.5, maxTemp: 1.5, missingTemp: true, maxWind: 20, maxGust: 46 }
+  );
+
+  // All missing temperatures & non-finite wind: minTemp/maxTemp stay null (no 10°C leak into UI)
+  const missingAll = app.run(`getRideWeatherExtremes([
+    { temp_c: null, wind: { speed_kmh: NaN, gusts_kmh: undefined } },
+    { temp_c: undefined, wind: null }
+  ])`);
+  assert.deepEqual(
+    { minTemp: missingAll.minTemp, maxTemp: missingAll.maxTemp, missingTemp: missingAll.missingTemp, maxWind: missingAll.maxWind, maxGust: missingAll.maxGust },
+    { minTemp: null, maxTemp: null, missingTemp: true, maxWind: 0, maxGust: 0 }
+  );
+
+  // Empty input
+  const empty = app.run("getRideWeatherExtremes([])");
+  assert.deepEqual(
+    { minTemp: empty.minTemp, maxTemp: empty.maxTemp, missingTemp: empty.missingTemp, maxWind: empty.maxWind, maxGust: empty.maxGust },
+    { minTemp: null, maxTemp: null, missingTemp: false, maxWind: 0, maxGust: 0 }
+  );
+
+  // Scoring still applies missing-temp penalty (-25) without triggering false <2°C cold penalty (-10)
+  for (let i = 0; i <= 2; i++) {
+    loc.slots[i].precip_mm = 0;
+    loc.slots[i].temp_c = null;
+    loc.slots[i].humidity_pct = 55;
+    loc.slots[i].solar_wm2 = 400;
+    loc.slots[i].visibility_m = 10000;
+    loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+    loc.slots[i].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+    loc.slots[i].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+  }
+  const offMissing = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onMissing = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offMissing.score, 75);
+  assert.equal(onMissing.score, 75);
+});

@@ -444,6 +444,29 @@
        return { hasThunder, hasFreezing };
      }
 
+     // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
+     function getRideWeatherExtremes(slots) {
+       const list = Array.isArray(slots) ? slots : [];
+       const validTemps = list
+         .map(s => s?.temp_c)
+         .filter(t => typeof t === "number" && Number.isFinite(t));
+       let maxWind = 0;
+       let maxGust = 0;
+       for (const s of list) {
+         const w = s?.wind?.speed_kmh;
+         if (typeof w === "number" && Number.isFinite(w) && w > maxWind) maxWind = w;
+         const g = s?.wind?.gusts_kmh;
+         if (typeof g === "number" && Number.isFinite(g) && g > maxGust) maxGust = g;
+       }
+       return {
+         minTemp: validTemps.length ? Math.min(...validTemps) : null,
+         maxTemp: validTemps.length ? Math.max(...validTemps) : null,
+         missingTemp: validTemps.length < list.length,
+         maxWind,
+         maxGust,
+       };
+     }
+
      // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
      // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
      function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
@@ -1114,7 +1137,7 @@
        const maxApparent = apparentValues.length ? Math.max(...apparentValues) : null;
        const startApparent = apparentValues.length >= 2 ? apparentValues[0] : null;
        const endApparent = apparentValues.length >= 2 ? apparentValues[apparentValues.length - 1] : null;
-       const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
+       const { maxWind } = getRideWeatherExtremes(windowSlots);
        const maxUv = Math.max(...windowSlots.map(s => s.uv_index ?? 0));
 
        let minBikeChill = null;
@@ -1452,11 +1475,11 @@
        const rain = getRideRainSummary(loc, startIdx, hours);
        const missingPrecip = !rain.complete;
        const rainTotal = rain.total;
-       const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
-       const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
-       const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
-       const missingTemp = validTemps.length < windowSlots.length;
-       const minTemp = validTemps.length ? Math.min(...validTemps) : 10;
+       const extremes = getRideWeatherExtremes(windowSlots);
+       const maxWind = extremes.maxWind;
+       const gustWarn = extremes.maxGust >= 45;
+       const missingTemp = extremes.missingTemp;
+       const minTemp = extremes.minTemp ?? 10;
        const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
@@ -1871,11 +1894,11 @@
        const rain = getRideRainSummary(loc, startIdx, hours);
        const missingPrecip = !rain.complete;
        const rainTotal = rain.total;
-       const maxWind = Math.max(...windowSlots.map(s => s.wind?.speed_kmh ?? 0));
-       const gustWarn = windowSlots.some(s => (s.wind?.gusts_kmh || 0) >= 45);
-       const validTemps = windowSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
-       const missingTemp = validTemps.length < windowSlots.length;
-       const minTemp = validTemps.length ? Math.min(...validTemps) : 10;
+       const extremes = getRideWeatherExtremes(windowSlots);
+       const maxWind = extremes.maxWind;
+       const gustWarn = extremes.maxGust >= 45;
+       const missingTemp = extremes.missingTemp;
+       const minTemp = extremes.minTemp ?? 10;
        const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
        const anyHumid = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93);
        const darkWin = isWindowDark(loc, startIdx, hours);
@@ -4701,9 +4724,7 @@
                const rainTotal = rain.total;
                const wind = computeDynamicWind(loc, i, durHours);
                const weather = computeRideWeather(loc, i, durHours);
-               const temps = w.map(s => s.temp_c).filter(Number.isFinite);
-               const minT = temps.length ? Math.min(...temps) : null;
-               const maxT = temps.length ? Math.max(...temps) : null;
+               const { minTemp: minT, maxTemp: maxT } = getRideWeatherExtremes(w);
                const worstMud = w.reduce((m, s) => ((s.mud?.score ?? 0) > (m.mud?.score ?? 0) ? s : m), w[0]).mud;
                const asphalt = computeWorstAsphaltStatus(loc, i, durHours);
                const routeMatch = findSuggestedGarminRoute(garminRoutes, effMode, wind.depart_deg, durHours, loc);
@@ -6799,13 +6820,10 @@
 
            // Weer & wind gemiddeld over het ritvenster
            const rainTotal = gpxRain.total;
-           const gpxValidTemps = winSlots.map(s => s.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
-           const minTemp = gpxValidTemps.length ? Math.min(...gpxValidTemps) : null;
-           const maxTemp = gpxValidTemps.length ? Math.max(...gpxValidTemps) : null;
+           const { minTemp, maxTemp, maxGust: maxGusts } = getRideWeatherExtremes(winSlots);
            const gpxValidFeels = winSlots.map(s => (typeof s.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : (typeof s.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : null)).filter(v => v !== null);
            const minFeel = gpxValidFeels.length ? Math.min(...gpxValidFeels) : null;
            const avgWindSpd = winSlots.reduce((a, s) => a + (s.wind?.speed_kmh ?? 0), 0) / winSlots.length;
-           const maxGusts = Math.max(...winSlots.map(s => s.wind?.gusts_kmh ?? 0));
            const avgBft = Math.round(winSlots.reduce((a, s) => a + (s.wind?.bft ?? 0), 0) / winSlots.length);
            // Circulair gemiddelde windrichting
            let sinW = 0, cosW = 0;
@@ -7094,9 +7112,7 @@
                const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
                const rainComplete = cRain.complete;
                const rainMm = cRain.total;
-               const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
-               const minT = temps.length ? Math.min(...temps) : null;
-               const maxT = temps.length ? Math.max(...temps) : null;
+               const { minTemp: minT, maxTemp: maxT } = getRideWeatherExtremes(cWin);
                const { hasThunder, hasFreezing } = getSevereWeatherFlags(cWin);
                cands.push({
                  idx,

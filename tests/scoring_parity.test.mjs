@@ -70,6 +70,7 @@ function loadFrontendHarness(htmlPath) {
       "isThunderstorm",
       "isFreezingPrecipitation",
       "getSevereWeatherFlags",
+      "getRideWeatherExtremes",
       "applySevereWeatherCap",
       "rankRideCandidates",
     ]
