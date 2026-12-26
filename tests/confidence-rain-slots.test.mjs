@@ -501,3 +501,71 @@ test("getOffroadScoreCap covers all mud/rain thresholds and preserves cap-before
   setupWindow(20, 0, 10);
   assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 79);
 });
+
+test("Onroad score cap helpers preserve road, ride-rain, day-rain, and backend-score cap behavior", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+
+  // Direct unit checks for getRoadSurfaceCap
+  assert.equal(app.run('getRoadSurfaceCap("dry")'), null);
+  assert.equal(app.run("getRoadSurfaceCap(null)"), null);
+  for (const lvl of ["wet", "puddles", "icy"]) {
+    const c = app.run(`getRoadSurfaceCap("${lvl}")`);
+    assert.deepEqual({ limit: c.limit, reason: c.reason }, { limit: 68, reason: "wet" }, lvl);
+  }
+  const damp = app.run('getRoadSurfaceCap("damp")');
+  assert.deepEqual({ limit: damp.limit, reason: damp.reason }, { limit: 79, reason: "damp" });
+
+  // Direct unit checks for getRideRainCap
+  assert.equal(app.run("getRideRainCap(false)"), null);
+  const rCap = app.run("getRideRainCap(true)");
+  assert.deepEqual({ limit: rCap.limit, reason: rCap.reason }, { limit: 58, reason: "rain" });
+
+  // Direct unit checks for getDayRainCap (raw 0.5 and 1.0 thresholds)
+  assert.equal(app.run("getDayRainCap(0.49)"), null);
+  const d05 = app.run("getDayRainCap(0.5)");
+  assert.deepEqual({ limit: d05.limit, reason: d05.reason }, { limit: 90, reason: "dayRain05" });
+  const d099 = app.run("getDayRainCap(0.99)");
+  assert.deepEqual({ limit: d099.limit, reason: d099.reason }, { limit: 90, reason: "dayRain05" });
+  const d10 = app.run("getDayRainCap(1.0)");
+  assert.deepEqual({ limit: d10.limit, reason: d10.reason }, { limit: 85, reason: "dayRain1" });
+  assert.equal(app.run("getDayRainCap(NaN)"), null);
+
+  const setupOnroad = ({ rainMm = 0, dayRain = 0, rain3h = 0, windKmh = 10, backendScore = null } = {}) => {
+    const dateStr = loc.slots[0].time.slice(0, 10);
+    loc.daily_forecast = [{ date: dateStr, precip_sum_mm: dayRain }];
+    for (let i = 0; i <= 2; i++) {
+      loc.slots[i].precip_mm = i === 1 ? rainMm : 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = rain3h > 0 ? 92 : 55;
+      loc.slots[i].solar_wm2 = rain3h > 0 ? 10 : 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: windKmh, gusts_kmh: windKmh + 5, bft: 2 };
+      loc.slots[i].mud = { score: 0, rain_3h_mm: rain3h, rain_6h_mm: rain3h, rain_12h_mm: rain3h, rain_24h_mm: rain3h, frozen: false };
+      loc.slots[i].onroad_scores = backendScore !== null ? [backendScore, backendScore] : null;
+    }
+  };
+
+  // Dry ride with dayRain 0.5 -> cap 90; dayRain 1.0 -> cap 85
+  setupOnroad({ dayRain: 0.5 });
+  const d50Res = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(d50Res.score, 90);
+  assert.ok(d50Res.rows.some(r => r[1] === "max 90"));
+
+  setupOnroad({ dayRain: 1.0 });
+  const d100Res = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(d100Res.score, 85);
+  assert.ok(d100Res.rows.some(r => r[1] === "max 85"));
+
+  // Active rain with dayRain >= 1.0 suppresses dayRain row and still shows max 58 even if score already <= 58
+  setupOnroad({ rainMm: 3.0, dayRain: 3.0, windKmh: 35 });
+  const wetHeavy = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.ok(wetHeavy.score < 58);
+  assert.ok(wetHeavy.rows.some(r => r[1] === "max 58"));
+  assert.ok(!wetHeavy.rows.some(r => r[1] === "max 85" || r[1] === "max 90"));
+
+  // Backend score capping in computeOnroadRideScore via getRoadSurfaceCap (wet road -> max 68)
+  setupOnroad({ rain3h: 0.5, backendScore: 92 });
+  assert.equal(app.run("computeOnroadRideScore(appData.locations.grimbergen, 0, 2)"), 68);
+});

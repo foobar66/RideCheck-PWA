@@ -459,6 +459,27 @@
        return null;
      }
 
+     function getRoadSurfaceCap(level) {
+       if (level === "wet" || level === "puddles" || level === "icy") {
+         return { limit: 68, reason: "wet" };
+       }
+       if (level && level !== "dry") {
+         return { limit: 79, reason: "damp" };
+       }
+       return null;
+     }
+
+     function getRideRainCap(isWet) {
+       return isWet ? { limit: 58, reason: "rain" } : null;
+     }
+
+     function getDayRainCap(dayRain) {
+       if (typeof dayRain !== "number" || !Number.isFinite(dayRain)) return null;
+       if (dayRain >= 1.0) return { limit: 85, reason: "dayRain1" };
+       if (dayRain >= 0.5) return { limit: 90, reason: "dayRain05" };
+       return null;
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1966,29 +1987,32 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       if (worstRoad.level === "wet" || worstRoad.level === "puddles" || worstRoad.level === "icy") {
-         if (score > 68) {
-           score = 68;
-           rows.push([tr("Plafond bij nat wegdek", "Wet road cap"), "max 68"]);
-         }
-       } else if (worstRoad.level !== "dry") {
-         if (score > 79) {
-           score = 79;
-           rows.push([tr("Plafond bij licht vochtig wegdek", "Damp road cap"), "max 79"]);
-         }
+       const roadCap = getRoadSurfaceCap(worstRoad.level);
+       if (roadCap && score > roadCap.limit) {
+         score = roadCap.limit;
+         rows.push(
+           roadCap.reason === "wet"
+             ? [tr("Plafond bij nat wegdek", "Wet road cap"), "max 68"]
+             : [tr("Plafond bij licht vochtig wegdek", "Damp road cap"), "max 79"]
+         );
        }
-       if (rain.isWet) {
-         score = Math.min(score, 58);
+       const rainCap = getRideRainCap(rain.isWet);
+       if (rainCap) {
+         score = Math.min(score, rainCap.limit);
          rows.push([tr("Plafond bij actieve regen (≥0.2 mm)", "Active rain cap (≥0.2 mm)"), "max 58"]);
        }
        const dateStr = (windowSlots[0]?.time || "").slice(0, 10);
        const dayRain = getDayPrecipSum(loc, dateStr);
-       if (dayRain >= 1.0) {
-         score = Math.min(score, 85);
-         if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]);
-       } else if (dayRain >= 0.5) {
-         score = Math.min(score, 90);
-         if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
+       const dayRainCap = getDayRainCap(dayRain);
+       if (dayRainCap) {
+         score = Math.min(score, dayRainCap.limit);
+         if (!rainCap) {
+           rows.push(
+             dayRainCap.reason === "dayRain1"
+               ? [`${tr("Plafond bij dagregen ≥1.0 mm", "Day rain ≥1.0 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 85"]
+               : [`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]
+           );
+         }
        }
        const severeCap = getSevereWeatherCap(windowSlots);
        if (severeCap && score > severeCap.limit) {
@@ -2009,9 +2033,8 @@
        let score;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
          score = backendScores[hours - 1];
-         const worstLevel = computeWorstAsphaltStatus(loc, startIdx, hours).level;
-         if (worstLevel === "wet" || worstLevel === "puddles" || worstLevel === "icy") score = Math.min(score, 68);
-         else if (worstLevel !== "dry") score = Math.min(score, 79);
+         const roadCap = getRoadSurfaceCap(computeWorstAsphaltStatus(loc, startIdx, hours).level);
+         if (roadCap) score = Math.min(score, roadCap.limit);
        } else {
          score = computeOnroadScoreDetails(loc, startIdx, hours).score;
        }
