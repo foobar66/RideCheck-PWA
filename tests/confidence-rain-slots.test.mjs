@@ -257,3 +257,15 @@ test("GPX Plan B uses cumulative half-up dryness threshold rather than per-hour 
   assert.match(html, /Plan B: het droge venster vanaf \d\d:\d\d is 1u/);
   assert.doesNotMatch(html, /Plan B: het droge venster vanaf \d\d:\d\d is 2u/);
 });
+
+test("formatRainMm formats half-up rain values, incomplete markers, and missing values", () => {
+  const app = loadAppRuntime();
+  assert.equal(app.run("formatRainMm(0)"), "0.0 mm");
+  assert.equal(app.run("formatRainMm(0.14)"), "0.1 mm");
+  assert.equal(app.run("formatRainMm(0.15)"), "0.2 mm");
+  assert.equal(app.run("formatRainMm(0.10 + 0.05)"), "0.2 mm");
+  assert.equal(app.run("formatRainMm(1.25, false)"), "~1.3 mm*");
+  assert.equal(app.run("formatRainMm(null)"), "—");
+  assert.equal(app.run("formatRainMm(undefined, false)"), "—");
+  assert.equal(app.run("formatRainMm(NaN)"), "—");
+});

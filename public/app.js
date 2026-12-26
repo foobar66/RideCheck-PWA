@@ -372,6 +372,12 @@
        return roundRainMm(mm) >= 0.2;
      }
 
+     function formatRainMm(mm, complete = true) {
+       if (typeof mm !== "number" || !Number.isFinite(mm)) return "—";
+       const value = roundRainMm(mm).toFixed(1);
+       return complete ? `${value} mm` : `~${value} mm*`;
+     }
+
      // Centrale ritneerslag-samenvatting over [startIdx+1..startIdx+hours]:
      // sommeert eerst ruwe mm, rondt daarna eenmalig half-up af voor weergave/classificatie.
      function getRideRainSummary(loc, startIdx, hours) {
@@ -1006,16 +1012,16 @@
          rainCheck = {
            cls: "warn",
            text: tr(
-             `🌦️ Lichte neerslag (${displayedRain.toFixed(1)} mm) rond ${firstRainSlot.time.slice(11, 16)}`,
-             `🌦️ Light rain (${displayedRain.toFixed(1)} mm) around ${firstRainSlot.time.slice(11, 16)}`
+             `🌦️ Lichte neerslag (${formatRainMm(rainTotal)}) rond ${firstRainSlot.time.slice(11, 16)}`,
+             `🌦️ Light rain (${formatRainMm(rainTotal)}) around ${firstRainSlot.time.slice(11, 16)}`
            )
          };
        } else {
          rainCheck = {
            cls: "err",
            text: tr(
-             `🌧️ ${displayedRain.toFixed(1)} mm regen tijdens je rit (vanaf ${firstRainSlot.time.slice(11, 16)})`,
-             `🌧️ ${displayedRain.toFixed(1)} mm rain during your ride (from ${firstRainSlot.time.slice(11, 16)})`
+             `🌧️ ${formatRainMm(rainTotal)} regen tijdens je rit (vanaf ${firstRainSlot.time.slice(11, 16)})`,
+             `🌧️ ${formatRainMm(rainTotal)} rain during your ride (from ${firstRainSlot.time.slice(11, 16)})`
            )
          };
        }
@@ -1462,7 +1468,7 @@
        const rPen = Math.min(30, Math.round(rainTotal * 12));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${rain.rounded.toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${formatRainMm(rainTotal)})`,
          `−${rPen}`,
          `${Number(rainTotal.toFixed(2))} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
        ]);
@@ -1878,7 +1884,7 @@
        const rPen = Math.min(35, Math.round(rainTotal * 14));
        score -= rPen;
        if (rPen > 0) rows.push([
-         `${tr("Regen tijdens rit", "Rain during ride")} (${rain.rounded.toFixed(1)} mm)`,
+         `${tr("Regen tijdens rit", "Rain during ride")} (${formatRainMm(rainTotal)})`,
          `−${rPen}`,
          `${Number(rainTotal.toFixed(2))} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
        ]);
@@ -2002,7 +2008,7 @@
          );
        }
        const extras = [];
-       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${roundRainMm(checks.rainTotal).toFixed(1)} mm regen tijdens rit`, `${roundRainMm(checks.rainTotal).toFixed(1)} mm rain during ride`));
+       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${formatRainMm(checks.rainTotal)} regen tijdens rit`, `${formatRainMm(checks.rainTotal)} rain during ride`));
        if (checks.maxWind > 22) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
        if (wind.gust_warning) extras.push(tr("windstoten", "strong gusts"));
        if (needsLights) extras.push(tr("deels in het donker", "partly after dark"));
@@ -2028,7 +2034,7 @@
      function buildOnroadExplanation(loc, startIdx, hours, asphalt, checks, wind, needsLights) {
        const kmhU = isEn() ? "km/h" : "km/u";
        const extras = [];
-       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${roundRainMm(checks.rainTotal).toFixed(1)} mm regen tijdens rit (max 58)`, `${roundRainMm(checks.rainTotal).toFixed(1)} mm rain during ride (capped at 58)`));
+       if (isWetRainMm(checks.rainTotal)) extras.push(tr(`${formatRainMm(checks.rainTotal)} regen tijdens rit (max 58)`, `${formatRainMm(checks.rainTotal)} rain during ride (capped at 58)`));
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, checks.rainTotal);
        if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 10 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 10 ? "multiple models see rain" : "1 model sees rain"})`));
        const winSlotsEx = (loc?.slots || []).slice(startIdx, Math.min((loc?.slots || []).length, startIdx + hours));
@@ -2608,7 +2614,7 @@
            );
          } else if (tomorrowObj) {
            const tomDry = tomorrowObj.rainComplete
-             ? (!isWetRainMm(tomorrowObj.rainTotal) ? tr("droog", "dry") : `${roundRainMm(tomorrowObj.rainTotal).toFixed(1)} mm`)
+             ? (!isWetRainMm(tomorrowObj.rainTotal) ? tr("droog", "dry") : formatRainMm(tomorrowObj.rainTotal))
              : tr("onzekere neerslag", "uncertain rain");
            parts.push(
              `${tr("Beste optie morgen", "Best option tomorrow")}: ${tomorrowObj.startHm}–${tomorrowObj.endHm} (${tomDry}), ` +
@@ -2645,7 +2651,7 @@
        <div class="best-banner">
        <div>
        <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (!isWetRainMm(primaryBestBanner.data.rainTotal) ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${roundRainMm(primaryBestBanner.data.rainTotal).toFixed(1)} mm`) : tr(", neerslag onvolledig", ", rain incomplete")})
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (!isWetRainMm(primaryBestBanner.data.rainTotal) ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${formatRainMm(primaryBestBanner.data.rainTotal)}`) : tr(", neerslag onvolledig", ", rain incomplete")})
        · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
        </div>
        <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
@@ -2790,7 +2796,7 @@
                       </span>
                     </span>
                     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:0.18rem;flex-shrink:0;">
-                      <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${checks.rainComplete ? `${roundRainMm(checks.rainTotal).toFixed(1)} mm` : `~${roundRainMm(checks.rainTotal).toFixed(1)} mm*`}</span>
+                      <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${checks.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${formatRainMm(checks.rainTotal, checks.rainComplete)}</span>
                       ${(() => {
                         if (isWetRainMm(checks.rainTotal)) return "";
                         const hasDrizzleHint = hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours));
@@ -4812,7 +4818,7 @@
                const tempStr = opt.minT !== null && opt.maxT !== null
                  ? (Math.abs(opt.maxT - opt.minT) >= 0.1 ? `${opt.minT.toFixed(1)}–${opt.maxT.toFixed(1)}°C` : `${opt.minT.toFixed(1)}°C`)
                  : "—";
-               const rainStr = opt.rainComplete ? `${roundRainMm(opt.rainTotal).toFixed(1)} mm` : `~${roundRainMm(opt.rainTotal).toFixed(1)} mm*`;
+               const rainStr = formatRainMm(opt.rainTotal, opt.rainComplete);
                const bft = opt.wind.bft ?? kmhToBft(opt.wind.speed_kmh);
                const windSpd = Math.round(opt.wind.speed_kmh);
                const windDir = trCompass(opt.wind.depart_compass);
@@ -6938,7 +6944,7 @@
                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <span class="badge" style="background:${worstMud?.color || "#a3e635"};color:#111;">${tr("Modder", "Mud")}: ${mudSc}/100 · ${escapeHtml(mudLbl)}</span>
                    <span style="color:var(--text-muted);">${tr("72u regen", "72h rain")}: <strong style="color:var(--text-primary);">${(worstMud?.rain_72h_mm ?? 0).toFixed(1)} mm</strong></span>
-                   <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${roundRainMm(rainTotal).toFixed(1)} mm</strong></span>
+                   <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${formatRainMm(rainTotal)}</strong></span>
                  </div>
                  ${muniSummary}
                  <div id="gpxMudRiskBox" data-mud-score="${mudSc}">${renderGpxMudRiskSummaryHtml(mudSc)}</div>
@@ -6964,7 +6970,7 @@
                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem 0.75rem;font-size:0.9rem;">
                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;">
                      <span class="badge" style="background:${scoreColor(rideScore)};">${escapeHtml(worstAsphalt.label)}</span>
-                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${gpxRainComplete ? `${roundRainMm(rainTotal).toFixed(1)} mm` : `~${roundRainMm(rainTotal).toFixed(1)} mm*`}</strong></span>
+                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${formatRainMm(rainTotal, gpxRainComplete)}</strong></span>
                    </div>
                    <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
                  </div>
@@ -7247,7 +7253,7 @@
                const tempTxt = c.minT !== null && c.maxT !== null
                  ? (Math.abs(c.maxT - c.minT) >= 0.5 ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : `${c.minT.toFixed(0)}°C`)
                  : "—";
-               const rainTxt = c.rainComplete ? `${roundRainMm(c.rainMm).toFixed(1)} mm` : `~${roundRainMm(c.rainMm).toFixed(1)} mm*`;
+               const rainTxt = formatRainMm(c.rainMm, c.rainComplete);
                const windTxt = c.headPct !== null
                  ? `${c.headPct}% ${tr("tegenwind", "headwind")}`
                  : tr("wind onbekend", "wind N/A");
@@ -7610,7 +7616,7 @@
                          return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
              <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
              <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
-             <td>${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm.toFixed(1)} mm*` : `${d.precip_sum_mm.toFixed(1)} mm`) : "—"}</td>
+             <td>${formatRainMm(d.precip_sum_mm, d.precip_complete !== false)}</td>
              <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
              <td>${d.mud_score ?? 0}</td>
              <td><strong style="color:${sc !== null ? scoreColor(sc) : "var(--text-muted)"};">${sc !== null ? `${sc}/100` : "—"}</strong></td>

@@ -65,6 +65,7 @@ for (const lang of LANGS) {
         "scoreLabel",
         "roundRainMm",
         "isWetRainMm",
+        "formatRainMm",
         "computeAsphaltStatus",
         "isFutureForecastSlot",
         "buildOffroadExplanation",
