@@ -89,19 +89,40 @@ test('METAR: spoorneerslagvloer (0.08 mm) voor eenmalige -DZ houdt asfalt Licht 
   });
   assert.equal(pen,14);
 });
-test('METAR: verouderde waarneming (>60 min) wordt niet als actueel toegepast maar wel voor droogmodel',()=>{
+test('METAR: verouderde waarneming (>60 min t.o.v. exacte tijd 10:55 vs 09:20) wordt niet als actueel toegepast en scheidt applied_current/history',()=>{
   const t3=['2026-12-26T08:00','2026-12-26T09:00','2026-12-26T10:00'];
   const h={weather_code:[3,3,3],relative_humidity_2m:[80,80,75],precipitation:[0,0,0]};
+  const nowMs=Date.parse('2026-12-26T09:55:00.000Z'); // 10:55 CET
   const meta=e.applyMetarObservations(h,t3,'2026-12-26T10:00',{
     in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',
     wet_hours_3h:1,wet_reports_3h:1,
-    latest:{local_hour:'2026-12-26T08:00',time_utc:'2026-12-26T07:00:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true,temp_c:9,dewp_c:8},
-    recent_wx:[{local_hour:'2026-12-26T08:00',time_utc:'2026-12-26T07:00:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true}],
-  });
+    latest:{local_hour:'2026-12-26T09:00',time_utc:'2026-12-26T08:20:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true,temp_c:9,dewp_c:8},
+    recent_wx:[{local_hour:'2026-12-26T09:00',time_utc:'2026-12-26T08:20:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true}],
+  },nowMs);
   assert.equal(h.weather_code[2],3);
   assert.equal(h.relative_humidity_2m[2],75);
-  assert.equal(h.precipitation[0],0.08);
+  assert.equal(h.precipitation[1],0.08);
   assert.equal(meta.wmo_code,null);
+  assert.equal(meta.applied_current,false);
+  assert.equal(meta.applied_history,true);
+  assert.equal(meta.applied,true);
+});
+test('METAR: tijdgat >60 min tussen twee -DZ meldingen (08:20 en 10:20) schaalt niet op naar WMO 53',()=>{
+  const t3=['2026-12-26T08:00','2026-12-26T09:00','2026-12-26T10:00'];
+  const h={weather_code:[3,3,3],relative_humidity_2m:[80,80,90],precipitation:[0,0,0]};
+  const nowMs=Date.parse('2026-12-26T09:30:00.000Z'); // 10:30 CET
+  const meta=e.applyMetarObservations(h,t3,'2026-12-26T10:00',{
+    in_zone:true,icao:'EBBR',wet_hours_3h:2,wet_reports_3h:2,
+    latest:{local_hour:'2026-12-26T10:00',time_utc:'2026-12-26T09:20:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+    recent_wx:[
+      {local_hour:'2026-12-26T10:00',time_utc:'2026-12-26T09:20:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+      {local_hour:'2026-12-26T08:00',time_utc:'2026-12-26T07:20:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+    ],
+  },nowMs);
+  assert.equal(h.weather_code[2],51);
+  assert.equal(meta.wmo_code,51);
+  assert.equal(meta.applied_current,true);
+  assert.equal(meta.applied_history,true);
 });
 test('METAR: ernstprioriteit: aanvriezende motregen (56) wint van regen (61); sneeuw (73) overschrijft ijzel (66) niet',()=>{
   const h1={weather_code:[3,61,3],relative_humidity_2m:[80,90,80]};

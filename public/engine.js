@@ -353,6 +353,7 @@ function getNowPartsForTimeZone(timeZone = "Europe/Brussels", date = new Date())
     hourStr,
     nowHourIso: `${dateStr}T${hourStr}:00`,
     isoTimestamp: `${dateStr}T${hourStr}:${map.minute}:${map.second}`,
+    nowMs: date.getTime(),
   };
 }
 
@@ -818,11 +819,34 @@ function metarItemHasPrecip(item) {
   return wc >= 51 && wc <= 86;
 }
 
-function isMetarObservationFresh(latest, nowStr) {
-  if (!latest || typeof latest.local_hour !== "string" || typeof nowStr !== "string") return false;
-  const nowMs = Date.parse(nowStr);
+function parseMetarTimestampMs(item) {
+  if (!item || typeof item !== "object") return null;
+  if (typeof item.time_utc === "string") {
+    const ms = Date.parse(item.time_utc);
+    if (Number.isFinite(ms)) return ms;
+  }
+  if (typeof item.local_hour === "string") {
+    const ms = Date.parse(item.local_hour);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return null;
+}
+
+function isMetarObservationFresh(latest, nowStr, nowMs = null) {
+  if (!latest || typeof latest !== "object") return false;
+  // Prefer comparing exact UTC report timestamp against the actual current instant in ms
+  // so 09:20 at 10:55 (95 min old) is properly treated as stale regardless of the rounded hour.
+  if (typeof latest.time_utc === "string" && typeof nowMs === "number" && Number.isFinite(nowMs)) {
+    const obsUtcMs = Date.parse(latest.time_utc);
+    if (Number.isFinite(obsUtcMs)) {
+      const ageMin = (nowMs - obsUtcMs) / 60000;
+      return ageMin >= -60 && ageMin <= 60;
+    }
+  }
+  if (typeof latest.local_hour !== "string" || typeof nowStr !== "string") return false;
+  const refMs = Date.parse(nowStr);
   const obsHourMs = Date.parse(latest.local_hour);
-  if (!Number.isFinite(nowMs) || !Number.isFinite(obsHourMs)) return false;
+  if (!Number.isFinite(refMs) || !Number.isFinite(obsHourMs)) return false;
   let obsMs = obsHourMs;
   if (typeof latest.time_utc === "string") {
     const utcDt = new Date(latest.time_utc);
@@ -830,7 +854,7 @@ function isMetarObservationFresh(latest, nowStr) {
       obsMs = obsHourMs + utcDt.getUTCMinutes() * 60000;
     }
   }
-  const ageMin = (nowMs - obsMs) / 60000;
+  const ageMin = (refMs - obsMs) / 60000;
   return ageMin >= -60 && ageMin <= 60;
 }
 
@@ -839,21 +863,21 @@ function isMetarObservationFresh(latest, nowStr) {
  * into the current hourly slot (`nowStr`) so fine drizzle missed by rain gauges and
  * NWP models is reflected in road wetness and weather codes.
  */
-function applyMetarObservations(hourly, times, nowStr, metarRaw) {
+function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
   if (!metarRaw || !metarRaw.in_zone || !metarRaw.latest) return null;
   const latest = metarRaw.latest;
   const wetHours = roundInt(safeFloat(metarRaw.wet_hours_3h, 0));
   const wetReports = roundInt(safeFloat(metarRaw.wet_reports_3h, 0));
   const hasRecentList = Array.isArray(metarRaw.recent_wx) && metarRaw.recent_wx.length > 0;
   const recentList = hasRecentList ? metarRaw.recent_wx : [latest];
-  const isFresh = isMetarObservationFresh(latest, nowStr);
+  const isFresh = isMetarObservationFresh(latest, nowStr, nowMs);
 
   let effWmo = typeof latest.wmo_code === "number" && Number.isFinite(latest.wmo_code)
     ? roundInt(latest.wmo_code)
     : null;
 
   // Escalate light drizzle (-DZ, WMO 51) to moderate drizzle (WMO 53) only when
-  // drizzle has persisted consecutively (no dry gap or unrelated earlier rain).
+  // drizzle has persisted consecutively without dry reports or >60 min gaps.
   if (effWmo === 51) {
     let consecReports = 0;
     const consecHours = new Set();
@@ -863,11 +887,17 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
         const kb = b?.time_utc || b?.local_hour || "";
         return ka < kb ? 1 : ka > kb ? -1 : 0;
       });
+      let prevTsMs = null;
       for (const item of sorted) {
         const wc = typeof item?.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : -1;
+        const itemTsMs = parseMetarTimestampMs(item);
+        if (prevTsMs !== null && itemTsMs !== null && (prevTsMs - itemTsMs) > 60 * 60000) {
+          break;
+        }
         if (wc >= 51 && wc <= 57 && metarItemHasPrecip(item)) {
           consecReports++;
           if (typeof item.local_hour === "string") consecHours.add(item.local_hour);
+          if (itemTsMs !== null) prevTsMs = itemTsMs;
         } else {
           break;
         }
@@ -889,7 +919,8 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
   const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
   const hasPrecip = Array.isArray(hourly.precipitation);
   const precipArr = hasPrecip ? hourly.precipitation.slice() : null;
-  let applied = false;
+  let appliedCurrent = false;
+  let appliedHistory = false;
 
   // Apply a conservative trace-moisture floor to past/current METAR-confirmed
   // precipitation hours (<= nowStr) where rain gauges/models read 0.0 mm.
@@ -919,13 +950,14 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
       const prevP = precipArr[i];
       if (typeof prevP !== "number" || !Number.isFinite(prevP) || traceFloor > prevP) {
         precipArr[i] = traceFloor;
-        applied = true;
+        if (tStr === nowStr) appliedCurrent = true;
+        else appliedHistory = true;
       }
     }
   }
 
   // Only apply current-hour WMO code and dewpoint RH floor when the latest METAR
-  // observation is fresh (within 60 minutes of nowStr).
+  // observation is fresh (within 60 minutes of the actual current time).
   if (curIdx >= 0 && isFresh) {
     if (effWmo !== null) {
       const prevWmo = roundInt(safeFloat(wmoArr[curIdx], -1));
@@ -933,7 +965,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
       const prevRank = wmoSeverityRank(prevWmo);
       if (effRank > prevRank || (effRank === prevRank && effWmo > prevWmo)) {
         wmoArr[curIdx] = effWmo;
-        applied = true;
+        appliedCurrent = true;
       }
     }
     if (
@@ -948,7 +980,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
       const prevH = humArr[curIdx];
       if (typeof prevH !== "number" || !Number.isFinite(prevH) || rh > prevH) {
         humArr[curIdx] = rh;
-        applied = true;
+        appliedCurrent = true;
       }
     }
   }
@@ -968,7 +1000,9 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
     wet_reports_3h: wetReports,
     temp_c: typeof latest.temp_c === "number" ? latest.temp_c : null,
     dewp_c: typeof latest.dewp_c === "number" ? latest.dewp_c : null,
-    applied,
+    applied: appliedCurrent || appliedHistory,
+    applied_current: appliedCurrent,
+    applied_history: appliedHistory,
   };
 }
 
@@ -2120,7 +2154,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   // Pas (alleen binnen België) het actuele uurslot aan met echte metingen van het dichtstbijzijnde KMI-station.
   const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw);
   // Pas (binnen Benelux/grensstreek) actuele motregen/neerslag uit luchthaven-METAR toe.
-  const metarMeta = applyMetarObservations(hourly, times, nowStr, metarRaw);
+  const metarMeta = applyMetarObservations(hourly, times, nowStr, metarRaw, nowParts.nowMs ?? null);
   const nTimes = times.length;
 
   // Zoek de index van het huidige uur (`currentIdx`) in de `times`-array.

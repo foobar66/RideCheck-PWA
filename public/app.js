@@ -1793,7 +1793,8 @@
        score -= worstRoad.penalty;
        if (worstRoad.penalty > 0) {
          const metarObs = loc?.metar_obs;
-         const metarTag = metarObs?.icao && metarObs.applied && metarObs.wx_string && startIdx <= 2
+         const metarCur = metarObs?.applied_current ?? metarObs?.applied;
+         const metarTag = metarObs?.icao && metarCur && metarObs.wx_string && startIdx <= 2
            ? ` · METAR ${metarObs.icao} (${metarObs.wx_string}${metarObs.wet_hours_3h >= 2 ? `, ${metarObs.wet_hours_3h}${isEn() ? "h" : "u"}` : ""})`
            : "";
          rows.push([
@@ -1972,7 +1973,8 @@
                      ? ` ${tr(`Incl. meting KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} observation (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
                      : "";
        const metar = loc?.metar_obs;
-       const metarNote = metar?.icao && metar?.applied && metar?.wx_string && startIdx <= 2
+       const metarCur = metar?.applied_current ?? metar?.applied;
+       const metarNote = metar?.icao && metarCur && metar?.wx_string && startIdx <= 2
                        ? ` ${tr(`Incl. METAR ${metar.icao} (${metar.wx_string}).`, `Incl. METAR ${metar.icao} (${metar.wx_string}).`)}`
                        : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
@@ -3330,7 +3332,13 @@
            }
            if (metar?.icao) {
              const wxTxt = metar.wx_string ? escapeHtml(metar.wx_string) : tr("geen neerslag gemeld", "no precipitation reported");
-             const statusTxt = metar.applied ? tr("toegepast op huidig uur", "applied to current hour") : tr("informatief", "informational");
+             const isMetarCur = metar.applied_current ?? metar.applied;
+             const isMetarHist = metar.applied_history ?? false;
+             const statusTxt = isMetarCur
+               ? tr("toegepast op huidig uur", "applied to current hour")
+               : isMetarHist
+                 ? tr("toegepast op recente uren (droogmodel)", "applied to recent hours (drying model)")
+                 : tr("informatief", "informational");
              calItems.push(`<li><strong>METAR ${escapeHtml(metar.icao)}${metar.station ? ` (${escapeHtml(metar.station)})` : ""}</strong>${typeof metar.distance_km === "number" ? ` (${metar.distance_km} km)` : ""}: <code>${wxTxt}</code> · ${metar.wet_reports_3h ?? 0} ${tr("natte berichten", "wet reports")} / ${metar.wet_hours_3h ?? 0}${hU} · WMO ${metar.wmo_code ?? "—"}${typeof metar.temp_c === "number" && typeof metar.dewp_c === "number" ? ` · ${metar.temp_c}°C / ${tr("dauwpunt", "dewpoint")} ${metar.dewp_c}°C` : ""} (${statusTxt}).</li>`);
            }
            const modelKeys = ["knmi", "arome", "icon", "ecmwf", "radar"];
