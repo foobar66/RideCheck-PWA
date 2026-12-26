@@ -252,16 +252,16 @@ en noodweerplafond $C_{\text{ernst}} = 25$ bij onweer ($\text{WMO} \ge 95$), $35
 
 | Factor | Aftrek |
 | --- | --- |
-| Hoogste modder-index in venster (`max_mud`) | `−round(max_mud × 0,62)` |
-| Extra drempelaftrek zware modder (enkel hoogste telt) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
-| Minstens één uur bevroren met modder `>= 35` | `−18` |
-| Totale regen tijdens de rit (mm) | `−min(30, round(regen_totaal × 12))` |
-| Max. windsnelheid `> 22 km/u` | `−min(18, round((max_wind − 22) × 0,7))` |
-| Minstens één windstoot `>= 45 km/u` | `−10` |
-| Minimumtemperatuur `< 2 °C` | `−10` |
-| Start voor zonsopgang of eindigt na zonsondergang | `−10` |
-| Ontbrekende temperatuurdata in een uur | `−25` |
-| Ontbrekende neerslagdata in een uur | `−15` |
+| Hoogste modder-index in venster ($M_{\max}$) | `−round(max_mud × 0,62)` |
+| Extra drempelaftrek zware modder ($P_{\text{drempel}}$, enkel hoogste telt) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
+| Minstens één uur bevroren met modder `>= 35` ($P_{\text{vorst}}$) | `−18` |
+| Totale regen tijdens de rit ($P_{\text{regen}}$, $R_{\text{rit}}$ in mm) | `−min(30, round(regen_totaal × 12))` |
+| Max. windsnelheid `> 22 km/u` ($P_{\text{wind}}$, $W_{\max}$) | `−min(18, round((max_wind − 22) × 0,7))` |
+| Minstens één windstoot `>= 45 km/u` ($P_{\text{stoot}}$) | `−10` |
+| Minimumtemperatuur `< 2 °C` ($P_{\text{koude}}$) | `−10` |
+| Start voor zonsopgang of eindigt na zonsondergang ($P_{\text{donker}}$) | `−10` |
+| Ontbrekende temperatuurdata in een uur ($P_{\text{ontbr}}$) | `−25` |
+| Ontbrekende neerslagdata in een uur ($P_{\text{ontbr}}$) | `−15` |
 
 De Offroad-score heeft geen model-onzekerheidsaftrek.
 
@@ -273,20 +273,29 @@ Wegfietsen is veel gevoeliger voor **nat asfalt**, **ijzel**, **mist** en **wind
 
 ### 5.1 Asfalt-droogmodel
 
+Het droogmodel schat hoeveel millimeter regen ($d$, de *droogsnelheid*) er van het asfalt kan verdampen, en trekt dat af van de regen die in de voorbije 3 uur ($r_3$) en 6 uur ($r_6$) viel:
+
 $$
 d = (s_{\text{zon}} + s_{\text{wind}}) \cdot f_T \cdot f_H
 $$
 
 $$
-r_{3,\text{eff}} = \max\left(0,  r_3 - 0.5 d\right), \qquad r_{6,\text{eff}} = \max\left(0,  r_6 - d\right)
+r_{3,\text{eff}} = \max\left(0, r_3 - 0.5 d\right), \qquad r_{6,\text{eff}} = \max\left(0, r_6 - d\right)
 $$
 
-| Invoer | Waarden |
+Waarbij:
+- **$d$**: totale droogcapaciteit (in mm over 6 uur; voor 3 uur telt de helft: $0.5 d$).
+- **$r_3, r_6$**: gemeten/voorspelde regen in de voorbije 3 en 6 uur (mm).
+- **$r_{3,\text{eff}}, r_{6,\text{eff}}$**: *effectieve* (nog niet opgedroogde) regen op het asfalt (minimaal `0`).
+- **$s_{\text{zon}}, s_{\text{wind}}$**: droogbijdrage van zonnestraling en wind (hoe meer zon/wind, hoe sneller het asfalt droogt).
+- **$f_T, f_H$**: remfactoren tussen `0` en `1` voor temperatuur ($T$) en relatieve luchtvochtigheid ($H$) — in koude of verzadigde lucht ($\ge 95\%$ RV, $f_H = 0$) droogt asfalt vrijwel niet.
+
+| Invoer (symbool) | Waarden |
 | --- | --- |
-| Zon | `0,9` (`>= 220 W/m²`), `0,45` (`>= 100 W/m²`), anders `0` |
-| Wind | `0,5` (`>= 18 km/u`), `0,25` (`>= 10 km/u`), anders `0` |
-| Temperatuurfactor | `0,25` (`< 5 °C`), `0,45` (`< 10 °C`), `0,75` (`< 16 °C`), anders `1,0` |
-| Vochtigheidsfactor | `0,0` (`>= 95%`), `0,10` (`>= 90%`), `0,40` (`>= 82%`), `0,70` (`>= 72%`), anders `1,0` |
+| Zon ($s_{\text{zon}}$) | `0,9` (`>= 220 W/m²`), `0,45` (`>= 100 W/m²`), anders `0` |
+| Wind ($s_{\text{wind}}$) | `0,5` (`>= 18 km/u`), `0,25` (`>= 10 km/u`), anders `0` |
+| Temperatuurfactor ($f_T$) | `0,25` (`< 5 °C`), `0,45` (`< 10 °C`), `0,75` (`< 16 °C`), anders `1,0` |
+| Vochtigheidsfactor ($f_H$) | `0,0` (`>= 95%`), `0,10` (`>= 90%`), `0,40` (`>= 82%`), `0,70` (`>= 72%`), anders `1,0` |
 
 ### 5.2 Wegdek-aftrek per uur
 
@@ -317,16 +326,16 @@ $$
 | Factor | Aftrek |
 | --- | --- |
 | Slechtste uurlijkse wegdek + mist ($P_{\text{weg+mist}}$) | zie 5.2 |
-| Totale regen tijdens de rit ($R_{\text{rit}}$ in mm) | `−min(35, round(regen_totaal × 14))` |
+| Totale regen tijdens de rit ($P_{\text{regen}}$, $R_{\text{rit}}$ in mm) | `−min(35, round(regen_totaal × 14))` |
 | Model-onzekerheid ($P_{\text{unc}}$) | `0` tot `−14` (zie 2.3) |
-| Max. windsnelheid `> 14 km/u` ($P_{\text{wind}}$) | `−min(22, round((max_wind − 14) × 0,8))` |
-| Minstens één windstoot `>= 45 km/u` | `−12` |
-| Minimumtemperatuur `< 2 °C` | `−10` |
-| Klamme koude lucht: minstens één uur met `H >= 93` en `T < 10` | `−5` |
-| Verzadigde lucht op vochtig/nat wegdek (`H >= 93`, niet koud) | `−3` |
-| Start voor zonsopgang of eindigt na zonsondergang | `−10` |
-| Ontbrekende temperatuurdata in een uur | `−25` |
-| Ontbrekende neerslagdata in een uur | `−15` |
+| Max. windsnelheid `> 14 km/u` ($P_{\text{wind}}$, $W_{\max}$) | `−min(22, round((max_wind − 14) × 0,8))` |
+| Minstens één windstoot `>= 45 km/u` ($P_{\text{stoot}}$) | `−12` |
+| Minimumtemperatuur `< 2 °C` ($P_{\text{koude}}$) | `−10` |
+| Klamme koude lucht: minstens één uur met `H >= 93` en `T < 10` ($P_{\text{lucht}}$) | `−5` |
+| Verzadigde lucht op vochtig/nat wegdek (`H >= 93`, niet koud, $P_{\text{lucht}}$) | `−3` |
+| Start voor zonsopgang of eindigt na zonsondergang ($P_{\text{donker}}$) | `−10` |
+| Ontbrekende temperatuurdata in een uur ($P_{\text{ontbr}}$) | `−25` |
+| Ontbrekende neerslagdata in een uur ($P_{\text{ontbr}}$) | `−15` |
 
 ### 5.4 Scoreplafonds ($C_{\text{plafonds}}$)
 

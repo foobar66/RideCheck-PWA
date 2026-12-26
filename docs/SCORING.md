@@ -252,16 +252,16 @@ and severe-weather cap $C_{\text{sev}} = 25$ for thunderstorm ($\text{WMO} \ge 9
 
 | Factor | Penalty |
 | --- | --- |
-| Peak mud index in window (`max_mud`) | `−round(max_mud × 0.62)` |
-| Heavy-mud tier (highest applicable only) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
-| Any hour frozen with mud `>= 35` | `−18` |
-| Total rain during ride (mm) | `−min(30, round(rain_total × 12))` |
-| Max wind speed `> 22 km/h` | `−min(18, round((max_wind − 22) × 0.7))` |
-| Any gust `>= 45 km/h` | `−10` |
-| Minimum temperature `< 2 °C` | `−10` |
-| Starts before sunrise or ends after sunset | `−10` |
-| Temperature missing for any hour | `−25` |
-| Precipitation missing for any hour | `−15` |
+| Peak mud index in window ($M_{\max}$) | `−round(max_mud × 0.62)` |
+| Heavy-mud tier ($P_{\text{tier}}$, highest applicable only) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
+| Any hour frozen with mud `>= 35` ($P_{\text{frozen}}$) | `−18` |
+| Total rain during ride ($P_{\text{rain}}$, $R_{\text{ride}}$ in mm) | `−min(30, round(rain_total × 12))` |
+| Max wind speed `> 22 km/h` ($P_{\text{wind}}$, $W_{\max}$) | `−min(18, round((max_wind − 22) × 0.7))` |
+| Any gust `>= 45 km/h` ($P_{\text{gust}}$) | `−10` |
+| Minimum temperature `< 2 °C` ($P_{\text{cold}}$) | `−10` |
+| Starts before sunrise or ends after sunset ($P_{\text{dark}}$) | `−10` |
+| Temperature missing for any hour ($P_{\text{miss}}$) | `−25` |
+| Precipitation missing for any hour ($P_{\text{miss}}$) | `−15` |
 
 The Offroad score has no model uncertainty penalty.
 
@@ -273,20 +273,29 @@ Road cycling is far more sensitive to **wet asphalt**, **black ice**, **fog** an
 
 ### 5.1 Asphalt drying model
 
+The drying model estimates how many millimetres of water ($d$, the *drying rate*) can evaporate from tarmac, and subtracts that from the rainfall over the past 3 hours ($r_3$) and 6 hours ($r_6$):
+
 $$
 d = (s_{\text{solar}} + s_{\text{wind}}) \cdot f_T \cdot f_H
 $$
 
 $$
-r_{3,\text{eff}} = \max\left(0,  r_3 - 0.5 d\right), \qquad r_{6,\text{eff}} = \max\left(0,  r_6 - d\right)
+r_{3,\text{eff}} = \max\left(0, r_3 - 0.5 d\right), \qquad r_{6,\text{eff}} = \max\left(0, r_6 - d\right)
 $$
 
-| Input | Values |
+Where:
+- **$d$**: total drying capacity (in mm over 6 h; half of it, $0.5 d$, applies to the 3 h window).
+- **$r_3, r_6$**: rainfall over the last 3 and 6 hours (mm).
+- **$r_{3,\text{eff}}, r_{6,\text{eff}}$**: *effective* (not yet evaporated) water remaining on the asphalt (floored at `0`).
+- **$s_{\text{solar}}, s_{\text{wind}}$**: drying contributions from solar radiation and wind speed.
+- **$f_T, f_H$**: scaling factors in $[0, 1]$ for temperature ($T$) and relative humidity ($H$) — in cold or saturated air ($\ge 95\%$ RH, $f_H = 0$), asphalt barely dries at all.
+
+| Input (symbol) | Values |
 | --- | --- |
-| Solar | `0.9` (`>= 220 W/m²`), `0.45` (`>= 100 W/m²`), else `0` |
-| Wind | `0.5` (`>= 18 km/h`), `0.25` (`>= 10 km/h`), else `0` |
-| Temperature factor | `0.25` (`< 5 °C`), `0.45` (`< 10 °C`), `0.75` (`< 16 °C`), else `1.0` |
-| Humidity factor | `0.0` (`>= 95 %`), `0.10` (`>= 90 %`), `0.40` (`>= 82 %`), `0.70` (`>= 72 %`), else `1.0` |
+| Solar ($s_{\text{solar}}$) | `0.9` (`>= 220 W/m²`), `0.45` (`>= 100 W/m²`), else `0` |
+| Wind ($s_{\text{wind}}$) | `0.5` (`>= 18 km/h`), `0.25` (`>= 10 km/h`), else `0` |
+| Temperature factor ($f_T$) | `0.25` (`< 5 °C`), `0.45` (`< 10 °C`), `0.75` (`< 16 °C`), else `1.0` |
+| Humidity factor ($f_H$) | `0.0` (`>= 95 %`), `0.10` (`>= 90 %`), `0.40` (`>= 82 %`), `0.70` (`>= 72 %`), else `1.0` |
 
 ### 5.2 Road surface penalty per hour
 
@@ -317,16 +326,16 @@ $$
 | Factor | Penalty |
 | --- | --- |
 | Worst hourly road surface + fog ($P_{\text{road+fog}}$) | see 5.2 |
-| Total rain during ride ($R_{\text{ride}}$ in mm) | `−min(35, round(rain_total × 14))` |
+| Total rain during ride ($P_{\text{rain}}$, $R_{\text{ride}}$ in mm) | `−min(35, round(rain_total × 14))` |
 | Model uncertainty ($P_{\text{unc}}$) | `0` to `−14` (see 2.3) |
-| Max wind speed `> 14 km/h` ($P_{\text{wind}}$) | `−min(22, round((max_wind − 14) × 0.8))` |
-| Any gust `>= 45 km/h` | `−12` |
-| Minimum temperature `< 2 °C` | `−10` |
-| Clammy cold air: any hour with `H >= 93` and `T < 10` | `−5` |
-| Saturated air on damp/wet road (`H >= 93`, not clammy) | `−3` |
-| Starts before sunrise or ends after sunset | `−10` |
-| Temperature missing for any hour | `−25` |
-| Precipitation missing for any hour | `−15` |
+| Max wind speed `> 14 km/h` ($P_{\text{wind}}$, $W_{\max}$) | `−min(22, round((max_wind − 14) × 0.8))` |
+| Any gust `>= 45 km/h` ($P_{\text{gust}}$) | `−12` |
+| Minimum temperature `< 2 °C` ($P_{\text{cold}}$) | `−10` |
+| Clammy cold air: any hour with `H >= 93` and `T < 10` ($P_{\text{air}}$) | `−5` |
+| Saturated air on damp/wet road (`H >= 93`, not clammy, $P_{\text{air}}$) | `−3` |
+| Starts before sunrise or ends after sunset ($P_{\text{dark}}$) | `−10` |
+| Temperature missing for any hour ($P_{\text{miss}}$) | `−25` |
+| Precipitation missing for any hour ($P_{\text{miss}}$) | `−15` |
 
 ### 5.4 Score caps ($C_{\text{caps}}$)
 
