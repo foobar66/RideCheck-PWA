@@ -16,9 +16,10 @@ RideCheck berekent al zijn scores transparant in de browser: de weerengine staat
 | Neerslag en weercode per weermodel | Open-Meteo (4 modellen) | 6 dagen vooruit |
 | Radar / nowcast | Buienradar (Benelux) of Open-Meteo `minutely_15` | ca. 2–3 uur |
 | Grondmetingen (België) | KMI/RMI automatische weerstations (AWS) | recente voorbije uren |
+| Luchthaven-weerswaarnemingen (Benelux & grensstreek) | NOAA AviationWeather.gov METAR (`/api/metar`) | laatste 3 uur |
 | Luchtkwaliteit en pollen | Open-Meteo Air Quality | 5 dagen |
 
-De model-, luchtkwaliteit-, radar- en KMI-aanvragen zijn optioneel: als er één faalt, wordt de dataset toch opgebouwd zonder die bron. Op publieke hosts kan een gewone start een voorspelling van minder dan 15 minuten oud hergebruiken. Zie de [gebruikershandleiding](../README.nl.md#7-onderweg-zonder-verbinding) voor offlineherstel.
+De model-, luchtkwaliteit-, radar-, KMI- en METAR-aanvragen zijn optioneel: als er één faalt, wordt de dataset toch opgebouwd zonder die bron. Op publieke hosts kan een gewone start een voorspelling van minder dan 15 minuten oud hergebruiken. Zie de [gebruikershandleiding](../README.nl.md#7-onderweg-zonder-verbinding) voor offlineherstel.
 
 ---
 
@@ -67,7 +68,39 @@ Binnen de Belgische bounding box (`49,45–51,55° N`, `2,5–6,45° O`) vraagt 
 - Uurlijkse neerslag voor voorbije en het huidige uur wordt via maximum samengevoegd: `max(model, KMI)`.
 - Relatieve luchtvochtigheid wordt enkel voor het huidige uur via maximum samengevoegd. Als er nog geen rij voor dat uur is, wordt de meest recente meting gebruikt.
 
-### 2.5 Betrouwbaarheidsindicator
+### 2.5 Luchthaven-METAR weerswaarnemingen (Benelux & grensstreek)
+
+Fijne motregen (`-DZ`) uit laaghangende stratusbewolking is een klassieke blinde vlek van klassieke weerbronnen:
+
+- **Automatische regenmeters (zoals KMI-kantelbakken)** meten watervolume en blijven bij aanhoudende fijne motregen (`0,01–0,03 mm/u`) vaak op `0,0 mm/u` staan omdat druppels tussendoor verdampen of de drempel van ~`0,1 mm` niet halen.
+- **Weerradar (zoals Buienradar)** schaalt met de zesde macht van de druppeldiameter ($D^6$) en scant vaak boven lage stratus (~`250 m`) door, waardoor fijne motregen nauwelijks radarecho geeft.
+- **Weermodellen (KNMI, AROME, ICON, ECMWF)** ronden zulke lichte stratus-motregen vaak af op `0,0 mm` en WMO-code `3` (*Bewolkt*).
+- **Luchthaven-METAR-stations** gebruiken optische *present weather*-sensoren (forward-scatter / disdrometers) én menselijke waarnemers die individuele druppeltjes op grootte en valsnelheid detecteren en direct `-DZ` of `DZ` melden.
+
+Binnen de Benelux- en grensstreekzone (`49,2–53,8° N`, `2,3–7,5° O`) vraagt RideCheck via `/api/metar` de laatste 3 uur aan METAR-berichten op van het dichtstbijzijnde van **22 luchthavenstations binnen 45 km** (`EBBR`, `EBAW`, `EBCI`, `EBLG`, `EBOS`, `EBKT`, `EBBE`, `EBBL`, `EBFS`, `EBCV`, `EHAM`, `EHRD`, `EHEH`, `EHBK`, `EHWO`, `EHGR`, `EHGG`, `EHLW`, `ELLX`, `LFQQ`, `EDDK`, `EDDL`) via de gratis publieke NOAA/AWC `aviationweather.gov` Data API (10 minuten Cloudflare Edge-cache per ICAO-code).
+
+#### Vertaling van METAR `wxString` naar WMO-weercode
+
+Spatiegescheiden tokens in `wxString` worden op ernst geprioriteerd (hoogste ernst wint). Tokens in de omgeving (`VC*`, bv. `VCSH`, `VCFG`) worden genegeerd omdat ze niet op het station zelf vallen:
+
+| Prioriteit | METAR-token(s) | WMO-code | Betekenis |
+| --- | --- | --- | --- |
+| 1 | `TS*` | `95` | Onweer |
+| 2 | `FZRA` / `+FZRA` | `66` / `67` | Aanvriezende regen |
+| 2 | `FZDZ` / `+FZDZ` | `56` / `57` | Aanvriezende motregen |
+| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`) | `61` / `63` / `65` | Lichte / matige / zware regen |
+| 4 | `-SN` / `SN` / `+SN` (incl. `SG`, `PL`, `GS`) | `71` / `73` / `75` | Lichte / matige / zware sneeuw |
+| 5 | `-DZ` / `DZ` / `+DZ` | `51` / `53` / `55` | Lichte / matige / zware motregen |
+| 6 | `FZFG` / `FG` | `48` / `45` | Aanvriezende mist / mist |
+
+#### Verwerking op het actuele uur & opschaling bij aanhoudende motregen
+
+- **Conservatieve WMO-upgrade:** Als de nieuwste METAR een weercode meldt en het huidige uurslot een droge/lagere code heeft (`< 45` of minder ernstig), wordt `weather_code` op het huidige uur geüpgraded. Toekomstige uren blijven ongewijzigd.
+- **Aanhoudende lichte motregen:** Eén enkel `-DZ`-bericht (`51`) maakt het wegdek *Licht vochtig* (`−14` bij `H >= 88%`). Houdt `-DZ` minstens **`>= 2` afzonderlijke uren** of **`>= 3` halfuurberichten** in de voorbije 3 uur aan, dan schaalt RideCheck op naar WMO **`53`** (matige motregen), omdat urenlange fijne motregen het asfalt echt doornat maakt (`−32` *Nat wegdek* bij `H >= 85%`, plafond `68`).
+- **Dauwpunt-luchtvochtigheidsvloer:** Bevat de METAR temperatuur (`temp`) en dauwpunt (`dewp`), dan wordt via de Magnus-formule de relatieve luchtvochtigheid berekend en als conservatieve ondergrens (`max(model, METAR RV)`) toegepast op het huidige uur.
+- **Transparantie in de UI:** Wanneer METAR het huidige uurslot bijstuurt, vermeldt de Onroad-uitleg `Incl. METAR <ICAO> (<wxString>).`
+
+### 2.6 Betrouwbaarheidsindicator
 
 De ritchecks tonen hoe eensgezind de modellen zijn over de totale ritregen. Dit is informatief en verandert de score niet. Er zijn minstens twee modellen nodig die elk uur van het ritvenster dekken.
 
@@ -194,9 +227,9 @@ De eerste passende rij geldt. `P` is neerslag in dat uur, `T` temperatuur (°C),
 | --- | --- | --- |
 | `−55` | Glad / ijzelkans | `T <= 1` en (`P >= 0,05`, `eff_r3 >= 0,15`, `eff_r6 >= 0,3`, `H >= 90` of motregen) |
 | `−40` | Nat / plassen | `P >= 0,5`; `eff_r3 >= 1,5`; `eff_r6 >= 3,0` |
-| `−28` | Nat wegdek | `P >= 0,1`; `eff_r3 >= 0,3`; `eff_r6 >= 1,0`; zware motregen en `H >= 85`; `H >= 93`, `T < 10` en (`r6 >= 0,4` of `r12 >= 1,0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
+| `−32` | Nat wegdek | `P >= 0,1`; `eff_r3 >= 0,3`; `eff_r6 >= 1,0`; zware motregen en `H >= 85`; `H >= 93`, `T < 10` en (`r6 >= 0,4` of `r12 >= 1,0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
 | `−14` | Overal licht vochtig | `eff_r6 >= 0,35`; zware motregen; lichte motregen en `H >= 88`; `r6 >= 0,4`, `H >= 82`, `T < 12`; `r12 >= 0,8`, `T < 10`, `H >= 85`; `H >= 93`, `zon < 100` en (`r6 >= 0,2`, `r12 >= 0,6` of `r24 >= 2,0`) |
-| `−10` | Restvocht / schaduw | `P >= 0,05`; `eff_r3 >= 0,1`; `eff_r6 >= 0,2`; lichte motregen; `r12 >= 0,4`, `T < 12`, `H >= 78`; `r24 >= 0,8`, `T < 10`, `H >= 85`; `r24 >= 1,5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10`; `H >= 95`, `zon < 80` en (`r24 >= 0,5` of (`H >= 97` en `wind < 12`)) |
+| `−10` | Restvocht / schaduw | `P >= 0,05`; `eff_r3 >= 0,1`; `eff_r6 >= 0,2`; lichte motregen; `r12 >= 0,4`, `T < 12`, `H >= 78`; `r24 >= 0,8`, `T < 10`, `H >= 85`; `r24 >= 1,5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10`; `H >= 95`, `zon < 80` en (`r24 >= 0,2`, `r12 >= 0,1`, of (`H >= 97` en `wind < 12`)) |
 
 Mist wordt bij het uur opgeteld: `−12` bij zicht onder `500 m`, `−6` onder `1000 m`. Het ritvenster neemt het **slechtste** uur.
 

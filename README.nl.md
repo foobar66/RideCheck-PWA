@@ -17,7 +17,7 @@
 
 ## ✨ Functies
 
-- **Multi-Model Weerconsensus (wereldwijd)**: Kiest automatisch het beste 4-model-ensemble voor jouw regio via Open-Meteo — **KNMI HARMONIE, Météo-France AROME, DWD ICON-EU & ECMWF IFS** in Europa, en **NOAA GFS, DWD ICON Global, ECMWF IFS & GEM** buiten Europa — plus live 5-minuten radar-nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast wereldwijd), officiële **KMI-grondmetingen** in België en automatische lokale tijdzone.
+- **Multi-Model Weerconsensus (wereldwijd)**: Kiest automatisch het beste 4-model-ensemble voor jouw regio via Open-Meteo — **KNMI HARMONIE, Météo-France AROME, DWD ICON-EU & ECMWF IFS** in Europa, en **NOAA GFS, DWD ICON Global, ECMWF IFS & GEM** buiten Europa — plus live 5-minuten radar-nowcast (Buienradar in BE/NL, Open-Meteo 15-min nowcast wereldwijd), officiële **KMI-grondmetingen** in België, **luchthaven-METAR weerswaarnemingen** (fijne motregen-detectie in de Benelux/grensstreek) en automatische lokale tijdzone.
 - **Aparte Offroad- & Onroad-scores (0–100)**:
   - **Offroad / Gravel**: Fysieke modder-index op basis van **7-daagse gewogen neerslag** (met koude/lage-ET₀ winterpersistentie voor dagen 4–7), **meerlaags bodemvocht (`0–1 / 1–3 / 3–9 cm`)**, FAO ET₀-verdamping, aanhoudende natte uren, vorst en opdooi-detectie.
   - **Onroad / Wegfiets**: Asfalt-droogmodel met zonnestraling, wind, temperatuur, luchtvochtigheid (incl. verzadigde koude lucht ≥ 93% RV), recente 3u/6u/12u/24u regen, expliciete motregencodes (WMO `51–57`), mistzicht en model-onzekerheid.
@@ -182,7 +182,7 @@ Feedback, bugmeldingen en ideeën zijn heel welkom (in het **Nederlands of Engel
 
 ## ⚖️ Licentie, databronnen & disclaimer
 
-De broncode van RideCheck is open source onder de **[MIT-licentie](LICENSE)**. De live applicatie haalt data op bij externe diensten met hun eigen voorwaarden: **[Open-Meteo](https://open-meteo.com/)** (CC BY 4.0, gratis API enkel niet-commercieel), **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL), **[Valhalla (FOSSGIS)](https://valhalla1.openstreetmap.de/)** (ODbL), **[Buienradar](https://www.buienradar.nl/)** (optioneel, niet-commercieel) en **[KMI / RMI België](https://opendata.meteo.be/)** (CC BY 4.0).
+De broncode van RideCheck is open source onder de **[MIT-licentie](LICENSE)**. De live applicatie haalt data op bij externe diensten met hun eigen voorwaarden: **[Open-Meteo](https://open-meteo.com/)** (CC BY 4.0, gratis API enkel niet-commercieel), **[OpenStreetMap](https://www.openstreetmap.org/copyright)** (ODbL), **[Valhalla (FOSSGIS)](https://valhalla1.openstreetmap.de/)** (ODbL), **[Buienradar](https://www.buienradar.nl/)** (optioneel, niet-commercieel), **[KMI / RMI België](https://opendata.meteo.be/)** (CC BY 4.0) en **[NOAA / AviationWeather.gov](https://aviationweather.gov/)** (publieke METAR-data, 10 min cache per luchthaven).
 
 RideCheck biedt geautomatiseerde schattingen uitsluitend ter informatie; weers- en wegdekcondities (zoals ijzel, storm of omgewaaide bomen) kunnen snel veranderen. Beoordeel altijd zelf de situatie ter plaatse.
 

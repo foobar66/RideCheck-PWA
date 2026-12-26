@@ -14,9 +14,10 @@ RideCheck computes its scores transparently in the browser: the weather engine l
 | Precipitation and weather code per model | Open-Meteo (4 models) | 6 forecast days |
 | Radar / nowcast | Buienradar (Benelux) or Open-Meteo `minutely_15` | about 2–3 h |
 | Ground observations (Belgium) | KMI/RMI automatic weather stations | recent hours |
+| Airport present weather (Benelux & border) | NOAA AviationWeather.gov METAR (`/api/metar`) | last 3 hours |
 | Air quality and pollen | Open-Meteo Air Quality | 5 days |
 
-The model, air-quality, radar and KMI requests are optional: if one fails, the payload is still built without it. On public hosts a normal start can reuse a forecast saved less than 15 minutes ago. See the [user guide](../README.md#7-riding-offline) for offline recovery.
+The model, air-quality, radar, KMI and METAR requests are optional: if one fails, the payload is still built without it. On public hosts a normal start can reuse a forecast saved less than 15 minutes ago. See the [user guide](../README.md#7-riding-offline) for offline recovery.
 
 ---
 
@@ -67,7 +68,39 @@ Within the Belgian bounding box (`49.45–51.55° N`, `2.5–6.45° E`), RideChe
 
 The result feeds both the Mud Index and the asphalt model. The active station and its measurements appear in the **Models & radar** modal.
 
-### 2.5 Confidence indicator
+### 2.5 Airport METAR present-weather calibration (Benelux & border)
+
+Fine drizzle (`-DZ`) falling from low stratus clouds is a well-known blind spot across conventional weather sources:
+
+- **Automatic rain gauges (e.g. KMI tipping buckets)** measure liquid volume and often stay at `0.0 mm/h` during prolonged light drizzle (`0.01–0.03 mm/h`) because droplets evaporate or fail to trip the ~`0.1 mm` bucket threshold.
+- **Weather radar (e.g. Buienradar)** scales with the sixth power of droplet diameter ($D^6$) and scans above low stratus (~`250 m`), so fine drizzle produces virtually no radar echo.
+- **NWP models (KNMI, AROME, ICON, ECMWF)** frequently round trace stratus drizzle down to `0.0 mm` and WMO code `3` (*Overcast*).
+- **Airport METAR stations** use optical forward-scatter present-weather sensors (disdrometers) and human observers that detect individual droplets by size and fall speed, immediately reporting `-DZ` or `DZ`.
+
+Within the Benelux & border bounding box (`49.2–53.8° N`, `2.3–7.5° E`), RideCheck queries `/api/metar` for the nearest of **22 airport stations within 45 km** (`EBBR`, `EBAW`, `EBCI`, `EBLG`, `EBOS`, `EBKT`, `EBBE`, `EBBL`, `EBFS`, `EBCV`, `EHAM`, `EHRD`, `EHEH`, `EHBK`, `EHWO`, `EHGR`, `EHGG`, `EHLW`, `ELLX`, `LFQQ`, `EDDK`, `EDDL`) via the free public NOAA/AWC `aviationweather.gov` Data API (last 3 hours, 10-minute Cloudflare Edge cache per ICAO station).
+
+#### METAR `wxString` to WMO code mapping
+
+Space-separated tokens in `wxString` are evaluated in priority order (highest severity wins). Vicinity tokens starting with `VC` (e.g. `VCSH`, `VCFG`) are ignored because they do not occur at the station itself:
+
+| Priority | METAR token(s) | Mapped WMO code | Meaning |
+| --- | --- | --- | --- |
+| 1 | `TS*` | `95` | Thunderstorm |
+| 2 | `FZRA` / `+FZRA` | `66` / `67` | Freezing rain |
+| 2 | `FZDZ` / `+FZDZ` | `56` / `57` | Freezing drizzle |
+| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`) | `61` / `63` / `65` | Light / moderate / heavy rain |
+| 4 | `-SN` / `SN` / `+SN` (incl. `SG`, `PL`, `GS`) | `71` / `73` / `75` | Light / moderate / heavy snow |
+| 5 | `-DZ` / `DZ` / `+DZ` | `51` / `53` / `55` | Light / moderate / heavy drizzle |
+| 6 | `FZFG` / `FG` | `48` / `45` | Freezing fog / fog |
+
+#### Current-hour blending & persistent drizzle escalation
+
+- **Conservative WMO upgrade:** If the latest METAR reports a mapped WMO code and the current slot has a dry/lower code (`< 45` or lower severity), the current hour's `weather_code` is upgraded to the METAR code. Future hours are untouched.
+- **Persistent light drizzle escalation:** A single `-DZ` report (`51`) marks the road as *Damp* (`−14` at `H >= 88%`). When `-DZ` persists across **`>= 2` distinct hours** or **`>= 3` half-hour reports** within the last 3 hours, it is escalated to WMO **`53`** (moderate drizzle), because hours of continuous fine drizzle thoroughly saturate tarmac (`−32` *Wet road* penalty at `H >= 85%`, capped at `68`).
+- **Dewpoint humidity floor:** When METAR includes air temperature (`temp`) and dewpoint (`dewp`), relative humidity is computed via the Magnus formula and applied as a conservative floor (`max(model, METAR RH)`) on the current hour.
+- **UI transparency:** Whenever METAR upgrades the current slot, the Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).`
+
+### 2.6 Confidence indicator
 
 The ride checks show how much the models agree on the ride total. This is informational and does not change the score. It needs at least two models covering every hour of the window.
 
@@ -194,9 +227,9 @@ The first matching row applies. `P` is precipitation in that hour, `T` temperatu
 | --- | --- | --- |
 | `−55` | Ice risk | `T <= 1` and (`P >= 0.05`, `eff_r3 >= 0.15`, `eff_r6 >= 0.3`, `H >= 90` or any drizzle) |
 | `−40` | Soaked / puddles | `P >= 0.5`; `eff_r3 >= 1.5`; `eff_r6 >= 3.0` |
-| `−28` | Wet road | `P >= 0.1`; `eff_r3 >= 0.3`; `eff_r6 >= 1.0`; heavy drizzle and `H >= 85`; `H >= 93`, `T < 10` and (`r6 >= 0.4` or `r12 >= 1.0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
+| `−32` | Wet road | `P >= 0.1`; `eff_r3 >= 0.3`; `eff_r6 >= 1.0`; heavy drizzle and `H >= 85`; `H >= 93`, `T < 10` and (`r6 >= 0.4` or `r12 >= 1.0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
 | `−14` | Damp / slow drying | `eff_r6 >= 0.35`; heavy drizzle; light drizzle and `H >= 88`; `r6 >= 0.4`, `H >= 82`, `T < 12`; `r12 >= 0.8`, `T < 10`, `H >= 85`; `H >= 93`, `solar < 100` and (`r6 >= 0.2`, `r12 >= 0.6` or `r24 >= 2.0`) |
-| `−10` | Residual damp spots | `P >= 0.05`; `eff_r3 >= 0.1`; `eff_r6 >= 0.2`; light drizzle; `r12 >= 0.4`, `T < 12`, `H >= 78`; `r24 >= 0.8`, `T < 10`, `H >= 85`; `r24 >= 1.5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10`; `H >= 95`, `solar < 80` and (`r24 >= 0.5` or (`H >= 97` and `wind < 12`)) |
+| `−10` | Residual damp spots | `P >= 0.05`; `eff_r3 >= 0.1`; `eff_r6 >= 0.2`; light drizzle; `r12 >= 0.4`, `T < 12`, `H >= 78`; `r24 >= 0.8`, `T < 10`, `H >= 85`; `r24 >= 1.5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10`; `H >= 95`, `solar < 80` and (`r24 >= 0.2`, `r12 >= 0.1`, or (`H >= 97` and `wind < 12`)) |
 
 Fog is added to the hour's penalty: `−12` below `500 m` visibility, `−6` below `1000 m`. The window uses its **worst** hour.
 
