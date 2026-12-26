@@ -50,3 +50,34 @@ test('KMI: vorige uur levert vochtigheidsvloer wanneer actueel uur ontbreekt',()
 test('KMI: ontbrekende invoer doet niets',()=>{
   const h={precipitation:[1]};assert.equal(e.applyKmiObservations(h,times,times[1],null),null);assert.deepEqual(h,{precipitation:[1]});
 });
+test('METAR: aanhoudende -DZ upgrade WMO-code van 3 naar 53 en past dauwpunt-RV toe',()=>{
+  const h={weather_code:[3,3,3],relative_humidity_2m:[80,82,80]};
+  const meta=e.applyMetarObservations(h,times,times[1],{
+    in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',distance_km:8.7,
+    wet_hours_3h:3,wet_reports_3h:5,
+    latest:{local_hour:times[1],wx_string:'-DZ',wmo_code:51,temp_c:9,dewp_c:8},
+  });
+  assert.equal(h.weather_code[1],53);
+  assert.equal(h.weather_code[2],3);
+  assert.ok(h.relative_humidity_2m[1]>=93);
+  assert.equal(meta.applied,true);
+  assert.equal(meta.wmo_code,53);
+});
+test('METAR: losse -DZ (1 uur) zet WMO-code op 51 zonder opschaling naar 53',()=>{
+  const h={weather_code:[3,3,3],relative_humidity_2m:[80,85,80]};
+  const meta=e.applyMetarObservations(h,times,times[1],{
+    in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',
+    wet_hours_3h:1,wet_reports_3h:1,
+    latest:{local_hour:times[1],wx_string:'-DZ',wmo_code:51,temp_c:10,dewp_c:8},
+  });
+  assert.equal(h.weather_code[1],51);
+  assert.equal(meta.applied,true);
+});
+test('asfalt: 95% RV + 22 W/m² zon + 0.4 mm/24u is licht vochtig (10), niet droog',()=>{
+  const pen=e.slotAsphaltPenalty({
+    precip_mm:0,temp_c:10.7,humidity_pct:95,solar_wm2:22,visibility_m:9400,
+    wind:{speed_kmh:19.1},weather:{code:3},
+    mud:{rain_3h_mm:0,rain_6h_mm:0,rain_12h_mm:0.1,rain_24h_mm:0.4},
+  });
+  assert.equal(pen,10);
+});

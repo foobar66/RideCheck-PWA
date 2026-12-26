@@ -1626,7 +1626,7 @@
          (r24 >= 1.5 && temp < 8 && hum >= 65) ||
          (r24 >= 2.0 && temp < 12 && hum >= 72) ||
          (r24 >= 4.0 && temp < 10) ||
-         (hum >= 95 && solar < 80 && (r24 >= 0.5 || (hum >= 97 && wind < 12)))
+         (hum >= 95 && solar < 80 && (r24 >= 0.2 || r12 >= 0.1 || (hum >= 97 && wind < 12)))
        ) {
          const lowSun = solar < 80;
          const calmWind = wind < 12;
@@ -1930,9 +1930,13 @@
        const kmiNote = kmi?.station && slotDate && kmiDate && slotDate === kmiDate && typeof kmi.precip_1h_mm === "number" && typeof kmi.humidity_pct === "number"
                      ? ` ${tr(`Incl. meting KMI ${kmi.station} (${kmi.precip_1h_mm.toFixed(1)} mm/u${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24u` : ""}, ${kmi.humidity_pct}% luchtvochtigheid).`, `Incl. RMI ${kmi.station} observation (${kmi.precip_1h_mm.toFixed(1)} mm/h${typeof kmi.precip_24h_mm === "number" ? `, ${kmi.precip_24h_mm.toFixed(1)} mm/24h` : ""}, ${kmi.humidity_pct}% humidity).`)}`
                      : "";
+       const metar = loc?.metar_obs;
+       const metarNote = metar?.icao && metar?.applied && metar?.wx_string && startIdx <= 2
+                       ? ` ${tr(`Incl. METAR ${metar.icao} (${metar.wx_string}).`, `Incl. METAR ${metar.icao} (${metar.wx_string}).`)}`
+                       : "";
        const main = extras.length ? `${asphalt.note} ${tr("Extra aftrek:", "Extra deductions:")} ${extras.join(", ")}.` : asphalt.note;
        const prefix = isFutureForecastSlot(loc, startIdx) ? `${tr("Verwachting:", "Forecast:")} ` : "";
-       return prefix + main + kmiNote;
+       return prefix + main + kmiNote + metarNote;
      }
 
      function determineRecommendedRideType(offScore, onScore, rideType = "best") {

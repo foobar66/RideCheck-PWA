@@ -10,6 +10,7 @@
  *   - `GET /api/health`     — Health & deployment mode check.
  *   - `GET /api/buienradar` — Benelux 2-hour 5-min radar raintext proxy (5 min Edge cache).
  *   - `GET /api/kmi-obs`    — Belgium KMI/RMI AWS hourly ground observations proxy (10 min Edge cache).
+ *   - `GET /api/metar`      — Benelux/border airport METAR present-weather proxy (10 min Edge cache).
  *   - `GET /api/reverse`    — OpenStreetMap Nominatim reverse geocoder (24 h Edge cache).
  *   - `POST /api/surface`   — OpenStreetMap Valhalla `trace_attributes` paved/offroad breakdown (24 h Edge cache).
  *   - `GET /api/pois`       — OpenStreetMap Overpass midpoint coffee/bakery & drinking-water lookup (7 d Edge cache).
@@ -249,6 +250,90 @@ function findNearestKmiStation(lat: number, lon: number, maxKm = 35): { code: nu
     const d = haversineKm(lat, lon, st.lat, st.lon);
     if (d <= maxKm && (!best || d < best.distance_km)) {
       best = { code: st.code, name: st.name, distance_km: roundDec(d, 1) };
+    }
+  }
+  return best;
+}
+
+const METAR_STATIONS: ReadonlyArray<{ icao: string; name: string; lat: number; lon: number }> = [
+  { icao: "EBBR", name: "Brussel-Nationaal", lat: 50.9014, lon: 4.4844 },
+  { icao: "EBAW", name: "Antwerpen", lat: 51.1894, lon: 4.4603 },
+  { icao: "EBCI", name: "Charleroi", lat: 50.4592, lon: 4.4538 },
+  { icao: "EBLG", name: "Luik", lat: 50.6374, lon: 5.4432 },
+  { icao: "EBOS", name: "Oostende", lat: 51.1989, lon: 2.8622 },
+  { icao: "EBKT", name: "Kortrijk", lat: 50.8172, lon: 3.2047 },
+  { icao: "EBBE", name: "Beauvechain", lat: 50.7586, lon: 4.7683 },
+  { icao: "EBBL", name: "Kleine-Brogel", lat: 51.1683, lon: 5.47 },
+  { icao: "EBFS", name: "Florennes", lat: 50.2433, lon: 4.6458 },
+  { icao: "EBCV", name: "Chièvres", lat: 50.5758, lon: 3.831 },
+  { icao: "EHAM", name: "Schiphol", lat: 52.3086, lon: 4.7639 },
+  { icao: "EHRD", name: "Rotterdam", lat: 51.9569, lon: 4.4372 },
+  { icao: "EHEH", name: "Eindhoven", lat: 51.4501, lon: 5.3745 },
+  { icao: "EHBK", name: "Maastricht", lat: 50.9117, lon: 5.7701 },
+  { icao: "EHWO", name: "Woensdrecht", lat: 51.4491, lon: 4.342 },
+  { icao: "EHGR", name: "Gilze-Rijen", lat: 51.5674, lon: 4.9318 },
+  { icao: "EHGG", name: "Groningen", lat: 53.1197, lon: 6.5794 },
+  { icao: "EHLW", name: "Leeuwarden", lat: 53.2286, lon: 5.7606 },
+  { icao: "ELLX", name: "Luxemburg", lat: 49.6233, lon: 6.2044 },
+  { icao: "LFQQ", name: "Lille", lat: 50.5619, lon: 3.0894 },
+  { icao: "EDDK", name: "Keulen/Bonn", lat: 50.8659, lon: 7.1427 },
+  { icao: "EDDL", name: "Düsseldorf", lat: 51.2895, lon: 6.7668 },
+];
+
+function findNearestMetarStation(lat: number, lon: number, maxKm = 45): { icao: string; name: string; distance_km: number } | null {
+  if (lat < 49.2 || lat > 53.8 || lon < 2.3 || lon > 7.5) return null;
+  let best: { icao: string; name: string; distance_km: number } | null = null;
+  for (const st of METAR_STATIONS) {
+    const d = haversineKm(lat, lon, st.lat, st.lon);
+    if (d <= maxKm && (!best || d < best.distance_km)) {
+      best = { icao: st.icao, name: st.name, distance_km: roundDec(d, 1) };
+    }
+  }
+  return best;
+}
+
+/**
+ * Map a METAR `wxString` (e.g. `"-DZ"`, `"DZ"`, `"-RA BR"`, `"FZDZ"`) to the
+ * highest-severity WMO weather code, ignoring vicinity (`VC*`) groups.
+ */
+function parseMetarWxToWmo(wxString: unknown): number | null {
+  if (typeof wxString !== "string" || !wxString.trim()) return null;
+  const tokens = wxString.trim().toUpperCase().split(/\s+/);
+  let best: number | null = null;
+  const rank = (code: number) => {
+    if (code >= 95) return 7;
+    if (code === 66 || code === 67 || code === 56 || code === 57) return 6;
+    if (code >= 61 && code <= 65) return 5;
+    if (code >= 71 && code <= 75) return 4;
+    if (code >= 51 && code <= 55) return 3;
+    if (code === 45 || code === 48) return 1;
+    return 0;
+  };
+  const pick = (code: number) => {
+    if (best === null || rank(code) > rank(best) || (rank(code) === rank(best) && code > best)) {
+      best = code;
+    }
+  };
+  for (const tok of tokens) {
+    if (!tok || tok.startsWith("VC")) continue;
+    const heavy = tok.startsWith("+");
+    const light = tok.startsWith("-");
+    if (tok.includes("TS")) {
+      pick(95);
+    } else if (tok.includes("FZ") && tok.includes("RA")) {
+      pick(heavy ? 67 : 66);
+    } else if (tok.includes("FZ") && tok.includes("DZ")) {
+      pick(heavy ? 57 : 56);
+    } else if (tok.includes("RA")) {
+      pick(heavy ? 65 : light ? 61 : 63);
+    } else if (tok.includes("SN") || tok.includes("SG") || tok.includes("PL") || tok.includes("GS")) {
+      pick(heavy ? 75 : light ? 71 : 73);
+    } else if (tok.includes("DZ")) {
+      pick(heavy ? 55 : light ? 51 : 53);
+    } else if (tok === "FZFG") {
+      pick(48);
+    } else if (tok === "FG") {
+      pick(45);
     }
   }
   return best;
@@ -859,6 +944,135 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
 }
 
 /**
+ * `GET /api/metar?lat=<lat>&lon=<lon>`
+ *
+ * Proxies airport METAR present-weather observations (`aviationweather.gov/api/data/metar`)
+ * for locations within 45 km of a Benelux/border METAR station. Optical present-weather
+ * sensors at airports detect fine drizzle (`-DZ`/`DZ`) missed by tipping-bucket rain gauges,
+ * radar, and NWP models. Cached per ICAO station for 10 minutes at the Cloudflare Edge.
+ */
+async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
+  const lat = parseCoord(url.searchParams.get("lat"), -90, 90);
+  const lon = parseCoord(url.searchParams.get("lon"), -180, 180);
+  if (lat === null || lon === null) {
+    return jsonResponse({ error: "Ongeldige lat/lon parameters" }, 400);
+  }
+  const nearest = findNearestMetarStation(lat, lon, 45);
+  if (!nearest) {
+    return jsonResponse({ in_zone: false, icao: null, station: null, latest: null, recent_wx: [] });
+  }
+
+  const cacheKeyUrl = `${url.origin}/api/metar?icao=${nearest.icao}`;
+  const resp = await cachedJsonHandler(cacheKeyUrl, ctx, async () => {
+    const upstream = `https://aviationweather.gov/api/data/metar?ids=${nearest.icao}&format=json&hours=3`;
+    try {
+      const r = await fetchJsonWithTimeout<Array<Record<string, unknown>>>(upstream, 5500);
+      if (!r.ok || !Array.isArray(r.data)) {
+        return {
+          response: jsonResponse(
+            {
+              in_zone: true,
+              icao: nearest.icao,
+              station: nearest.name,
+              latest: null,
+              recent_wx: [],
+              wet_reports_3h: 0,
+              wet_hours_3h: 0,
+              error: `HTTP ${r.status}`,
+            },
+            200,
+            "public, max-age=120"
+          ),
+          cacheable: false,
+        };
+      }
+
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+      const parsed: Array<{
+        time_utc: string;
+        local_hour: string;
+        wx_string: string | null;
+        wmo_code: number | null;
+        temp_c: number | null;
+        dewp_c: number | null;
+        raw: string | null;
+      }> = [];
+
+      for (const m of r.data) {
+        if (!m || typeof m !== "object") continue;
+        const rt = typeof m.reportTime === "string" ? m.reportTime : null;
+        if (!rt) continue;
+        const localHour = utcIsoToBrusselsHour(rt);
+        if (!localHour) continue;
+        const wxStr = typeof m.wxString === "string" && m.wxString.trim() ? m.wxString.trim() : null;
+        const wmo = parseMetarWxToWmo(wxStr);
+        parsed.push({
+          time_utc: rt,
+          local_hour: localHour,
+          wx_string: wxStr,
+          wmo_code: wmo,
+          temp_c: num(m.temp),
+          dewp_c: num(m.dewp),
+          raw: typeof m.rawOb === "string" ? m.rawOb : null,
+        });
+      }
+
+      parsed.sort((a, b) => (a.time_utc < b.time_utc ? 1 : a.time_utc > b.time_utc ? -1 : 0));
+      const latest = parsed[0] || null;
+      const wetHours = new Set<string>();
+      let wetReports = 0;
+      for (const item of parsed) {
+        if (typeof item.wmo_code === "number" && item.wmo_code >= 51) {
+          wetReports++;
+          wetHours.add(item.local_hour);
+        }
+      }
+
+      return {
+        response: jsonResponse(
+          {
+            in_zone: true,
+            icao: nearest.icao,
+            station: nearest.name,
+            latest,
+            recent_wx: parsed.slice(0, 6).map((p) => ({
+              time_utc: p.time_utc,
+              local_hour: p.local_hour,
+              wx_string: p.wx_string,
+              wmo_code: p.wmo_code,
+            })),
+            wet_reports_3h: wetReports,
+            wet_hours_3h: wetHours.size,
+          },
+          200,
+          "public, max-age=600"
+        ),
+        cacheable: true,
+      };
+    } catch {
+      console.warn(JSON.stringify({ event: "metar_error", icao: nearest.icao }));
+      return {
+        response: jsonResponse(
+          { in_zone: true, icao: nearest.icao, station: nearest.name, latest: null, recent_wx: [], wet_reports_3h: 0, wet_hours_3h: 0 },
+          200,
+          "public, max-age=120"
+        ),
+        cacheable: false,
+      };
+    }
+  });
+
+  try {
+    const payload = (await resp.clone().json()) as Record<string, unknown>;
+    payload.distance_km = nearest.distance_km;
+    const headers = new Headers(resp.headers);
+    return new Response(JSON.stringify(payload), { status: resp.status, headers });
+  } catch {
+    return resp;
+  }
+}
+
+/**
  * `GET /api/pois?lat=<lat>&lon=<lon>&radius=<meters>`
  *
  * Queries OpenStreetMap Overpass for cafes, bakeries, and drinking-water points
@@ -1041,6 +1255,8 @@ export default {
         return handleBuienradar(url, env, ctx);
       case "/api/kmi-obs":
         return handleKmiObs(url, ctx);
+      case "/api/metar":
+        return handleMetar(url, ctx);
       case "/api/reverse":
         return handleReverse(url, env, ctx);
       case "/api/surface":

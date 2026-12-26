@@ -767,6 +767,98 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
   };
 }
 
+function inMetarZone(lat, lon) {
+  return lat >= 49.2 && lat <= 53.8 && lon >= 2.3 && lon <= 7.5;
+}
+
+/**
+ * Fetch airport METAR present-weather observations via our Worker proxy
+ * (`/api/metar`, 10 min Edge cache). Detects fine drizzle (`-DZ`/`DZ`) missed by
+ * rain gauges, radar, and NWP models. Fails silently and returns `null`.
+ */
+async function fetchMetarObservations(lat, lon, signal) {
+  if (!inMetarZone(lat, lon)) return null;
+  try {
+    const data = await fetchJsonWithTimeout(
+      `/api/metar?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`,
+      5500,
+      signal
+    );
+    if (!data || !data.in_zone || !data.latest) return null;
+    return data;
+  } catch (err) {
+    if (err?.name === "AbortError" && signal?.aborted) throw err;
+    return null;
+  }
+}
+
+/**
+ * Blend airport METAR present-weather (e.g. `-DZ`/`DZ`/`RA`) and dewpoint humidity
+ * into the current hourly slot (`nowStr`) so fine drizzle missed by rain gauges and
+ * NWP models is reflected in road wetness and weather codes.
+ */
+function applyMetarObservations(hourly, times, nowStr, metarRaw) {
+  if (!metarRaw || !metarRaw.in_zone || !metarRaw.latest) return null;
+  const latest = metarRaw.latest;
+  const wetHours = roundInt(safeFloat(metarRaw.wet_hours_3h, 0));
+  const wetReports = roundInt(safeFloat(metarRaw.wet_reports_3h, 0));
+  let effWmo = typeof latest.wmo_code === "number" && Number.isFinite(latest.wmo_code)
+    ? roundInt(latest.wmo_code)
+    : null;
+
+  // Persistent light drizzle (-DZ over >=2 hours or >=3 half-hour reports) saturates
+  // asphalt similarly to moderate drizzle (WMO 53).
+  if (effWmo === 51 && (wetHours >= 2 || wetReports >= 3)) {
+    effWmo = 53;
+  }
+
+  const curIdx = times.indexOf(nowStr);
+  const wmoArr = Array.isArray(hourly.weather_code) ? hourly.weather_code.slice() : [];
+  const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
+  let applied = false;
+
+  if (curIdx >= 0) {
+    if (effWmo !== null) {
+      const prevWmo = roundInt(safeFloat(wmoArr[curIdx], -1));
+      if (prevWmo < 45 || effWmo > prevWmo) {
+        wmoArr[curIdx] = effWmo;
+        applied = true;
+      }
+    }
+    if (
+      typeof latest.temp_c === "number" && Number.isFinite(latest.temp_c) &&
+      typeof latest.dewp_c === "number" && Number.isFinite(latest.dewp_c)
+    ) {
+      const t = latest.temp_c;
+      const td = latest.dewp_c;
+      const rh = Math.round(
+        Math.min(100, Math.max(0, 100 * Math.exp((17.625 * td) / (243.04 + td)) / Math.exp((17.625 * t) / (243.04 + t))))
+      );
+      const prevH = humArr[curIdx];
+      if (typeof prevH !== "number" || !Number.isFinite(prevH) || rh > prevH) {
+        humArr[curIdx] = rh;
+      }
+    }
+  }
+
+  hourly.weather_code = wmoArr;
+  hourly.relative_humidity_2m = humArr;
+
+  return {
+    icao: metarRaw.icao || null,
+    station: metarRaw.station || null,
+    distance_km: typeof metarRaw.distance_km === "number" ? metarRaw.distance_km : null,
+    timestamp: latest.local_hour || latest.time_utc || null,
+    wx_string: latest.wx_string || null,
+    wmo_code: effWmo,
+    wet_hours_3h: wetHours,
+    wet_reports_3h: wetReports,
+    temp_c: typeof latest.temp_c === "number" ? latest.temp_c : null,
+    dewp_c: typeof latest.dewp_c === "number" ? latest.dewp_c : null,
+    applied,
+  };
+}
+
 // --- 6. Air Quality & Pollen ---
 
 /** Classify a numeric European AQI value into `{ level, label, color }`. */
@@ -1493,7 +1585,7 @@ function slotAsphaltPenalty(slot) {
     (r24 >= 1.5 && temp < 8.0 && hum >= 65.0) ||
     (r24 >= 2.0 && temp < 12.0 && hum >= 72.0) ||
     (r24 >= 4.0 && temp < 10.0) ||
-    (hum >= 95.0 && solar < 80.0 && (r24 >= 0.5 || (hum >= 97.0 && wind < 12.0)))
+    (hum >= 95.0 && solar < 80.0 && (r24 >= 0.2 || r12 >= 0.1 || (hum >= 97.0 && wind < 12.0)))
   ) {
     roadPen = 10;
   }
@@ -1890,7 +1982,7 @@ export function computeDirectionAnchors(lat, lon, locName = "") {
  * payload-object met alle uurslots, 48u regenhistorie, 5-daagse samenvatting
  * en de beste ritvensters voor Offroad en Onroad.
  */
-function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw = null) {
+function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw = null, metarRaw = null) {
   // Huidige uur-sleutel (`YYYY-MM-DDTHH:00`) en huidige datum (`YYYY-MM-DD`) in de lokale tijdzone van de locatie.
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
@@ -1914,6 +2006,8 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const times = hourly.time || [];
   // Pas (alleen binnen België) het actuele uurslot aan met echte metingen van het dichtstbijzijnde KMI-station.
   const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw);
+  // Pas (binnen Benelux/grensstreek) actuele motregen/neerslag uit luchthaven-METAR toe.
+  const metarMeta = applyMetarObservations(hourly, times, nowStr, metarRaw);
   const nTimes = times.length;
 
   // Zoek de index van het huidige uur (`currentIdx`) in de `times`-array.
@@ -2197,6 +2291,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
       : null,
     rain_history_48h: rainHistory,
     kmi_obs: kmiMeta,
+    metar_obs: metarMeta,
     daily_forecast: dailyForecast,
     slots,
   };
@@ -2267,17 +2362,18 @@ export async function buildRideCheckPayload(lat, lon, reqName, opts = {}) {
   const brusselsParts = getNowPartsForTimeZone("Europe/Brussels");
   const consensusModels = getConsensusModelsForLocation(loc.lat, loc.lon);
 
-  const [raw, consensusRaw, aqRaw, radarMap, kmiRaw] = await Promise.all([
+  const [raw, consensusRaw, aqRaw, radarMap, kmiRaw, metarRaw] = await Promise.all([
     fetchOpenMeteo(loc.lat, loc.lon, signal),
     fetchMultiModelConsensus(loc.lat, loc.lon, consensusModels, signal),
     fetchAirQuality(loc.lat, loc.lon, signal),
     fetchLocationRadarNowcast(loc.lat, loc.lon, brusselsParts, signal),
     fetchKmiObservations(loc.lat, loc.lon, signal),
+    fetchMetarObservations(loc.lat, loc.lon, signal),
   ]);
 
   const locTz = raw?.timezone || "Europe/Brussels";
   const nowParts = getNowPartsForTimeZone(locTz);
-  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw);
+  const built = buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap, consensusModels, kmiRaw, metarRaw);
 
   return {
     generated_at: new Date().toISOString(),

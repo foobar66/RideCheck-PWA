@@ -467,6 +467,62 @@ wtest("kmi-obs: upstream-fout geeft lege uren en wordt niet gecachet", async () 
 });
 
 // ---------------------------------------------------------------------------
+// /api/metar
+// ---------------------------------------------------------------------------
+
+wtest("metar: buiten zone geen upstream-call", async () => {
+  const { calls } = setup();
+  const r = await call("/api/metar?lat=48.85&lon=2.35");
+  assert.deepEqual(await r.json(), { in_zone: false, icao: null, station: null, latest: null, recent_wx: [] });
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.equal(calls.length, 0);
+});
+
+wtest("metar: dichtstbijzijnde luchthaven EBBR, parsing van -DZ en negeren van VC", async () => {
+  const reports = [
+    { reportTime: "2026-12-26T08:50:00.000Z", wxString: "-DZ", temp: 9, dewp: 7, rawOb: "METAR EBBR 260850Z -DZ" },
+    { reportTime: "2026-12-26T10:20:00.000Z", wxString: "-DZ VCSH", temp: 9, dewp: 8, rawOb: "METAR EBBR 261020Z -DZ" },
+    { reportTime: "2026-12-26T09:50:00.000Z", wxString: "-DZ", temp: 9, dewp: 8, rawOb: "METAR EBBR 260950Z -DZ" },
+  ];
+  const { calls } = setup(async () => json(reports));
+  const r = await call("/api/metar?lat=50.934&lon=4.372");
+  const d = await r.json();
+  assert.equal(d.in_zone, true);
+  assert.equal(d.icao, "EBBR");
+  assert.equal(d.station, "Brussel-Nationaal");
+  assert.equal(d.latest.wmo_code, 51);
+  assert.equal(d.latest.wx_string, "-DZ VCSH");
+  assert.equal(d.wet_reports_3h, 3);
+  assert.equal(d.wet_hours_3h, 3);
+  assert.match(calls[0].url, /aviationweather\.gov\/api\/data\/metar\?ids=EBBR/);
+});
+
+wtest("metar: cache per ICAO-code, distance_km per aanvrager", async () => {
+  const { calls, cache, ctx, flush } = setup(async () => json([
+    { reportTime: "2026-12-26T10:20:00.000Z", wxString: "-DZ", temp: 9, dewp: 8, rawOb: "METAR EBBR" },
+  ]));
+  const a = await (await call("/api/metar?lat=50.934&lon=4.372", { ctx })).json();
+  await flush();
+  const rb = await call("/api/metar?lat=50.85&lon=4.40", { ctx });
+  const b = await rb.json();
+  assert.equal(calls.length, 1);
+  assert.deepEqual([...cache.store.keys()], [`${ORIGIN}/api/metar?icao=EBBR`]);
+  assert.notEqual(a.distance_km, b.distance_km);
+  assert.equal(b.icao, "EBBR");
+});
+
+wtest("metar: upstream-fout geeft lege latest en wordt niet gecachet", async () => {
+  for (const handler of [async () => json({}, 503), async () => { throw new Error("offline"); }]) {
+    const { cache, ctx, flush } = setup(handler);
+    const d = await (await call("/api/metar?lat=50.934&lon=4.372", { ctx })).json();
+    assert.equal(d.in_zone, true);
+    assert.equal(d.latest, null);
+    await flush();
+    assert.equal(cache.store.size, 0);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // /api/pois
 // ---------------------------------------------------------------------------
 
