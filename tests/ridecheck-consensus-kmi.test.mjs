@@ -73,6 +73,20 @@ test('METAR: losse -DZ (1 uur) zet WMO-code op 51 zonder opschaling naar 53',()=
   assert.equal(h.weather_code[1],51);
   assert.equal(meta.applied,true);
 });
+test('METAR: spoorneerslagvloer (0.10 mm) voor voorbije/huidige natte uren zonder toekomst te raken',()=>{
+  const h={weather_code:[3,3,3],relative_humidity_2m:[90,95,89],precipitation:[0,0,0]};
+  e.applyMetarObservations(h,times,times[1],{
+    in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',
+    wet_hours_3h:2,wet_reports_3h:4,
+    latest:{local_hour:times[1],wx_string:'-DZ',wmo_code:51,temp_c:9,dewp_c:8},
+    recent_wx:[
+      {local_hour:times[1],wx_string:'-DZ',wmo_code:51},
+      {local_hour:times[0],wx_string:'-DZ',wmo_code:51},
+      {local_hour:times[2],wx_string:'-DZ',wmo_code:51},
+    ],
+  });
+  assert.deepEqual(plain(h.precipitation),[0.1,0.1,0]);
+});
 test('asfalt: 95% RV + 22 W/m² zon + 0.4 mm/24u is licht vochtig (10), niet droog',()=>{
   const pen=e.slotAsphaltPenalty({
     precip_mm:0,temp_c:10.7,humidity_pct:95,solar_wm2:22,visibility_m:9400,

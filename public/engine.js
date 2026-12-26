@@ -815,7 +815,41 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
   const curIdx = times.indexOf(nowStr);
   const wmoArr = Array.isArray(hourly.weather_code) ? hourly.weather_code.slice() : [];
   const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
+  const hasPrecip = Array.isArray(hourly.precipitation);
+  const precipArr = hasPrecip ? hourly.precipitation.slice() : null;
   let applied = false;
+
+  // Apply a realistic trace-moisture floor to past/current METAR-confirmed wet hours
+  // (<= nowStr) where tipping-bucket rain gauges and NWP models read 0.0 mm, so the
+  // asphalt drying model carries residual wetness naturally into the next 1–2 hours
+  // (e.g. damp at 12:00 after persistent drizzle at 09:00–11:00) without touching future hours.
+  if (precipArr) {
+    const wetByHour = new Map();
+    const recentList = Array.isArray(metarRaw.recent_wx) && metarRaw.recent_wx.length > 0
+      ? metarRaw.recent_wx
+      : [latest];
+    for (const item of recentList) {
+      if (!item || typeof item.local_hour !== "string") continue;
+      if (item.local_hour > nowStr) continue;
+      const wc = typeof item.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : null;
+      if (wc !== null && wc >= 51) {
+        const prevWc = wetByHour.get(item.local_hour) ?? -1;
+        if (wc > prevWc) wetByHour.set(item.local_hour, wc);
+      }
+    }
+    for (let i = 0; i < times.length; i++) {
+      const tStr = times[i];
+      if (tStr > nowStr) break;
+      const wc = wetByHour.get(tStr);
+      if (wc === undefined) continue;
+      const traceFloor = wc >= 61 ? 0.25 : wc >= 53 ? 0.15 : 0.1;
+      const prevP = precipArr[i];
+      if (typeof prevP !== "number" || !Number.isFinite(prevP) || traceFloor > prevP) {
+        precipArr[i] = traceFloor;
+        applied = true;
+      }
+    }
+  }
 
   if (curIdx >= 0) {
     if (effWmo !== null) {
@@ -843,6 +877,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw) {
 
   hourly.weather_code = wmoArr;
   hourly.relative_humidity_2m = humArr;
+  if (precipArr) hourly.precipitation = precipArr;
 
   return {
     icao: metarRaw.icao || null,
