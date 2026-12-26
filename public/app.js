@@ -420,6 +420,30 @@
        return dryHours;
      }
 
+     // Centrale WMO-ernstcontroles: bij geldige numerieke WMO-code beslist de code,
+     // alleen bij ontbrekende code valt onweer terug op het icoon.
+     function isThunderstorm(weather) {
+       if (typeof weather?.code === "number" && Number.isFinite(weather.code) && weather.code >= 0) {
+         return weather.code >= 95;
+       }
+       return weather?.icon === "⛈️";
+     }
+
+     function isFreezingPrecipitation(weather) {
+       const code = Number(weather?.code);
+       return Number.isFinite(code) && (code === 56 || code === 57 || code === 66 || code === 67);
+     }
+
+     function getSevereWeatherFlags(slots) {
+       let hasThunder = false;
+       let hasFreezing = false;
+       for (const sl of (Array.isArray(slots) ? slots : [])) {
+         if (isThunderstorm(sl?.weather)) hasThunder = true;
+         else if (isFreezingPrecipitation(sl?.weather)) hasFreezing = true;
+       }
+       return { hasThunder, hasFreezing };
+     }
+
      // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
      // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
      function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
@@ -454,8 +478,8 @@
          const code = Number(w?.code ?? -1);
          const ic = w?.icon || "";
          // Aanvriezende regen/motregen (56, 57, 66, 67) en onweer altijd hoogste prioriteit
-         if ((typeof w?.code === "number" && Number.isFinite(w.code) && w.code >= 0) ? w.code >= 95 : ic === "⛈️") return 6;
-         if (code === 56 || code === 57 || code === 66 || code === 67) return 5;
+         if (isThunderstorm(w)) return 6;
+         if (isFreezingPrecipitation(w)) return 5;
          if (ic === "🌨️" || ic === "❄️") return 4;
          if (ic === "🌧️") return 3;
          if (ic === "🌦️" || code === 51 || code === 53 || code === 55) return 2;
@@ -1105,11 +1129,7 @@
          }
        }
        let severeCheck = null;
-       const hasThunder = windowSlots.some(s => (typeof s?.weather?.code === "number" && Number.isFinite(s.weather.code) && s.weather.code >= 0) ? s.weather.code >= 95 : s?.weather?.icon === "⛈️");
-       const hasFreezingPrecip = windowSlots.some(s => {
-         const c = Number(s.weather?.code);
-         return c === 56 || c === 57 || c === 66 || c === 67;
-       });
+       const { hasThunder, hasFreezing: hasFreezingPrecip } = getSevereWeatherFlags(windowSlots);
        if (hasThunder) {
          severeCheck = { cls: "err", text: tr("⛈️ Onweer verwacht — niet veilig om te fietsen", "⛈️ Thunderstorm expected — unsafe to ride") };
        } else if (hasFreezingPrecip) {
@@ -1510,8 +1530,7 @@
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
        if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
-       const hasThunder = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
-       const hasFreezing = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+       const { hasThunder, hasFreezing } = getSevereWeatherFlags(windowSlots);
        if (hasThunder && score > 25) {
          score = 25;
          rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
@@ -1524,15 +1543,9 @@
 
      function applySevereWeatherCap(loc, startIdx, hours, score) {
        if (score === null || score === undefined) return score;
-       const endIdx = Math.min(loc.slots?.length || 0, startIdx + hours);
-       let hasThunder = false;
-       let hasFreezing = false;
-       for (let i = startIdx; i < endIdx; i++) {
-         const sl = loc.slots[i];
-         const wc = Number(sl?.weather?.code);
-         if ((typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️") hasThunder = true;
-         else if ([56, 57, 66, 67].includes(wc)) hasFreezing = true;
-       }
+       const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+       const endIdx = Math.min(slots.length, startIdx + hours);
+       const { hasThunder, hasFreezing } = getSevereWeatherFlags(slots.slice(startIdx, endIdx));
        if (hasThunder) return Math.min(score, 25);
        if (hasFreezing) return Math.min(score, 35);
        return score;
@@ -1935,8 +1948,7 @@
          score = Math.min(score, 90);
          if (!rain.isWet) rows.push([`${tr("Plafond bij dagregen ≥0.5 mm", "Day rain ≥0.5 mm cap")} (${dayRain.toFixed(1)} mm)`, "max 90"]);
        }
-       const hasThunderOn = windowSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
-       const hasFreezingOn = windowSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+       const { hasThunder: hasThunderOn, hasFreezing: hasFreezingOn } = getSevereWeatherFlags(windowSlots);
        if (hasThunderOn && score > 25) {
          score = 25;
          rows.push([tr("Onweer: maximumscore 25", "Thunderstorm: max score 25"), "max 25"]);
@@ -4830,8 +4842,7 @@
                  : `🛣️ <strong>${escapeHtml(opt.asphalt.label)}</strong>`;
                const surfNum = opt.effMode === "offroad" ? (opt.worstMud?.score ?? 0) : (opt.asphalt.penalty ?? 0);
                const optSlots = loc.slots.slice(opt.startIdx, opt.startIdx + opt.durHours);
-               const hasThunder = optSlots.some(sl => (typeof sl?.weather?.code === "number" && Number.isFinite(sl.weather.code) && sl.weather.code >= 0) ? sl.weather.code >= 95 : sl?.weather?.icon === "⛈️");
-               const hasFreezing = optSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+               const { hasThunder, hasFreezing } = getSevereWeatherFlags(optSlots);
                return {
                  opt, idx, dayLbl, modeIcon, modeLbl, tempStr, rainStr, bft, windSpd, windDir,
                  surfKey, surfHtml, surfNum, hasThunder, hasFreezing,
@@ -7086,8 +7097,7 @@
                const temps = cWin.map(sl => sl.temp_c).filter(t => typeof t === "number" && Number.isFinite(t));
                const minT = temps.length ? Math.min(...temps) : null;
                const maxT = temps.length ? Math.max(...temps) : null;
-               const hasThunder = cWin.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️");
-               const hasFreezing = cWin.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)));
+               const { hasThunder, hasFreezing } = getSevereWeatherFlags(cWin);
                cands.push({
                  idx,
                  dayLbl: formatTimeLabel(s.time).dayLbl,
@@ -7513,9 +7523,10 @@
            </div>
            ${(() => {
              const routeAlerts = [];
-             if (winSlots.some(sl => Number(sl?.weather?.code) >= 95 || sl?.weather?.icon === "⛈️")) {
+             const { hasThunder: gpxHasThunder, hasFreezing: gpxHasFreezing } = getSevereWeatherFlags(winSlots);
+             if (gpxHasThunder) {
                routeAlerts.push(`<span class="gpx-chip bad">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</span>`);
-             } else if (winSlots.some(sl => [56, 57, 66, 67].includes(Number(sl?.weather?.code)))) {
+             } else if (gpxHasFreezing) {
                routeAlerts.push(`<span class="gpx-chip bad">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</span>`);
              }
              if (!gpxRainComplete) {

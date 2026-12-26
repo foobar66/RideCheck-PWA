@@ -245,7 +245,7 @@ test("GPX Plan B uses cumulative half-up dryness threshold rather than per-hour 
   assert.equal(app.run("computeDryPrefixHours([{ precip_mm: 0.0 }, { precip_mm: null }, { precip_mm: 0.0 }])"), 1);
 
   // End-to-end GPX modal check for 3h ride with 0.10 + 0.10 + 0.40 mm -> Plan B must advise ~1u, not ~2u
-  app.run("gpxData.distKm = 60; gpxSpeed = 20; gpxSlotIdx = 0;");
+  app.run("gpxData.totalDistKm = 60; gpxData.avgSpeedKmh = 20; gpxSlotIdx = 0;");
   for (let i = 0; i <= 5; i++) {
     loc.slots[i].precip_mm = 0;
   }
@@ -254,7 +254,7 @@ test("GPX Plan B uses cumulative half-up dryness threshold rather than per-hour 
   loc.slots[3].precip_mm = 0.40;
   app.run("renderGpxModal()");
   const html = app.element("gpxModalBody").innerHTML;
-  assert.match(html, /Plan B: het droge venster vanaf \d\d:\d\d is 1u/);
+  assert.match(html, /Plan B: het droge venster vanaf \d\d:\d\d is 1u \(3u00 gepland\)/);
   assert.doesNotMatch(html, /Plan B: het droge venster vanaf \d\d:\d\d is 2u/);
 });
 
@@ -268,4 +268,45 @@ test("formatRainMm formats half-up rain values, incomplete markers, and missing 
   assert.equal(app.run("formatRainMm(null)"), "—");
   assert.equal(app.run("formatRainMm(undefined, false)"), "—");
   assert.equal(app.run("formatRainMm(NaN)"), "—");
+});
+
+test("centralized WMO severe weather helpers handle codes, icon fallbacks, and GPX alerts consistently", () => {
+  const app = loadAppRuntime();
+  const loc = setupGpx(app);
+
+  // Thunderstorm: numeric WMO >= 95 wins; valid non-thunder WMO (e.g. 82) overrides legacy ⛈️ icon; missing code falls back to icon
+  assert.equal(app.run('isThunderstorm({ code: 95, icon: "🌧️" })'), true);
+  assert.equal(app.run('isThunderstorm({ code: 99, icon: "⛈️" })'), true);
+  assert.equal(app.run('isThunderstorm({ code: 82, icon: "⛈️" })'), false);
+  assert.equal(app.run('isThunderstorm({ code: -1, icon: "⛈️" })'), true);
+  assert.equal(app.run('isThunderstorm({ icon: "⛈️" })'), true);
+  assert.equal(app.run('isThunderstorm({ code: 61, icon: "🌧️" })'), false);
+  assert.equal(app.run("isThunderstorm(null)"), false);
+
+  // Freezing precipitation: 56, 57, 66, 67 only
+  for (const code of [56, 57, 66, 67]) {
+    assert.equal(app.run(`isFreezingPrecipitation({ code: ${code} })`), true, `code ${code}`);
+  }
+  for (const code of [51, 55, 61, 65, 71, 82, 95]) {
+    assert.equal(app.run(`isFreezingPrecipitation({ code: ${code} })`), false, `code ${code}`);
+  }
+  assert.equal(app.run("isFreezingPrecipitation(null)"), false);
+
+  // getSevereWeatherFlags aggregates across slots cleanly
+  const flags = app.run('getSevereWeatherFlags([{ weather: { code: 66 } }, { weather: { code: 95 } }])');
+  assert.deepEqual({ hasThunder: flags.hasThunder, hasFreezing: flags.hasFreezing }, { hasThunder: true, hasFreezing: true });
+  const wmo82Flags = app.run('getSevereWeatherFlags([{ weather: { code: 82, icon: "⛈️" } }])');
+  assert.deepEqual({ hasThunder: wmo82Flags.hasThunder, hasFreezing: wmo82Flags.hasFreezing }, { hasThunder: false, hasFreezing: false });
+
+  // GPX modal: WMO 82 with legacy ⛈️ icon must NOT emit thunderstorm alert chip or comparison warning
+  app.run("gpxSlotIdx = 0;");
+  loc.slots[0].weather = { code: 82, icon: "⛈️", text: "Hevige buien" };
+  loc.slots[1].weather = { code: 61, icon: "🌧️", text: "Regen" };
+  app.run("renderGpxModal()");
+  assert.doesNotMatch(app.element("gpxModalBody").innerHTML, /Onweer verwacht — niet veilig om te fietsen/);
+
+  // GPX modal: WMO 95 MUST emit thunderstorm alert chip
+  loc.slots[0].weather = { code: 95, icon: "⛈️", text: "Onweer" };
+  app.run("renderGpxModal()");
+  assert.match(app.element("gpxModalBody").innerHTML, /Onweer verwacht — niet veilig om te fietsen/);
 });
