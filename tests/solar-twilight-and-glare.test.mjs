@@ -218,7 +218,7 @@ test("hasContiguousWindow ondersteunt zomer-/wintertijdovergang en weigert echte
 
 test("computeAsphaltStatus geeft unknown bij ontbrekende neerslagdata en crasht niet op strings", () => {
   const ctx = vm.createContext({ Math, Number, String, Array, Object, isFinite });
-  vm.runInContext(`const tr = (nl) => nl;\n${extractFn(frontendSrc, "computeAsphaltDrying")}\n${extractFn(frontendSrc, "classifyAsphalt")}\n${extractFn(frontendSrc, "computeAsphaltStatus")}\nglobalThis.fn = computeAsphaltStatus;`, ctx);
+  vm.runInContext(`const tr = (nl) => nl;\n${extractFn(frontendSrc, "computeAsphaltDrying")}\n${extractFn(frontendSrc, "classifyAsphalt")}\n${extractFn(frontendSrc, "buildAsphaltPresentation")}\n${extractFn(frontendSrc, "computeAsphaltStatus")}\nglobalThis.fn = computeAsphaltStatus;`, ctx);
   const fn = ctx.fn;
   const missing = fn({ temp_c: 18, humidity_pct: 60, solar_wm2: 300, wind: { speed_kmh: 10 }, mud: {} });
   assert.equal(missing.level, "unknown");

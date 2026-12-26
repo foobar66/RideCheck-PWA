@@ -708,3 +708,24 @@ test("classifyAsphalt preserves exact 7-level priority, multi-rule precedence, a
   assert.equal(dryFog.breakdown.fogPenalty, 12);
   assert.equal(dryFog.penalty, 12);
 });
+
+test("buildAsphaltPresentation builds labels, colors, notes, fog suffixes, and triggers across all 7 levels", () => {
+  const app = loadAppRuntime();
+  const base = {
+    pNow: 0, r3: 0, r6: 0, r12: 0, r24: 0, effR3: 0, effR6: 0,
+    temp: 15, hum: 65, solar: 200, wind: 10, vis: 10000, wmo: 1,
+    heavyDrizzle: false, lightDrizzle: false,
+  };
+  const pres = (overrides) => app.run(`buildAsphaltPresentation(${JSON.stringify({ ...base, ...overrides })})`);
+
+  assert.equal(pres({ level: "dry", roadPenalty: 0 }).label, "Droog");
+  assert.equal(pres({ level: "dry", roadPenalty: 0, vis: 400 }).label, "Droog (mist)");
+  assert.match(pres({ level: "dry", roadPenalty: 0, vis: 400 }).note, /Dichte mist/);
+  assert.match(pres({ level: "dry", roadPenalty: 0, vis: 800 }).note, /Mistig/);
+  assert.equal(pres({ level: "unknown", roadPenalty: 0 }).label, "Onbekend");
+  assert.equal(pres({ level: "damp", roadPenalty: 10, lightDrizzle: true }).label, "Licht vochtig");
+  assert.equal(pres({ level: "damp", roadPenalty: 14, heavyDrizzle: true, wmo: 53 }).label, "Licht vochtig");
+  assert.equal(pres({ level: "wet", roadPenalty: 32, pNow: 0.2 }).label, "Nat");
+  assert.equal(pres({ level: "puddles", roadPenalty: 40, pNow: 0.8 }).label, "Nat / plassen");
+  assert.equal(pres({ level: "icy", roadPenalty: 55, temp: 0.5, hum: 92 }).label, "Glad / ijzelkans");
+});
