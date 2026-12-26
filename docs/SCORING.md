@@ -57,7 +57,13 @@ Used by the Onroad score when individual models see rain that the median may hid
 | `1` | `8` |
 | `2` or more | `14` |
 
-The penalty is reduced by `round(rain_total × 14)`, floored at `0`, so rain that is already counted is not penalised twice.
+The penalty is reduced by `round(rain_total × 14)`, floored at `0`, so rain that is already counted is not penalised twice:
+
+$$P_{\text{unc}} = \max\!\left(0,\; P_{\text{raw}} - \operatorname{round}\!\left(14 \cdot R_{\text{ride}}\right)\right)$$
+
+For Benelux radar nowcasts (Buienradar 5-minute reflectivity values $V \in [0, 255]$), rain intensity $I$ (mm/h) and hourly accumulation are converted as:
+
+$$I = \begin{cases} 0 & V = 0 \\ 10^{\frac{V - 109}{32}} & V > 0 \end{cases} \qquad P_{\text{radar,h}} = \sum_{k} \frac{I_k}{12}$$
 
 ### 2.4 KMI / RMI ground-station calibration (Belgium)
 
@@ -98,7 +104,9 @@ Space-separated tokens in `wxString` are evaluated in priority order (highest se
 - **Freshness & severity-ranked WMO upgrade:** Current-hour WMO codes and dewpoint humidity are only applied when the latest METAR report is fresh (within 60 minutes of the current hour); older reports still feed the past-hour drying model. Upgrades compare meteorological severity rank (thunderstorm > freezing drizzle/rain > rain > snow > drizzle > fog) rather than raw WMO numbers, so freezing drizzle (`56`) overrides rain (`61`) and snow (`73`) never overwrites freezing rain (`66`).
 - **Consecutive light drizzle escalation:** A single `-DZ` report (`51`) marks the road as *Damp* (`−14` at `H >= 88%`). Only when drizzle persists **consecutively** (no dry gap or unrelated earlier rain) across **`>= 2` distinct hours** or **`>= 3` half-hour reports** is it escalated to WMO **`53`** (moderate drizzle, `−32` *Wet road* at `H >= 85%`, capped at `68`).
 - **Trace moisture floor for drying carry-over:** For each past or current hour (`<= now`) with METAR-confirmed falling precipitation (excluding dry `TS` or fog-only reports) where rain gauges and models read `0.0 mm`, RideCheck applies a conservative max-blended trace moisture floor (`0.08 mm` for `-DZ`, `0.15 mm` for `DZ`/`+DZ`, `0.25 mm` for `RA`). Keeping `-DZ` at `0.08 mm` (`< 0.1 mm`) preserves the distinction between a single `-DZ` (*Damp −14*) and persistent `-DZ` (*Wet −32*) while carrying residual dampness into the next 1–2 hours.
-- **Dewpoint humidity floor:** When a fresh METAR includes air temperature (`temp`) and dewpoint (`dewp`), relative humidity is computed via the Magnus formula and applied as a conservative floor (`max(model, METAR RH)`) on the current hour (marking `applied: true`).
+- **Dewpoint humidity floor:** When a fresh METAR includes air temperature ($T$) and dewpoint ($T_d$) in °C, relative humidity is computed via the Magnus approximation and applied as a conservative floor ($\max(\text{RH}_{\text{model}}, \text{RH}_{\text{METAR}})$) on the current hour (marking `applied: true`):
+
+$$\text{RH}_{\text{METAR}} = \operatorname{round}\!\left(\operatorname{clamp}\!\left(100 \cdot \frac{\exp\!\left(\frac{17.625\,T_d}{243.04 + T_d}\right)}{\exp\!\left(\frac{17.625\,T}{243.04 + T}\right)},\; 0,\; 100\right)\right)$$
 - **UI transparency:** Whenever METAR upgrades the current slot, the Onroad explanation appends `Incl. METAR <ICAO> (<wxString>).`
 
 ### 2.6 Confidence indicator
@@ -118,11 +126,31 @@ A model counts as wet from `0.2 mm`; spread is the difference between the highes
 
 ## 3. Physical Mud Index (`0–100`)
 
-The Mud Index estimates how wet or muddy unpaved trails are at each hour. Four components are added, multiplied by a soil factor, and topped with a thaw penalty:
+The Mud Index estimates how wet or muddy unpaved trails are at each hour. Five components are added, multiplied by a soil factor $f_{\text{soil}}$, and topped with an optional thaw penalty $S_{\text{thaw}}$:
 
-```
-mud = clamp((rain + soil + drizzle + fresh) × soil_factor + thaw, 0, 100)
-```
+$$\text{Mud} = \operatorname{round}\!\left(\operatorname{clamp}\!\left(\left(S_{\text{rain}} + S_{\text{soil}} + S_{\text{drizzle}} + S_{\text{fresh}} + S_{\text{winter}}\right)\cdot f_{\text{soil}} + S_{\text{thaw}},\; 0,\; 100\right)\right)$$
+
+#### Component equations
+
+1. **Effective 7-day weighted rain ($0\text{–}48$):**
+
+$$c_{\text{cold}} = \operatorname{clamp}\!\left(1 - \frac{\text{ET}_{0,72\text{h}} - 2}{8},\; 0.25,\; 1.0\right)$$
+
+$$R_w = R_{0\text{–}12} + 0.85\,R_{12\text{–}24} + 0.60\,R_{24\text{–}48} + 0.35\,R_{48\text{–}72} + 0.28\,c_{\text{cold}}\,R_{72\text{–}120} + 0.16\,c_{\text{cold}}\,R_{120\text{–}168}$$
+
+$$R_{\text{eff}} = \max\!\left(0,\; R_w - 0.75\,\text{ET}_{0,48\text{h}}\right), \qquad S_{\text{rain}} = \min\!\left(48,\; \frac{R_{\text{eff}}}{15}\cdot 48\right)$$
+
+2. **Multi-layer soil moisture (`0–9 cm`, $0\text{–}30$):**
+
+$$\theta = 0.45\,\theta_{0\text{–}1} + 0.35\,\theta_{1\text{–}3} + 0.20\,\theta_{3\text{–}9}, \qquad S_{\text{soil}} = 30 \cdot \operatorname{clamp}\!\left(\frac{\theta - 0.18}{0.40 - 0.18},\; 0,\; 1\right)$$
+
+3. **Sustained drizzle / wet hours ($0\text{–}12$), fresh rain ($0\text{–}8$), winter saturation ($0$ or $6$) & thaw ($0$ or $15$):**
+
+$$S_{\text{drizzle}} = \min\!\left(12,\; 0.85\,N_{\text{wet},36\text{h}}\right), \qquad S_{\text{fresh}} = \min\!\left(8,\; 2.5\,R_{6\text{h}}\right)$$
+
+$$S_{\text{winter}} = \begin{cases} 6 & \text{if } \theta \ge 0.35 \;\land\; \text{ET}_{0,48\text{h}} < 1.5 \;\land\; R_{48\text{h}} \ge 2.0 \\ 0 & \text{otherwise} \end{cases}, \qquad S_{\text{thaw}} = \begin{cases} 15 & \text{if } T_{\min,12\text{h}} \le 0 \;\land\; T \ge 1.5 \;\land\; \theta \ge 0.30 \\ 0 & \text{otherwise} \end{cases}$$
+
+where $N_{\text{wet},36\text{h}}$ is the number of hours in the past 36 h with precipitation $\ge 0.1\text{ mm}$.
 
 | Component | Range | Formula / physical basis |
 | --- | --- | --- |
@@ -182,7 +210,15 @@ The mud trend compares today with tomorrow: a change of `10` points or more show
 
 ## 4. Offroad / Gravel Score (`0–100`)
 
-Calculated over the ride window `[start, start + hours)`, starting from **`100`**:
+Calculated over the ride window $[t_0, t_0 + H)$, starting from **`100`**:
+
+$$S_{\text{offroad}} = \operatorname{clamp}\!\left(\min\!\left(100 - \operatorname{round}(0.62\,M_{\max}) - P_{\text{tier}} - P_{\text{frozen}} - P_{\text{rain}} - P_{\text{wind}} - P_{\text{gust}} - P_{\text{cold}} - P_{\text{dark}} - P_{\text{miss}},\; C_{\text{sev}}\right),\; 0,\; 100\right)$$
+
+with:
+
+$$P_{\text{rain}} = \min\!\left(30,\; \operatorname{round}(12\,R_{\text{ride}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\!\left(18,\; \operatorname{round}(0.7\,(W_{\max} - 22))\right) & W_{\max} > 22 \\ 0 & W_{\max} \le 22 \end{cases}$$
+
+and severe-weather cap $C_{\text{sev}} = 25$ for thunderstorm ($\text{WMO} \ge 95$), $35$ for freezing precipitation ($\text{WMO} \in \{56, 57, 66, 67\}$), else $100$.
 
 | Factor | Penalty |
 | --- | --- |
@@ -207,11 +243,9 @@ Road cycling is far more sensitive to **wet asphalt**, **black ice**, **fog** an
 
 ### 5.1 Asphalt drying model
 
-```
-dry_rate = (solar + wind) × temperature_factor × humidity_factor
-eff_r3   = max(0, rain_3h − 0.5 × dry_rate)
-eff_r6   = max(0, rain_6h − dry_rate)
-```
+$$d = (s_{\text{solar}} + s_{\text{wind}}) \cdot f_T \cdot f_H$$
+
+$$r_{3,\text{eff}} = \max\!\left(0,\; r_3 - 0.5\,d\right), \qquad r_{6,\text{eff}} = \max\!\left(0,\; r_6 - d\right)$$
 
 | Input | Values |
 | --- | --- |
@@ -236,25 +270,35 @@ Fog is added to the hour's penalty: `−12` below `500 m` visibility, `−6` bel
 
 ### 5.3 Window penalties (starting from `100`)
 
+$$S_{\text{onroad}} = \operatorname{clamp}\!\left(\min\!\left(100 - P_{\text{road+fog}} - P_{\text{rain}} - P_{\text{unc}} - P_{\text{wind}} - P_{\text{gust}} - P_{\text{cold}} - P_{\text{air}} - P_{\text{dark}} - P_{\text{miss}},\; C_{\text{caps}}\right),\; 0,\; 100\right)$$
+
+with:
+
+$$P_{\text{rain}} = \min\!\left(35,\; \operatorname{round}(14\,R_{\text{ride}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\!\left(22,\; \operatorname{round}(0.8\,(W_{\max} - 14))\right) & W_{\max} > 14 \\ 0 & W_{\max} \le 14 \end{cases}$$
+
 | Factor | Penalty |
 | --- | --- |
-| Worst hourly road surface + fog | see 5.2 |
-| Total rain during ride (mm) | `−min(35, round(rain_total × 14))` |
-| Model uncertainty | `0` to `−14` (see 2.3) |
-| Max wind speed `> 18 km/h` | `−min(22, round((max_wind − 18) × 0.9))` |
+| Worst hourly road surface + fog ($P_{\text{road+fog}}$) | see 5.2 |
+| Total rain during ride ($R_{\text{ride}}$ in mm) | `−min(35, round(rain_total × 14))` |
+| Model uncertainty ($P_{\text{unc}}$) | `0` to `−14` (see 2.3) |
+| Max wind speed `> 14 km/h` ($P_{\text{wind}}$) | `−min(22, round((max_wind − 14) × 0.8))` |
 | Any gust `>= 45 km/h` | `−12` |
 | Minimum temperature `< 2 °C` | `−10` |
-| Clammy air: any hour with `H >= 93` and `T < 10` | `−5` |
+| Clammy cold air: any hour with `H >= 93` and `T < 10` | `−5` |
+| Saturated air on damp/wet road (`H >= 93`, not clammy) | `−3` |
 | Starts before sunrise or ends after sunset | `−10` |
 | Temperature missing for any hour | `−25` |
 | Precipitation missing for any hour | `−15` |
 
-### 5.4 Rain caps
+### 5.4 Score caps ($C_{\text{caps}}$)
 
 | Condition | Maximum score |
 | --- | --- |
+| Thunderstorm (`WMO >= 95`) | `25` |
+| Freezing rain / freezing drizzle (`WMO 56/57/66/67`) | `35` |
 | Total rain during ride `>= 0.2 mm` | `58` (*Fair* at best) |
-| Road surface damp or worse (`roadPen >= 10`) | `79` (*Good* at best) |
+| Wet road or worse (`roadPen >= 32`) | `68` (*Good* at best) |
+| Damp road (`roadPen >= 10`) | `79` (*Good* at best) |
 | Rain on the departure date `>= 1.0 mm` | `85` |
 | Rain on the departure date `>= 0.5 mm` | `90` |
 
@@ -340,7 +384,9 @@ Results are grouped in stretches of 5, 10 or 20 km (routes shorter than four str
 RideCheck scans up to 72 hours ahead, for departures between `07:00` and `17:00` that start no earlier than `sunrise − 30 min` and arrive by `sunset + 15 min`.
 
 1. Start from the Offroad (gravel/MTB) or Onroad (road) window score.
-2. If average wind is `>= 12 km/h`, subtract `round((head% − tail%) / 100 × min(12, 0.4 × avg_wind))`. A tailwind-heavy route gains points.
+2. If average wind $\bar{W} \ge 12\text{ km/h}$, apply the headwind/tailwind adjustment (a tailwind-heavy route gains points):
+
+$$\Delta S_{\text{wind}} = -\operatorname{round}\!\left(\frac{\text{head}\% - \text{tail}\%}{100} \cdot \min\!\left(12,\; 0.4\,\bar{W}\right)\right)$$
 3. Subtract `10` if you leave before sunrise or arrive after sunset. This comes **on top of** the darkness penalty already in the window score.
 
 Ranking: dry windows (`complete rain data` and `< 0.2 mm`) receive a `+10` ranking bonus (matching the smart planner), then dry flag, route score, least rain, least headwind, and earliest time. The three picks are at least 2 hours apart where possible.

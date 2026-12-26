@@ -59,7 +59,13 @@ Gebruikt door de Onroad-score wanneer individuele weermodellen regen zien die do
 | `1` | `8` |
 | `2` of meer | `14` |
 
-De aftrek wordt verminderd met `round(regen_totaal × 14)` (minimum `0`), zodat regen die al meegeteld is niet dubbel wordt bestraft.
+De aftrek wordt verminderd met `round(regen_totaal × 14)` (minimum `0`), zodat regen die al meegeteld is niet dubbel wordt bestraft:
+
+$$P_{\text{unc}} = \max\!\left(0,\; P_{\text{raw}} - \operatorname{round}\!\left(14 \cdot R_{\text{rit}}\right)\right)$$
+
+Voor Benelux-radarnowcasts (Buienradar 5-minuten reflectiewaarden $V \in [0, 255]$) worden neerslagintensiteit $I$ (mm/u) en uurtotaal omgerekend met:
+
+$$I = \begin{cases} 0 & V = 0 \\ 10^{\frac{V - 109}{32}} & V > 0 \end{cases} \qquad P_{\text{radar,u}} = \sum_{k} \frac{I_k}{12}$$
 
 ### 2.4 KMI / RMI-grondmetingen (België)
 
@@ -98,7 +104,9 @@ Spatiegescheiden tokens in `wxString` worden op ernst geprioriteerd (hoogste ern
 - **Versheid & ernstprioriteit bij WMO-upgrade:** Actuele WMO-codes en dauwpunt-RV worden enkel toegepast als de nieuwste METAR vers is (binnen 60 minuten van het huidige uur); oudere meldingen voeden wel nog het droogmodel. Upgrades vergelijken meteorologische ernst (onweer > aanvriezende motregen/regen > regen > sneeuw > motregen > mist) in plaats van kale WMO-getallen, zodat aanvriezende motregen (`56`) wint van regen (`61`) en sneeuw (`73`) nooit aanvriezende regen (`66`) overschrijft.
 - **Aaneengesloten lichte motregen:** Eén enkel `-DZ`-bericht (`51`) maakt het wegdek *Licht vochtig* (`−14` bij `H >= 88%`). Enkel wanneer motregen **aaneengesloten** aanhoudt (zonder droge tussenperiode of andere eerdere regen) over minstens **`>= 2` afzonderlijke uren** of **`>= 3` halfuurberichten**, schaalt RideCheck op naar WMO **`53`** (matige motregen, `−32` *Nat wegdek* bij `H >= 85%`, plafond `68`).
 - **Spoorneerslagvloer voor geleidelijk opdrogen:** Voor elk voorbij of huidig uur (`<= nu`) met METAR-bevestigde vallende neerslag (dus geen droog onweer `TS` of enkel mist) waarop regenmeters en modellen `0,0 mm` lezen, past RideCheck een conservatieve max-blend vloer toe (`0,08 mm` bij `-DZ`, `0,15 mm` bij `DZ`/`+DZ`, `0,25 mm` bij `RA`). Door `-DZ` op `0,08 mm` (`< 0,1 mm`) te houden blijft het onderscheid tussen eenmalige `-DZ` (*Licht vochtig −14*) en aanhoudende `-DZ` (*Nat −32*) intact, terwijl restvocht toch natuurlijk doorwerkt naar de volgende 1–2 uren.
-- **Dauwpunt-luchtvochtigheidsvloer:** Bevat een verse METAR temperatuur (`temp`) en dauwpunt (`dewp`), dan wordt via de Magnus-formule de relatieve luchtvochtigheid berekend en als conservatieve ondergrens (`max(model, METAR RV)`) toegepast op het huidige uur (met `applied: true`).
+- **Dauwpunt-luchtvochtigheidsvloer:** Bevat een verse METAR luchttemperatuur ($T$) en dauwpunt ($T_d$) in °C, dan wordt via de Magnus-benadering de relatieve luchtvochtigheid berekend en als conservatieve ondergrens ($\max(\text{RV}_{\text{model}}, \text{RV}_{\text{METAR}})$) toegepast op het huidige uur (met `applied: true`):
+
+$$\text{RV}_{\text{METAR}} = \operatorname{round}\!\left(\operatorname{clamp}\!\left(100 \cdot \frac{\exp\!\left(\frac{17.625\,T_d}{243.04 + T_d}\right)}{\exp\!\left(\frac{17.625\,T}{243.04 + T}\right)},\; 0,\; 100\right)\right)$$
 - **Transparantie in de UI:** Wanneer METAR het huidige uurslot bijstuurt, vermeldt de Onroad-uitleg `Incl. METAR <ICAO> (<wxString>).`
 
 ### 2.6 Betrouwbaarheidsindicator
@@ -118,11 +126,31 @@ Een model telt als nat vanaf `0,2 mm`; spreiding is het verschil tussen het hoog
 
 ## 3. Fysieke Modder-Index (`0–100`)
 
-De Modder-Index schat per uur hoe nat of modderig onverharde paden liggen. Vier componenten worden opgeteld, vermenigvuldigd met een grondfactor en aangevuld met een opdooi-toeslag:
+De Modder-Index schat per uur hoe nat of modderig onverharde paden liggen. Vijf componenten worden opgeteld, vermenigvuldigd met een grondfactor $f_{\text{grond}}$ en aangevuld met een eventuele opdooi-toeslag $S_{\text{opdooi}}$:
 
-```
-modder = clamp((regen + bodem + motregen + vers) × grondfactor + opdooi, 0, 100)
-```
+$$\text{Modder} = \operatorname{round}\!\left(\operatorname{clamp}\!\left(\left(S_{\text{regen}} + S_{\text{bodem}} + S_{\text{motregen}} + S_{\text{vers}} + S_{\text{winter}}\right)\cdot f_{\text{grond}} + S_{\text{opdooi}},\; 0,\; 100\right)\right)$$
+
+#### Formules per component
+
+1. **Effectieve 7-daagse gewogen regen ($0\text{–}48$):**
+
+$$c_{\text{koud}} = \operatorname{clamp}\!\left(1 - \frac{\text{ET}_{0,72\text{u}} - 2}{8},\; 0.25,\; 1.0\right)$$
+
+$$R_w = R_{0\text{–}12} + 0.85\,R_{12\text{–}24} + 0.60\,R_{24\text{–}48} + 0.35\,R_{48\text{–}72} + 0.28\,c_{\text{koud}}\,R_{72\text{–}120} + 0.16\,c_{\text{koud}}\,R_{120\text{–}168}$$
+
+$$R_{\text{eff}} = \max\!\left(0,\; R_w - 0.75\,\text{ET}_{0,48\text{u}}\right), \qquad S_{\text{regen}} = \min\!\left(48,\; \frac{R_{\text{eff}}}{15}\cdot 48\right)$$
+
+2. **Meerlaags bodemvocht (`0–9 cm`, $0\text{–}30$):**
+
+$$\theta = 0.45\,\theta_{0\text{–}1} + 0.35\,\theta_{1\text{–}3} + 0.20\,\theta_{3\text{–}9}, \qquad S_{\text{bodem}} = 30 \cdot \operatorname{clamp}\!\left(\frac{\theta - 0.18}{0.40 - 0.18},\; 0,\; 1\right)$$
+
+3. **Natte uren ($0\text{–}12$), verse regen ($0\text{–}8$), winterverzadiging ($0$ of $6$) & opdooi ($0$ of $15$):**
+
+$$S_{\text{motregen}} = \min\!\left(12,\; 0.85\,N_{\text{nat},36\text{u}}\right), \qquad S_{\text{vers}} = \min\!\left(8,\; 2.5\,R_{6\text{u}}\right)$$
+
+$$S_{\text{winter}} = \begin{cases} 6 & \text{als } \theta \ge 0.35 \;\land\; \text{ET}_{0,48\text{u}} < 1.5 \;\land\; R_{48\text{u}} \ge 2.0 \\ 0 & \text{anders} \end{cases}, \qquad S_{\text{opdooi}} = \begin{cases} 15 & \text{als } T_{\min,12\text{u}} \le 0 \;\land\; T \ge 1.5 \;\land\; \theta \ge 0.30 \\ 0 & \text{anders} \end{cases}$$
+
+waarbij $N_{\text{nat},36\text{u}}$ het aantal uren in de voorbije 36u is met neerslag $\ge 0.1\text{ mm}$.
 
 | Component | Bereik | Formule / fysieke basis |
 | --- | --- | --- |
@@ -182,7 +210,15 @@ De moddertrend vergelijkt vandaag met morgen: vanaf `10` punten verschil toont d
 
 ## 4. Offroad / Gravel-score (`0–100`)
 
-Berekend over het ritvenster `[start, start + uren)`, vertrekkend vanaf **`100`**:
+Berekend over het ritvenster $[t_0, t_0 + H)$, vertrekkend vanaf **`100`**:
+
+$$S_{\text{offroad}} = \operatorname{clamp}\!\left(\min\!\left(100 - \operatorname{round}(0.62\,M_{\max}) - P_{\text{drempel}} - P_{\text{vorst}} - P_{\text{regen}} - P_{\text{wind}} - P_{\text{stoot}} - P_{\text{koude}} - P_{\text{donker}} - P_{\text{ontbr}},\; C_{\text{ernst}}\right),\; 0,\; 100\right)$$
+
+met:
+
+$$P_{\text{regen}} = \min\!\left(30,\; \operatorname{round}(12\,R_{\text{rit}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\!\left(18,\; \operatorname{round}(0.7\,(W_{\max} - 22))\right) & W_{\max} > 22 \\ 0 & W_{\max} \le 22 \end{cases}$$
+
+en noodweerplafond $C_{\text{ernst}} = 25$ bij onweer ($\text{WMO} \ge 95$), $35$ bij aanvriezende neerslag ($\text{WMO} \in \{56, 57, 66, 67\}$), anders $100$.
 
 | Factor | Aftrek |
 | --- | --- |
@@ -207,11 +243,9 @@ Wegfietsen is veel gevoeliger voor **nat asfalt**, **ijzel**, **mist** en **wind
 
 ### 5.1 Asfalt-droogmodel
 
-```
-dry_rate = (zon + wind) × temperatuurfactor × vochtigheidsfactor
-eff_r3   = max(0, regen_3u − 0,5 × dry_rate)
-eff_r6   = max(0, regen_6u − dry_rate)
-```
+$$d = (s_{\text{zon}} + s_{\text{wind}}) \cdot f_T \cdot f_H$$
+
+$$r_{3,\text{eff}} = \max\!\left(0,\; r_3 - 0.5\,d\right), \qquad r_{6,\text{eff}} = \max\!\left(0,\; r_6 - d\right)$$
 
 | Invoer | Waarden |
 | --- | --- |
@@ -236,25 +270,35 @@ Mist wordt bij het uur opgeteld: `−12` bij zicht onder `500 m`, `−6` onder `
 
 ### 5.3 Venster-aftrekken (vanaf `100`)
 
+$$S_{\text{onroad}} = \operatorname{clamp}\!\left(\min\!\left(100 - P_{\text{weg+mist}} - P_{\text{regen}} - P_{\text{unc}} - P_{\text{wind}} - P_{\text{stoot}} - P_{\text{koude}} - P_{\text{lucht}} - P_{\text{donker}} - P_{\text{ontbr}},\; C_{\text{plafonds}}\right),\; 0,\; 100\right)$$
+
+met:
+
+$$P_{\text{regen}} = \min\!\left(35,\; \operatorname{round}(14\,R_{\text{rit}})\right), \qquad P_{\text{wind}} = \begin{cases} \min\!\left(22,\; \operatorname{round}(0.8\,(W_{\max} - 14))\right) & W_{\max} > 14 \\ 0 & W_{\max} \le 14 \end{cases}$$
+
 | Factor | Aftrek |
 | --- | --- |
-| Slechtste uurlijkse wegdek + mist | zie 5.2 |
-| Totale regen tijdens de rit (mm) | `−min(35, round(regen_totaal × 14))` |
-| Model-onzekerheid | `0` tot `−14` (zie 2.3) |
-| Max. windsnelheid `> 18 km/u` | `−min(22, round((max_wind − 18) × 0,9))` |
+| Slechtste uurlijkse wegdek + mist ($P_{\text{weg+mist}}$) | zie 5.2 |
+| Totale regen tijdens de rit ($R_{\text{rit}}$ in mm) | `−min(35, round(regen_totaal × 14))` |
+| Model-onzekerheid ($P_{\text{unc}}$) | `0` tot `−14` (zie 2.3) |
+| Max. windsnelheid `> 14 km/u` ($P_{\text{wind}}$) | `−min(22, round((max_wind − 14) × 0,8))` |
 | Minstens één windstoot `>= 45 km/u` | `−12` |
 | Minimumtemperatuur `< 2 °C` | `−10` |
 | Klamme koude lucht: minstens één uur met `H >= 93` en `T < 10` | `−5` |
+| Verzadigde lucht op vochtig/nat wegdek (`H >= 93`, niet koud) | `−3` |
 | Start voor zonsopgang of eindigt na zonsondergang | `−10` |
 | Ontbrekende temperatuurdata in een uur | `−25` |
 | Ontbrekende neerslagdata in een uur | `−15` |
 
-### 5.4 Regenplafonds
+### 5.4 Scoreplafonds ($C_{\text{plafonds}}$)
 
 | Voorwaarde | Maximumscore |
 | --- | --- |
+| Onweer (`WMO >= 95`) | `25` |
+| Aanvriezende regen / motregen (`WMO 56/57/66/67`) | `35` |
 | Totale regen tijdens de rit `>= 0,2 mm` | `58` (hoogstens *Matig*) |
-| Wegdek licht vochtig of natter (`roadPen >= 10`) | `79` (hoogstens *Goed*) |
+| Nat wegdek of erger (`roadPen >= 32`) | `68` (hoogstens *Goed*) |
+| Wegdek licht vochtig (`roadPen >= 10`) | `79` (hoogstens *Goed*) |
 | Dagregen op de vertrekdatum `>= 1,0 mm` | `85` |
 | Dagregen op de vertrekdatum `>= 0,5 mm` | `90` |
 
@@ -340,7 +384,9 @@ Resultaten worden gegroepeerd in stukken van 5, 10 of 20 km (kortere routes in v
 RideCheck scant tot 72 uur vooruit voor vertrekken tussen `07:00` en `17:00` die niet vóór `zonsopgang − 30 min` starten en uiterlijk `zonsondergang + 15 min` aankomen.
 
 1. Start vanaf de Offroad- (gravel/MTB) of Onroad- (wegfiets) vensterscore.
-2. Is de gemiddelde wind `>= 12 km/u`, trek `round((tegen% − rug%) / 100 × min(12, 0,4 × gem_wind))` af. Een route met veel rugwind wint punten.
+2. Is de gemiddelde wind $\bar{W} \ge 12\text{ km/u}$, pas dan de tegen-/rugwindaanpassing toe (een route met veel rugwind wint punten):
+
+$$\Delta S_{\text{wind}} = -\operatorname{round}\!\left(\frac{\text{tegen}\% - \text{rug}\%}{100} \cdot \min\!\left(12,\; 0.4\,\bar{W}\right)\right)$$
 3. Trek `10` af bij vertrek vóór zonsopgang of aankomst na zonsondergang (bovenop de eventuele duisternis-aftrek in de vensterscore).
 
 Rangschikking: droge vensters (`volledige neerslagdata` en `< 0,2 mm`) krijgen een `+10` rangschikkingsbonus (gelijk aan de slimme ritplanner), daarna droogte, routescore, minste regen, minste tegenwind en vroegste tijd. De drie suggesties liggen waar mogelijk minstens 2 uur uit elkaar. De tegenwind-aanpassing geldt enkel voor deze top 3, niet voor de hoofdscorekaart van de route.
