@@ -1624,6 +1624,25 @@
        return applySevereWeatherCap(loc, startIdx, hours, computeOffroadScoreDetails(loc, startIdx, hours).score);
      }
 
+     // Zuivere droogfactorberekening op basis van zon, wind, temperatuur en luchtvochtigheid
+     // (in koud/vochtig winterweer droogt asfalt veel trager dan in de zomer).
+     function computeAsphaltDrying({ solar, wind, temp, hum, r3, r6 }) {
+       const solarTerm = solar >= 220 ? 0.9 : solar >= 100 ? 0.45 : 0.0;
+       const windTerm = wind >= 18 ? 0.5 : wind >= 10 ? 0.25 : 0.0;
+       const tempFactor = temp < 5 ? 0.25 : temp < 10 ? 0.45 : temp < 16 ? 0.75 : 1.0;
+       const humFactor = hum >= 95 ? 0.0 : hum >= 90 ? 0.10 : hum >= 82 ? 0.40 : hum >= 72 ? 0.70 : 1.0;
+       const dryRate = (solarTerm + windTerm) * tempFactor * humFactor;
+       return {
+         solarTerm,
+         windTerm,
+         tempFactor,
+         humFactor,
+         dryRate,
+         effR3: Math.max(0, r3 - dryRate * 0.5),
+         effR6: Math.max(0, r6 - dryRate),
+       };
+     }
+
      function computeAsphaltStatus(slot) {
        const finNum = (v, fb) => (typeof v === "number" && Number.isFinite(v) ? v : fb);
        const hasPrecipNow = typeof slot?.precip_mm === "number" && Number.isFinite(slot.precip_mm);
@@ -1645,15 +1664,9 @@
        const heavyDrizzle = wmo === 53 || wmo === 55 || wmo === 56 || wmo === 57;
        const lightDrizzle = wmo === 51;
 
-       // Droogfactor op basis van zon, wind, temperatuur en luchtvochtigheid
-       // (in koud/vochtig winterweer droogt asfalt veel trager dan in de zomer)
-       const solarTerm = solar >= 220 ? 0.9 : solar >= 100 ? 0.45 : 0.0;
-       const windTerm = wind >= 18 ? 0.5 : wind >= 10 ? 0.25 : 0.0;
-       const tempFactor = temp < 5 ? 0.25 : temp < 10 ? 0.45 : temp < 16 ? 0.75 : 1.0;
-       const humFactor = hum >= 95 ? 0.0 : hum >= 90 ? 0.10 : hum >= 82 ? 0.40 : hum >= 72 ? 0.70 : 1.0;
-       const dryRate = (solarTerm + windTerm) * tempFactor * humFactor;
-       const effR3 = Math.max(0, r3 - dryRate * 0.5);
-       const effR6 = Math.max(0, r6 - dryRate);
+       const {
+         solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6
+       } = computeAsphaltDrying({ solar, wind, temp, hum, r3, r6 });
        const makeBreakdown = (roadPenalty, trigger) => ({
          pNow, r3, r6, r12, r24, temp, hum, solar, wind, vis, wmo,
          solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6,

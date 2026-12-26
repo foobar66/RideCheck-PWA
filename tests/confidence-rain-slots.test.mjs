@@ -624,3 +624,43 @@ test("getRideAsphaltSummary prevents dense fog from masking a damp road in anoth
   loc.slots[0].onroad_scores = [88, 95];
   assert.equal(app.run("computeOnroadRideScore(appData.locations.grimbergen, 0, 2)"), 79);
 });
+
+test("computeAsphaltDrying covers all solar, wind, temp, humidity boundaries and clamping", () => {
+  const app = loadAppRuntime();
+  const runDry = (p) => app.run(`computeAsphaltDrying(${JSON.stringify(p)})`);
+
+  // Solar boundaries: 99, 100, 219, 220 W/m²
+  for (const [solar, exp] of [[99, 0], [100, 0.45], [219, 0.45], [220, 0.9]]) {
+    assert.equal(runDry({ solar, wind: 0, temp: 20, hum: 60, r3: 1, r6: 2 }).solarTerm, exp, `solar=${solar}`);
+  }
+  // Wind boundaries: 9, 10, 17, 18 km/h
+  for (const [wind, exp] of [[9, 0], [10, 0.25], [17, 0.25], [18, 0.5]]) {
+    assert.equal(runDry({ solar: 0, wind, temp: 20, hum: 60, r3: 1, r6: 2 }).windTerm, exp, `wind=${wind}`);
+  }
+  // Temperature boundaries: 4.9, 5, 9.9, 10, 15.9, 16 °C
+  for (const [temp, exp] of [[4.9, 0.25], [5, 0.45], [9.9, 0.45], [10, 0.75], [15.9, 0.75], [16, 1.0]]) {
+    assert.equal(runDry({ solar: 220, wind: 18, temp, hum: 60, r3: 1, r6: 2 }).tempFactor, exp, `temp=${temp}`);
+  }
+  // Humidity boundaries: 71, 72, 81, 82, 89, 90, 94, 95%
+  for (const [hum, exp] of [[71, 1.0], [72, 0.70], [81, 0.70], [82, 0.40], [89, 0.40], [90, 0.10], [94, 0.10], [95, 0.0]]) {
+    assert.equal(runDry({ solar: 220, wind: 18, temp: 20, hum, r3: 1, r6: 2 }).humFactor, exp, `hum=${hum}`);
+  }
+
+  // Fully saturated air (>=95% RH): dryRate = 0, residual rain unchanged
+  const sat = runDry({ solar: 500, wind: 30, temp: 25, hum: 95, r3: 0.4, r6: 0.8 });
+  assert.equal(sat.dryRate, 0);
+  assert.equal(sat.effR3, 0.4);
+  assert.equal(sat.effR6, 0.8);
+
+  // Fully dried asphalt: effR3 and effR6 clamp at 0 (never negative)
+  const dried = runDry({ solar: 300, wind: 20, temp: 22, hum: 50, r3: 0.2, r6: 0.5 });
+  assert.equal(dried.dryRate, 1.4);
+  assert.equal(dried.effR3, 0);
+  assert.equal(dried.effR6, 0);
+
+  // Full numerical precision preserved
+  const mid = runDry({ solar: 120, wind: 12, temp: 12, hum: 85, r3: 0.5, r6: 1.0 });
+  assert.ok(Math.abs(mid.dryRate - 0.21) < 1e-12);
+  assert.ok(Math.abs(mid.effR3 - 0.395) < 1e-12);
+  assert.ok(Math.abs(mid.effR6 - 0.79) < 1e-12);
+});

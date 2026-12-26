@@ -50,6 +50,7 @@ function loadFrontendHarness(htmlPath) {
       "scoreLabel",
       "hmToMinutes",
       "hasContiguousWindow",
+      "computeAsphaltDrying",
       "computeAsphaltStatus",
       "getRideAsphaltSummary",
       "computeWorstAsphaltStatus",

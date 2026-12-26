@@ -97,6 +97,7 @@ for (const target of targets) {
         "roundRainMm",
         "isWetRainMm",
         "formatRainMm",
+        "computeAsphaltDrying",
         "computeAsphaltStatus",
         "computeModelUncertaintyPenalty",
         "isFutureForecastSlot",
