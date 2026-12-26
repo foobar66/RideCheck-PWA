@@ -437,3 +437,67 @@ test("getSevereWeatherCap centralizes thunderstorm (25) and freezing (35) caps a
   assert.ok(offAlreadyLow.score <= 25);
   assert.ok(!offAlreadyLow.rows.some(r => r[1] === "max 25" || r[1] === "max 35"));
 });
+
+test("getOffroadScoreCap covers all mud/rain thresholds and preserves cap-before-wind ordering", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+
+  // Exhaustive boundary table for getOffroadScoreCap
+  const cases = [
+    [9, false, null],
+    [10, false, { limit: 89, reason: "mud10" }],
+    [19, false, { limit: 89, reason: "mud10" }],
+    [20, false, { limit: 79, reason: "mud20" }],
+    [39, false, { limit: 79, reason: "mud20" }],
+    [40, false, { limit: 59, reason: "mud40" }],
+    [0, true, { limit: 59, reason: "rain" }],
+    [40, true, { limit: 59, reason: "mud40" }],
+  ];
+  for (const [mud, isWet, expected] of cases) {
+    const res = app.run(`getOffroadScoreCap(${mud}, ${isWet})`);
+    if (expected === null) {
+      assert.equal(res, null, `mud=${mud}, isWet=${isWet}`);
+    } else {
+      assert.deepEqual({ limit: res.limit, reason: res.reason }, expected, `mud=${mud}, isWet=${isWet}`);
+    }
+  }
+
+  const setupWindow = (mudScore, rainMm, windKmh = 10) => {
+    for (let i = 0; i <= 2; i++) {
+      loc.slots[i].precip_mm = i === 1 ? rainMm : 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: windKmh, gusts_kmh: windKmh + 5, bft: 2 };
+      loc.slots[i].mud = { score: mudScore, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+    }
+  };
+
+  // Cap-before-wind ordering check: mud 40 -> capped to 59, then wind 32 km/h (-7) -> 52/100
+  setupWindow(40, 0, 32);
+  const mudWind = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(mudWind.score, 52);
+  assert.ok(mudWind.rows.some(r => r[1] === "max 59" && r[0].includes("modder ≥40")));
+
+  // Mud 40 + rain uses mud40 label
+  setupWindow(40, 0.5, 10);
+  const mudAndRain = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(mudAndRain.score, 59);
+  assert.ok(mudAndRain.rows.some(r => r[1] === "max 59" && r[0].includes("modder ≥40")));
+
+  // Mud 0 + rain uses active rain label
+  setupWindow(0, 0.2, 10);
+  const rainOnly = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(rainOnly.score, 59);
+  assert.ok(rainOnly.rows.some(r => r[1] === "max 59" && r[0].includes("regen tijdens rit")));
+
+  // Mud 9 (no cap -> 94), mud 10 (cap 89), mud 20 (cap 79)
+  setupWindow(9, 0, 10);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 94);
+  setupWindow(10, 0, 10);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 89);
+  setupWindow(20, 0, 10);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 79);
+});

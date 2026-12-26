@@ -71,6 +71,7 @@ function loadFrontendHarness(htmlPath) {
       "isFreezingPrecipitation",
       "getSevereWeatherFlags",
       "getSevereWeatherCap",
+      "getOffroadScoreCap",
       "getRideWeatherExtremes",
       "applySevereWeatherCap",
       "rankRideCandidates",

@@ -451,6 +451,14 @@
        return null;
      }
 
+     function getOffroadScoreCap(mudScore, isWet) {
+       if (mudScore >= 40) return { limit: 59, reason: "mud40" };
+       if (isWet) return { limit: 59, reason: "rain" };
+       if (mudScore >= 20) return { limit: 79, reason: "mud20" };
+       if (mudScore >= 10) return { limit: 89, reason: "mud10" };
+       return null;
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1522,29 +1530,34 @@
          `−${rPen}`,
          `${Number(rainTotal.toFixed(2))} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
        ]);
-       if ((mudScore >= 40 || rain.isWet) && score > 59) {
-         score = 59;
-         rows.push([
-           mudScore >= 40
-             ? tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)")
-             : tr("Plafond regen tijdens rit (≥0,2 mm)", "Active ride rain cap (≥0.2 mm)"),
-           "max 59",
-           tr("Vochtig/plassen of regen kan nooit 'Goed' zijn", "Wet/puddles or active rain cannot rate 'Good'")
-         ]);
-       } else if (mudScore >= 20 && score > 79) {
-         score = 79;
-         rows.push([
-           tr("Plafond licht vochtige ondergrond (modder ≥20)", "Slightly damp trail cap (mud ≥20)"),
-           "max 79",
-           tr("Enkel volledig droge paden (<20) scoren 'Zeer goed'", "Only fully dry trails (<20) rate 'Very good'")
-         ]);
-       } else if (mudScore >= 10 && score > 89) {
-         score = 89;
-         rows.push([
-           tr("Plafond niet langdurig kurkdroog (modder ≥10)", "Not prolonged bone-dry cap (mud ≥10)"),
-           "max 89",
-           tr("Enkel langdurig 100% droge paden (<10) scoren 'Uitstekend'", "Only prolonged 100% dry trails (<10) rate 'Excellent'")
-         ]);
+       const offroadCap = getOffroadScoreCap(mudScore, rain.isWet);
+       if (offroadCap && score > offroadCap.limit) {
+         score = offroadCap.limit;
+         if (offroadCap.reason === "mud40") {
+           rows.push([
+             tr("Plafond vochtig/plassen (modder ≥40)", "Wet/puddles cap (mud ≥40)"),
+             "max 59",
+             tr("Vochtig/plassen of regen kan nooit 'Goed' zijn", "Wet/puddles or active rain cannot rate 'Good'")
+           ]);
+         } else if (offroadCap.reason === "rain") {
+           rows.push([
+             tr("Plafond regen tijdens rit (≥0,2 mm)", "Active ride rain cap (≥0.2 mm)"),
+             "max 59",
+             tr("Vochtig/plassen of regen kan nooit 'Goed' zijn", "Wet/puddles or active rain cannot rate 'Good'")
+           ]);
+         } else if (offroadCap.reason === "mud20") {
+           rows.push([
+             tr("Plafond licht vochtige ondergrond (modder ≥20)", "Slightly damp trail cap (mud ≥20)"),
+             "max 79",
+             tr("Enkel volledig droge paden (<20) scoren 'Zeer goed'", "Only fully dry trails (<20) rate 'Very good'")
+           ]);
+         } else if (offroadCap.reason === "mud10") {
+           rows.push([
+             tr("Plafond niet langdurig kurkdroog (modder ≥10)", "Not prolonged bone-dry cap (mud ≥10)"),
+             "max 89",
+             tr("Enkel langdurig 100% droge paden (<10) scoren 'Uitstekend'", "Only prolonged 100% dry trails (<10) rate 'Excellent'")
+           ]);
+         }
        }
        if (maxWind > 22) {
          const wPen = Math.min(18, Math.round((maxWind - 22) * 0.7));
