@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+rm -f volledige_test_dump.txt
+python3 - <<'PY'
+import pathlib
+
+files = sorted(
+    p for p in pathlib.Path("tests").rglob("*")
+    if p.is_file() and p.suffix in (".mjs", ".js")
+)
+
+with open("volledige_test_dump.txt", "w", encoding="utf-8") as out_f:
+    for p in files:
+        raw = p.read_text(encoding="utf-8").strip()
+        out_f.write(f"FILE: {p.as_posix()}\n{raw}\n\n")
+PY

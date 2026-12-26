@@ -1,0 +1,421 @@
+# Scoring & Weather Methodology
+
+RideCheck computes its scores transparently in the browser: the weather engine lives in [`public/engine.js`](../public/engine.js), and the ride planner, wind advice and GPX analysis live in [`public/app.js`](../public/app.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty** and **tailwind return routing** across your chosen ride duration.
+
+`engine.js` is a port of `ride_check.scm`. On private hosts the payload comes from that server backend instead; this document describes the JavaScript implementation.
+
+---
+
+## 1. Data Sources
+
+| Data | Source | Range |
+| --- | --- | --- |
+| Hourly weather, soil moisture, ET₀, radiation, visibility | Open-Meteo Forecast | 7 past days + 6 forecast days |
+| Precipitation and weather code per model | Open-Meteo (4 models) | 6 forecast days |
+| Radar / nowcast | Buienradar (Benelux) or Open-Meteo `minutely_15` | about 2–3 h |
+| Ground observations (Belgium) | KMI/RMI automatic weather stations | recent hours |
+| Air quality and pollen | Open-Meteo Air Quality | 5 days |
+
+The model, air-quality, radar and KMI requests are optional: if one fails, the payload is still built without it. On public hosts a normal start can reuse a forecast saved less than 15 minutes ago. See the [user guide](../README.md#7-riding-offline) for offline recovery.
+
+---
+
+## 2. Multi-Model Precipitation Consensus & Radar
+
+RideCheck blends four models per region:
+
+- **Europe** (`34–72° N`, `15° W – 35° E`): `knmi_seamless` (KNMI HARMONIE), `meteofrance_seamless` (AROME), `icon_eu` (DWD ICON-EU), `ecmwf_ifs025` (ECMWF IFS)
+- **Elsewhere**: `gfs_seamless` (NOAA GFS / HRRR), `icon_global` (DWD ICON Global), `ecmwf_ifs025` (ECMWF IFS), `gem_seamless` (Environment Canada GEM)
+
+Only the current and future hours are blended. Past hours keep the primary Open-Meteo values (plus KMI calibration, see 2.4).
+
+### 2.1 Median and weather code
+
+For each hour, precipitation is the **median** of the available models. The weather code then follows the blended amount:
+
+| Blended precipitation | Weather code used |
+| --- | --- |
+| `< 0.15 mm` and `>= 2` models report drizzle (WMO `51–57`) | Median drizzle code, so mist and drizzle are not hidden |
+| `< 0.15 mm`, otherwise | Median of the dry codes (`< 51`); if every model code is wet and the base code is wet too, `2` (partly cloudy) |
+| `>= 0.15 mm` | Median of the wet codes (`>= 51`), or of all codes if none is wet |
+
+### 2.2 Radar override
+
+Radar replaces the model median when it is `>= 0.05 mm` **and** higher than that median. If the radar value is `>= 0.08 mm` and the weather code is still dry, the code becomes `61` (light rain, from `0.5 mm`) or `51` (light drizzle).
+
+- **Benelux** (`49.4–53.6° N`, `2.5–7.3° E`): Buienradar 5-minute data via `/api/buienradar`, summed per hour
+- **Elsewhere, or if Buienradar fails**: Open-Meteo `minutely_15` (next 3 hours), summed per hour
+
+### 2.3 Model uncertainty penalty (`0–14 pts`)
+
+Used by the Onroad score when individual models see rain that the median may hide. RideCheck takes the largest number of models predicting `>= 0.2 mm` in any single hour of `[start − 1h, end)`. Radar does not count as a model.
+
+| Models seeing rain | Raw penalty |
+| --- | --- |
+| `0` | `0` |
+| `1` | `8` |
+| `2` or more | `14` |
+
+The penalty is reduced by `round(rain_total × 14)`, floored at `0`, so rain that is already counted is not penalised twice.
+
+### 2.4 KMI / RMI ground-station calibration (Belgium)
+
+Within the Belgian bounding box (`49.45–51.55° N`, `2.5–6.45° E`), RideCheck requests station data from `/api/kmi-obs`. The proxy selects from the 14 official KMI/RMI Automatic Weather Stations within **35 km** (`opendata.meteo.be`, `aws:aws_1hour`, CC BY 4.0), with a 10-minute edge cache per station.
+
+- Hourly rainfall for past and current hours is max-blended: `max(model, KMI)`.
+- Relative humidity is max-blended for the current hour only. If there is no station row for that hour yet, the latest observation is used.
+
+The result feeds both the Mud Index and the asphalt model. The active station and its measurements appear in the **Models & radar** modal.
+
+### 2.5 Confidence indicator
+
+The ride checks show how much the models agree on the ride total. This is informational and does not change the score. It needs at least two models covering every hour of the window.
+
+| Indicator | Condition (the first matching row applies) |
+| --- | --- |
+| Warning: radar sees rain | All models dry, radar total `>= 0.2 mm` |
+| High confidence | All dry with spread `< 0.2 mm` and ride total `< 0.2 mm`, or all wet with spread `<= 1.5 mm` |
+| Medium confidence | Only one model differs on wet/dry with spread `<= 2.5 mm`, or all wet with spread `<= 3.5 mm` |
+| Low confidence | Everything else |
+
+A model counts as wet from `0.2 mm`; spread is the difference between the highest and lowest model total.
+
+---
+
+## 3. Physical Mud Index (`0–100`)
+
+The Mud Index estimates how wet or muddy unpaved trails are at each hour. Four components are added, multiplied by a soil factor, and topped with a thaw penalty:
+
+```
+mud = clamp((rain + soil + drizzle + fresh) × soil_factor + thaw, 0, 100)
+```
+
+| Component | Range | Formula / physical basis |
+| --- | --- | --- |
+| **1. Effective 7-day rain** | `0–48` | Weighted rain windows minus `0.75 × ET₀` of the last 48 h. Maximum reached at `15 mm` effective rain. |
+| **2. Soil moisture (`0–9 cm`)** | `0–30` | `0–1 cm` (45 %), `1–3 cm` (35 %), `3–9 cm` (20 %), scaled linearly from `0.18` (dry) to `0.40 m³/m³` (saturated), plus a `+6` winter low-evaporation boost when `soil ≥ 0.35`, `ET₀ 48h < 1.5 mm`, and `rain 48h ≥ 2 mm`. |
+| **3. Sustained drizzle / wet hours** | `0–12` | `0.85 pts` per hour with `>= 0.1 mm` in the last 36 h. |
+| **4. Fresh rain boost** | `0–8` | `2.5 pts` per mm in the last 6 h. |
+
+Rain window weights:
+
+| Age of rain | Weight |
+| --- | --- |
+| `0–12 h` | `1.00` |
+| `12–24 h` | `0.85` |
+| `24–48 h` | `0.60` |
+| `48–72 h` | `0.35` |
+| `72–120 h` | `0.28 × coldFactor` |
+| `120–168 h` | `0.16 × coldFactor` |
+
+`coldFactor = clamp(1 − (ET₀_72h − 2) / 8, 0.25, 1.0)`. Older rain therefore lingers in cold, dull weather (72 h ET₀ of 2 mm or less) and fades in warm, sunny weather (8 mm or more).
+
+For future hours the index uses the blended forecast precipitation.
+
+### 3.1 Soil factor
+
+| Context | Soil factor |
+| --- | --- |
+| Default (sandy loam, *zandleem*) | `1.00` |
+| Within 4 km of Grimbergen | `1.02` |
+| GPX mud profile: sandy soil (*zandgrond*) | `0.80` |
+| GPX mud profile: loam (*leem*) | `1.12` |
+
+The sandy and loam factors come from a table of Flemish Brabant municipalities (section 8.4).
+
+### 3.2 Frost and thaw
+
+- **Frozen / ice risk**: temperature `<= 0.5 °C` and mud score `>= 35`.
+- **Thaw mud (`+15 pts`)**: minimum temperature of the last 12 h `<= 0 °C`, current temperature `>= 1.5 °C`, and weighted `0–9 cm` soil moisture `>= 0.30`. The penalty is added after the soil factor.
+
+### 3.3 Mud levels
+
+| Score | Label |
+| --- | --- |
+| `0–19` | Dry & fast |
+| `20–39` | Slightly damp |
+| `40–59` | Wet / puddles |
+| `60–79` | Muddy |
+| `80–100` | Soaked / heavy mud |
+
+The frozen and thaw states override these labels.
+
+### 3.4 Trend and surface estimates
+
+The mud trend compares today with tomorrow: a change of `10` points or more shows as drying out or getting wetter. The per-surface figures are simple multiples of the current mud score (corrected for soil type): gravel `× 0.55`, sand `× 0.80`, sandy loam `× 1.00`, loam/woods `× 1.12`.
+
+---
+
+## 4. Offroad / Gravel Score (`0–100`)
+
+Calculated over the ride window `[start, start + hours)`, starting from **`100`**:
+
+| Factor | Penalty |
+| --- | --- |
+| Peak mud index in window (`max_mud`) | `−round(max_mud × 0.62)` |
+| Heavy-mud tier (highest applicable only) | `−4` (`>= 45`), `−8` (`>= 60`), `−12` (`>= 75`) |
+| Any hour frozen with mud `>= 35` | `−18` |
+| Total rain during ride (mm) | `−min(30, round(rain_total × 12))` |
+| Max wind speed `> 22 km/h` | `−min(18, round((max_wind − 22) × 0.7))` |
+| Any gust `>= 45 km/h` | `−10` |
+| Minimum temperature `< 2 °C` | `−10` |
+| Starts before sunrise or ends after sunset | `−10` |
+| Temperature missing for any hour | `−25` |
+| Precipitation missing for any hour | `−15` |
+
+The Offroad score has no model uncertainty penalty.
+
+---
+
+## 5. Onroad / Road Bike Score (`0–100`)
+
+Road cycling is far more sensitive to **wet asphalt**, **black ice**, **fog** and **wind** than to forest mud.
+
+### 5.1 Asphalt drying model
+
+```
+dry_rate = (solar + wind) × temperature_factor × humidity_factor
+eff_r3   = max(0, rain_3h − 0.5 × dry_rate)
+eff_r6   = max(0, rain_6h − dry_rate)
+```
+
+| Input | Values |
+| --- | --- |
+| Solar | `0.9` (`>= 220 W/m²`), `0.45` (`>= 100 W/m²`), else `0` |
+| Wind | `0.5` (`>= 18 km/h`), `0.25` (`>= 10 km/h`), else `0` |
+| Temperature factor | `0.25` (`< 5 °C`), `0.45` (`< 10 °C`), `0.75` (`< 16 °C`), else `1.0` |
+| Humidity factor | `0.0` (`>= 95 %`), `0.10` (`>= 90 %`), `0.40` (`>= 82 %`), `0.70` (`>= 72 %`), else `1.0` |
+
+### 5.2 Road surface penalty per hour
+
+The first matching row applies. `P` is precipitation in that hour, `T` temperature (°C), `H` relative humidity, `rN` rain over the last N hours in mm. Light drizzle is WMO `51`; heavy drizzle is `53`, `55`, `56` or `57`.
+
+| Penalty | State | Triggers (any one) |
+| --- | --- | --- |
+| `−55` | Ice risk | `T <= 1` and (`P >= 0.05`, `eff_r3 >= 0.15`, `eff_r6 >= 0.3`, `H >= 90` or any drizzle) |
+| `−40` | Soaked / puddles | `P >= 0.5`; `eff_r3 >= 1.5`; `eff_r6 >= 3.0` |
+| `−28` | Wet road | `P >= 0.1`; `eff_r3 >= 0.3`; `eff_r6 >= 1.0`; heavy drizzle and `H >= 85`; `H >= 93`, `T < 10` and (`r6 >= 0.4` or `r12 >= 1.0`); `r24 >= 5`, `T < 10`, `H >= 78`; `r24 >= 3`, `T < 6`, `H >= 82` |
+| `−14` | Damp / slow drying | `eff_r6 >= 0.35`; heavy drizzle; light drizzle and `H >= 88`; `r6 >= 0.4`, `H >= 82`, `T < 12`; `r12 >= 0.8`, `T < 10`, `H >= 85`; `H >= 93`, `solar < 100` and (`r6 >= 0.2`, `r12 >= 0.6` or `r24 >= 2.0`) |
+| `−10` | Residual damp spots | `P >= 0.05`; `eff_r3 >= 0.1`; `eff_r6 >= 0.2`; light drizzle; `r12 >= 0.4`, `T < 12`, `H >= 78`; `r24 >= 0.8`, `T < 10`, `H >= 85`; `r24 >= 1.5`, `T < 8`, `H >= 65`; `r24 >= 2`, `T < 12`, `H >= 72`; `r24 >= 4`, `T < 10`; `H >= 95`, `solar < 80` and (`r24 >= 0.5` or (`H >= 97` and `wind < 12`)) |
+
+Fog is added to the hour's penalty: `−12` below `500 m` visibility, `−6` below `1000 m`. The window uses its **worst** hour.
+
+### 5.3 Window penalties (starting from `100`)
+
+| Factor | Penalty |
+| --- | --- |
+| Worst hourly road surface + fog | see 5.2 |
+| Total rain during ride (mm) | `−min(35, round(rain_total × 14))` |
+| Model uncertainty | `0` to `−14` (see 2.3) |
+| Max wind speed `> 18 km/h` | `−min(22, round((max_wind − 18) × 0.9))` |
+| Any gust `>= 45 km/h` | `−12` |
+| Minimum temperature `< 2 °C` | `−10` |
+| Clammy air: any hour with `H >= 93` and `T < 10` | `−5` |
+| Starts before sunrise or ends after sunset | `−10` |
+| Temperature missing for any hour | `−25` |
+| Precipitation missing for any hour | `−15` |
+
+### 5.4 Rain caps
+
+| Condition | Maximum score |
+| --- | --- |
+| Total rain during ride `>= 0.2 mm` | `58` (*Fair* at best) |
+| Road surface damp or worse (`roadPen >= 10`) | `79` (*Good* at best) |
+| Rain on the departure date `>= 1.0 mm` | `85` |
+| Rain on the departure date `>= 0.5 mm` | `90` |
+
+### 5.5 Score labels
+
+| Score | Label |
+| --- | --- |
+| `90–100` | Excellent |
+| `80–89` | Very good |
+| `60–79` | Good |
+| `40–59` | Fair |
+| `20–39` | Poor |
+| `0–19` | Very poor |
+
+Score colours use their own thresholds: green `>= 75`, light green `>= 55`, yellow `>= 40`, red below.
+
+---
+
+## 6. Wind & Tailwind Departure Advisor
+
+The advisor recommends heading out **into** the wind you expect on the way back, so you ride home with a tailwind.
+
+- **Return moment**: `start + max(1, round(hours / 2))`.
+- **Departure heading**: the wind's origin direction at the return moment; the return heading is that `+ 180°`.
+- **Calm return**: if the return wind is `< 8 km/h` while departure wind is `>= 8 km/h`, the departure wind sets the heading.
+- **No forecast for the return moment**: the departure wind sets the heading.
+- **Light wind**: departure `< 8 km/h` and return `< 10 km/h` means any direction is fine.
+- A shift of **`>= 35°`** shows an explicit note; a gust **`>= 45 km/h`** anywhere in the window shows a warning.
+
+The engine also stores a per-hour wind advice, used by the 5-day forecast. It looks **2 hours** ahead and needs `>= 10 km/h` at departure for the calm-return rule.
+
+---
+
+## 7. Choosing Ride Times
+
+### 7.1 Ride planner and best time of day
+
+Candidate windows must be consecutive hours on one date that:
+
+- start no earlier than `07:00` and `sunrise − 30 min` (today: from the next full hour);
+- start before `18:00` and before sunset;
+- end no later than `sunset + 15 min`.
+
+Candidates are ranked by: **dry first** (`< 0.2 mm`, complete data), then score, least rain and earliest time. In *best* mode the score is the higher of Offroad and Onroad.
+
+- The **planner** shows the top 3, at least 2 hours apart on the same day.
+- **Best time of day** takes the longest dry window up to your chosen duration. If there is no dry window, it takes the best-ranked window of the longest duration that fits.
+
+### 7.2 5-day forecast
+
+The daily cards use a simpler **2-hour** calculation. Hours start at `07:00` or `sunrise − 30 min` (whichever is later), before `18:00`, ending by `sunset + 15 min`; if none fits 2 hours, 1-hour fits are tried, then all remaining hours.
+
+It differs from the window scores in sections 4 and 5:
+
+- no darkness penalty;
+- drizzle weather codes are not considered in the road surface penalty;
+- Onroad is the lower of the two hourly scores, each using the combined 2-hour rain and wind.
+
+The card shows the hour with the highest `max(Offroad, Onroad)`, plus the number of consecutive dry hours (`< 0.05 mm`) from then until sunset (at most 12).
+
+---
+
+## 8. GPX Route Analysis
+
+### 8.1 Ride duration
+
+The average speed recorded in the GPX is used if it is between `8` and `45 km/h`. Otherwise: gravel `21`, MTB `17`, road `25 km/h`. Scores use the duration rounded up to whole hours.
+
+### 8.2 Headwind and tailwind
+
+Each track segment is compared with the wind at the estimated passage hour, using the angle between riding direction and wind origin:
+
+| Angle | Classification |
+| --- | --- |
+| `<= 60°` | Headwind |
+| `60–120°` | Crosswind |
+| `>= 120°` | Tailwind |
+
+Results are grouped in stretches of 5, 10 or 20 km (routes shorter than four stretches are split in quarters). Once the mud profile has loaded, local wind and temperature along the route are used, and rain is the higher of the local and selected-location values.
+
+### 8.3 Best departure times (top 3)
+
+RideCheck scans up to 72 hours ahead, for departures between `07:00` and `17:00` that start no earlier than `sunrise − 30 min` and arrive by `sunset + 15 min`.
+
+1. Start from the Offroad (gravel/MTB) or Onroad (road) window score.
+2. If average wind is `>= 12 km/h`, subtract `round((head% − tail%) / 100 × min(12, 0.4 × avg_wind))`. A tailwind-heavy route gains points.
+3. Subtract `10` if you leave before sunrise or arrive after sunset. This comes **on top of** the darkness penalty already in the window score.
+
+Ranking: dry windows (`complete rain data` and `< 0.2 mm`) receive a `+10` ranking bonus (matching the smart planner), then dry flag, route score, least rain, least headwind, and earliest time. The three picks are at least 2 hours apart where possible.
+
+The headwind adjustment applies to these three suggestions only, not to the route's main score card.
+
+### 8.4 Mud profile along the route
+
+For gravel and MTB routes, RideCheck samples `round(distance_km / 15) + 1` points (minimum 3, maximum 6) in one batched Open-Meteo request, cached per route. Each point's Mud Index is computed at its estimated passage time with the full 7-day model of section 3.
+
+The soil factor comes from the nearest Flemish Brabant municipality within 12 km; farther away it defaults to sandy loam (`1.00`). The muddiest section is highlighted when it scores `>= 55` or at least `12` points above the driest section.
+
+On public hosts the profile uses plain Open-Meteo data, without model consensus, radar or KMI calibration. It does not change the route score.
+
+### 8.5 Surface breakdown
+
+RideCheck automatically shares up to 250 route points with Valhalla via `/api/surface` for surface analysis. Open-Meteo receives 3 to 6 route points for weather and mud forecasts. The browser computes the scores locally.
+
+---
+
+## 9. Ride Checks & Advice
+
+These messages accompany a ride window and do not change the score.
+
+| Check | Thresholds |
+| --- | --- |
+| Rain | Dry `< 0.2 mm`; warning `< 1.5 mm`; alert from `1.5 mm` |
+| Light | Warning before sunrise, after sunset, or ending within 30 min of sunset |
+| Wind chill | Only hours with `T <= 10` and wind `>= 12 km/h`, computed with wind `+ 20 km/h` riding speed. Warning `<= 4 °C`, alert `<= −3 °C` |
+| Air quality | Warning from European AQI `60`, alert from `80` |
+| Pollen | Warning at *high*, alert at *very high* |
+
+When location and sun times allow, the app also estimates civil twilight (sun 6° below the horizon). In sufficiently bright weather, the dashboard can warn of low sun at 1–18° above the horizon and show its compass direction. The GPX warning also accounts for the distance ridden within 35° of the sun’s direction. These messages guide visibility and lighting choices. The scoring rules use departure before sunrise or arrival after sunset, as described in the window scores and GPX ranking above.
+
+Clothing advice follows the lowest apparent temperature in bands `< 2`, `< 8`, `< 13`, `< 18` and `>= 18 °C`, plus rain and lights where needed. Equipment and tyre-pressure tips follow the mud score (`20`, `45`, `75`) and road wetness; food and drink follow ride duration and temperature.
+
+### Air quality classes
+
+| European AQI | Class |
+| --- | --- |
+| `< 20` | Good |
+| `20–39` | Fair |
+| `40–59` | Moderate |
+| `60–79` | Poor |
+| `>= 80` | Very poor |
+
+### Pollen levels (grains/m³, lower bounds)
+
+| Species | Low | Moderate | High | Very high |
+| --- | --- | --- | --- | --- |
+| Grass | `1` | `10` | `50` | `150` |
+| Birch, alder | `1` | `20` | `80` | `200` |
+| Mugwort, ragweed | `1` | `10` | `30` | `100` |
+
+### Tyre pressure guide (`public/app.js`)
+
+Clicking **🛞 Tyre pressure ↗** under **Gear** opens a modal with front/rear bar tables (`F … · R …`, localized as `V / A`, `AV / AR`, `V / H`, `D / T`) for rider weights `50 / 60 / 70 / 80 / 90 kg` across three bike categories. Base rear pressure uses total system weight (`W_total = W_rider + bike/gear`) and inverse power-law scaling with tyre width (approximating the 15% tyre-drop principle):
+
+| Category | Widths | Bike + gear | Base rear formula (bar) | Front offset | Rounding / clamp |
+| --- | --- | --- | --- | --- | --- |
+| **Road bike (inner tube)** | `25 / 28 / 30 mm` | `+9 kg` | `(1.8 + 0.05 * W_total) * (28 / b)^1.65` | `rear - 0.30` | `0.1 bar` (`3.0–8.5` rear, min `2.8` front) |
+| **Gravel 700c (tubeless)** | `40 / 45 / 50 mm` | `+10 kg` | `(0.85 + 0.022 * W_total) * (45 / b)^1.5` | `rear - 0.20` | `0.05 bar` (min `1.30` rear / `1.15` front) |
+| **MTB 29" (tubeless)** | `2.25" / 2.35" / 2.40"` | `+12 kg` | `(0.55 + 0.014 * W_total) * (2.35 / b_inch)^1.4` | `rear - 0.15` | `0.05 bar` (min `1.00` rear / `0.90` front) |
+
+#### Automatic slot-based adjustments
+
+Each table automatically applies a pressure delta based on the selected ride slot's road surface (`asphalt.level`), ride rain (`rainTotal`), and mud index (`mudView.score`):
+
+| Category | Condition | Applied delta |
+| --- | --- | --- |
+| **Road bike** | Icy road risk (`icy`) | `−0.5 bar` |
+| **Road bike** | Wet / puddles or ride rain `>= 0.2 mm` | `−0.3 bar` |
+| **Road bike** | Damp road (`damp`) | `−0.2 bar` |
+| **Road bike** | Dry asphalt | `0.0 bar` |
+| **Gravel 700c** | Mud index `>= 60` | `−0.25 bar` |
+| **Gravel 700c** | Mud index `>= 40` | `−0.15 bar` |
+| **Gravel 700c** | Mud index `< 20` and dry asphalt | `+0.15 bar` |
+| **MTB 29"** | Mud index `>= 60` | `−0.15 bar` |
+| **MTB 29"** | Mud index `>= 40` | `−0.10 bar` |
+| **MTB 29"** | Mud index `< 20` | `+0.10 bar` |
+
+Manual correction hints are shown beneath each table (road tubeless `−0.3 to −0.5 bar`, rough tarmac/cobbles `−0.3 to −0.5 bar`, hookless rim `5.0 bar` max; gravel inner tubes `+0.3 bar`, tarmac/hardpack `+0.2 to +0.3 bar`, bikepacking luggage weight; MTB inner tubes `+0.2 to +0.3 bar`, firm tracks/tarmac `+0.15 to +0.2 bar`, trail casing/insert `−0.1 bar` or light XC/rocks `+0.1 bar`).
+
+---
+
+## 10. Score Range, Caps & Non-Uniqueness
+
+### 10.1 Are there any "gaps" between 0 and 100?
+
+**No.** Mathematically, **every integer from `0` to `100` is reachable** for both Offroad (`computeOffroadScore`) and Onroad (`computeOnroadScore`) across all possible input combinations (`0` unreachable values).
+
+In practice, however, you will notice **jumps** caused by hard upper caps (`Math.min(score, ...)`) and discrete tier penalties:
+
+- **Offroad**: `mud_score >= 10` caps at `89`; `>= 20` caps at `79`; `>= 40` or `precip >= 0.2 mm` caps at `59`. Additional step penalties apply at mud tiers `45` (`−4`), `60` (`−8`), `75` (`−12`) and frozen mud (`−18`).
+- **Onroad**: `day_rain >= 0.5 mm` caps at `90`; `>= 1.0 mm` caps at `85`; damp/wet asphalt (`road_penalty >= 10`) caps at `79`; active rain (`precip >= 0.2 mm`) caps at `58`.
+- **Severe weather safety caps (both modes, also after GPX wind adjustments)**: thunderstorm (`WMO >= 95` / `⛈️`) caps at **`25`**; freezing rain/drizzle (`WMO 56, 57, 66, 67`) caps at **`35`**.
+- **Temporal rain alignment**: because Open-Meteo `precipitation` at hour `t` represents the preceding hour (`t − 1` to `t`), ride windows `[start, start + hours)` evaluate precipitation at `slots[start + 1 .. start + hours]` (matching Buienradar/minutely-15 end-of-hour alignment), while temperature, wind, and mud history use `start .. start + hours − 1`.
+
+Because of these caps, a slightly damp road can never score `82` or `88` (everything is clamped to `79`), whereas dry conditions with varying wind can still produce those intermediate values.
+
+### 10.2 Is each score a unique parameter combination?
+
+**No.** Both scoring functions are **many-to-one**: thousands of distinct weather combinations map to the exact same integer score:
+
+1. **Many-to-one compression**: `6` (Offroad) to `13` (Onroad) input parameters are compressed into a single `0–100` integer.
+2. **Interchangeable penalties**: different weather factors can sum to the same total deduction. For example, **Onroad = `79`** can result from:
+   - Dry road + strong wind (`~41 km/h`, `−21` pts) → **`79`**
+   - Dry road + cold `< 2 °C` (`−10` pts) + moderate wind (`~30 km/h`, `−11` pts) → **`79`**
+   - Slightly damp road (`road_penalty = 10`) → clamped to **`79`**
+3. **Clamping at the top and bottom**: any situation with `>= 0.2 mm/h` rain or `mud_score >= 40` is compressed onto **`59`** (Offroad) or **`58`** (Onroad), and any combination with `>= 100` total penalty points collapses onto **`0`**.
+
+A score is therefore a **summary rideability index**, not a unique weather fingerprint — which is why the UI always displays the underlying parameters (rain, mud, wind, warnings) alongside it.

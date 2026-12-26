@@ -1,0 +1,38 @@
+name: "🐛 Bug report"
+description: "Report an unexpected score, weather mismatch, GPX issue, or UI bug"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Feel free to write in **English or Dutch** (NL).
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened?"
+      description: "Describe what went wrong and what you expected to see."
+      placeholder: "e.g. Onroad score showed Wet (0.0 mm/h) at 12:00..."
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: "Location & time slot (if weather/scoring related)"
+      placeholder: "e.g. Grimbergen (BE), Sunday 12:00 (2h ride)"
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: "Device & browser"
+      placeholder: "e.g. Chrome on Android, Safari on iOS, Firefox on desktop"
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: "Screenshots or extra details (optional)"
+      placeholder: "Drag & drop a screenshot here if possible."
+    validations:
+      required: false

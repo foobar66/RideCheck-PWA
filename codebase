@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+rm -f volledige_code_dump.txt
+python3 - <<'PY'
+import pathlib, re
+
+def strip_js_comments(text: str) -> str:
+    # Verwijder /* ... */ blokcomments en volledige regelcomments (// ...) zonder strings of regexes te beschadigen.
+    cleaned = re.sub(r"/\*[\s\S]*?\*/", "", text)
+    lines = []
+    for ln in cleaned.splitlines():
+        if re.match(r"^\s*//", ln):
+            continue
+        if ln.strip():
+            lines.append(ln)
+    return "\n".join(lines)
+
+def strip_html_comments(text: str) -> str:
+    cleaned = re.sub(r"<!--[\s\S]*?-->", "", text)
+    lines = [ln for ln in cleaned.splitlines() if ln.strip()]
+    return "\n".join(lines)
+
+files = sorted(
+    p for d in ("src", "public")
+    for p in pathlib.Path(d).rglob("*")
+    if p.is_file() and p.suffix in (".html", ".js", ".ts", ".json")
+)
+
+with open("volledige_code_dump.txt", "w", encoding="utf-8") as out_f:
+    for p in files:
+        raw = p.read_text(encoding="utf-8")
+        if p.suffix == ".html":
+            body = strip_html_comments(raw)
+        elif p.suffix == ".json":
+            body = raw.strip()
+        else:
+            body = strip_js_comments(raw)
+        out_f.write(f"FILE: {p.as_posix()}\n{body}\n\n")
+PY

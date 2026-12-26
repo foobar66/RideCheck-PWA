@@ -1,0 +1,975 @@
+{
+  "dayNames": [
+    "So",
+    "Mo",
+    "Di",
+    "Mi",
+    "Do",
+    "Fr",
+    "Sa"
+  ],
+  "compass": {
+    "N": "N",
+    "NNO": "NNO",
+    "NO": "NO",
+    "ONO": "ONO",
+    "O": "O",
+    "OZO": "OSO",
+    "ZO": "SO",
+    "ZZO": "SSO",
+    "Z": "S",
+    "ZZW": "SSW",
+    "ZW": "SW",
+    "WZW": "WSW",
+    "W": "W",
+    "WNW": "WNW",
+    "NW": "NW",
+    "NNW": "NNW"
+  },
+  "wmo": {
+    "Clear": "Klar",
+    "Mostly clear": "Überwiegend klar",
+    "Partly cloudy": "Teilweise bewölkt",
+    "Overcast": "Bedeckt",
+    "Fog": "Nebel",
+    "Rime fog": "Reifnebel",
+    "Light drizzle": "Leichter Nieselregen",
+    "Drizzle": "Nieselregen",
+    "Dense drizzle": "Dichter Nieselregen",
+    "Freezing drizzle": "Gefrierender Nieselregen",
+    "Heavy freezing drizzle": "Starker gefrierender Nieselregen",
+    "Light rain": "Leichter Regen",
+    "Moderate rain": "Mäßiger Regen",
+    "Heavy rain": "Starker Regen",
+    "Freezing rain": "Gefrierender Regen",
+    "Heavy freezing rain": "Starker gefrierender Regen",
+    "Light snow": "Leichter Schneefall",
+    "Moderate snow": "Mäßiger Schneefall",
+    "Heavy snow": "Starker Schneefall",
+    "Snow grains": "Schneegriesel",
+    "Light showers": "Leichte Schauer",
+    "Moderate showers": "Mäßige Schauer",
+    "Heavy showers": "Starke Schauer",
+    "Snow showers": "Schneeschauer",
+    "Heavy snow showers": "Starke Schneeschauer",
+    "Thunderstorm": "Gewitter",
+    "Thunderstorm with hail": "Gewitter mit Hagel",
+    "Severe thunderstorm with hail": "Schweres Gewitter mit Hagel",
+    "Unknown": "Unbekannt"
+  },
+  "eaqi": {
+    "Good": "Gut",
+    "Fair": "Ordentlich",
+    "Moderate": "Mäßig",
+    "Poor": "Schlecht",
+    "Very poor": "Sehr schlecht",
+    "Unknown": "Unbekannt"
+  },
+  "pollenLevel": {
+    "None": "Keine",
+    "Low": "Niedrig",
+    "Moderate": "Mäßig",
+    "High": "Hoch",
+    "Very high": "Sehr hoch",
+    "Unknown": "Unbekannt"
+  },
+  "pollenName": {
+    "Grass": "Gräser",
+    "Birch": "Birke",
+    "Alder": "Erle",
+    "Mugwort": "Beifuß",
+    "Ragweed": "Ambrosia"
+  },
+  "soil": {
+    "loam": "Lehm",
+    "sandy loam": "sandigem Lehm",
+    "sandy soil": "Sandboden"
+  },
+  "mud": {
+    "frozenLabel": "Gefroren / Glättegefahr",
+    "frozenAdvice": "Nasser Boden um oder unter 0 °C: Spurrillen können hart gefroren sein, Vorsicht auf Brücken und im Schatten.",
+    "thawLabel": "Tauwetter / klebriger Matsch",
+    "thawAdvice": "Tauwetter nach Nachtfrost auf {soil}: Die Oberschicht wird schnell rutschig und klebrig. Besser Asphalt oder festen Schotter wählen.",
+    "dryLabel": "Trocken & schnell",
+    "dryAdvice": "Die Wege ({soil}) sind trocken und schnell. Ideale Bedingungen für Gravel und MTB.",
+    "dampLabel": "Leicht feucht",
+    "dampAdvice": "Guter Grip auf {soil}, höchstens einzelne feuchte Stellen im Wald.",
+    "wetLabel": "Feucht / Pfützen",
+    "wetAdvice": "Pfützen in Senken und auf Waldwegen ({soil}). Schutzbleche oder Profilreifen sind sinnvoll.",
+    "muddyLabel": "Matschig",
+    "muddyAdvice": "Schwerer {soil} und Matsch auf Feld- und Waldwegen. Lieber festen Schotter oder Asphalt wählen.",
+    "soakedLabel": "Durchnässt / tiefer Matsch",
+    "soakedAdvice": "Die Wege ({soil}) sind völlig durchnässt. Heute besser auf Asphalt oder Radwegen bleiben."
+  },
+  "strings": {
+    "Your GPX file stays on your device. Opening it automatically shares route data.": "Ihre GPX-Datei bleibt auf Ihrem Gerät. Beim Öffnen teilt RideCheck automatisch Routendaten.",
+    "For surface analysis, Valhalla receives the coordinates of up to 250 route points via Cloudflare, including start and end points. For short routes this can be the entire route.": "Zur Analyse des Straßenbelags erhält Valhalla über Cloudflare die Koordinaten von bis zu 250 Routenpunkten einschließlich Start und Ziel. Bei kurzen Routen kann das die gesamte Strecke sein.",
+    "Open-Meteo receives 3 to 6 route points for weather and mud forecasts. OpenStreetMap sees the map area. Both services also see your IP address.": "Open-Meteo erhält 3 bis 6 Routenpunkte für die Wetter- und Schlammprognose. OpenStreetMap sieht den Kartenausschnitt. Beide Dienste sehen auch Ihre IP-Adresse.",
+    "If the start is more than 15 km from your selected location, RideCheck uses it for weather during this session only. Nominatim may receive rounded start coordinates to look up the place name.": "Liegt der Start mehr als 15 km vom gewählten Ort entfernt, verwendet RideCheck ihn nur in dieser Sitzung für die Wettervorhersage. Nominatim kann die gerundeten Startkoordinaten erhalten, um den Ortsnamen zu ermitteln.",
+    "Clear locations, weather data and GPX": "Orte, Wetterdaten und GPX löschen",
+    "Clear all saved locations and weather data on this device and close the open GPX route? RideCheck will restart in Grimbergen. Your preferences will be kept.": "Alle gespeicherten Orte und Wetterdaten auf diesem Gerät löschen und die geöffnete GPX-Route schließen? RideCheck startet wieder in Grimbergen. Deine Einstellungen bleiben erhalten.",
+    "Could not clear data. Check your browser storage settings.": "Löschen fehlgeschlagen. Prüfe die Speichereinstellungen deines Browsers.",
+    "GPX contains too many segments (maximum 256).": "Die GPX-Datei enthält zu viele Segmente (maximal 256).",
+    "GPX contains too many XML elements.": "Die GPX-Datei enthält zu viele XML-Elemente.",
+    "GPX too long. Maximum 2,000 km per route and 300 km between consecutive points.": "GPX zu lang. Maximal 2.000 km pro Route und 300 km zwischen aufeinanderfolgenden Punkten.",
+    "Overpass receives the search area around the route midpoint only when you search for coffee or drinking water.": "Nur wenn Sie nach Kaffee oder Trinkwasser suchen, erhält Overpass das Suchgebiet rund um die Streckenmitte.",
+    "If you prefer to keep this data private, do not select or drop a GPX file.": "Wenn Sie diese Daten nicht teilen möchten, wählen Sie keine GPX-Datei aus und ziehen Sie auch keine hierher.",
+    "What data does RideCheck share for each GPX file?": "Welche Daten teilt RideCheck bei jeder GPX-Datei?",
+    "Route files are processed locally. Surface analysis shares up to 250 route points with Valhalla only with your consent.": "Routendateien werden lokal verarbeitet. Die Straßenbelaganalyse teilt bis zu 250 Routenpunkte nur mit Ihrer Zustimmung mit Valhalla.",
+    "GPX file too large or unsafe XML.": "GPX-Datei zu groß oder unsicheres XML.",
+    "GPX contains too many points (maximum 100,000).": "GPX enthält zu viele Punkte (maximal 100.000).",
+    "Surface analysis (share route points with Valhalla)": "Straßenbelaganalyse (Routenpunkte mit Valhalla teilen)",
+    "Without consent, no route points are sent for surface analysis.": "Ohne Zustimmung werden keine Routenpunkte zur Straßenbelaganalyse gesendet.",
+    "Ride briefing": "Tourbriefing",
+    "Today's ride briefing": "Tourbriefing heute",
+    "fairly good": "recht gut",
+    "not ideal": "nicht ideal",
+    "decent": "ordentlich",
+    "slightly damp trails": "leicht feuchte Wege",
+    "wet roads with puddles": "nasse Straßen mit Pfützen",
+    "icy road risk": "Glättegefahr auf der Straße",
+    "Damp road cap": "Deckel bei leicht feuchter Straße",
+    "uncertain rain": "unsicherer Regen",
+    "muddy trails": "matschige Wege",
+    "damp trails": "feuchte Wege",
+    "dry trails": "trockene Wege",
+    "roads": "Straßen",
+    "No suitable daylight window left today": "Heute kein passendes Tageslichtfenster mehr",
+    "Tomorrow looks noticeably better": "Morgen wird deutlich besser",
+    "or head out today at": "oder starte heute um",
+    "Best window today": "Bestes Fenster heute",
+    "Best option tomorrow": "Beste Option morgen",
+    "depart towards": "starte Richtung",
+    "towards": "Richtung",
+    "for a tailwind home": "für Rückenwind auf dem Rückweg",
+    "offroad/gravel": "Offroad/Gravel",
+    "road bike": "Rennrad",
+    "F": "V",
+    "R": "H",
+    "Tyre pressure guide": "Reifendruck-Richtwerte",
+    "Standard pressure (dry asphalt)": "Standarddruck (trockener Asphalt)",
+    "−0.5 bar applied (ice risk)": "−0,5 bar angewendet (Glättegefahr)",
+    "−0.3 bar applied (wet road / rain)": "−0,3 bar angewendet (nasse Straße / Regen)",
+    "−0.2 bar applied (damp road)": "−0,2 bar angewendet (feuchte Straße)",
+    "Standard pressure (mixed gravel)": "Standarddruck (gemischter Schotter)",
+    "−0.25 bar applied (mud / heavy surface)": "−0,25 bar angewendet (Matsch / schwerer Boden)",
+    "−0.15 bar applied (damp trails)": "−0,15 bar angewendet (feuchte Wege)",
+    "+0.15 bar applied (dry & fast)": "+0,15 bar angewendet (trocken & schnell)",
+    "Standard pressure (average XC ride)": "Standarddruck (normale XC-Tour)",
+    "−0.15 bar applied (mud / slick roots)": "−0,15 bar angewendet (Matsch / nasse Wurzeln)",
+    "−0.10 bar applied (damp forest trails)": "−0,10 bar angewendet (feuchte Waldwege)",
+    "+0.10 bar applied (dry, fast trails)": "+0,10 bar angewendet (trockene, schnelle Trails)",
+    "Values are adapted to the selected ride slot": "Werte sind an das gewählte Zeitfenster angepasst",
+    "Each cell shows": "Jede Zelle zeigt",
+    "front / rear in bar": "vorne / hinten in bar",
+    "Road bike (inner tube)": "Rennrad (Schlauch)",
+    "Weight": "Gewicht",
+    "Tubeless: −0.3 to −0.5 bar · Rough tarmac / cobbles: −0.3 to −0.5 bar": "Tubeless: −0,3 bis −0,5 bar · Schlechter Asphalt / Kopfsteinpflaster: −0,3 bis −0,5 bar",
+    "Hookless rims: max 5.0 bar · Always stay below tyre and rim maximums.": "Hookless-Felgen: max. 5,0 bar · Immer unter dem Reifen-/Felgenmaximum bleiben.",
+    "Gravel 700c (tubeless)": "Gravel 700c (Tubeless)",
+    "With inner tubes: +0.3 bar · Mostly tarmac / hardpack: +0.2 to +0.3 bar": "Mit Schlauch: +0,3 bar · Überwiegend Asphalt / fester Schotter: +0,2 bis +0,3 bar",
+    "Bikepacking / bags: add luggage weight to your rider weight.": "Bikepacking / Taschen: Gepäckgewicht zum Fahrergewicht addieren.",
+    "MTB 29 inch (tubeless)": "MTB 29 Zoll (Tubeless)",
+    "With inner tubes: +0.2 to +0.3 bar · Mostly tarmac / firm tracks: +0.15 to +0.2 bar": "Mit Schlauch: +0,2 bis +0,3 bar · Viel Asphalt / feste Wege: +0,15 bis +0,2 bar",
+    "Reinforced trail casing or tyre insert: −0.1 bar · Light XC tyre / rocks: +0.1 bar.": "Stabile Trail-Karkasse oder Insert: −0,1 bar · Leichter XC-Reifen / Steine: +0,1 bar.",
+    "⚠️ Daylight data missing": "⚠️ Tageslichtdaten fehlen",
+    "Incomplete": "Unvollständig",
+    "Insufficient forecast coverage": "Unzureichende Vorhersageabdeckung",
+    " Light wind: head out in any direction.": " Schwacher Wind: freie Richtungswahl.",
+    " — incomplete window, not directly comparable to full duration": " — unvollständiges Zeitfenster, nicht direkt vergleichbar",
+    " 🌫️ Dense fog (<500 m) — turn on your bike lights!": " 🌫️ Dichter Nebel (<500 m) — Licht einschalten!",
+    " 🌫️ Foggy (<1 km) — lights recommended.": " 🌫️ Neblig (<1 km) — Licht empfohlen.",
+    ", dry": ", trocken",
+    ", not dry: ": ", nicht trocken: ",
+    "5 days": "5 Tage",
+    "5-day outlook": "5-Tage-Überblick",
+    "72h rain": "72h Regen",
+    "AI ride briefing": "KI-Tourbriefing",
+    "Active or recent rain: road spray and standing water along the edges.": "Aktiver oder kürzlicher Regen: Spritzwasser und Pfützen am Straßenrand.",
+    "Air quality (ride)": "Luftqualität (Tour)",
+    "Alder": "Erle",
+    "All-round treaded gravel tires (40 mm+) are ideal; slicks will slip on damp loam sections.": "Allround-Gravelreifen (40 mm+) sind ideal; Slicks rutschen auf feuchtem Lehm.",
+    "At start": "Beim Start",
+    "Average speed": "Durchschnittstempo",
+    "Best departure times for this route": "Beste Startzeiten für diese Route",
+    "Best options (click to open)": "Beste Optionen (zum Öffnen klicken)",
+    "Best ride day": "Bester Radtag",
+    "Best ride window today": "Bestes Zeitfenster heute",
+    "Best ride window tomorrow": "Bestes Zeitfenster morgen",
+    "Bike type": "Radtyp",
+    "Birch": "Birke",
+    "Caution: icy road risk — ride with extra care.": "Achtung: Glättegefahr — besonders vorsichtig fahren.",
+    "Check GPX route against RideCheck data": "GPX-Route mit RideCheck-Daten prüfen",
+    "Check your internet connection and try again.": "Prüfe deine Internetverbindung und versuche es erneut.",
+    "Choose a GPX file or drag & drop it here": "GPX-Datei auswählen oder hierher ziehen",
+    "Choose or search location": "Ort wählen oder suchen",
+    "Choose starting municipality": "Startort wählen",
+    "Click a day to jump to the best hour": "Tag anklicken für die beste Startzeit",
+    "Climb + headwind": "Anstieg + Gegenwind",
+    "Clothing": "Kleidung",
+    "Coarse dust": "Feinstaub PM10",
+    "Consensus": "Konsens",
+    "Could not load GPX route.": "GPX-Route konnte nicht geladen werden.",
+    "Could not load RideCheck data": "RideCheck-Daten konnten nicht geladen werden",
+    "Could not read GPX file.": "GPX-Datei konnte nicht gelesen werden.",
+    "Cross": "Seite",
+    "Crosswind": "Seitenwind",
+    "Crosswind / mix": "Seitenwind / Mix",
+    "Damp": "Feucht",
+    "Day": "Tag",
+    "Day after tomorrow": "Übermorgen",
+    "Daylight": "Tageslicht",
+    "Default & recent": "Standard & zuletzt",
+    "Depart": "Start",
+    "Departure time": "Startzeit",
+    "Distance": "Distanz",
+    "Drizzle": "Nieselregen",
+    "Dry": "Trocken",
+    "Dry (fog)": "Trocken (Nebel)",
+    "Duration": "Dauer",
+    "Duration:": "Dauer:",
+    "During ride": "Während der Tour",
+    "During ride · ": "Während der Tour · ",
+    "Dusk": "Dämmerung",
+    "E": "O",
+    "Elev": "Hm",
+    "Elevated": "Erhöht",
+    "Elevation Profile": "Höhenprofil",
+    "Elevation gain": "Höhenmeter",
+    "Elevation profile & segments": "Höhenprofil & Segmente",
+    "Error reading file.": "Fehler beim Lesen der Datei.",
+    "Est. ride time": "Geschätzte Fahrzeit",
+    "Evaporation 48h": "Verdunstung 48h",
+    "Excellent": "Ausgezeichnet",
+    "External rain radars:": "Externe Regenradare:",
+    "Extra deductions:": "Zusätzliche Abzüge:",
+    "Forecast:": "Vorhersage:",
+    "Fair": "Mäßig",
+    "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.": "Fester, schneller Untergrund — auch leicht profilierte Gravelreifen rollen super.",
+    "Feel": "Gefühl",
+    "Feels like": "Gefühlt",
+    "Fewer forecast hours remain than the selected ride duration.": "Es sind weniger Vorhersagestunden übrig als die gewählte Dauer.",
+    "Fine dust": "Feinstaub",
+    "Fit route": "Zentrieren",
+    "Food &amp; drink": "Verpflegung",
+    "Forecast during your ride": "Vorhersage während deiner Tour",
+    "Garmin route suggestion": "Garmin-Routenvorschlag",
+    "Gear": "Ausrüstung",
+    "Geolocation is not supported by this browser.": "Standortbestimmung wird von diesem Browser nicht unterstützt.",
+    "Getting current location...": "Standort wird ermittelt...",
+    "Good": "Gut",
+    "Good to excellent (≥ 75/100)": "Gut bis ausgezeichnet (≥ 75/100)",
+    "Grass": "Gräser",
+    "Gravel": "Gravel",
+    "Gusts": "Böen",
+    "Head": "Gegen",
+    "Headwind": "Gegenwind",
+    "Heavy mud: aggressive tread and lower tire pressure recommended, or stick to firm gravel/tarmac.": "Tiefer Matsch: grobes Profil und weniger Reifendruck empfohlen, oder auf festen Schotter/Asphalt ausweichen.",
+    "High": "Hoch",
+    "Hour": "Stunde",
+    "Humidity": "Luftfeuchte",
+    "Icy / slippery": "Glatt / Eisgefahr",
+    "Incomplete ride window at the end of the forecast": "Unvollständiges Zeitfenster am Ende der Vorhersage",
+    "Invalid GPX/XML file.": "Ungültige GPX/XML-Datei.",
+    "Less ideal (< 75/100)": "Weniger ideal (< 75/100)",
+    "Loading GPX route...": "GPX-Route wird geladen...",
+    "Loading mud profile along route...": "Matschprofil entlang der Route wird geladen...",
+    "Loam": "Lehm",
+    "Loam/woods": "Lehm/Wald",
+    "Loop": "Rundkurs",
+    "Low": "Niedrig",
+    "Map & GPX track": "Karte & GPX-Track",
+    "Models": "Modelle",
+    "Models & radar": "Modelle & Radar",
+    "Moderate": "Mäßig",
+    "Mud": "Matsch",
+    "Mud & Wind": "Matsch & Wind",
+    "Mud index": "Matsch-Index",
+    "Mud profile along your route": "Matschprofil entlang deiner Route",
+    "Mud trend": "Matsch-Trend",
+    "Mud trend chart": "Matsch-Trenddiagramm",
+    "Muddiest section": "Matschigster Abschnitt",
+    "Mugw.": "Beif.",
+    "NE": "NO",
+    "Near-freezing temperatures with moisture — watch out on bridges, corners and shaded roads.": "Temperaturen nahe 0 °C mit Feuchtigkeit — Vorsicht auf Brücken, Kurven und im Schatten.",
+    "No RideCheck data available.": "Keine RideCheck-Daten verfügbar.",
+    "No elevation": "Keine Höhendaten",
+    "No forecast": "Keine Vorhersage",
+    "No forecast data available for this location.": "Keine Vorhersagedaten für diesen Ort verfügbar.",
+    "No forecast data available.": "Keine Vorhersagedaten verfügbar.",
+    "No full daylight ride window found for this selection. Try a shorter duration or choose 'Tomorrow' / '5 days'.": "Kein volles Tageslicht-Fenster gefunden. Kürzere Dauer testen oder „Morgen“ / „5 Tage“ wählen.",
+    "No per-model rain data available in the current dataset yet. Refresh after the next backend update.": "Noch keine modellbasierten Regendaten verfügbar.",
+    "No results found.": "Keine Ergebnisse gefunden.",
+    "No suitable daylight ride window available.": "Kein passendes Tageslicht-Zeitfenster verfügbar.",
+    "No suitable daylight window": "Kein passendes Tageslicht-Fenster",
+    "No track or route points found in this GPX file.": "Keine Track- oder Routenpunkte in dieser GPX-Datei gefunden.",
+    "GPX route has no usable distance (< 10 m).": "Die GPX-Route hat keine nutzbare Distanz (< 10 m).",
+    "Now": "Jetzt",
+    "Offroad ride score": "Offroad-Score",
+    "Offroad score": "Offroad-Score",
+    "On return leg": "Auf dem Rückweg",
+    "One-way": "Einfache Strecke",
+    "Only the first 12 track segments were included in the surface analysis.": "Nur die ersten 12 Segmente wurden in die Untergrundanalyse einbezogen.",
+    "Onroad / offroad...": "Straße / Offroad...",
+    "Onroad ride score": "Straßen-Score",
+    "Onroad score": "Straßen-Score",
+    "Open GPX Check for this ride": "GPX Check für diese Tour öffnen",
+    "Other GPX": "Andere GPX",
+    "Ozone": "Ozon",
+    "Paved roads and bike paths are dry and fast.": "Asphaltstraßen und Radwege sind trocken und schnell.",
+    "Pick this slot": "Zeitfenster wählen",
+    "Point-to-point": "Punkt-zu-Punkt",
+    "Pollen (ride · /m³)": "Pollen (Tour · /m³)",
+    "Poor": "Schlecht",
+    "Precipitation consensus": "Niederschlagskonsens",
+    "Prevailing wind from": "Vorherrschender Wind aus",
+    "Radar 2h": "Radar 2h",
+    "Radar active": "Radar aktiv",
+    "Ragw.": "Ambr.",
+    "Rain": "Regen",
+    "Rain by weather model": "Regen nach Wettermodell",
+    "Rain during ride": "Regen während der Fahrt",
+    "Rain models & radar": "Regenmodelle & Radar",
+    "Received invalid or incomplete RideCheck data.": "Ungültige oder unvollständige RideCheck-Daten erhalten.",
+    "Reload data": "Daten neu laden",
+    "Return": "Rückweg",
+    "Reverse route": "Route umkehren",
+    "Reverse the GPX route direction (compare wind & climbs)": "GPX-Fahrtrichtung umkehren (Wind & Anstiege vergleichen)",
+    "Reversed": "Umgekehrt",
+    "Ride": "Tour",
+    "Ride rain": "Tour-Regen",
+    "Ride type": "Tourtyp",
+    "RideCheck – Mud & Wind": "RideCheck – Matsch & Wind",
+    "Road": "Straße",
+    "Road Surface & Conditions": "Fahrbahn & Bedingungen",
+    "Road surface": "Fahrbahn",
+    "Road surface is still evenly damp from recent rain and high humidity; drying slowly.": "Fahrbahn noch gleichmäßig feucht durch Regen und hohe Luftfeuchte; trocknet langsam.",
+    "Road surface is wet from active or recent rain (past 2–3h); a rear mudguard is nice to have.": "Fahrbahn nass durch aktuellen oder kürzlichen Regen (letzte 2–3h); Schutzblech ist hilfreich.",
+    "Route analysis runs locally in your browser; ~60 sampled coordinates are sent to /api/surface (OSM/Valhalla) for % onroad/offroad.": "Die Analyse läuft lokal im Browser; ~60 Punkte werden an /api/surface (OSM/Valhalla) für % Straße/Offroad gesendet.",
+    "S": "S",
+    "SE": "SO",
+    "SW": "SW",
+    "Sand": "Sand",
+    "Sandy loam": "Sandiger Lehm",
+    "Sandy soil": "Sandboden",
+    "Score": "Score",
+    "Scores under each hour: left 🌲 Offroad · right 🛣️ Onroad": "Scores unter jeder Stunde: links 🌲 Offroad · rechts 🛣️ Straße",
+    "Script error": "Skriptfehler",
+    "Search city or town (BE, NL, FR, DE...)": "Stadt oder Ort suchen...",
+    "Search failed": "Suche fehlgeschlagen",
+    "Searching...": "Suche...",
+    "Segment": "Segment",
+    "Slightly damp": "Leicht feucht",
+    "Slightly damp from light drizzle, especially in shaded areas and under trees.": "Leicht feucht durch leichten Nieselregen, besonders im Schatten und unter Bäumen.",
+    "Slightly damp to dry after recent showers, with wet patches in shaded areas and under trees.": "Leicht feucht bis trocken nach jüngsten Schauern, mit nassen Stellen im Schatten und unter Bäumen.",
+    "Slightly damp to dry, with wet patches in shaded areas and under trees.": "Leicht feucht bis trocken, einzelne nasse Stellen im Schatten.",
+    "Smart ride planner": "Smarter Tourplaner",
+    "Soil moisture": "Bodenfeuchte",
+    "Steady until tomorrow": "Bleibt bis morgen stabil",
+    "Start time &amp; duration": "Startzeit &amp; Dauer",
+    "Steepest climbs": "Steilste Anstiege",
+    "Strong gusts": "Starke Böen",
+    "Surface & Mud": "Untergrund & Matsch",
+    "Surface N/A": "Untergrund k. A.",
+    "Tail": "Rücken",
+    "Tailwind": "Rückenwind",
+    "Timing, Temp & Gear": "Timing, Temp. & Kleidung",
+    "Today": "Heute",
+    "Tomorrow": "Morgen",
+    "Tonight": "Heute Abend",
+    "UV index (max)": "UV-Index (max)",
+    "Unknown": "Unbekannt",
+    "Insufficient precipitation data for a reliable road-surface estimate.": "Unzureichende Niederschlagsdaten für eine verlässliche Straßenzustands-Einschätzung.",
+    "Upcoming days for this route": "Kommende Tage für diese Route",
+    "Updated": "Aktualisiert",
+    "Values in mm/h. Consensus = median of available models (filters single-model outliers). During active rain, the live 2h radar takes precedence. Highlighted rows fall within your selected ride duration.": "Werte in mm/h. Konsens = Median der verfügbaren Modelle. Bei aktivem Regen hat das 2h-Live-Radar Vorrang. Markierte Zeilen liegen in deiner Tourdauer.",
+    "Verdict": "Fazit",
+    "Very good": "Sehr gut",
+    "Very high": "Sehr hoch",
+    "Very poor": "Sehr schlecht",
+    "Weather": "Wetter",
+    "Weekend": "Wochenende",
+    "Wet": "Nass",
+    "Wet / puddles": "Feucht / Pfützen",
+    "Wet road surface — a mudguard is recommended.": "Nasse Fahrbahn — Schutzblech empfohlen.",
+    "When": "Wann",
+    "Wind": "Wind",
+    "Wind &amp; Tailwind": "Wind &amp; Rückenwind",
+    "Wind Analysis": "Windanalyse",
+    "Wind compass": "Windkompass",
+    "Wind direction": "Windrichtung",
+    "Wind from": "Wind aus",
+    "Zoom in": "Hineinzoomen",
+    "Zoom out": "Herauszoomen",
+    "default": "Standard",
+    "depart": "Start",
+    "dry": "trocken",
+    "fcst": "Prog.",
+    "feels like": "gefühlt",
+    "flatter": "flacher",
+    "from": "aus",
+    "furthest": "fernster Punkt",
+    "gusts": "Böen",
+    "h": "h",
+    "heading": "Richtung",
+    "headwind": "Gegenwind",
+    "km/h": "km/h",
+    "m elev.": "Hm",
+    "net": "netto",
+    "no timestamps": "keine Zeitstempel",
+    "offroad/gravel ride": "Offroad-/Graveltour",
+    "partial": "teilweise",
+    "partly after dark": "teilweise im Dunkeln",
+    "ridden": "gefahren",
+    "ride": "Tour",
+    "road ride": "Rennradtour",
+    "segments": "Segmente",
+    "significantly hillier": "deutlich hügeliger",
+    "similar in elevation": "ähnliche Höhenmeter",
+    "strong gusts": "starke Böen",
+    "tailwind": "Rückenwind",
+    "unknown": "unbekannt",
+    "w/ break": "mit Pause",
+    "watch out in exposed areas and forest edges.": "Vorsicht auf freien Flächen und an Waldrändern.",
+    "↔️ Mixed / crosswind": "↔️ Mix / Seitenwind",
+    "↻ Loading...": "↻ Lädt...",
+    "↻ Refresh": "↻ Aktualisieren",
+    "⚠ Failed": "⚠ Fehler",
+    "⚠️ Radar detects rain (models dry)": "⚠️ Radar erkennt Regen (Modelle trocken)",
+    "⚡ Fast tyres — dry trails": "⚡ Schnelle Reifen — trockene Wege",
+    "✓ Active": "✓ Aktiv",
+    "✓ Updated": "✓ Aktualisiert",
+    "✨ Best choice": "✨ Beste Wahl",
+    "⬇ Install": "⬇ Installieren",
+    "🌦️ Packable rain/wind shell": "🌦️ Leichte Regen-/Windjacke",
+    "🌧️ Pack a rain jacket": "🌧️ Regenjacke einpacken",
+    "🌧️ Waterproof rain jacket": "🌧️ Wasserdichte Regenjacke",
+    "🌲 Offroad / Gravel": "🌲 Offroad / Gravel",
+    "🍌 1 banana or energy bar (~40–60g carbs)": "🍌 1 Banane oder Riegel (~40–60g KH)",
+    "🍌 2–3 bars/gels or banana + snack (~120g carbs)": "🍌 2–3 Riegel/Gels oder Banane + Snack (~120g KH)",
+    "🍫 Optional: 1 emergency bar or gel": "🍫 Optional: 1 Notfall-Riegel oder Gel",
+    "🎯 Plan ride": "🎯 Tour planen",
+    "🎯 Use current location": "🎯 Aktuellen Standort nutzen",
+    "🏆 Best option": "🏆 Beste Option",
+    "👕 Long-sleeve jersey + gilet": "👕 Langarmtrikot + Weste",
+    "👕 Short sleeves sufficient": "👕 Kurzarm reicht aus",
+    "👕 Short-sleeve & shorts (breathable)": "👕 Kurzarm & kurze Hose (atmungsaktiv)",
+    "👕 Short-sleeve jersey + arm warmers": "👕 Kurzarmtrikot + Armlinge",
+    "👖 Long cycling tights": "👖 Lange Radhose",
+    "👖 Thermal bib tights": "👖 Thermo-Radhose lang",
+    "💧 1 bottle (500 ml water)": "💧 1 Flasche (500 ml Wasser)",
+    "💧 1 bottle (750 ml water)": "💧 1 Flasche (750 ml Wasser)",
+    "💧 1–2 bottles (750–1000 ml)": "💧 1–2 Flaschen (750–1000 ml)",
+    "💧 2 bottles (1.2–1.5 L + electrolytes)": "💧 2 Flaschen (1,2–1,5 L + Elektrolyte)",
+    "💧 2 full bottles (1.2–1.5 L + electrolytes)": "💧 2 volle Flaschen (1,2–1,5 L + Elektrolyte)",
+    "💧 2 large bottles (1.5 L) + refill stop": "💧 2 große Flaschen (1,5 L) + Nachfüllstopp",
+    "💨 Headwind": "💨 Gegenwind",
+    "📍 Choose location": "📍 Ort wählen",
+    "🔥 Tough: climbing + headwind": "🔥 Hart: Anstieg + Gegenwind",
+    "🔦 Front & rear lights": "🔦 Vorder- & Rücklicht",
+    "🔦 Front & rear lights charged (dusk/dark)": "🔦 Licht geladen (Dämmerung/Dunkelheit)",
+    "🕶️ Cycling glasses (wind/spray)": "🕶️ Radbrille (Wind/Spritzwasser)",
+    "🕶️ Sunglasses + sunscreen": "🕶️ Sonnenbrille + Sonnencreme",
+    "🗺️ GPX Check": "🗺️ GPX Check",
+    "🚀 Tailwind": "🚀 Rückenwind",
+    "🚲 Gravel tyres ideal": "🚲 Gravelreifen ideal",
+    "🚲 Knobby tyres + mudguards (ass-saver)": "🚲 Profilreifen + Schutzblech",
+    "🚵 MTB (17 km/h)": "🚵 MTB (17 km/h)",
+    "🛞 Tyre pressure: drop ~0.2 bar for extra grip on damp trails": "🛞 Reifendruck: ~0,2 bar weniger für Grip auf feuchten Wegen",
+    "🛞 Tyre pressure: drop ~0.2 bar for grip on wet roads": "🛞 Reifendruck: ~0,2 bar weniger für nassen Asphalt",
+    "🛞 Tyre pressure: drop ~0.2 bar on wet asphalt": "🛞 Reifendruck: ~0,2 bar weniger auf nassem Asphalt",
+    "🛞 Tyre pressure: drop ~0.2 bar on wet asphalt for cornering grip": "🛞 Reifendruck: ~0,2 bar weniger für Kurvengrip auf nassem Asphalt",
+    "🛞 Tyre pressure: normal on asphalt · drop ~0.3 bar offroad": "🛞 Reifendruck: normal auf Asphalt · ~0,3 bar weniger offroad",
+    "🛞 Tyre pressure: normal pressure (dry & fast)": "🛞 Reifendruck: normal (trocken & schnell)",
+    "🛞 Tyre pressure: normal pressure (watch damp patches)": "🛞 Reifendruck: normal (Vorsicht an feuchten Stellen)",
+    "🛡️ Mudguard / overshoes handy": "🛡️ Schutzblech / Überschuhe praktisch",
+    "🛣️ Onroad / Road": "🛣️ Straße / Rennrad",
+    "🛣️ Road (25 km/h)": "🛣️ Straße (25 km/h)",
+    "🛣️ Road bike / paved route recommended": "🛣️ Rennrad / befestigte Strecke empfohlen",
+    "🥪 3–4 bars/gels + sandwich/banana (~200g carbs)": "🥪 3–4 Riegel/Gels + Brot/Banane (~200g KH)",
+    "🦵 Leg warmers or 3/4 bibs": "🦵 Beinlinge oder 3/4-Hose",
+    "🦵 Leg warmers or light tights (damp air / wet roads)": "🦵 Beinlinge oder dünne lange Hose (feuchte Luft / nasse Straßen)",
+    "🦵 Knee or leg warmers (damp air / road spray cools knees)": "🦵 Knielinge oder Beinlinge (feuchte Luft / Spritzwasser kühlt die Knie aus)",
+    "🦺 Arm warmers or wind gilet": "🦺 Armlinge oder Windweste",
+    "🦺 Light wind gilet": "🦺 Leichte Windweste",
+    "🦺 Reflective / hi-vis gear (dark)": "🦺 Reflektierende Kleidung (Dunkelheit)",
+    "🧤 Full-finger gloves + neck warmer": "🧤 Langfingerhandschuhe + Schlauchtuch",
+    "🧤 Light gloves": "🧤 Leichte Handschuhe",
+    "🧤 Winter gloves & thermal layer": "🧤 Winterhandschuhe & Thermoschicht",
+    "🧤 Winter gloves + overshoes": "🧤 Winterhandschuhe + Überschuhe",
+    "🧥 Long tights, windproof jacket & gloves": "🧥 Lange Hose, Windjacke & Handschuhe",
+    "🧥 Thermal jacket": "🧥 Thermojacke",
+    "🧥 Winter jacket + thermal base layer": "🧥 Winterjacke + Thermo-Unterhemd",
+    "🩳 Bib shorts": "🩳 Kurze Radhose",
+    "🪨 Gravel (21 km/h)": "🪨 Gravel (21 km/h)",
+    "RMI ground observation": "KMI-Bodenmessung",
+    "soil 5cm": "Boden 5cm",
+    "Real KMI/RMI rain gauge measurements (48h) refine mud & road wetness.": "Echte KMI/RMI-Regenmessungen (48h) verfeinern den Schlammindex und die Straßennässe.",
+    "How it's scored": "Erklärung",
+    "Offroad scoring & rating": "Offroad-Bewertung & Skala",
+    "Onroad scoring & rating": "Onroad-Bewertung & Skala",
+    "Breakdown for this ride": "Berechnung für diese Fahrt",
+    "Base score": "Basiswert",
+    "Heavy mud threshold penalty": "Zusatzabzug schwerer Schlamm",
+    "Frozen wet ruts": "Gefrorene Spurrillen",
+    "Strong gusts (≥45 km/h)": "Starke Böen (≥45 km/h)",
+    "Cold": "Kälte",
+    "Partly after dark": "Teilweise im Dunkeln",
+    "Road surface / fog": "Straßenbelag / Nebel",
+    "Model uncertainty (rain in another model)": "Modellunsicherheit (Regen in anderem Modell)",
+    "Active rain cap (≥0.2 mm)": "Obergrenze bei aktivem Regen (≥0.2 mm)",
+    "Day rain ≥1.0 mm cap": "Obergrenze Tagesregen ≥1.0 mm",
+    "Day rain ≥0.5 mm cap": "Obergrenze Tagesregen ≥0.5 mm",
+    "Final score": "Endwert",
+    "Rating scale": "Bewertungsskala",
+    "Dry, calm and ideal cycling conditions.": "Trocken, ruhig und ideales Radwetter.",
+    "Great conditions with at most a minor caveat.": "Sehr gute Bedingungen, höchstens kleiner Hinweis.",
+    "Good to ride; mind damp/wet surfaces, trails or wind.": "Gut fahrbar; auf feuchte/nasse Wege oder Wind achten.",
+    "Active rain, mud or strong wind; shell/mudguards recommended.": "Aktiver Regen, Schlamm oder starker Wind; Regenjacke/Schutzbleche empfohlen.",
+    "Heavy mud, significant rain, strong gusts or ice risk.": "Schwerer Schlamm, viel Regen, starke Böen oder Glättegefahr.",
+    "Not recommended for riding.": "Nicht empfehlenswert.",
+    "Next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Das nächste Wochenende liegt außerhalb der 5-Tage-Vorhersage. Wähle 'Morgen' oder '5 Tage'.",
+    "No daylight remains today and next weekend falls outside the 5-day forecast window. Choose 'Tomorrow' or '5 days'.": "Heute bleibt kein Tageslicht mehr übrig und das nächste Wochenende liegt außerhalb der 5-Tage-Vorhersage. Wähle 'Morgen' oder '5 Tage'.",
+    "Light Mode - Work in progress": "Heller Modus - Noch in Arbeit",
+    "Mud risk by road surface": "Schlammrisiko nach Untergrund",
+    "good conditions": "gute Bedingungen",
+    "possibly muddy": "möglicherweise schlammig",
+    "high risk of heavy mud": "hohes Risiko für schweren Schlamm",
+    "based on main location": "basierend auf Hauptstandort",
+    "Mud risk by road surface (along the route)": "Schlammrisiko nach Untergrund (auf der Route)",
+    "Mud profile": "Schlammprofil",
+    "along the route": "auf der Route",
+    "Thunderstorm expected — unsafe to ride": "Gewitter erwartet — Fahren unsicher",
+    "Freezing rain/ice expected — hazardous roads": "Gefrierender Regen/Glatteis erwartet — gefährlich glatt",
+    "Insufficient data to evaluate your weather limits": "Unzureichende Daten zur Prüfung deiner Wettergrenzen",
+    "No suitable daylight ride window for this route": "Kein passendes Tageslicht-Zeitfenster für diese Route",
+    "Incomplete precipitation forecast": "Unvollständige Niederschlagsvorhersage",
+    "Metric": "Merkmal",
+    "Best options (click a column to open)": "Beste Optionen (Spalte anklicken zum Öffnen)",
+    "Same across all options": "Bei allen Optionen gleich",
+    "Differs between options": "Unterschied zwischen den Optionen",
+    "differs": "Unterschied",
+    "same": "gleich",
+    "Temperature": "Temperatur",
+    "Surface": "Untergrund",
+    "Route": "Route",
+    "Weather score": "Wetterscore",
+    "Route score": "Routenscore",
+    "The route score also accounts for wind direction and daylight. Dry departure times take priority in the ranking.": "Der Routenscore berücksichtigt auch Windrichtung und Tageslicht. Trockene Startzeiten haben Vorrang in der Rangfolge.",
+    "Option": "Option"
+  },
+  "patterns": [
+    [
+      "^Note: wind shifts from (.+) to (.+) during your (.+)h ride\\.$",
+      "Hinweis: Wind dreht während deiner $3h-Tour von $1 auf $2."
+    ],
+    [
+      "^Light wind \\((.+) Bft · (.+) km/h\\) — you can head out in any direction\\.$",
+      "Schwacher Wind ($1 Bft · $2 km/h) — du kannst in jede Richtung starten."
+    ],
+    [
+      "^Depart towards (.+) into the current headwind \\(no full wind forecast available for the return time\\)\\.$",
+      "Starte Richtung $1 gegen den aktuellen Wind (keine vollständige Rückweg-Vorhersage)."
+    ],
+    [
+      "^ \\(e\\.g\\. towards (.+)\\)\\.$",
+      " (z. B. Richtung $1)."
+    ],
+    [
+      "^ \\(e\\.g\\. towards (.+)\\)$",
+      " (z. B. Richtung $1)"
+    ],
+    [
+      "^Depart towards (.+) into the current headwind; light wind is expected on your way back \\(after ~(.+)\\)\\.$",
+      "Starte Richtung $1 gegen den Wind; auf dem Rückweg (nach ~$2) wird schwacher Wind erwartet."
+    ],
+    [
+      "^Depart towards (.+) to catch a tailwind on your way back \\(after ~(.+)\\) towards (.+) \\(at departure the wind comes from (.+)\\)\\.$",
+      "Starte Richtung $1, um auf dem Rückweg (nach ~$2) Richtung $3 Rückenwind zu nutzen (beim Start Wind aus $4)."
+    ],
+    [
+      "^Depart towards (.+) into a headwind, then turn back after ~(.+) towards (.+) with a tailwind\\.$",
+      "Starte Richtung $1 mit Gegenwind, dann kehrst du nach ~$2 Richtung $3 mit Rückenwind zurück."
+    ],
+    [
+      "^✅ Dry during your ride \\((.+)h\\)$",
+      "✅ Trocken während deiner Tour ($1h)"
+    ],
+    [
+      "^🌦️ Light rain \\((.+) mm\\) around (.+)$",
+      "🌦️ Leichter Regen ($1 mm) gegen $2"
+    ],
+    [
+      "^🌧️ (.+) mm rain during your ride \\(from (.+)\\)$",
+      "🌧️ $1 mm Regen während deiner Tour (ab $2)"
+    ],
+    [
+      "^🔦 Departure before sunrise \\(([^,)]+)\\)$",
+      "🔦 Start vor Sonnenaufgang ($1)"
+    ],
+    [
+      "^🔦 After sunset \\(([^,)]+)\\)$",
+      "🔦 Nach Sonnenuntergang ($1)"
+    ],
+    [
+      "^🌅 Around dusk \\(sunset ([^,)]+)\\)$",
+      "🌅 Gegen Dämmerung (Sonnenuntergang $1)"
+    ],
+    [
+      "^☀️ Full daylight \\(sunset ([^,)]+)\\)$",
+      "☀️ Komplett bei Tageslicht (Sonnenuntergang $1)"
+    ],
+    [
+      "^🥶 Freezing windchill \\((.+)°C into headwind\\)$",
+      "🥶 Eisiger Windchill ($1°C im Gegenwind)"
+    ],
+    [
+      "^🥶 Cold windchill \\((.+)°C into headwind\\)$",
+      "🥶 Kalter Windchill ($1°C im Gegenwind)"
+    ],
+    [
+      "^😷 Poor air quality \\(EAQI (.+)\\) — ease intensity$",
+      "😷 Schlechte Luftqualität (EAQI $1) — lockerer fahren"
+    ],
+    [
+      "^🌿 High pollen levels(.*)$",
+      "🌿 Hohe Pollenbelastung$1"
+    ],
+    [
+      "^🎯 High confidence \\(all (.+) weather models predict dry weather(.*)\\)$",
+      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen trockenes Wetter voraus$2)"
+    ],
+    [
+      "^🎯 High confidence \\(all (.+) weather models predict rain\\)$",
+      "🎯 Hohe Sicherheit (alle $1 Wettermodelle sagen Regen voraus)"
+    ],
+    [
+      "^🎯 Medium confidence \\(1 weather model sees rain and (.+) don't\\)$",
+      "🎯 Mittlere Sicherheit (1 Wettermodell sieht Regen und $1 nicht)"
+    ],
+    [
+      "^🎯 Medium confidence \\(all (.+) weather models see rain, amount uncertain\\)$",
+      "🎯 Mittlere Sicherheit (alle $1 Wettermodelle sehen Regen, Menge unsicher)"
+    ],
+    [
+      "^🎯 Medium confidence \\((.+) weather models see rain and (.+) don't\\)$",
+      "🎯 Mittlere Sicherheit ($1 Wettermodelle sehen Regen und $2 nicht)"
+    ],
+    [
+      "^⚠️ Low confidence \\(weather models disagree\\)$",
+      "⚠️ Geringe Sicherheit (Wettermodelle sind sich uneinig)"
+    ],
+    [
+      "^Drying out \\(tomorrow (.+) pts\\)$",
+      "Trocknet ab (morgen $1 Pkt.)"
+    ],
+    [
+      "^Getting wetter \\(tomorrow \\+(.+) pts\\)$",
+      "Wird nasser (morgen +$1 Pkt.)"
+    ],
+    [
+      "^Consider waiting until tomorrow for offroad \\((.+) → (.+)\\)\\.$",
+      "Für Offroad lieber bis morgen warten ($1 → $2)."
+    ],
+    [
+      "^Forest trails ridable again from (.+) \\(~(.+)/100\\)\\.$",
+      "Waldwege wieder gut fahrbar ab $1 (~$2/100)."
+    ],
+    [
+      "^Weather data may be outdated \\(last updated: (.+)\\)$",
+      "Wetterdaten evtl. veraltet (zuletzt aktualisiert: $1)"
+    ],
+    [
+      "^ — incomplete window \\((.+)\\)$",
+      " — unvollständiges Fenster ($1)"
+    ],
+    [
+      "^No matching route \\(±10% distance / heading (.+)\\)$",
+      "Keine passende Route (±10 % Distanz / Richtung $1)"
+    ],
+    [
+      "^Could not get location \\((.+)\\)\\.$",
+      "Standort konnte nicht ermittelt werden ($1)."
+    ],
+    [
+      "^Muddy forest trails \\((.+)/100\\) — prefer firm gravel or road bike\\.$",
+      "Matschige Waldwege ($1/100) — besser fester Schotter oder Rennrad."
+    ],
+    [
+      "^Wet trails \\((.+)/100\\) — prefer firm gravel over muddy forest paths\\.$",
+      "Nasse Wege ($1/100) — lieber festen Schotter statt matschiger Waldpfade."
+    ],
+    [
+      "^Excellent conditions for a (.+)\\.$",
+      "Ausgezeichnete Bedingungen für eine $1."
+    ],
+    [
+      "^Good conditions for a (.+)\\.$",
+      "Gute Bedingungen für eine $1."
+    ],
+    [
+      "^Fair conditions for a (.+) — mind the weather or surface\\.$",
+      "Ordentliche Bedingungen für eine $1 — Wetter oder Untergrund beachten."
+    ],
+    [
+      "^ Depart towards (.+) for a tailwind home\\.$",
+      " Starte Richtung $1 für Rückenwind auf dem Heimweg."
+    ],
+    [
+      "^🎯 Smart ride planner · (.+)$",
+      "🎯 Smarter Tourplaner · $1"
+    ],
+    [
+      "^\\+(.+) segm\\. omitted$",
+      "+$1 Segm. ausgelassen"
+    ],
+    [
+      "^🗺️ GPX Route Check · (.+)$",
+      "🗺️ GPX Route Check · $1"
+    ],
+    [
+      "^🔦 Departing before sunrise \\((.+)\\)$",
+      "🔦 Start vor Sonnenaufgang ($1)"
+    ],
+    [
+      "^🔦 Finishing after sunset \\((.+)\\) — depart by (.+)$",
+      "🔦 Ziel nach Sonnenuntergang ($1) — spätestens $2 starten"
+    ],
+    [
+      "^🌅 Close to dusk \\(sunset ([^,)]+)\\) — bring lights$",
+      "🌅 Knapp vor Dämmerung (Sonnenuntergang $1) — Licht mitnehmen"
+    ],
+    [
+      "^☀️ Well before sunset \\(([^,)]+)\\)$",
+      "☀️ Gut vor Sonnenuntergang ($1)"
+    ],
+    [
+      "^💨 Gusts up to (.+) km/h$",
+      "💨 Böen bis $1 km/h"
+    ],
+    [
+      "^⚠️ Forecast covers (.+) of (.+) estimated hours$",
+      "⚠️ Vorhersage deckt $1 von $2 geschätzten Stunden ab"
+    ],
+    [
+      "^Could not fetch GPX \\(HTTP (.+)\\)\\.$",
+      "GPX konnte nicht geladen werden (HTTP $1)."
+    ],
+    [
+      "^🌡️ Chilly start \\((.+)°C\\), warming to (.+)°C → wear layers \\(arm warmers/gilet\\)$",
+      "🌡️ Frischer Start ($1°C), später $2°C → Zwiebellook (Armlinge/Weste)"
+    ],
+    [
+      "^🌡️ Cooling down \\((.+)°C → (.+)°C\\) → pack an extra layer/gilet$",
+      "🌡️ Es kühlt ab ($1°C → $2°C) → extra Schicht/Weste einpacken"
+    ],
+    [
+      "^🌡️ Wide temp swing \\((.+)–(.+)°C\\) → dress in layers$",
+      "🌡️ Großer Temperaturunterschied ($1–$2°C) → im Zwiebellook kleiden"
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity, (.+)°C, low sun and light wind, residual moisture/dew evaporates slowly \\(especially in shade and under trees\\)\\.$",
+      "Leicht feucht bis trocken: Bei $1% Luftfeuchtigkeit, $2°C, wenig Sonne und schwachem Wind verdunstet Restfeuchte/Tau langsam (besonders im Schatten und unter Bäumen)."
+    ],
+    [
+      "^Slightly damp to dry: at (.+)% humidity and (.+)°C, residual moisture from the past 24h dries slowly in shade and under trees\\.$",
+      "Leicht feucht bis trocken: Bei $1% Luftfeuchtigkeit und $2°C trocknet Restfeuchte der letzten 24h im Schatten und unter Bäumen nur langsam ab."
+    ],
+    [
+      "^(.+) mm/h precip$",
+      "$1 mm/h Niederschlag"
+    ],
+    [
+      "^(.+) mm rain in 6h$",
+      "$1 mm Regen in 6h"
+    ],
+    [
+      "^(.+)% humidity$",
+      "$1% Luftfeuchtigkeit"
+    ],
+    [
+      "^Ice risk at (.+)°C \\((.+)\\) — watch out on bridges, corners and shaded roads\\.$",
+      "Glättegefahr bei $1°C ($2) — Vorsicht auf Brücken, in Kurven und im Schatten."
+    ],
+    [
+      "^Active rain \\((.+) mm/h\\) with puddles and road spray\\.$",
+      "Aktiver Regen ($1 mm/h) mit Pfützen und Spritzwasser."
+    ],
+    [
+      "^Wet road with puddles after (.+) in (3|6)h \\(slow drying at (.+)°C and (.+)% RH\\)\\.$",
+      "Nasse Straße mit Pfützen nach $1 in $2h (trocknet langsam bei $3°C und $4% LF)."
+    ],
+    [
+      "^Wet road from active rain \\((.+) mm/h\\); mudguard recommended\\.$",
+      "Nasse Straße durch aktiven Regen ($1 mm/h); Schutzblech empfohlen."
+    ],
+    [
+      "^Wet road after (.+) in (3|6)h at (.+)°C and (.+)% RH; mudguard is nice to have\\.$",
+      "Nasse Straße nach $1 in $2h bei $3°C und $4% LF; Schutzblech angenehm."
+    ],
+    [
+      "^Wet road from drizzle at (.+)% humidity and (.+)°C; mudguard is nice to have\\.$",
+      "Nasse Straße durch Nieselregen bei $1% Luftfeuchtigkeit und $2°C; Schutzblech angenehm."
+    ],
+    [
+      "^Still wet after (.+) mm in 24h at (.+)°C and (.+)% RH \\(slow drying\\)\\.$",
+      "Noch nass nach $1 mm in 24h bei $2°C und $3% LF (trocknet langsam)."
+    ],
+    [
+      "^Evenly damp from drizzle at (.+)% RH and (.+)°C; drying slowly\\.$",
+      "Durchgehend feucht durch Nieselregen bei $1% LF und $2°C; trocknet langsam."
+    ],
+    [
+      "^Evenly damp after (.+) in (6|12|24)h at (.+)% RH and (.+)°C; drying slowly\\.$",
+      "Durchgehend feucht nach $1 in $2h bei $3% LF und $4°C; trocknet langsam."
+    ],
+    [
+      "^Dry and fast asphalt \\((.+) mm in 6h dried at (.+)°C and (.+)% RH\\)\\.$",
+      "Trockener, schneller Asphalt ($1 mm in 6h bei $2°C und $3% LF abgetrocknet)."
+    ],
+    [
+      "^Dry and fast asphalt \\(no recent rain, (.+)°C and (.+)% RH\\)\\.$",
+      "Trockener, schneller Asphalt (kein aktueller Regen, $1°C und $2% LF)."
+    ],
+    [
+      "^Frozen wet (.+) \\((.+)% soil moisture, (.+) mm/48h\\): ruts may be frozen solid; watch for icy spots\\.$",
+      "Gefrorener nasser Boden ($1, $2% Bodenfeuchte, $3 mm/48h): Spurrillen hart gefroren; Vorsicht vor Eis."
+    ],
+    [
+      "^Thaw mud on (.+) \\((.+)% soil moisture\\): top layer turns slippery after overnight frost — stick to firm gravel or tarmac\\.$",
+      "Taumatsch auf $1 ($2% Bodenfeuchte): Oberschicht nach Nachtfrost rutschig — besser fester Schotter oder Asphalt."
+    ],
+    [
+      "^Saturated (.+) \\((.+)% soil moisture, (.+) mm in 48h / (.+) mm in 7d, (.+) mm evaporation/48h\\) — stick to tarmac or towpaths\\.$",
+      "Gesättigter Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm/7T, $5 mm Verdunstung/48h) — besser Asphalt oder Treidelpfade."
+    ],
+    [
+      "^Heavy (.+) and mud from (.+) mm rain in 48h \\((.+) mm/7d\\), (.+)% soil moisture and (.+) mm evaporation/48h\\.$",
+      "Schwerer Boden ($1) und Matsch durch $2 mm in 48h ($3 mm/7T), $4% Bodenfeuchte und $5 mm Verdunstung/48h."
+    ],
+    [
+      "^Damp (.+) with puddles on forest tracks \\((.+) mm/48h, (.+)% soil moisture, (.+) mm evaporation/48h\\); mudguards or knobs handy\\.$",
+      "Feuchter Boden ($1) mit Pfützen auf Waldwegen ($2 mm/48h, $3% Bodenfeuchte, $4 mm Verdunstung/48h); Schutzblech/Profil sinnvoll."
+    ],
+    [
+      "^Good grip on (.+) \\((.+)% soil moisture, (.+) mm/48h\\) with at most a few damp spots in the woods\\.$",
+      "Guter Grip auf $1 ($2% Bodenfeuchte, $3 mm/48h), höchstens einzelne feuchte Stellen im Wald."
+    ],
+    [
+      "^Dry, fast (.+) \\((.+)% soil moisture, (.+) mm/48h, (.+) mm evaporation/48h\\) — ideal gravel and MTB conditions\\.$",
+      "Trockener, schneller Boden ($1, $2% Bodenfeuchte, $3 mm/48h, $4 mm Verdunstung/48h) — ideale Gravel- & MTB-Bedingungen."
+    ],
+    [
+      "^(.+) mm rain during ride \\(capped at 58\\)$",
+      "$1 mm Regen während der Fahrt (max. 58)"
+    ],
+    [
+      "^(.+) mm rain during ride$",
+      "$1 mm Regen während der Fahrt"
+    ],
+    [
+      "^wind up to (.+) (km/h|km/u)$",
+      "Wind bis $1 km/h"
+    ],
+    [
+      "^model uncertainty \\(-(.+): multiple models see rain\\)$",
+      "Modellunsicherheit (-$1: mehrere Modelle sehen Regen)"
+    ],
+    [
+      "^model uncertainty \\(-(.+): 1 model sees rain\\)$",
+      "Modellunsicherheit (-$1: 1 Modell sieht Regen)"
+    ],
+    [
+      "^Incl\\. RMI (.+) observation \\(([0-9.]+) mm/24h\\)\\.$",
+      "Inkl. Messung KMI $1 ($2 mm/24h)."
+    ],
+    [
+      "^Incl\\. RMI (.+) \\(([0-9.]+) mm/h, (\\d+)% RH\\)\\.$",
+      "Inkl. KMI $1 ($2 mm/h, $3% LF)."
+    ],
+    [
+      "^Slightly damp from very light precipitation/drizzle \\(([0-9.]+) mm/h\\)\\.$",
+      "Leicht feucht durch sehr leichten Niederschlag/Nieselregen ($1 mm/h)."
+    ],
+    [
+      "^Incl\\. RMI (.+) observation \\(([0-9.]+) mm/h, ([0-9.]+) mm/24h, (\\d+)% humidity\\)\\.$",
+      "Inkl. Messung KMI $1 ($2 mm/h, $3 mm/24h, $4% Luftfeuchtigkeit)."
+    ],
+    [
+      "^🔦 Departure before sunrise \\((.+), twilight from (.+)\\)$",
+      "🔦 Start vor Sonnenaufgang ($1, Dämmerung ab $2)"
+    ],
+    [
+      "^🔦 After sunset \\((.+), twilight until (.+)\\)$",
+      "🔦 Nach Sonnenuntergang ($1, Dämmerung bis $2)"
+    ],
+    [
+      "^🌅 Around dusk \\(sunset (.+), twilight until (.+)\\)$",
+      "🌅 In der Dämmerung (Sonnenuntergang $1, Dämmerung bis $2)"
+    ],
+    [
+      "^🔦 Departure before sunrise \\((.+)\\) and finish after sunset \\((.+)\\)$",
+      "🔦 Start vor Sonnenaufgang ($1) und Ankunft nach Sonnenuntergang ($2)"
+    ],
+    [
+      "^☀️ Full daylight \\(sunset (.+), twilight (.+)\\)$",
+      "☀️ Volles Tageslicht (Sonnenuntergang $1, Dämmerung $2)"
+    ],
+    [
+      "^⚠️ Low sun from (.+) \\((.+)–(.+)\\) — glare risk, sunglasses recommended$",
+      "⚠️ Tiefstehende Sonne aus $1 ($2–$3) — Blendgefahr, Sonnenbrille empfohlen"
+    ],
+    [
+      "^⚠️ Low sun from (.+) \\((.+)–(.+)\\) — glare risk$",
+      "⚠️ Tiefstehende Sonne aus $1 ($2–$3) — Blendgefahr"
+    ],
+    [
+      "^🔦 Lights needed until km (\\d+) \\(sunrise (.+)\\) and from km (\\d+) \\(sunset (.+)\\)$",
+      "🔦 Licht nötig bis km $1 (Sonnenaufgang $2) und ab km $3 (Sonnenuntergang $4)"
+    ],
+    [
+      "^🔦 Lights needed until km (\\d+) \\(twilight from (.+), sunrise (.+)\\)$",
+      "🔦 Licht nötig bis km $1 (Dämmerung ab $2, Sonnenaufgang $3)"
+    ],
+    [
+      "^🔦 Lights needed from km (\\d+) \\(sunset (.+), twilight until (.+)\\) — depart by (.+)$",
+      "🔦 Licht nötig ab km $1 (Sonnenuntergang $2, Dämmerung bis $3) — spätestens starten um $4"
+    ],
+    [
+      "^🌅 Close to dusk \\(sunset (.+), twilight until (.+)\\) — bring lights$",
+      "🌅 Knapp vor Dunkelheit (Sonnenuntergang $1, Dämmerung bis $2) — Licht mitnehmen"
+    ],
+    [
+      "^☀️ Well before sunset \\((.+), twilight (.+)\\)$",
+      "☀️ Deutlich vor Sonnenuntergang ($1, Dämmerung $2)"
+    ],
+    [
+      "^🔦 Front & rear lights \\(needed until km (\\d+) and from km (\\d+)\\)$",
+      "🔦 Vorder- und Rücklicht (nötig bis km $1 und ab km $2)"
+    ],
+    [
+      "^🔦 Front & rear lights \\(needed from km (\\d+) · twilight until (.+)\\)$",
+      "🔦 Vorder- und Rücklicht (nötig ab km $1 · Dämmerung bis $2)"
+    ],
+    [
+      "^🔦 Front & rear lights \\(needed from km (\\d+)\\)$",
+      "🔦 Vorder- und Rücklicht (nötig ab km $1)"
+    ],
+    [
+      "^🔦 Front & rear lights \\(needed until km (\\d+) · sunrise (.+)\\)$",
+      "🔦 Vorder- und Rücklicht (nötig bis km $1 · Sonnenaufgang $2)"
+    ],
+    [
+      "^🕶️ Sunglasses \\(low sun from (.+)\\)$",
+      "🕶️ Sonnenbrille (tiefstehende Sonne aus $1)"
+    ],
+    [
+      "^Low sun ahead \\(~([0-9.]+) km, km (\\d+)–(\\d+), (.+)\\) — sunglasses$",
+      "Tiefstehende Sonne von vorn (~$1 km, km $2–$3, $4) — Sonnenbrille"
+    ],
+    [
+      "^Low sun ahead \\(~([0-9.]+) km scattered, (.+)\\) — sunglasses$",
+      "Tiefstehende Sonne von vorn (~$1 km verteilt, $2) — Sonnenbrille"
+    ]
+  ]
+}

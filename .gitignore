@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+dist/
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+volledige_code_dump.txt
+volledige_test_dump.txt
