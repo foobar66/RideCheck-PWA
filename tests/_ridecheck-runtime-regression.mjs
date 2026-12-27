@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { loadEngine } from "./engine.mjs";
 
 export const NOW = Date.parse("2026-06-15T07:00:00Z");
+export const scorePenaltiesSource = readFileSync(new URL("../public/js/score-penalties.js", import.meta.url), "utf8");
 export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 export function makeElement(id = "") {
@@ -63,6 +64,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   });
   const boot = appSource.lastIndexOf("loadLanguageDict(lang).then(");
   assert.ok(boot > 0, "Bootstrap van app.js niet gevonden; pas de testhulp aan.");
+  vm.runInContext(scorePenaltiesSource, ctx, { filename: "public/js/score-penalties.js" });
   vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
   const run = code => vm.runInContext(code, ctx);
   const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };

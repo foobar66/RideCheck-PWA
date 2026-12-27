@@ -49,6 +49,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/index.html", Response.redirect("https://ridecheck.test/")],
     ["/", new Response("error", { status: 404 })],
     ["/theme.js", new Response("JS", { headers: { etag: '"static"' } })],
+    ["/js/score-penalties.js", new Response("JS", { headers: { etag: '"penalties"' } })],
   ]) {
     assert.equal(await request(path, async () => asset), asset);
   }

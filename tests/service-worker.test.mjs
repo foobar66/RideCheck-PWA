@@ -68,7 +68,7 @@ test("sw: install cachet alle statische assets en roept skipWaiting aan", async 
   let p;
   sw.listeners.install({ waitUntil: (x) => { p = x; } });
   await p;
-  for (const asset of ["/", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
+  for (const asset of ["/", "/js/score-penalties.js", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
     assert.ok(sw.log.put.includes(asset), asset);
   }
   assert.equal(sw.log.skipWaiting, 1);
@@ -95,7 +95,7 @@ test("sw: cross-origin en /api/* verzoeken worden niet onderschept", async () =>
 });
 
 test("sw: alleen bekende publieke scripts en vertalingen verversen hun eigen sleutel", async () => {
-  for (const path of ["/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/i18n/fr.json"]) {
+  for (const path of ["/js/score-penalties.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/i18n/fr.json"]) {
     const sw = loadSw({ fetchImpl: async () => okResp("vers"), cached: { [path]: okResp("oud") } });
     const { handled, response } = await dispatchFetch(sw, path);
     assert.ok(handled, path);
@@ -109,7 +109,7 @@ test("sw: navigatie en onbekende parameters schrijven nooit naar de cache", asyn
   for (const path of ["/", "/index.html", "/?lang=fr", "/route?naam=rit", "/?offline=1"]) {
     assert.equal(await (await dispatchFetch(sw, path, { mode: "navigate" })).response.text(), "vers");
   }
-  for (const path of ["/theme.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
+  for (const path of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
     assert.equal((await dispatchFetch(sw, path)).handled, false);
   }
   assert.equal((await dispatchFetch(sw, "/app.js", { method: "POST" })).handled, false);
@@ -181,9 +181,9 @@ test("sw: geeft een 4xx-response door bij een gecachet appbestand", async () => 
 });
 
 test("sw: offline app-shell valt terug op cache", async () => {
-  const sw = loadSw({ cached: { "/app.js": okResp("gecachet") } });
-  const { response } = await dispatchFetch(sw, "/app.js");
-  assert.equal(await response.text(), "gecachet");
+  const sw = loadSw({ cached: { "/app.js": okResp("gecachet"), "/js/score-penalties.js": okResp("gecachet-penalties") } });
+  assert.equal(await (await dispatchFetch(sw, "/app.js")).response.text(), "gecachet");
+  assert.equal(await (await dispatchFetch(sw, "/js/score-penalties.js")).response.text(), "gecachet-penalties");
 });
 
 test("sw: offline navigatie zonder cache-entry valt terug op /", async () => {
