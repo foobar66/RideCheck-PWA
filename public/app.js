@@ -480,6 +480,20 @@
        return null;
      }
 
+     function computeRideRainPenalty(rainTotal, rideType) {
+       const isOffroad = rideType === "offroad";
+       const factor = isOffroad ? 12 : 14;
+       const maxPenalty = isOffroad ? 30 : 35;
+       const rain = (typeof rainTotal === "number" && Number.isFinite(rainTotal) && rainTotal > 0) ? rainTotal : 0;
+       const raw = rain * factor;
+       return {
+         factor,
+         maxPenalty,
+         raw,
+         penalty: Math.min(maxPenalty, Math.round(raw)),
+       };
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1544,12 +1558,12 @@
            tr("temperatuur ≤0.5°C met modder ≥35", "temperature ≤0.5°C with mud ≥35")
          ]);
        }
-       const rPen = Math.min(30, Math.round(rainTotal * 12));
-       score -= rPen;
-       if (rPen > 0) rows.push([
+       const rainPen = computeRideRainPenalty(rainTotal, "offroad");
+       score -= rainPen.penalty;
+       if (rainPen.penalty > 0) rows.push([
          `${tr("Regen tijdens rit", "Rain during ride")} (${formatRainMm(rainTotal)})`,
-         `−${rPen}`,
-         `${Number(rainTotal.toFixed(2))} × 12 = ${(rainTotal * 12).toFixed(1)} → −${rPen} (max −30)`
+         `−${rainPen.penalty}`,
+         `${Number(rainTotal.toFixed(2))} × ${rainPen.factor} = ${rainPen.raw.toFixed(1)} → −${rainPen.penalty} (max −${rainPen.maxPenalty})`
        ]);
        const offroadCap = getOffroadScoreCap(mudScore, rain.isWet);
        if (offroadCap && score > offroadCap.limit) {
@@ -2068,12 +2082,12 @@
            tr("Droog 0 · Licht vochtig −10/−14 · Nat −32 · Plassen −40 · IJzel −55 (+mist −6/−12)", "Dry 0 · Damp −10/−14 · Wet −32 · Puddles −40 · Icy −55 (+fog −6/−12)") + metarTag
          ]);
        }
-       const rPen = Math.min(35, Math.round(rainTotal * 14));
-       score -= rPen;
-       if (rPen > 0) rows.push([
+       const rainPen = computeRideRainPenalty(rainTotal, "onroad");
+       score -= rainPen.penalty;
+       if (rainPen.penalty > 0) rows.push([
          `${tr("Regen tijdens rit", "Rain during ride")} (${formatRainMm(rainTotal)})`,
-         `−${rPen}`,
-         `${Number(rainTotal.toFixed(2))} × 14 = ${(rainTotal * 14).toFixed(1)} → −${rPen} (max −35)`
+         `−${rainPen.penalty}`,
+         `${Number(rainTotal.toFixed(2))} × ${rainPen.factor} = ${rainPen.raw.toFixed(1)} → −${rainPen.penalty} (max −${rainPen.maxPenalty})`
        ]);
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal);
        score -= uncPen;

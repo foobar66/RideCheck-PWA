@@ -816,3 +816,36 @@ test("step 6d.3 fixes damp14Rain12 span, dew <threshold rounding, 0.15 mm half-u
   assert.match(pudActiveEn.breakdown.trigger, /P 0\.50 ≥ 0\.5 mm\/h/);
   assert.doesNotMatch(pudActiveEn.breakdown.trigger, /mm\/u/);
 });
+
+test("computeRideRainPenalty centralizes Offroad (x12, max 30) and Onroad (x14, max 35) rain penalties", () => {
+  const app = loadAppRuntime();
+  const cases = [
+    [0, 0, 0, 0, 0],
+    [0.14, 1.68, 2, 1.96, 2],
+    [0.15, 1.8, 2, 2.1, 2],
+    [0.16, 1.92, 2, 2.24, 2],
+    [1, 12, 12, 14, 14],
+    [2.5, 30, 30, 35, 35],
+    [5, 60, 30, 70, 35],
+  ];
+  for (const [mm, expOffRaw, expOffPen, expOnRaw, expOnPen] of cases) {
+    const off = app.run(`computeRideRainPenalty(${mm}, "offroad")`);
+    assert.equal(off.factor, 12, `offroad factor mm=${mm}`);
+    assert.equal(off.maxPenalty, 30, `offroad maxPenalty mm=${mm}`);
+    assert.ok(Math.abs(off.raw - expOffRaw) < 1e-12, `offroad raw mm=${mm}`);
+    assert.equal(off.penalty, expOffPen, `offroad penalty mm=${mm}`);
+
+    const on = app.run(`computeRideRainPenalty(${mm}, "onroad")`);
+    assert.equal(on.factor, 14, `onroad factor mm=${mm}`);
+    assert.equal(on.maxPenalty, 35, `onroad maxPenalty mm=${mm}`);
+    assert.ok(Math.abs(on.raw - expOnRaw) < 1e-12, `onroad raw mm=${mm}`);
+    assert.equal(on.penalty, expOnPen, `onroad penalty mm=${mm}`);
+  }
+
+  // Non-finite or negative input safely returns 0 penalty
+  for (const bad of ["null", "undefined", "NaN", "-2"]) {
+    const offBad = app.run(`computeRideRainPenalty(${bad}, "offroad")`);
+    assert.equal(offBad.penalty, 0);
+    assert.equal(offBad.raw, 0);
+  }
+});
