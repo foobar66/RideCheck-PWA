@@ -94,3 +94,64 @@ test('GPX: lang parcours krijgt 10-km-vakken zonder afstandsverlies',()=>{
   const result=e.computeGpxWindBreakdown(route([{d:45000,b:0,gain:90}]),0,[slot()],1);
   assert.equal(result.quarters.length,5);assert.equal(result.quarters.at(-1).dist,5000);assert.equal(result.quarters.reduce((n,q)=>n+q.dist,0),45000);
 });
+test('GPX (9c): computeGpxWindBreakdownPure werkt zelfstandig met expliciete stepKm, routeHourly, exactSegs en ontbrekende regen',()=>{
+  // 1) Zelfstandig zonder callbacks: compass en Beaufort worden netjes null, expliciete stepKm=5 maakt 5 vakken op 25 km
+  const r25 = route([{ d: 25000, b: 0, gain: 50 }]);
+  const noCb = e.computeGpxWindBreakdownPure(r25, [slot(0, 20)], 1, { stepKm: 5 });
+  assert.equal(noCb.quarters.length, 5);
+  assert.equal(noCb.headKm, 25);
+  assert.equal(noCb.headBft, null);
+  assert.equal(noCb.quarters[0].windComp, null);
+  assert.equal(noCb.quarters[0].windBft, null);
+
+  // 2) totalsOnly + windBins + exactSegs rond 60° en 120° grenzen
+  const binned = {
+    totalDistM: 4000, totalDistKm: 4,
+    segs: [
+      { d: 1000, b: 59, gain: 0 }, { d: 1000, b: 61, gain: 0 },
+      { d: 1000, b: 119, gain: 0 }, { d: 1000, b: 121, gain: 0 },
+    ],
+    windBins: [
+      { d: 2000, b: 60, gain: 0, exactSegs: [{ d: 1000, b: 59 }, { d: 1000, b: 61 }] },
+      { d: 2000, b: 120, gain: 0, exactSegs: [{ d: 1000, b: 119 }, { d: 1000, b: 121 }] },
+    ],
+  };
+  const fullB = e.computeGpxWindBreakdownPure(binned, [slot(0, 25)], 1, { totalsOnly: false, kmhToBft: e.kmhToBft, degToCompass: e.gpxDegToCompass });
+  const fastB = e.computeGpxWindBreakdownPure(binned, [slot(0, 25)], 1, { totalsOnly: true, kmhToBft: e.kmhToBft, degToCompass: e.gpxDegToCompass });
+  assert.equal(fullB.headKm, 1); assert.equal(fullB.crossKm, 2); assert.equal(fullB.tailKm, 1);
+  assert.equal(fastB.headKm, 1); assert.equal(fastB.crossKm, 2); assert.equal(fastB.tailKm, 1);
+  assert.equal(fastB.headBft, fullB.headBft);
+  assert.equal(fastB.quarters.every(q => q.dist === 0), true);
+
+  // 3) Lokale routeHourly overschrijft wind/temp en neemt max van lokale regen (pIdx+1), terwijl ontbrekende neerslag rainMissing zet
+  const localHourly = [{
+    hourly: {
+      time: ['2026-06-01T10:00', '2026-06-01T11:00'],
+      wind_direction_10m: [180, 180],
+      wind_speed_10m: [30, 30],
+      temperature_2m: [11, 11],
+      precipitation: [0, 1.4],
+    },
+  }];
+  const withLocal = e.computeGpxWindBreakdownPure(
+    route([{ d: 2000, b: 0, gain: 0 }]),
+    [{ time: '2026-06-01T10:00', wind: { from_deg: 0, speed_kmh: 10 }, temp_c: 18, precip_mm: 0.2 }],
+    1,
+    { routeHourly: localHourly, kmhToBft: e.kmhToBft, degToCompass: e.gpxDegToCompass }
+  );
+  assert.equal(withLocal.tailKm, 2);
+  assert.equal(withLocal.tailBft, 5);
+  assert.equal(withLocal.quarters[0].windComp, 'Z');
+  assert.equal(withLocal.quarters[0].tempC, 11);
+  assert.equal(withLocal.quarters[0].rainMmH, 1.4);
+  assert.equal(withLocal.quarters[0].rainMissing, false);
+
+  const missingRain = e.computeGpxWindBreakdownPure(
+    route([{ d: 2000, b: 0, gain: 0 }]),
+    [{ time: '2026-06-01T10:00', wind: { from_deg: 0, speed_kmh: 15 }, temp_c: 16, precip_mm: null }],
+    1,
+    { rainSlots: [{ precip_mm: null }] }
+  );
+  assert.equal(missingRain.quarters[0].rainMmH, null);
+  assert.equal(missingRain.quarters[0].rainMissing, true);
+});
