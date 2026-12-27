@@ -35,7 +35,16 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`public/js/gpx-surface.js`](../public/js/gpx-surface.js) | Pure, zero-dependency polyline6 encoder and `/api/surface` segment sampling enforcing the 250-point total budget and 12-segment limit (`encodePolyline6`, `computeGpxSurfaceSampling`). |
 | [`public/js/gpx-mud.js`](../public/js/gpx-mud.js) | Pure Flemish Brabant municipal soil dataset (`VB_SOIL_MUNIS`) and GPX soil/mud helpers (depends on `gpx-geometry.js`, injects `engine.js`'s `computeMudAtIndex` via callback): `findNearestGpxSoilMunicipality`, `computeGpxSoilCoverage`, `buildGpxMudAnchors`, `computeGpxMudProfile`. |
 | [`public/js/gpx-departures.js`](../public/js/gpx-departures.js) | Pure GPX departure ranking across the 7-day horizon (depends on `ride-window.js`, `ride-rain.js`, `weather-extremes.js`, `score-caps.js`; injects time/score/wind callbacks): daylight/DST filtering, wind bias, severe-weather caps, `+10` dry bonus, top-3 spaced selection, and per-day best map (`rankAndPickGpxDepartures`, `computeBestGpxDepartures`). |
-| [`public/app.js`](../public/app.js) | Interactive UI logic, localized presentation, state management, and network orchestration: dashboard, hourly timeline (`1h–8h`), best ride windows, mud trend, wind/tailwind compass + Beaufort scale, collapsible air quality/pollen, clothing/gear/nutrition advice, Smart Ride Planner, GPX Route Check modal (interactive OpenStreetMap with wind arrows, elevation profile, Road Surface Types card, mud risk by surface, 5/10/20 km wind segments, route mud profile, reverse route & Top 3 departure times), location search/GPS, multi-language switcher (EN/NL built-in + FR/DE/ES), and per-user `localStorage` caching. |
+| [`public/js/gpx-elevation.js`](../public/js/gpx-elevation.js) | DOM-free GPX elevation-profile SVG renderer (`buildGpxElevSvgPure`): climb/wind coloring, hover crosshair/dot markers, and readout placeholder. |
+| [`public/js/gpx-surface-view.js`](../public/js/gpx-surface-view.js) | DOM-free GPX surface & mud HTML renderers (`renderGpxOffroadKpi`, `renderGpxSurfaceChips`, `renderGpxSurfaceBreakdown`, `renderGpxMudRiskSummary`, `renderGpxMudProfile`). |
+| [`public/js/gpx-pois-view.js`](../public/js/gpx-pois-view.js) | DOM-free GPX midpoint coffee & drinking-water POI section renderer (`renderGpxPois`). |
+| [`public/js/gpx-map-view.js`](../public/js/gpx-map-view.js) | DOM-free GPX OpenStreetMap tile grid, SVG track/segment overlays, wind arrows, wind badge, POI pins, and tooltip HTML builders (`buildGpxMapHtml`, `buildGpxPoiTooltipHtml`, and pure helpers; depends on `gpx-geometry.js`). |
+| [`public/js/info-modals-view.js`](../public/js/info-modals-view.js) | DOM-free HTML renderers for the four info modals (`renderBeaufortModalHtml`, `renderRainModelsModalHtml`, `renderScoreInfoSummaryModalHtml`, `renderTyrePressureModalHtml`). |
+| [`public/js/prefs-modal-view.js`](../public/js/prefs-modal-view.js) | DOM-free HTML renderer for the Personal Weather Limits modal (`renderPrefsModalHtml` with local `selOpt` helper). |
+| [`public/js/planner-view.js`](../public/js/planner-view.js) | DOM-free HTML renderers for the Smart Ride Planner (`renderPlannerControlsHtml`, `renderPlannerEmptyHtml`, `renderPlannerResultsHtml`). |
+| [`public/js/gpx-modal-view.js`](../public/js/gpx-modal-view.js) | DOM-free HTML renderers and composition for the full GPX Route Check modal (`renderGpxEmptyHtml`, `renderGpxPrivacyNoticeHtml`, `renderGpxPrivacyDetailsHtml`, `renderGpxUploadHtml`, `renderGpxToolbarHtml`, `renderGpxSlotOptionsHtml`, `renderGpxControlsHtml`, `renderGpxRouteKpisHtml`, `renderGpxDepartureAdviceHtml`, `renderGpxDeparturesHtml`, `renderGpxWindSegmentRowsHtml`, `renderGpxWindDistributionHtml`, `renderGpxWindAnalysisHtml`, `renderGpxRouteAlertsHtml`, `renderGpxGearTipsHtml`, `renderGpxTimingGearHtml`, `renderGpxMapSectionHtml`, `renderGpxElevationSectionHtml`, `renderGpxSurfaceConsentHtml`, `renderGpxSurfaceAdviceHtml`, `renderGpxPoisSectionHtml`, `renderGpxUpcomingDaysHtml`, `renderGpxModalHtml`). |
+| [`public/js/dashboard-view.js`](../public/js/dashboard-view.js) | DOM-free HTML/SVG renderers and composition for the main dashboard (`renderDashboardEmptyHtml`, `renderDashboardHeaderMetaHtml`, `renderDashboardStatusHtml`, `renderDashboardBriefingHtml`, `renderDashboardBestBannerHtml`, `renderDashboardCheckPillsHtml`, `renderDashboardDurationHtml`, `renderDashboardSlotHtml`, `renderDashboardTimelineHtml`, `renderDashboardRideControlsHtml`, `renderDashboardAirQualityHtml`, `renderDashboardRainHtml`, `renderDashboardMudTrendHtml`, `renderDashboardWeatherHtml`, `renderDashboardScoresHtml`, `renderDashboardRouteSuggestionsHtml`, `renderDashboardWindHtml`, `renderDashboardGearHtml`, `renderDashboardDayCardHtml`, `renderDashboardWeeklyOverviewHtml`, `renderDashboardHtml`). |
+| [`public/app.js`](../public/app.js) | Application coordination, state management, DOM event handling, localized copy/explanations, and network/cache orchestration: wires the 13 calculation modules and 9 view modules, manages `localStorage` state, i18n loading (EN/NL built-in + FR/DE/ES), location search/GPS, modal open/close & focus restoration, GPX file reading/drag-and-drop/map pan & zoom, and Service Worker update handling. |
 | [`public/engine.js`](../public/engine.js) | Client-side weather & scoring engine. Fetches Open-Meteo multi-model forecasts (European 4-model ensemble in Europe; NOAA GFS/HRRR + ICON Global + ECMWF + GEM outside Europe), 7-day precipitation history, `0–9 cm` multi-layer soil moisture, air quality & pollen, 15-minute/Buienradar nowcasts, KMI/RMI ground observations, airport METAR present-weather observations, and geocoding directly from the user's browser; computes consensus, mud index, wind/tailwind advice, and 1–8h offroad/onroad ride scores in the location's local timezone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON translation dictionaries for French (`fr.json`), German (`de.json`), and Spanish (`es.json`); English and Dutch are built into `public/app.js`. |
 | [`public/sw.js`](../public/sw.js) | Version-consistent Service Worker using an atomic, SHA-256-verified cache-first release snapshot for HTML, JS modules, translations, manifest, and icons, while keeping `/api/*` network-only. |
@@ -65,7 +74,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 ## 4. Modular Frontend (`/js/`), Service Worker Cache & Update Architecture
 
 ### Script Load Order
-To stay zero-build and zero-framework while splitting `public/app.js` into focused files, shared pure modules live under `public/js/` and are loaded synchronously in dependency order before `public/app.js`:
+To stay zero-build and zero-framework while keeping `public/app.js` focused on coordination, 22 modular scripts (13 pure calculation modules + 9 DOM-free presentation modules) live under `public/js/` and are loaded synchronously in dependency order before `public/app.js`:
 
 1. `/theme.js` (in `<head>`, prevents theme flash)
 2. `/js/score-penalties.js` (pure penalty calculators)
@@ -81,34 +90,50 @@ To stay zero-build and zero-framework while splitting `public/app.js` into focus
 12. `/js/gpx-surface.js` (pure polyline6 encoding & 250-point `/api/surface` sampling)
 13. `/js/gpx-mud.js` (pure municipal soil coverage, mud anchors & route mud profile; depends on `/js/gpx-geometry.js`)
 14. `/js/gpx-departures.js` (pure 7-day GPX departure candidate evaluation & ranking; depends on `/js/ride-window.js`, `/js/ride-rain.js`, `/js/weather-extremes.js`, `/js/score-caps.js`)
-15. `/app.js` (interactive UI, localized presentation, network calls & state; dynamically imports `/engine.js?v=100` as an ES module)
+15. `/js/gpx-elevation.js` (DOM-free GPX elevation SVG renderer)
+16. `/js/gpx-surface-view.js` (DOM-free GPX surface & mud HTML renderers; depends on `/js/gpx-mud.js` via callback)
+17. `/js/gpx-pois-view.js` (DOM-free GPX midpoint POI HTML renderer)
+18. `/js/gpx-map-view.js` (DOM-free GPX map tiles, SVG route, wind arrows & POI tooltip renderers; depends on `/js/gpx-geometry.js`)
+19. `/js/info-modals-view.js` (DOM-free Beaufort, rain-models, score-info & tyre-pressure modal HTML renderers)
+20. `/js/prefs-modal-view.js` (DOM-free personal weather limits modal HTML renderer)
+21. `/js/planner-view.js` (DOM-free Smart Ride Planner HTML renderers)
+22. `/js/gpx-modal-view.js` (DOM-free GPX Route Check modal HTML renderers & composition)
+23. `/js/dashboard-view.js` (DOM-free main dashboard HTML/SVG renderers & composition)
+24. `/app.js` (application coordination, state, DOM events, localized explanations & network calls; dynamically imports `/engine.js?v=100` as an ES module)
 
-### Separation of Pure Calculations and Presentation
-When extracting logic from `public/app.js`, pure domain calculations (validation, numeric formulas, classifications, and reason/error codes) live in `public/js/*.js` with zero DOM, theme, network, or translation dependencies, while `public/app.js` remains responsible for localized labels, notes, theme colors, caching/fetch orchestration, and UI rendering. Both the asphalt and GPX pipelines follow this pattern:
+### Separation of Calculations, Presentation, and Coordination
+Frontend code is organized into three layers with explicit dependency injection (`tr`, `escapeHtml`, `scoreColor`, etc.) and zero circular dependencies:
 
 ```text
-public/js/asphalt.js                        public/js/gpx-{geometry,wind,route,surface,mud,departures}.js
-  computeAsphaltDrying()                      computeGpxRouteCore(), computeGpxSurfaceSampling()
-  classifyAsphalt()                           computeGpxSoilCoverage(), buildGpxMudAnchors(), computeGpxMudProfile()
-  computeAsphaltMetrics()                     computeGpxWindBreakdownPure(), computeBestGpxDepartures()
-            ↓                                                   ↓
-public/app.js                               public/app.js
-  buildAsphaltPresentation()                  buildGpxFromPoints(), computeGpxWindBreakdown()
-  computeAsphaltStatus()                      ensureGpxSurface(), ensureGpxMudProfile(), renderGpxModal()
+1. Pure Calculations (13 modules in public/js/)
+   score-penalties, score-caps, ride-window, ride-rain, weather-extremes, asphalt,
+   gpx-geometry, solar, gpx-wind, gpx-route, gpx-surface, gpx-mud, gpx-departures
+                            ↓
+2. DOM-Free Presentation (9 modules in public/js/)
+   gpx-elevation, gpx-surface-view, gpx-pois-view, gpx-map-view,
+   info-modals-view, prefs-modal-view, planner-view, gpx-modal-view, dashboard-view
+                            ↓
+3. Application Coordination (public/app.js)
+   state & localStorage · DOM assignment & event listeners · focus & scroll management ·
+   fetch/caching orchestration · dynamic import of public/engine.js?v=100
 ```
 
-### Phase 10 Baseline (Pre-GUI Refactoring)
-Measured at the end of Phase 9 (`v305` / `ridecheck-v418`, 23 hashed static assets in both Service Workers):
+In the self-hosted private installation (`foobar66/RideCheck`), `index.html`, `theme.js`, `app.js`, `engine.js`, and the entire `js/` directory are symlinked directly to `cloudflare-pwa/public/`, while Nginx enforces `^/js/[a-z0-9-]+\.js$` and injects `data-mode="private"`. Both Service Workers (`public/sw.js` and private `sw.js`) cache and SHA-256-verify the exact same 32 static assets.
 
-| Metric | Value |
-| --- | ---: |
-| `public/app.js` | 7,489 lines |
-| `public/index.html` | 2,138 lines |
-| Extracted pure modules under `public/js/` | 13 files (1,593 lines total) |
-| Named rendering / HTML / SVG / modal functions in `public/app.js` | 21 |
-| Automated tests (568 public PWA + 8 private SW + 258 Guile) | 834 |
+### Phase 10 Baseline vs. Final Measurement (GUI Refactoring Complete)
+Historical baseline measured at the end of Phase 9 (`v305` / `ridecheck-v418`) compared against the completed Phase 10 end state (`v321` / `ridecheck-v434`):
 
-Primary remaining GUI responsibilities in `public/app.js`: main dashboard (`render()`, 875 lines), GPX modal (`renderGpxModal()`, 838 lines), interactive GPX map (`renderGpxMap()`, 262 lines), Smart Ride Planner (`renderPlannerModal()`, 254 lines), info/preferences modals (`openTyrePressureModal`, `openScoreInfoModal`, `openRainModelsModal`, `renderPrefsModal`), and GPX elevation SVG (`buildGpxElevSvg()`, 102 lines).
+| Metric | Phase 10 Baseline (`v305`) | Phase 10 Final (`v321`) | Delta |
+| --- | ---: | ---: | ---: |
+| PWA / Private SW version | `v305` / `ridecheck-v418` | `v321` / `ridecheck-v434` | +16 releases |
+| `public/app.js` | 7,489 lines | 5,896 lines | −1,593 (−21.3%) |
+| `public/index.html` | 2,138 lines | 2,147 lines | +9 (`<script>` tags) |
+| Pure calculation modules (`public/js/`) | 13 files (1,593 lines) | 13 files (1,593 lines) | unchanged |
+| DOM-free view modules (`public/js/`) | 0 files (0 lines) | 9 files (2,233 lines) | +9 (+2,233 lines) |
+| Total modules under `public/js/` | 13 files (1,593 lines) | 22 files (3,826 lines) | +9 (+2,233 lines) |
+| SHA-256 hashed static assets (both SWs) | 23 | 32 | +9 |
+| Automated tests (public Node + private SW + Guile) | 834 (568 + 8 + 258) | 863 (597 + 8 + 258) | +29 |
+| Changes to `public/engine.js` and `src/` | — | 0 lines | unchanged |
 
 ### Timezone & DST Architecture
 Forecast slots carry local wall-clock ISO timestamps (`YYYY-MM-DDTHH:MM`), while real riding time, observations, and daylight depend on exact elapsed UTC instants:

@@ -35,7 +35,16 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`public/js/gpx-surface.js`](../public/js/gpx-surface.js) | Zuivere, zelfstandige polyline6-encoder en `/api/surface`-segmentbemonstering met 250-punten totaalbudget en 12-segmentlimiet (`encodePolyline6`, `computeGpxSurfaceSampling`). |
 | [`public/js/gpx-mud.js`](../public/js/gpx-mud.js) | Statische Vlaams-Brabantse bodemdataset (`VB_SOIL_MUNIS`) en zuivere GPX bodem-/modderhelpers (afhankelijk van `gpx-geometry.js`, injecteert `computeMudAtIndex` uit `engine.js` via callback): `findNearestGpxSoilMunicipality`, `computeGpxSoilCoverage`, `buildGpxMudAnchors`, `computeGpxMudProfile`. |
 | [`public/js/gpx-departures.js`](../public/js/gpx-departures.js) | Zuivere GPX-vertrekadviesrangschikking over de 7-daagse horizon (afhankelijk van `ride-window.js`, `ride-rain.js`, `weather-extremes.js`, `score-caps.js`; injecteert tijd-/score-/windcallbacks): daglicht-/DST-filtering, windbias, noodweerplafonds, `+10` droogtebonus, top-3 met spreiding en dagbeste-kaart (`rankAndPickGpxDepartures`, `computeBestGpxDepartures`). |
-| [`public/app.js`](../public/app.js) | Interactieve UI-logica, gelokaliseerde presentatie, statusbeheer en netwerkorkestratie: dashboard, uurlijkse tijdlijn (`1u–8u`), beste fietsmomenten, moddertrend, wind-/rugwindkompas + Beaufort-tabel, uitklapbare luchtkwaliteit/pollen, kleding-/uitrustings-/voedingsadvies, Slimme ritplanner, GPX Route Check-modal (interactieve OpenStreetMap met windpijlen, hoogteprofiel, wegdektypes, moddergevoeligheid per wegdek, 5/10/20 km windsegmenten, modderprofiel langs de route, route omkeren & Top 3 vertrekmomenten), locatiezoeker/GPS, taalkiezer (NL/EN ingebouwd + FR/DE/ES) en lokale `localStorage`-cache. |
+| [`public/js/gpx-elevation.js`](../public/js/gpx-elevation.js) | DOM-vrije GPX-hoogteprofiel SVG-weergave (`buildGpxElevSvgPure`): klim-/windkleuring, hover-crosshair/stip en uitleesplaats. |
+| [`public/js/gpx-surface-view.js`](../public/js/gpx-surface-view.js) | DOM-vrije GPX-ondergrond- en modder-HTML-weergave (`renderGpxOffroadKpi`, `renderGpxSurfaceChips`, `renderGpxSurfaceBreakdown`, `renderGpxMudRiskSummary`, `renderGpxMudProfile`). |
+| [`public/js/gpx-pois-view.js`](../public/js/gpx-pois-view.js) | DOM-vrije GPX-weergave voor koffie- en drinkwaterpunten rond het middelpunt (`renderGpxPois`). |
+| [`public/js/gpx-map-view.js`](../public/js/gpx-map-view.js) | DOM-vrije GPX OpenStreetMap-tegels, SVG-route/segmenten, windpijlen, windbadge, POI-pinnen en tooltip-HTML (`buildGpxMapHtml`, `buildGpxPoiTooltipHtml` en zuivere helpers; afhankelijk van `gpx-geometry.js`). |
+| [`public/js/info-modals-view.js`](../public/js/info-modals-view.js) | DOM-vrije HTML-weergave voor de vier informatiemodals (`renderBeaufortModalHtml`, `renderRainModelsModalHtml`, `renderScoreInfoSummaryModalHtml`, `renderTyrePressureModalHtml`). |
+| [`public/js/prefs-modal-view.js`](../public/js/prefs-modal-view.js) | DOM-vrije HTML-weergave voor de modal Persoonlijke weergrenzen (`renderPrefsModalHtml` met lokale `selOpt`-helper). |
+| [`public/js/planner-view.js`](../public/js/planner-view.js) | DOM-vrije HTML-weergave voor de Slimme ritplanner (`renderPlannerControlsHtml`, `renderPlannerEmptyHtml`, `renderPlannerResultsHtml`). |
+| [`public/js/gpx-modal-view.js`](../public/js/gpx-modal-view.js) | DOM-vrije HTML-weergave en samenstelling van de volledige GPX Route Check-modal (`renderGpxEmptyHtml`, `renderGpxPrivacyNoticeHtml`, `renderGpxPrivacyDetailsHtml`, `renderGpxUploadHtml`, `renderGpxToolbarHtml`, `renderGpxSlotOptionsHtml`, `renderGpxControlsHtml`, `renderGpxRouteKpisHtml`, `renderGpxDepartureAdviceHtml`, `renderGpxDeparturesHtml`, `renderGpxWindSegmentRowsHtml`, `renderGpxWindDistributionHtml`, `renderGpxWindAnalysisHtml`, `renderGpxRouteAlertsHtml`, `renderGpxGearTipsHtml`, `renderGpxTimingGearHtml`, `renderGpxMapSectionHtml`, `renderGpxElevationSectionHtml`, `renderGpxSurfaceConsentHtml`, `renderGpxSurfaceAdviceHtml`, `renderGpxPoisSectionHtml`, `renderGpxUpcomingDaysHtml`, `renderGpxModalHtml`). |
+| [`public/js/dashboard-view.js`](../public/js/dashboard-view.js) | DOM-vrije HTML/SVG-weergave en samenstelling van het hoofddashboard (`renderDashboardEmptyHtml`, `renderDashboardHeaderMetaHtml`, `renderDashboardStatusHtml`, `renderDashboardBriefingHtml`, `renderDashboardBestBannerHtml`, `renderDashboardCheckPillsHtml`, `renderDashboardDurationHtml`, `renderDashboardSlotHtml`, `renderDashboardTimelineHtml`, `renderDashboardRideControlsHtml`, `renderDashboardAirQualityHtml`, `renderDashboardRainHtml`, `renderDashboardMudTrendHtml`, `renderDashboardWeatherHtml`, `renderDashboardScoresHtml`, `renderDashboardRouteSuggestionsHtml`, `renderDashboardWindHtml`, `renderDashboardGearHtml`, `renderDashboardDayCardHtml`, `renderDashboardWeeklyOverviewHtml`, `renderDashboardHtml`). |
+| [`public/app.js`](../public/app.js) | Applicatiecoördinatie, statusbeheer, DOM-events, gelokaliseerde uitlegteksten en netwerk-/cache-orkestratie: koppelt de 13 rekenmodules en 9 weergavemodules, beheert `localStorage`, i18n (NL/EN ingebouwd + FR/DE/ES), locatiezoeker/GPS, openen/sluiten/focusherstel van modals, GPX-bestandsinvoer/drag-and-drop/kaartinteractie en Service Worker-updates. |
 | [`public/engine.js`](../public/engine.js) | Client-side weer- & scoring-engine. Haalt Open-Meteo multi-model voorspellingen (Europees 4-model-ensemble in Europa; NOAA GFS/HRRR + ICON Global + ECMWF + GEM buiten Europa), 7-daagse neerslaghistoriek, `0–9 cm` bodemvocht, luchtkwaliteit & pollen, 15-min/Buienradar nowcasts, KMI-grondmetingen, luchthaven-METAR weerswaarnemingen en geocoding op; berekent consensus, modder-index, wind-/rugwindadvies en 1–8u offroad/onroad-scores in de lokale tijdzone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON-vertaalbestanden voor Frans (`fr.json`), Duits (`de.json`) en Spaans (`es.json`); Nederlands en Engels zitten rechtstreeks in `public/app.js`. |
 | [`public/sw.js`](../public/sw.js) | Versieconsistente Service Worker met een atomische, via SHA-256 geverifieerde cache-first release-snapshot voor HTML, JS-modules, vertalingen, manifest en iconen, terwijl `/api/*` uitsluitend via het netwerk gaat. |
@@ -65,7 +74,7 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 ## 4. Modulaire Frontend (`/js/`), Service Worker-cache & Updatearchitectuur
 
 ### Laadvolgorde van scripts
-Om zonder bundler of framework toch `public/app.js` gecontroleerd op te splitsen, staan gedeelde zuivere modules onder `public/js/` en worden ze synchroon in afhankelijkheidsvolgorde geladen vóór `public/app.js`:
+Om zonder bundler of framework toch een heldere modulaire structuur te behouden, staan 22 modules (13 zuivere rekenmodules + 9 DOM-vrije weergavemodules) onder `public/js/` en worden ze synchroon in afhankelijkheidsvolgorde geladen vóór `public/app.js`:
 
 1. `/theme.js` (in `<head>`, voorkomt flits van het verkeerde thema)
 2. `/js/score-penalties.js` (zuivere scoreaftrek-helpers)
@@ -81,34 +90,50 @@ Om zonder bundler of framework toch `public/app.js` gecontroleerd op te splitsen
 12. `/js/gpx-surface.js` (zuivere polyline6-encoding en 250-punts `/api/surface`-bemonstering)
 13. `/js/gpx-mud.js` (zuivere gemeentelijke bodemdekking, modderankers en route-modderprofiel; afhankelijk van `/js/gpx-geometry.js`)
 14. `/js/gpx-departures.js` (zuivere 7-daagse GPX-vertrekadvies- en rangschikkingslogica; afhankelijk van `/js/ride-window.js`, `/js/ride-rain.js`, `/js/weather-extremes.js`, `/js/score-caps.js`)
-15. `/app.js` (interactieve UI, gelokaliseerde presentatie, netwerkverkeer & status; laadt `/engine.js?v=100` dynamisch als ES-module)
+15. `/js/gpx-elevation.js` (DOM-vrije GPX-hoogteprofiel SVG-weergave)
+16. `/js/gpx-surface-view.js` (DOM-vrije GPX-ondergrond- en modder-HTML-weergave; gebruikt `/js/gpx-mud.js` via callback)
+17. `/js/gpx-pois-view.js` (DOM-vrije GPX koffie- en drinkwaterweergave)
+18. `/js/gpx-map-view.js` (DOM-vrije GPX-kaarttegels, SVG-track, windpijlen en POI-tooltips; afhankelijk van `/js/gpx-geometry.js`)
+19. `/js/info-modals-view.js` (DOM-vrije HTML-weergave voor Beaufort-, regenmodellen-, score- en bandendrukmodal)
+20. `/js/prefs-modal-view.js` (DOM-vrije HTML-weergave voor de voorkeurenmodal)
+21. `/js/planner-view.js` (DOM-vrije HTML-weergave voor de Slimme ritplanner)
+22. `/js/gpx-modal-view.js` (DOM-vrije HTML-weergave en samenstelling van de GPX-hoofdmodal)
+23. `/js/dashboard-view.js` (DOM-vrije HTML/SVG-weergave en samenstelling van het hoofddashboard)
+24. `/app.js` (applicatiecoördinatie, statusbeheer, DOM-events, gelokaliseerde uitleg & netwerkverkeer; laadt `/engine.js?v=100` dynamisch als ES-module)
 
-### Scheiding tussen berekeningen en presentatie
-Bij het opsplitsen van `public/app.js` verhuizen zuivere domeinberekeningen (invoervalidatie, numerieke formules, classificaties en reden-/foutcodes) naar `public/js/*.js` zonder enige DOM-, thema-, netwerk- of vertaalafhankelijkheid, terwijl `public/app.js` verantwoordelijk blijft voor gelokaliseerde labels, uitlegteksten, themakleuren, caching/fetch-orkestratie en UI-weergave. Zowel de asfalt- als de GPX-pijplijn volgen dit principe:
+### Scheiding tussen berekeningen, presentatie en coördinatie
+De frontend is opgebouwd in drie gescheiden lagen met expliciete afhankelijkheidsinjectie (`tr`, `escapeHtml`, `scoreColor`, enz.) en zonder circulaire afhankelijkheden:
 
 ```text
-public/js/asphalt.js                        public/js/gpx-{geometry,wind,route,surface,mud,departures}.js
-  computeAsphaltDrying()                      computeGpxRouteCore(), computeGpxSurfaceSampling()
-  classifyAsphalt()                           computeGpxSoilCoverage(), buildGpxMudAnchors(), computeGpxMudProfile()
-  computeAsphaltMetrics()                     computeGpxWindBreakdownPure(), computeBestGpxDepartures()
-            ↓                                                   ↓
-public/app.js                               public/app.js
-  buildAsphaltPresentation()                  buildGpxFromPoints(), computeGpxWindBreakdown()
-  computeAsphaltStatus()                      ensureGpxSurface(), ensureGpxMudProfile(), renderGpxModal()
+1. Zuivere berekeningen (13 modules in public/js/)
+   score-penalties, score-caps, ride-window, ride-rain, weather-extremes, asphalt,
+   gpx-geometry, solar, gpx-wind, gpx-route, gpx-surface, gpx-mud, gpx-departures
+                            ↓
+2. DOM-vrije presentatie (9 modules in public/js/)
+   gpx-elevation, gpx-surface-view, gpx-pois-view, gpx-map-view,
+   info-modals-view, prefs-modal-view, planner-view, gpx-modal-view, dashboard-view
+                            ↓
+3. Applicatiecoördinatie (public/app.js)
+   status & localStorage · DOM-toewijzing & eventlisteners · focus & scrollpositie ·
+   fetch-/cache-orkestratie · dynamische import van public/engine.js?v=100
 ```
 
-### Nulmeting voor fase 10 (vóór GUI-refactoring)
-Gemeten aan het einde van fase 9 (`v305` / `ridecheck-v418`, 23 gehashte statische assets in beide Service Workers):
+In de zelfgehoste private installatie (`foobar66/RideCheck`) verwijzen `index.html`, `theme.js`, `app.js`, `engine.js` en de volledige map `js/` via symlinks rechtstreeks naar `cloudflare-pwa/public/`, terwijl Nginx `^/js/[a-z0-9-]+\.js$` afdwingt en `data-mode="private"` injecteert. Beide Service Workers (`public/sw.js` en private `sw.js`) cachen en verifiëren exact dezelfde 32 statische assets met SHA-256.
 
-| Kenmerk | Waarde |
-| --- | ---: |
-| `public/app.js` | 7.489 regels |
-| `public/index.html` | 2.138 regels |
-| Uitgeplaatste zuivere modules onder `public/js/` | 13 bestanden (1.593 regels totaal) |
-| Benoemde rendering-, HTML-, SVG- en modalfuncties in `public/app.js` | 21 |
-| Geautomatiseerde tests (568 publieke PWA + 8 private SW + 258 Guile) | 834 |
+### Nulmeting versus eindmeting (fase 10 afgerond)
+Historische nulmeting aan het einde van fase 9 (`v305` / `ridecheck-v418`) vergeleken met de eindstand na afronding van fase 10 (`v321` / `ridecheck-v434`):
 
-Belangrijkste resterende GUI-verantwoordelijkheden in `public/app.js`: hoofddashboard (`render()`, 875 regels), GPX-modal (`renderGpxModal()`, 838 regels), interactieve GPX-kaart (`renderGpxMap()`, 262 regels), Slimme ritplanner (`renderPlannerModal()`, 254 regels), info- en voorkeurenmodals (`openTyrePressureModal`, `openScoreInfoModal`, `openRainModelsModal`, `renderPrefsModal`) en GPX-hoogteprofiel-SVG (`buildGpxElevSvg()`, 102 regels).
+| Kenmerk | Nulmeting (`v305`) | Eindmeting (`v321`) | Verschil |
+| --- | ---: | ---: | ---: |
+| PWA / Private SW-versie | `v305` / `ridecheck-v418` | `v321` / `ridecheck-v434` | +16 releases |
+| `public/app.js` | 7.489 regels | 5.896 regels | −1.593 (−21,3%) |
+| `public/index.html` | 2.138 regels | 2.147 regels | +9 (`<script>`-tags) |
+| Zuivere rekenmodules (`public/js/`) | 13 bestanden (1.593 regels) | 13 bestanden (1.593 regels) | ongewijzigd |
+| DOM-vrije weergavemodules (`public/js/`) | 0 bestanden (0 regels) | 9 bestanden (2.233 regels) | +9 (+2.233 regels) |
+| Totaal modules onder `public/js/` | 13 bestanden (1.593 regels) | 22 bestanden (3.826 regels) | +9 (+2.233 regels) |
+| Gehashte statische assets (beide SW's) | 23 | 32 | +9 |
+| Geautomatiseerde tests (publiek + privaat SW + Guile) | 834 (568 + 8 + 258) | 863 (597 + 8 + 258) | +29 |
+| Wijzigingen aan `public/engine.js` en `src/` | — | 0 regels | ongewijzigd |
 
 ### Tijdzone- en DST-architectuur
 Voorspellingsslots dragen lokale wandklok-tijdstempels (`YYYY-MM-DDTHH:MM`), terwijl werkelijke ritduur, metingen en daglicht afhangen van exacte verstreken UTC-tijdstippen:
