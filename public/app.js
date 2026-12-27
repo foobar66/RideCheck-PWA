@@ -2504,7 +2504,7 @@
          { rideAq: checks.rideAq, isLight: isLightTheme() },
          { tr, trEaqi, trPollenLvl, trPollenName, aqLevelColor, pm25Label, pm10Label, ozoneLabel, pollenLevelColor, escapeHtml }
        );
-       const rainAheadIcon = computeRideWeather(loc, selectedSlotIdx, rainAheadSpan).icon;
+       const rainAheadIcon = rainAheadTotal >= 0.2 ? "" : computeRideWeather(loc, selectedSlotIdx, rainAheadSpan).icon;
        const rideDrizzleHint = !isWetRainMm(checks.rainTotal) && hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours));
        const rainPanelHtml = renderDashboardRainHtml(
          {
@@ -2561,78 +2561,31 @@
          { tr, escapeHtml }
        );
 
-       app.innerHTML = `
-        ${renderDashboardStatusHtml(
-          { isOfflineFallback, isStaleData, hasGeneratedMs: Number.isFinite(generatedMs), updatedStr },
-          { tr, escapeHtml }
-        )}
+       const weeklyOverviewHtml = renderDashboardWeeklyOverviewHtml(
+         {
+           dailyList, bestDayScore, activeDateStr: (slot?.time || "").slice(0, 10),
+           hUnit, kmhUnit
+         },
+         { tr, formatDayName, scoreColor, trCompass, trMudLabel, escapeHtml }
+       );
 
-        ${renderDashboardBriefingHtml({ briefingTitle, briefingText }, { escapeHtml })}
-
-        ${renderDashboardBestBannerHtml({ primaryBestBanner, hUnit }, { tr, isWetRainMm, formatRainMm, trCompass })}
-
-        ${renderDashboardRideControlsHtml(
-          { checks, rideHours, hUnit, isPartialSelected, durLabel, timelineSlots },
-          { tr, scoreColor, escapeHtml }
-        )}
-
-        <!-- OFFROAD, ONROAD, WIND & KLEDING (4 KOLOMMEN NAAST ELKAAR OP BREED SCHERM) -->
-        <div class="grid-4">
-          <div class="road-group">
-            <!-- GEMEENSCHAPPELIJKE PARAMETERS OVER OFFROAD & ONROAD HEEN -->
-            ${weatherCardHtml}
-
-            <!-- OFFROAD & ONROAD IN 1 KAART MET VERTICALE SCHEIDING -->
-            ${scoresCardHtml}
-          </div>
-          <!-- WIND KAART -->
-          ${windCardHtml}
-
-          <!-- KLEDING, UITRUSTING & VOEDING (1 RUSTIGE KAART MET PLATTE LIJSTEN) -->
-          ${gearCardHtml}
-        </div>
-
-        <!-- 5-DAAGSE WEEKOVERZICHT -->
-        ${dailyList.length ? `
-         <section class="card">
-         <h2>
-         <span>📅 ${tr("Weekoverzicht (komende 5 dagen)", "5-day outlook")}</span>
-         <span style="font-size:0.82rem;font-weight:400;color:var(--text-muted)">${tr("Klik op een dag om naar het beste uur te springen", "Click a day to jump to the best hour")}</span>
-         </h2>
-         <div class="forecast-grid">
-         ${dailyList.map(d => {
-           const slotIdx = d._slotIdx;
-           const isBest = d._best === bestDayScore && bestDayScore >= 50;
-           const offSc = d._off;
-           const onSc = d._on;
-           const wKmh = d.wind_speed_kmh != null ? " · " + Math.round(d.wind_speed_kmh) + " " + kmhUnit : "";
-           const bestHmStr = typeof d.best_time === "string" && d.best_time.length >= 16 ? d.best_time.slice(11, 16) : "—";
-           const compassStr = d.depart_compass ? trCompass(d.depart_compass) : "—";
-           const bftStr = d.wind_bft != null ? `${d.wind_bft} Bft${wKmh}` : "—";
-           const mudCol = escapeHtml(d.mud_color || "#9ca3af");
-           return `
-                <button type="button" class="day-card ${slotIdx >= 0 ? "clickable" : ""} ${d.date === (slot?.time || "").slice(0, 10) ? "active" : ""}" data-day-slot="${slotIdx}" data-day-dur="${d._dur ?? ""}">
-                  <div class="day-top">
-                    <span>${formatDayName(d.date)}</span>
-                    <span style="display:inline-flex;align-items:center;gap:4px;">
-                      ${d._noWindow ? `<span class="day-score" style="background:#3f3f46;color:#d4d4d8;">—</span>` : `
-           <span class="day-score" style="background:${scoreColor(offSc ?? 0)}" title="Offroad score">🌲 ${offSc ?? "—"}</span>
-           <span class="day-score" style="background:${scoreColor(onSc ?? 0)}" title="Onroad score">🛣️ ${onSc ?? "—"}</span>
-           ${isBest ? `<span style="color:var(--ok);font-weight:700;font-size:0.86rem;line-height:1;" title="${tr("Beste fietsdag", "Best ride day")}">✓</span>` : ""}
-           `}
-                    </span>
-                  </div>
-                  <div>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${Math.round(d.temp_min_c)}° / <strong>${Math.round(d.temp_max_c)}°C</strong>` : "—"} · 💧 ${(typeof d.precip_sum_mm === "number" && Number.isFinite(d.precip_sum_mm)) ? (d.precip_complete === false ? `~${d.precip_sum_mm} mm*` : `${d.precip_sum_mm} mm`) : "—"}</div>
-                  <div style="font-size:0.78rem;color:var(--text-muted)">${tr("Modder", "Mud")}: <strong style="color:${mudCol}">${d.mud_score}</strong> (${escapeHtml(trMudLabel(d.mud_score, d.mud_label || ""))})</div>
-                  <div class="day-mud-bar"><div class="day-mud-fill" style="width:${d.mud_score}%;background:${mudCol}"></div></div>
-                  <div style="font-size:0.76rem;color:var(--text-muted)">${d._noWindow ? tr("Geen geschikt daglicht-venster", "No suitable daylight window") : `Best: ${bestHmStr} · ${tr("Vertrek", "Depart")} ${compassStr} (${bftStr})${d.dry_hours > 0 ? ` · <strong style="color:#4ade80">${d.dry_hours}${hUnit} ${tr("droog", "dry")}</strong>` : ""}`}</div>
-                </button>
-                  `;
-         }).join("")}
-         </div>
-         </section>
-         ` : ""}
-         `;
+       app.innerHTML = renderDashboardHtml({
+         statusHtml: renderDashboardStatusHtml(
+           { isOfflineFallback, isStaleData, hasGeneratedMs: Number.isFinite(generatedMs), updatedStr },
+           { tr, escapeHtml }
+         ),
+         briefingHtml: renderDashboardBriefingHtml({ briefingTitle, briefingText }, { escapeHtml }),
+         bestBannerHtml: renderDashboardBestBannerHtml({ primaryBestBanner, hUnit }, { tr, isWetRainMm, formatRainMm, trCompass }),
+         rideControlsHtml: renderDashboardRideControlsHtml(
+           { checks, rideHours, hUnit, isPartialSelected, durLabel, timelineSlots },
+           { tr, scoreColor, escapeHtml }
+         ),
+         weatherCardHtml,
+         scoresCardHtml,
+         windCardHtml,
+         gearCardHtml,
+         weeklyOverviewHtml
+       });
 
          const newSlotBar = document.getElementById("slotBar");
          if (newSlotBar) {

@@ -401,3 +401,112 @@ test("Hoofddashboard (10i.3): weer-, luchtkwaliteit-, regen-, moddertrend-, scor
   assert.ok(res.gearHtml.includes('id="tyrePressureBtn"'));
   assert.ok(res.gearHtml.includes("Bandendruk ↗</button>"));
 });
+
+test("Hoofddashboard (10i.4): dagoverzicht (0/1/5 dagen, 49-vs-50 beste-daggrens, klikbaar vs daily-only vs geen venster) en klikinteractie", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, formatDayName: (d) => d, scoreColor, trCompass: (c) => c, trMudLabel: (_s, l) => l, escapeHtml };
+    const depsEn = { ...depsNl, tr: (_nl, en) => en };
+
+    const emptyHtml = renderDashboardWeeklyOverviewHtml({ dailyList: [], bestDayScore: -1, activeDateStr: "2026-06-15", hUnit: "u", kmhUnit: "km/u" }, depsNl);
+
+    // Grens 49 (< 50 -> geen ✓ beste-dagmarkering)
+    const below50 = renderDashboardWeeklyOverviewHtml({
+      dailyList: [{
+        date: "2026-06-15", weather: { icon: "🌧️" }, temp_min_c: 10, temp_max_c: 14, precip_sum_mm: 4, precip_complete: true,
+        wind_bft: 4, wind_speed_kmh: 25, depart_compass: "W", mud_score: 50, mud_label: "Nat", mud_color: "#f59e0b",
+        best_time: "2026-06-15T10:00", dry_hours: 0, _slotIdx: 2, _dur: 2, _off: 49, _on: 49, _best: 49, _noWindow: false
+      }],
+      bestDayScore: 49, activeDateStr: "2026-06-15", hUnit: "u", kmhUnit: "km/u"
+    }, depsNl);
+
+    // 5 dagen: klikbaar + gelijke beste score 50 (2x ✓), geen venster, daily-only (niet klikbaar met geldige score), ontbrekende data + score 0/null
+    const fiveDays = renderDashboardWeeklyOverviewHtml({
+      dailyList: [
+        { date: "2026-06-15", weather: { icon: "☀️" }, temp_min_c: 12, temp_max_c: 20, precip_sum_mm: 0, precip_complete: true, wind_bft: 2, wind_speed_kmh: 10, depart_compass: "ZW", mud_score: 10, mud_label: "Droog", mud_color: "#4ade80", best_time: "2026-06-15T10:00", dry_hours: 4, _slotIdx: 3, _dur: 3, _off: 50, _on: 0, _best: 50, _noWindow: false },
+        { date: "2026-06-16", weather: { icon: "⛅" }, temp_min_c: null, temp_max_c: null, precip_sum_mm: 1.2, precip_complete: false, wind_bft: null, wind_speed_kmh: null, depart_compass: "", mud_score: 20, mud_label: "Vochtig", mud_color: "#a3e635", best_time: "", dry_hours: 0, _slotIdx: -1, _dur: null, _off: 50, _on: null, _best: 50, _noWindow: false },
+        { date: "2026-06-17", weather: { icon: "🌧️" }, temp_min_c: 8, temp_max_c: 12, precip_sum_mm: null, precip_complete: true, wind_bft: 5, wind_speed_kmh: 35, depart_compass: "N", mud_score: 65, mud_label: "Modder", mud_color: "#f87171", best_time: "", dry_hours: 0, _slotIdx: -1, _dur: null, _off: null, _on: null, _best: -1, _noWindow: true },
+        { date: "2026-06-18", weather: { icon: "☀️" }, temp_min_c: 14, temp_max_c: 22, precip_sum_mm: 0, precip_complete: true, wind_bft: 1, wind_speed_kmh: 6, depart_compass: "O", mud_score: 5, mud_label: "Droog", mud_color: "#4ade80", best_time: "2026-06-18T09:00", dry_hours: 6, _slotIdx: 50, _dur: 2, _off: 40, _on: 45, _best: 45, _noWindow: false },
+        { date: "2026-06-19", weather: { icon: "☁️" }, temp_min_c: 11, temp_max_c: 17, precip_sum_mm: 0.4, precip_complete: true, wind_bft: 3, wind_speed_kmh: 18, depart_compass: "Z", mud_score: 15, mud_label: "Goed", mud_color: "#a3e635", best_time: "", dry_hours: 0, _slotIdx: -1, _dur: null, _off: 30, _on: 35, _best: 35, _noWindow: false }
+      ],
+      bestDayScore: 50, activeDateStr: "2026-06-15", hUnit: "h", kmhUnit: "km/h"
+    }, depsEn);
+
+    const composed = renderDashboardHtml({
+      statusHtml: "<ST/>", briefingHtml: "<BR/>", bestBannerHtml: "<BB/>", rideControlsHtml: "<RC/>",
+      weatherCardHtml: "<WE/>", scoresCardHtml: "<SC/>", windCardHtml: "<WI/>", gearCardHtml: "<GE/>",
+      weeklyOverviewHtml: fiveDays
+    });
+
+    ({ emptyHtml, below50, fiveDays, composed });
+  `);
+
+  assert.equal(res.emptyHtml, "");
+  assert.ok(!res.below50.includes('title="Beste fietsdag"'), "Score 49 (< 50) krijgt geen ✓ beste-dagmarkering");
+  assert.ok(res.below50.includes('class="day-card clickable active"'));
+
+  // 5 dagen: 2x ✓ (score 50 op dag 1 en daily-only dag 2), dag 2 niet clickable maar wel score 50 & null -> —, dag 3 _noWindow
+  assert.equal((res.fiveDays.match(/title="Best ride day">✓<\/span>/g) || []).length, 2);
+  assert.ok(res.fiveDays.includes('class="day-card clickable active" data-day-slot="3" data-day-dur="3"'));
+  assert.ok(res.fiveDays.includes('class="day-card  " data-day-slot="-1" data-day-dur=""'), "Daily-only kaart mag niet clickable zijn");
+  assert.ok(res.fiveDays.includes("🌲 50</span>"));
+  assert.ok(res.fiveDays.includes("🛣️ 0</span>"));
+  assert.ok(res.fiveDays.includes("🛣️ —</span>"));
+  assert.ok(res.fiveDays.includes("~1.2 mm*"));
+  assert.ok(res.fiveDays.includes("No suitable daylight window"));
+
+  // Dashboard-samenstelling behoudt .grid-4 en .road-group
+  assert.ok(res.composed.includes('<div class="grid-4">'));
+  assert.ok(res.composed.includes('<div class="road-group">'));
+  assert.ok(res.composed.includes("<WE/>") && res.composed.includes("<SC/>") && res.composed.includes("<WI/>") && res.composed.includes("<GE/>"));
+});
+
+test("Hoofddashboard (10i.4): klik op dagkaart werkt tijdslot, ritduur, opslag en scrollgedrag bij", () => {
+  const now = Date.parse("2026-06-15T07:00:00Z");
+  const app = loadAppRuntime({ now });
+  installPayload(app, makePayload({ now }));
+
+  const res = app.run(`
+    const appEl = document.getElementById("app");
+    let scrolledTop = null;
+    window.scrollTo = (opts) => { scrolledTop = opts; };
+
+    let dayBtns = [];
+    let lastHtml = null;
+    document.querySelectorAll = (sel) => {
+      if (sel !== ".day-card.clickable") return [];
+      if (appEl.innerHTML !== lastHtml) {
+        lastHtml = appEl.innerHTML;
+        dayBtns = [];
+        const re = /class="day-card clickable[^"]*" data-day-slot="(\\d+)" data-day-dur="(\\d*)"/g;
+        let m;
+        while ((m = re.exec(appEl.innerHTML))) {
+          const handlers = [];
+          dayBtns.push({
+            dataset: { daySlot: m[1], dayDur: m[2] },
+            addEventListener(ev, fn) { if (ev === "click") handlers.push(fn); },
+            click() { handlers.forEach(fn => fn()); }
+          });
+        }
+      }
+      return dayBtns;
+    };
+
+    rideHours = 3;
+    selectedSlotIdx = 0;
+    render();
+    if (dayBtns.length < 2) throw new Error("Minstens 2 klikbare dagkaarten verwacht");
+    const target = dayBtns[1];
+    const targetSlot = Number(target.dataset.daySlot);
+    const targetDur = Number(target.dataset.dayDur);
+    // Verander rideHours vóór klik om opslag + herstel te verifiëren
+    rideHours = 1;
+    target.click();
+
+    ({ targetSlot, targetDur, selectedSlotIdx, rideHours, storedDur: localStorage.getItem(DURATION_KEY), scrolledTop });
+  `);
+
+  assert.equal(res.selectedSlotIdx, res.targetSlot);
+  assert.equal(res.rideHours, res.targetDur);
+  assert.equal(res.storedDur, String(res.targetDur));
+  assert.equal(res.scrolledTop?.top, 0);
+});
