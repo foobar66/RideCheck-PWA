@@ -113,3 +113,84 @@ test("GPX windBins: 401 benen op koers 64° bij 0° wind behouden rangorde 10:00
   assert.equal(res.fast12.routeSc, res.full12.routeSc);
   assert.ok(res.fast10.routeSc > res.fast12.routeSc, `10:00 (${res.fast10.routeSc}) moet boven 12:00 (${res.fast12.routeSc}) eindigen`);
 });
+
+test("GPX (9g): computeBestGpxDepartures bewaart 7-daagse horizon, daglicht, windbias, noodweerplafond, +10 droogtebonus, top-3 spreiding en dayBestMap", () => {
+  const app = loadAppRuntime();
+  const res = app.run(`
+    const mkSlot = (time, { windDeg = 0, windKmh = 10, precip = 0, wmo = 0, temp = 18 } = {}) => ({
+      time, temp_c: temp, apparent_c: temp, humidity_pct: 60, precip_mm: precip, solar_wm2: 300, visibility_m: 10000,
+      wind: { from_deg: windDeg, speed_kmh: windKmh, gusts_kmh: windKmh, bft: kmhToBft(windKmh), from_compass: "N", depart_compass: "N" },
+      mud: { score: 5, frozen: false, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+      weather: { code: wmo, icon: wmo === 95 ? "⛈️" : "☀️", text: "OK" },
+      precip_models: null, onroad_scores: null, offroad_scores: null,
+    });
+    // 8 dagen uurslots (192u) om de 7-daagse limiet (168u) te testen
+    const startMs = Date.UTC(2026, 5, 15, 0, 0);
+    const slots = [];
+    const dailySun = {};
+    for (let i = 0; i < 192; i++) {
+      const iso = new Date(startMs + i * 3600000).toISOString().slice(0, 16);
+      const d = iso.slice(0, 10);
+      dailySun[d] = { sunrise: "08:00", sunset: "20:00" };
+      // Dag 8 (idx >= 168) krijgt kunstmatig perfecte score maar moet buiten 7-daagse horizon vallen
+      slots.push(mkSlot(iso, { windDeg: 180, windKmh: 20, precip: 0 }));
+    }
+    // Op dag 1 (2026-06-15): maak 10:00 onweer (plafond 25), 12:00 nat (0.5 mm op 13:00), 14:00 droog met rugwind, 15:00 droog met rugwind (1u naast 14:00), 16:00 droog
+    slots[10] = mkSlot(slots[10].time, { windDeg: 180, windKmh: 20, wmo: 95 });
+    slots[13] = mkSlot(slots[13].time, { windDeg: 180, windKmh: 20, precip: 0.5 });
+
+    const loc = { id: "test", name: "Test", timezone: "Europe/Brussels", sunrise: "08:00", sunset: "20:00", daily_sun: dailySun, slots };
+    const gpx = { totalDistM: 25000, totalDistKm: 25, segs: [{ d: 25000, b: 0, gain: 0 }], windBins: null };
+
+    const out = computeBestGpxDepartures({
+      loc, gpx, windowHours: 2, estHours: 2, isOffroad: false,
+      nowBr: { dateStr: "2026-06-15", hour: 8, minute: 0 },
+      isVisibleSlot: (s) => s.time >= "2026-06-15T08:00",
+      hmToMinutesFn: hmToMinutes,
+      computeBaseScore: (l, idx) => (idx >= 168 ? 100 : (idx === 14 || idx === 15 || idx === 16 ? 85 : 70)),
+      computeWindBreakdown: computeGpxWindBreakdown,
+      formatDayLabel: (t) => t.slice(0, 10),
+      kmhToBft,
+    });
+
+    // Test ook fallback wanneer er slechts 3 opeenvolgende kandidaten zijn (<2u spreiding)
+    const tight = rankAndPickGpxDepartures([
+      { idx: 10, routeSc: 90, isDry: true, rainMm: 0, headPct: 10 },
+      { idx: 11, routeSc: 88, isDry: true, rainMm: 0, headPct: 10 },
+      { idx: 12, routeSc: 85, isDry: true, rainMm: 0, headPct: 10 },
+    ], slots);
+
+    // Test onweerplafond op idx 10 rechtstreeks
+    const thunderOnly = computeBestGpxDepartures({
+      loc, gpx, windowHours: 2, estHours: 2, isOffroad: false,
+      isVisibleSlot: (s) => s.time === slots[10].time,
+      computeBaseScore: () => 95,
+      computeWindBreakdown: computeGpxWindBreakdown,
+      kmhToBft,
+    });
+
+    ({
+      pickedIdxs: out.picked.map(p => p.idx),
+      pickedDry: out.picked.map(p => p.isDry),
+      pickedRank: out.picked.map(p => p.rankScore),
+      hasDay8: out.dayBestMap.has("2026-06-22"),
+      day1Best: out.dayBestMap.get("2026-06-15"),
+      tightIdxs: tight.picked.map(p => p.idx),
+      thunderSc: thunderOnly.picked[0]?.routeSc,
+      thunderFlag: thunderOnly.picked[0]?.hasThunder,
+    });
+  `);
+
+  assert.equal(res.pickedIdxs.length, 3);
+  assert.equal(res.hasDay8, false, "Dag 8 valt buiten 7-daagse zoekhorizon");
+  assert.ok(res.pickedIdxs.every(i => i < 168), "Alle gekozen vertrekken liggen binnen 7 dagen");
+  // 14 en 16 hebben >=2u tussenruimte, 15 wordt overgeslagen bij eerste ronde
+  assert.equal(res.pickedIdxs[0], 14);
+  assert.equal(res.pickedIdxs[1], 16);
+  assert.equal(res.pickedDry[0], true);
+  assert.ok(res.day1Best > 85, "Rugwindbonus op dag 1 verhoogt routeSc boven 85");
+  // Fallback vult top-3 aan met aaneengesloten slots als spreiding niet genoeg oplevert
+  assert.deepEqual(Array.from(res.tightIdxs), [10, 12, 11]);
+  assert.equal(res.thunderSc, 25);
+  assert.equal(res.thunderFlag, true);
+});

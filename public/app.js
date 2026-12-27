@@ -6386,95 +6386,21 @@
              ));
            }
 
-           // Beste 3 vertrekuren voor deze specifieke GPX-route (alle beschikbare dagen, daglicht + route-wind)
-           function findBestGpxDepartures() {
-             const nowBr = brusselsNow();
-             const maxScan = Math.min(loc.slots.length, 7 * 24) - windowHours;
-             const cands = [];
-             for (let idx = 0; idx <= maxScan; idx++) {
-               const s = loc.slots[idx];
-               if (!s || !isVisibleTimelineSlot(s, nowBr)) continue;
-               const dateStr = s.time.slice(0, 10);
-               const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
-               const srMin = hmToMinutes(dSun.sunrise);
-               const ssMin = hmToMinutes(dSun.sunset);
-               if (srMin === null || ssMin === null) continue;
-               const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
-               const arrInfo = getRideEndTime(loc, idx, estHours);
-               if (!arrInfo) continue;
-               if (depMin < srMin - 30 || arrInfo.crossesMidnight || arrInfo.endDateStr !== arrInfo.startDateStr || arrInfo.endMin > ssMin + 15) continue;
-
-               if (!hasContiguousWindow(loc.slots, idx, windowHours, loc?.timezone)) continue;
-               const cWin = loc.slots.slice(idx, idx + windowHours);
-               const baseSc = isOffroad
-                            ? computeOffroadRideScore(loc, idx, windowHours)
-                            : computeOnroadRideScore(loc, idx, windowHours);
-               const cRain = getRideRainSummary(loc, idx, windowHours);
-               const cRainSlots = cRain.slots;
-               const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots, true);
-               const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
-               const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
-               const lightOk = depMin >= srMin && !arrInfo.crossesMidnight && arrInfo.endDateStr === arrInfo.startDateStr && arrInfo.endMin <= ssMin;
-               const lightPen = lightOk ? 0 : 10;
-               const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
-               const rainComplete = cRain.complete;
-               const rainMm = cRain.total;
-               const { minTemp: minT, maxTemp: maxT } = getRideWeatherExtremes(cWin);
-               const { hasThunder, hasFreezing } = getSevereWeatherFlags(cWin);
-               cands.push({
-                 idx,
-                 dayLbl: formatTimeLabel(s.time).dayLbl,
-                 depHm: s.time.slice(11, 16),
-                 arrHm: arrInfo.endHm,
-                 routeSc,
-                 rainComplete,
-                 rainMm,
-                 isDry: cRain.isDry,
-                 headPct: cWb.headPct,
-                 bft: kmhToBft(avgWind),
-                 minT,
-                 maxT,
-                 lightOk,
-                 hasThunder,
-                 hasFreezing
-               });
-             }
-             cands.forEach(c => {
-               c.rankScore = c.routeSc + (c.isDry ? 10 : 0);
-             });
-             cands.sort((a, b) =>
-               (b.rankScore - a.rankScore) ||
-               (Number(b.isDry) - Number(a.isDry)) ||
-               (b.routeSc - a.routeSc) ||
-               (a.rainMm - b.rainMm) ||
-               ((a.headPct ?? 100) - (b.headPct ?? 100)) ||
-               (a.idx - b.idx)
-             );
-             const picked = [];
-             for (const c of cands) {
-               if (picked.every(p => Math.abs(p.idx - c.idx) >= 2)) {
-                 picked.push(c);
-                 if (picked.length === 3) break;
-               }
-             }
-             if (picked.length < 3) {
-               for (const c of cands) {
-                 if (!picked.some(p => p.idx === c.idx)) {
-                   picked.push(c);
-                   if (picked.length === 3) break;
-                 }
-               }
-             }
-             const gpxDayBestMap = new Map();
-             for (const c of cands) {
-               const dStr = loc.slots[c.idx]?.time?.slice(0, 10);
-               if (dStr && (!gpxDayBestMap.has(dStr) || c.routeSc > gpxDayBestMap.get(dStr))) {
-                 gpxDayBestMap.set(dStr, c.routeSc);
-               }
-             }
-             return { picked, dayBestMap: gpxDayBestMap };
-           }
-           const { picked: bestGpxDeps, dayBestMap: gpxDayBestMap } = findBestGpxDepartures();
+           // Beste 3 vertrekuren voor deze specifieke GPX-route (computeBestGpxDepartures in public/js/gpx-departures.js)
+           const { picked: bestGpxDeps, dayBestMap: gpxDayBestMap } = computeBestGpxDepartures({
+             loc,
+             gpx: gpxData,
+             windowHours,
+             estHours,
+             isOffroad,
+             nowBr: brusselsNow(),
+             isVisibleSlot: isVisibleTimelineSlot,
+             hmToMinutesFn: hmToMinutes,
+             computeBaseScore: (l, i, h, off) => (off ? computeOffroadRideScore(l, i, h) : computeOnroadRideScore(l, i, h)),
+             computeWindBreakdown: computeGpxWindBreakdown,
+             formatDayLabel: (t) => formatTimeLabel(t).dayLbl,
+             kmhToBft
+           });
 
            // Beste dagen vergelijking (gebruikt routespecifieke `windowHours`-score waar beschikbaar)
            const maxScanDate = loc.slots[loc.slots.length - 1]?.time?.slice(0, 10) || "";

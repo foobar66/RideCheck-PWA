@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v304";
-const APP_VERSION = "v304";
+const CACHE_NAME = "ridecheck-public-v305";
+const APP_VERSION = "v305";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -16,6 +16,7 @@ const STATIC_ASSETS = [
   "/js/gpx-route.js",
   "/js/gpx-surface.js",
   "/js/gpx-mud.js",
+  "/js/gpx-departures.js",
   "/app.js",
   "/engine.js",
   "/engine.js?v=100",
@@ -40,7 +41,8 @@ const ASSET_HASHES = {
   "/js/gpx-route.js": "e130c314d26f5fdd0057fd66d0fa8205ee7b5a3b4c03c09a15e807acf1ec9df3",
   "/js/gpx-surface.js": "65b590319b67965ef3b0ee2fb2daf319c828e2cb61301e22042dc62812c1a14d",
   "/js/gpx-mud.js": "900850d65604fc4b1581551c15f50c7b405f7d611cae2f6ccb4282f875265d96",
-  "/app.js": "e0af7432398566448df97279880f206a66e5d36b0499f8fae8917cf77fb0051e",
+  "/js/gpx-departures.js": "7940ef36b781bb0589b8e8fcac6b18fd4a4bdc311f766cec1dc6a8d702bb6575",
+  "/app.js": "646d1f2992b1bae56b551bf634a9a324f71fc547d1fa85a24947097ced19742f",
   "/engine.js": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/engine.js?v=100": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
