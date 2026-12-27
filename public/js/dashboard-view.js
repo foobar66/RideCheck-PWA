@@ -41,23 +41,34 @@ function renderDashboardBriefingHtml({ briefingTitle, briefingText }, { escapeHt
 
 function renderDashboardBestBannerHtml(
   { primaryBestBanner, hUnit },
-  { tr, isWetRainMm, formatRainMm, trCompass }
+  { tr, isWetRainMm, formatRainMm, trCompass, trWeather, escapeHtml }
 ) {
-  return primaryBestBanner.data ? `
-       <div class="best-banner">
-       <div>
-       <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
-       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (!isWetRainMm(primaryBestBanner.data.rainTotal) ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${formatRainMm(primaryBestBanner.data.rainTotal)}`) : tr(", neerslag onvolledig", ", rain incomplete")})
-       · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
-       </div>
-       <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
-       </div>
-       ` : `
+  if (!primaryBestBanner.data) {
+    return `
        <div class="best-banner">
        <div>
        <strong>${primaryBestBanner.title}:</strong>
        ${tr("Geen geschikt fietsmoment binnen daglicht beschikbaar.", "No suitable daylight ride window available.")}
        </div>
+       </div>
+       `;
+  }
+  const bestW = primaryBestBanner.data.weather;
+  const bestWeatherTxt = bestW && bestW.text
+    ? (typeof trWeather === "function" ? trWeather(bestW.text) : bestW.text)
+    : "";
+  const bestWeatherLabel = [bestW && bestW.icon ? bestW.icon : "", bestWeatherTxt].filter(Boolean).join(" ").trim();
+  const bestWeatherSeg = bestWeatherLabel
+    ? ` · ${typeof escapeHtml === "function" ? escapeHtml(bestWeatherLabel) : bestWeatherLabel}`
+    : "";
+  return `
+       <div class="best-banner">
+       <div>
+       <strong>${primaryBestBanner.data.title}:</strong> ${primaryBestBanner.data.startHm} – ${primaryBestBanner.data.endHm}
+       (<strong>${primaryBestBanner.data.dur}${hUnit}</strong>${primaryBestBanner.data.rainComplete ? (!isWetRainMm(primaryBestBanner.data.rainTotal) ? tr(", droog", ", dry") : `${tr(", niet droog: ", ", not dry: ")}${formatRainMm(primaryBestBanner.data.rainTotal)}`) : tr(", neerslag onvolledig", ", rain incomplete")})${bestWeatherSeg}
+       · 🌲 Offroad ${primaryBestBanner.data.offroad_score} · 🛣️ Onroad ${primaryBestBanner.data.onroad_score} · ${tr("vertrek", "depart")} ${trCompass(primaryBestBanner.data.depart_compass)} · ${(typeof primaryBestBanner.data.temp_c === "number" && Number.isFinite(primaryBestBanner.data.temp_c)) ? `${primaryBestBanner.data.temp_c}°C` : "—"}
+       </div>
+       <button type="button" class="jump-best-btn" data-best-idx="${primaryBestBanner.data.idx}" data-best-dur="${primaryBestBanner.data.dur}">${tr("Kies dit moment", "Pick this slot")}</button>
        </div>
        `;
 }

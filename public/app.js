@@ -2259,6 +2259,7 @@
          if (!raw) return null;
          const bestSlotObj = loc.slots[raw.startIdx];
          const bestWindObj = computeDynamicWind(loc, raw.startIdx, raw.dur);
+         const bestWeatherObj = computeRideWeather(loc, raw.startIdx, raw.dur);
          const bestStartHm = bestSlotObj.time.slice(11, 16);
          const bestEndInfo = getRideEndTime(loc, raw.startIdx, raw.dur);
          const bestEndMin = (hmToMinutes(bestStartHm) ?? 540) + raw.dur * 60;
@@ -2273,6 +2274,7 @@
            endHm: bestEndHm,
            rainComplete: raw.rainComplete,
            rainTotal: raw.rainTotal,
+           weather: bestWeatherObj,
            offroad_score: raw.offroadScore,
            onroad_score: raw.onroadScore,
            depart_compass: bestWindObj.depart_compass,
@@ -2575,7 +2577,7 @@
            { tr, escapeHtml }
          ),
          briefingHtml: renderDashboardBriefingHtml({ briefingTitle, briefingText }, { escapeHtml }),
-         bestBannerHtml: renderDashboardBestBannerHtml({ primaryBestBanner, hUnit }, { tr, isWetRainMm, formatRainMm, trCompass }),
+         bestBannerHtml: renderDashboardBestBannerHtml({ primaryBestBanner, hUnit }, { tr, isWetRainMm, formatRainMm, trCompass, trWeather, escapeHtml }),
          rideControlsHtml: renderDashboardRideControlsHtml(
            { checks, rideHours, hUnit, isPartialSelected, durLabel, timelineSlots },
            { tr, scoreColor, escapeHtml }

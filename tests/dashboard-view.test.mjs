@@ -63,13 +63,13 @@ test("Hoofddashboard (10i.1): leegmelding, header-meta, offline/verouderd-status
 
 test("Hoofddashboard (10i.1): renderDashboardBestBannerHtml (droog, nat, onvolledig, geen venster) en klikinteractie op jump-best-btn", () => {
   const res = loadAppRuntime().run(`
-    const depsNl = { tr: (nl) => nl, isWetRainMm, formatRainMm, trCompass: (c) => c };
-    const depsEn = { tr: (_nl, en) => en, isWetRainMm, formatRainMm, trCompass: (c) => c };
+    const depsNl = { tr: (nl) => nl, isWetRainMm, formatRainMm, trCompass: (c) => c, trWeather: (s) => s, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, isWetRainMm, formatRainMm, trCompass: (c) => c, trWeather: (s) => s === "Gedeeltelijk bewolkt" ? "Partly cloudy" : s, escapeHtml };
 
     const dryNl = renderDashboardBestBannerHtml({
       primaryBestBanner: {
         title: "Beste fietsmoment vandaag",
-        data: { title: "Beste fietsmoment vandaag", idx: 4, dur: 2, startHm: "11:00", endHm: "13:00", rainComplete: true, rainTotal: 0.14, offroad_score: 90, onroad_score: 92, depart_compass: "ZW", temp_c: 19 }
+        data: { title: "Beste fietsmoment vandaag", idx: 4, dur: 2, startHm: "11:00", endHm: "13:00", rainComplete: true, rainTotal: 0.14, weather: { icon: "⛅", text: "Gedeeltelijk <bewolkt>" }, offroad_score: 90, onroad_score: 92, depart_compass: "ZW", temp_c: 19 }
       },
       hUnit: "u"
     }, depsNl);
@@ -77,7 +77,7 @@ test("Hoofddashboard (10i.1): renderDashboardBestBannerHtml (droog, nat, onvolle
     const wetEn = renderDashboardBestBannerHtml({
       primaryBestBanner: {
         title: "Best ride window tomorrow",
-        data: { title: "Best ride window tomorrow", idx: 28, dur: 3, startHm: "09:00", endHm: "12:00", rainComplete: true, rainTotal: 0.15, offroad_score: 59, onroad_score: 58, depart_compass: "W", temp_c: null }
+        data: { title: "Best ride window tomorrow", idx: 28, dur: 3, startHm: "09:00", endHm: "12:00", rainComplete: true, rainTotal: 0.15, weather: { icon: "⛅", text: "Gedeeltelijk bewolkt" }, offroad_score: 59, onroad_score: 58, depart_compass: "W", temp_c: null }
       },
       hUnit: "h"
     }, depsEn);
@@ -98,11 +98,11 @@ test("Hoofddashboard (10i.1): renderDashboardBestBannerHtml (droog, nat, onvolle
     ({ dryNl, wetEn, incNl, noneEn });
   `);
 
-  assert.ok(res.dryNl.includes("(<strong>2u</strong>, droog)"));
+  assert.ok(res.dryNl.includes("(<strong>2u</strong>, droog) · ⛅ Gedeeltelijk &lt;bewolkt&gt;"));
   assert.ok(res.dryNl.includes('class="jump-best-btn" data-best-idx="4" data-best-dur="2">Kies dit moment</button>'));
-  assert.ok(res.wetEn.includes("(<strong>3h</strong>, not dry: 0.2 mm)"));
+  assert.ok(res.wetEn.includes("(<strong>3h</strong>, not dry: 0.2 mm) · ⛅ Partly cloudy"));
   assert.ok(res.wetEn.includes("· —"));
-  assert.ok(res.incNl.includes("(<strong>2u</strong>, neerslag onvolledig)"));
+  assert.ok(res.incNl.includes("(<strong>2u</strong>, neerslag onvolledig)\n"));
   assert.ok(res.noneEn.includes("No suitable daylight ride window available."));
   assert.ok(!res.noneEn.includes("jump-best-btn"));
 });
@@ -149,6 +149,7 @@ test("Hoofddashboard (10i.1): 17u-overgang (vandaag -> morgen) en klik op jump-b
   `);
 
   assert.ok(morningRes.beforeHtml.includes("<strong>Beste fietsmoment vandaag:</strong>"));
+  assert.match(morningRes.beforeHtml, /<strong>Beste fietsmoment vandaag:<\/strong>[\s\S]*?\(<strong>\d+u<\/strong>, droog\) · ⛅ Half bewolkt/);
   assert.equal(morningRes.selectedSlotIdx, morningRes.expectedIdx);
   assert.equal(morningRes.rideHours, morningRes.expectedDur);
   assert.equal(morningRes.storedDur, String(morningRes.expectedDur));
@@ -159,6 +160,7 @@ test("Hoofddashboard (10i.1): 17u-overgang (vandaag -> morgen) en klik op jump-b
   installPayload(eveningApp, makePayload({ now: eveningNow }));
   const eveningHtml = eveningApp.run(`render(); document.getElementById("app").innerHTML;`);
   assert.ok(eveningHtml.includes("<strong>Beste fietsmoment morgen:</strong>"));
+  assert.match(eveningHtml, /<strong>Beste fietsmoment morgen:<\/strong>[\s\S]*?\(<strong>\d+u<\/strong>, droog\) · ⛅ Half bewolkt/);
 });
 
 test("Hoofddashboard (10i.2): tijdlijn, check-pills, ritduur (1..8u), 0-vs-null scores/temp, dagscheiding, leegmelding en aria-attributen", () => {
