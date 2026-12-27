@@ -1,50 +1,153 @@
-// Gedragstests voor de service worker (public/sw.js): install, activate en de
-// fetch-strategieën (network-first voor app-shell, cache-first voor overige assets).
+// Gedragstests voor de versieconsistente service worker (public/sw.js):
+// atomische installatie met SHA-256- en versieverificatie, opruiming bij falen,
+// onveranderlijke cache-first releasecache, veilige multi-tab activatie en API/beveiligingsregels.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import vm from "node:vm";
 
+const PUBLIC_DIR = new URL("../public/", import.meta.url);
 const source = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+const indexHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const ORIGIN = "https://ridecheck.test";
 const CACHE_NAME = source.match(/const CACHE_NAME = "([^"]+)"/)[1];
+const APP_VERSION = source.match(/const APP_VERSION = "([^"]+)"/)[1];
+const ASSET_HASHES = JSON.parse(source.match(/const ASSET_HASHES = (\{[\s\S]*?\});/)[1]);
 
-/** Laadt sw.js in een sandbox met gemockte self, caches en fetch. */
-function loadSw({ fetchImpl, cached = {}, existingCaches = [] } = {}) {
+const okResp = (body, headers = {}) => new Response(body, { status: 200, headers });
+
+function realAssetResponse(reqPath, init = {}) {
+  if (reqPath === "/?offline=1") {
+    assert.equal(init.headers?.["X-RideCheck-Shell"], "offline");
+    return new Response(indexHtml, {
+      status: 200,
+      headers: {
+        "x-ridecheck-shell": "offline",
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-cache",
+        "content-security-policy": "script-src 'self';",
+        "content-encoding": "gzip",
+      },
+    });
+  }
+  const cleanRel = reqPath.split("?")[0].replace(/^\/+/, "");
+  const bytes = readFileSync(path.join(PUBLIC_DIR.pathname, cleanRel));
+  return new Response(bytes, { status: 200, headers: { "cache-control": "no-cache" } });
+}
+
+/** Laadt sw.js in een sandbox met gemockte self, caches, clients, crypto en fetch. */
+function loadSw({
+  fetchImpl,
+  cached = {},
+  existingCaches = [],
+  windows = [],
+  putImpl = null,
+  installTimeoutMs = null,
+} = {}) {
   const listeners = {};
-  const log = { skipWaiting: 0, claim: 0, deleted: [], put: [], fetches: [] };
-  const store = new Map(Object.entries(cached));
-  const cacheNames = new Set(existingCaches);
-  const cacheObj = {
-    put: async (path, resp) => { log.put.push(path); store.set(path, resp); },
-    match: async path => store.get(path),
-  };
+  const log = { skipWaiting: 0, claim: 0, deleted: [], put: [], fetches: [], putOrder: [] };
+  const cacheStores = new Map();
+  for (const name of existingCaches) cacheStores.set(name, new Map());
+  if (Object.keys(cached).length > 0) {
+    cacheStores.set(CACHE_NAME, new Map(Object.entries(cached)));
+  }
+
+  function ensureStore(name) {
+    if (!cacheStores.has(name)) cacheStores.set(name, new Map());
+    return cacheStores.get(name);
+  }
+
   const caches = {
-    open: async (name) => { assert.equal(name, CACHE_NAME); cacheNames.add(name); return cacheObj; },
-    keys: async () => [...cacheNames],
-    delete: async (name) => { log.deleted.push(name); return cacheNames.delete(name); },
+    open: async (name) => {
+      const store = ensureStore(name);
+      return {
+        put: async (key, resp) => {
+          if (putImpl) await putImpl(key, resp, store, log);
+          log.put.push(key);
+          log.putOrder.push(`put:${key}`);
+          store.set(key, resp);
+        },
+        match: async (key) => store.get(key)?.clone(),
+      };
+    },
+    keys: async () => [...cacheStores.keys()],
+    delete: async (name) => {
+      log.deleted.push(name);
+      log.putOrder.push(`delete:${name}`);
+      return cacheStores.delete(name);
+    },
   };
+
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type, fn) => { listeners[type] = fn; },
-    skipWaiting: () => { log.skipWaiting++; },
-    clients: { claim: () => { log.claim++; } },
+    skipWaiting: async () => { log.skipWaiting++; },
+    clients: {
+      claim: async () => { log.claim++; },
+      matchAll: async () => windows,
+    },
   };
+
   const fetch = async (req, init) => {
-    log.fetches.push(req.url ?? req);
+    const reqPath = typeof req === "string" ? req : req.url;
+    log.fetches.push(reqPath);
     if (!fetchImpl) throw new TypeError("offline");
-    return fetchImpl(req, init);
+    return fetchImpl(reqPath, init);
   };
-  vm.runInContext(source, vm.createContext({ self, caches, fetch, Response, Headers, URL, Promise }), { filename: "public/sw.js" });
-  return { listeners, log, store };
+
+  const swCode = installTimeoutMs !== null
+    ? source.replace(/const INSTALL_TIMEOUT_MS = \d+;/, `const INSTALL_TIMEOUT_MS = ${installTimeoutMs};`)
+    : source;
+
+  vm.runInContext(
+    swCode,
+    vm.createContext({
+      self,
+      caches,
+      fetch,
+      Response,
+      Headers,
+      URL,
+      Promise,
+      AbortController,
+      TextEncoder,
+      TextDecoder,
+      Uint8Array,
+      crypto: globalThis.crypto,
+      setTimeout,
+      clearTimeout,
+      Date,
+    }),
+    { filename: "public/sw.js" }
+  );
+
+  return {
+    listeners,
+    log,
+    cacheStores,
+    get store() { return cacheStores.get(CACHE_NAME) || new Map(); },
+  };
 }
 
-/** Stuurt een fetch-event en geeft { handled, response } terug. */
-async function dispatchFetch(sw, path, { mode = "no-cors", origin = ORIGIN, method = "GET" } = {}) {
+async function dispatchLifecycle(sw, type) {
+  let p;
+  sw.listeners[type]({ waitUntil: (x) => { p = x; } });
+  await p;
+}
+
+async function dispatchMessage(sw, data, sourceClient = null) {
+  let p;
+  sw.listeners.message({ data, source: sourceClient, waitUntil: (x) => { p = x; } });
+  if (p) await p;
+}
+
+async function dispatchFetch(sw, reqPath, { mode = "no-cors", origin = ORIGIN, method = "GET" } = {}) {
   let responsePromise = null;
   const waits = [];
   const event = {
-    request: { url: origin + path, mode, method },
+    request: { url: origin + reqPath, mode, method },
     respondWith: (p) => { responsePromise = p; },
     waitUntil: (p) => waits.push(p),
   };
@@ -54,37 +157,198 @@ async function dispatchFetch(sw, path, { mode = "no-cors", origin = ORIGIN, meth
   return { handled: responsePromise !== null, response };
 }
 
-const okResp = (body) => new Response(body, { status: 200 });
+test("sw: ASSET_HASHES en APP_VERSION komen exact overeen met de bestanden in public/", () => {
+  const htmlVer = indexHtml.match(/<small class="brand-version">(v\d+)<\/small>/)?.[1];
+  assert.equal(APP_VERSION, htmlVer);
+  for (const [assetPath, expectedHash] of Object.entries(ASSET_HASHES)) {
+    const cleanRel = assetPath.split("?")[0].replace(/^\/+/, "");
+    const actualHash = createHash("sha256")
+      .update(readFileSync(path.join(PUBLIC_DIR.pathname, cleanRel)))
+      .digest("hex");
+    assert.equal(actualHash, expectedHash, `SHA-256 mismatch voor ${assetPath}`);
+  }
+});
 
-test("sw: install cachet alle statische assets en roept skipWaiting aan", async () => {
-  const sw = loadSw({ fetchImpl: async (path, init) => {
-    if (path !== "/?offline=1") return okResp(path);
-    assert.equal(init.headers["X-RideCheck-Shell"], "offline");
-    return new Response("shell", { headers: {
-      "x-ridecheck-shell": "offline", "content-type": "text/plain", "cache-control": "no-cache",
-      "content-security-policy": "script-src 'self';", "content-encoding": "gzip"
-    } });
-  } });
-  let p;
-  sw.listeners.install({ waitUntil: (x) => { p = x; } });
-  await p;
-  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/app.js", "/engine.js", "/theme.js", "/manifest.json"]) {
+test("sw: volledig geslaagde installatie bouwt consistente release zonder geforceerde skipWaiting", async () => {
+  const sw = loadSw({
+    fetchImpl: async (p, init) => realAssetResponse(p, init),
+    existingCaches: ["ridecheck-public-v1"],
+  });
+  await dispatchLifecycle(sw, "install");
+  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/manifest.json"]) {
     assert.ok(sw.log.put.includes(asset), asset);
   }
-  assert.equal(sw.log.skipWaiting, 1);
+  assert.equal(sw.log.skipWaiting, 0, "geen geforceerde skipWaiting tijdens install");
+  assert.equal(sw.cacheStores.has("ridecheck-public-v1"), true, "oude cache blijft bestaan tot activate");
   assert.equal(sw.store.has("/?offline=1"), false);
   assert.equal(sw.store.get("/").headers.get("content-encoding"), null);
   assert.equal(sw.store.get("/").headers.get("content-security-policy"), "script-src 'self';");
   assert.match(sw.store.get("/").headers.get("content-type"), /^text\/html/);
 });
 
-test("sw: activate verwijdert enkel oude ridecheck-caches en claimt clients", async () => {
+test("sw: één ontbrekend JS-bestand (404) weigert installatie en laat oude release intact", async () => {
+  const sw = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    fetchImpl: async (p, init) => {
+      if (p === "/js/score-caps.js") return new Response("not found", { status: 404 });
+      return realAssetResponse(p, init);
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(sw, "install"), /Offline asset unavailable/);
+  assert.equal(sw.cacheStores.has(CACHE_NAME), false, "geen gedeeltelijke nieuwe cache aangemaakt");
+  assert.equal(sw.cacheStores.has("ridecheck-public-v1"), true, "oude release blijft behouden");
+  assert.equal(sw.log.skipWaiting, 0);
+});
+
+test("sw: HTTP 429 tijdens installatie weigert upgrade en behoudt oude release", async () => {
+  const sw = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    fetchImpl: async (p, init) => {
+      if (p === "/app.js") return new Response("rate limited", { status: 429 });
+      return realAssetResponse(p, init);
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(sw, "install"), /Offline asset unavailable/);
+  assert.equal(sw.cacheStores.has(CACHE_NAME), false);
+  assert.equal(sw.cacheStores.has("ridecheck-public-v1"), true);
+});
+
+test("sw: timeout tijdens installatie weigert upgrade en behoudt oude release", async () => {
+  const sw = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    installTimeoutMs: 30,
+    fetchImpl: async (p, init) => {
+      if (p === "/js/score-penalties.js") {
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener?.("abort", () => reject(new Error("aborted")));
+        });
+      }
+      return realAssetResponse(p, init);
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(sw, "install"), /Network timeout/);
+  assert.equal(sw.cacheStores.has(CACHE_NAME), false);
+  assert.equal(sw.cacheStores.has("ridecheck-public-v1"), true);
+});
+
+test("sw: gemengde bestanden tijdens deploy (verkeerde hash of oude HTML-versie) blokkeren installatie", async () => {
+  const swBadHash = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    fetchImpl: async (p, init) => {
+      if (p === "/app.js") return okResp("/* oude versie van app.js */");
+      return realAssetResponse(p, init);
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(swBadHash, "install"), /hash mismatch/);
+  assert.equal(swBadHash.cacheStores.has(CACHE_NAME), false);
+  assert.equal(swBadHash.cacheStores.has("ridecheck-public-v1"), true);
+
+  const swOldShell = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    fetchImpl: async (p, init) => {
+      if (p === "/?offline=1") {
+        return new Response('<small class="brand-version">v1</small>', {
+          status: 200,
+          headers: {
+            "x-ridecheck-shell": "offline",
+            "content-type": "text/plain; charset=utf-8",
+            "cache-control": "no-cache",
+            "content-security-policy": "script-src 'self';",
+          },
+        });
+      }
+      return realAssetResponse(p, init);
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(swOldShell, "install"), /version mismatch/);
+  assert.equal(swOldShell.cacheStores.has(CACHE_NAME), false);
+  assert.equal(swOldShell.cacheStores.has("ridecheck-public-v1"), true);
+});
+
+test("sw: mislukte cache.put() wacht tot alle schrijfacties eindigen en ruimt gedeeltelijke cache op", async () => {
+  let slowPutFinished = false;
+  const sw = loadSw({
+    existingCaches: ["ridecheck-public-v1"],
+    fetchImpl: async (p, init) => realAssetResponse(p, init),
+    putImpl: async (key) => {
+      if (key === "/app.js") throw new Error("QuotaExceededError");
+      if (key === "/js/score-penalties.js") {
+        await new Promise(r => setTimeout(r, 25));
+        slowPutFinished = true;
+      }
+    },
+  });
+  await assert.rejects(() => dispatchLifecycle(sw, "install"), /QuotaExceededError/);
+  assert.equal(slowPutFinished, true, "wacht tot lopende schrijfacties beëindigd zijn vóór delete");
+  assert.equal(sw.cacheStores.has(CACHE_NAME), false, "gedeeltelijke cache is opgeruimd");
+  assert.equal(sw.cacheStores.has("ridecheck-public-v1"), true, "actieve oude cache blijft intact");
+  const deleteIdx = sw.log.putOrder.lastIndexOf(`delete:${CACHE_NAME}`);
+  const slowPutIdx = sw.log.putOrder.indexOf("put:/js/score-penalties.js");
+  assert.ok(deleteIdx > slowPutIdx, "delete gebeurt pas ná de laatste schrijfactie");
+});
+
+test("sw: oude HTML met nieuw netwerk-JS beschikbaar mengt nooit versies en overschrijft cache niet", async () => {
+  const sw = loadSw({
+    fetchImpl: async (p) => okResp(`NIEUWE-RELEASE:${p}`),
+    cached: {
+      "/": okResp("OUDE-HTML-v276"),
+      "/app.js": okResp("OUDE-APP-v276"),
+      "/js/score-penalties.js": okResp("OUDE-PENALTIES-v276"),
+      "/js/score-caps.js": okResp("OUDE-CAPS-v276"),
+      "/i18n/fr.json": okResp('{"old":true}'),
+    },
+  });
+  assert.equal(await (await dispatchFetch(sw, "/", { mode: "navigate" })).response.text(), "OUDE-HTML-v276");
+  assert.equal(await (await dispatchFetch(sw, "/app.js")).response.text(), "OUDE-APP-v276");
+  assert.equal(await (await dispatchFetch(sw, "/js/score-penalties.js")).response.text(), "OUDE-PENALTIES-v276");
+  assert.equal(await (await dispatchFetch(sw, "/js/score-caps.js")).response.text(), "OUDE-CAPS-v276");
+  assert.equal(await (await dispatchFetch(sw, "/i18n/fr.json")).response.text(), '{"old":true}');
+  assert.equal(sw.log.fetches.length, 0, "geen losse netwerkverzoeken voor gecachete releasebestanden");
+  assert.deepEqual(sw.log.put, [], "releasecache wordt tijdens fetch nooit overschreven");
+});
+
+test("sw: offline herstart serveert volledige gecachete release", async () => {
+  const sw = loadSw({
+    cached: {
+      "/": okResp("shell-v277"),
+      "/theme.js": okResp("theme-v277"),
+      "/js/score-penalties.js": okResp("penalties-v277"),
+      "/js/score-caps.js": okResp("caps-v277"),
+      "/app.js": okResp("app-v277"),
+      "/engine.js?v=100": okResp("engine-v277"),
+      "/i18n/de.json": okResp('{"ok":1}'),
+    },
+  });
+  assert.equal(await (await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" })).response.text(), "shell-v277");
+  for (const [p, expected] of [
+    ["/theme.js", "theme-v277"],
+    ["/js/score-penalties.js", "penalties-v277"],
+    ["/js/score-caps.js", "caps-v277"],
+    ["/app.js", "app-v277"],
+    ["/engine.js?v=100", "engine-v277"],
+    ["/i18n/de.json", '{"ok":1}'],
+  ]) {
+    const { response } = await dispatchFetch(sw, p);
+    assert.equal(response.status, 200, p);
+    assert.equal(await response.text(), expected, p);
+  }
+});
+
+test("sw: activate verwijdert enkel oude ridecheck-caches zonder geforceerde clients.claim", async () => {
   const sw = loadSw({ existingCaches: ["ridecheck-public-v1", "ridecheck-old", CACHE_NAME, "andere-app-cache"] });
-  let p;
-  sw.listeners.activate({ waitUntil: (x) => { p = x; } });
-  await p;
+  await dispatchLifecycle(sw, "activate");
   assert.deepEqual(sw.log.deleted.sort(), ["ridecheck-old", "ridecheck-public-v1"]);
-  assert.equal(sw.log.claim, 1);
+  assert.equal(sw.log.claim, 0, "geen geforceerde clients.claim");
+});
+
+test("sw: twee geopende tabbladen weigeren APPLY_UPDATE; één tabblad mag veilig overnemen", async () => {
+  const twoTabs = loadSw({ windows: [{ id: "tab-1" }, { id: "tab-2" }] });
+  await dispatchMessage(twoTabs, { type: "APPLY_UPDATE" }, { id: "tab-1" });
+  assert.equal(twoTabs.log.skipWaiting, 0, "bij 2 tabbladen geen voortijdige skipWaiting");
+
+  const oneTab = loadSw({ windows: [{ id: "tab-1" }] });
+  await dispatchMessage(oneTab, { type: "APPLY_UPDATE" }, { id: "tab-1" });
+  assert.equal(oneTab.log.skipWaiting, 1, "bij 1 gereed tabblad mag veilig overgenomen worden");
 });
 
 test("sw: cross-origin en /api/* verzoeken worden niet onderschept", async () => {
@@ -94,44 +358,32 @@ test("sw: cross-origin en /api/* verzoeken worden niet onderschept", async () =>
   assert.equal(sw.log.fetches.length, 0);
 });
 
-test("sw: alleen bekende publieke scripts en vertalingen verversen hun eigen sleutel", async () => {
-  for (const path of ["/js/score-penalties.js", "/js/score-caps.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/i18n/fr.json"]) {
-    const sw = loadSw({ fetchImpl: async () => okResp("vers"), cached: { [path]: okResp("oud") } });
-    const { handled, response } = await dispatchFetch(sw, path);
-    assert.ok(handled, path);
-    assert.equal(await response.text(), "vers", path);
-    assert.deepEqual(sw.log.put, [path], path);
-  }
-});
-
-test("sw: navigatie en onbekende parameters schrijven nooit naar de cache", async () => {
+test("sw: navigatie met queryparams en onbekende parameters schrijven nooit naar de cache", async () => {
   const sw = loadSw({ fetchImpl: async () => okResp("vers"), cached: { "/": okResp("shell") } });
-  for (const path of ["/", "/index.html", "/?lang=fr", "/route?naam=rit", "/?offline=1"]) {
-    assert.equal(await (await dispatchFetch(sw, path, { mode: "navigate" })).response.text(), "vers");
+  for (const reqPath of ["/", "/index.html", "/?lang=fr", "/route?naam=rit", "/?offline=1"]) {
+    assert.equal(await (await dispatchFetch(sw, reqPath, { mode: "navigate" })).response.text(), "shell");
   }
-  for (const path of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
-    assert.equal((await dispatchFetch(sw, path)).handled, false);
+  for (const reqPath of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
+    assert.equal((await dispatchFetch(sw, reqPath)).handled, false);
   }
   assert.equal((await dispatchFetch(sw, "/app.js", { method: "POST" })).handled, false);
   assert.deepEqual(sw.log.put, []);
   assert.deepEqual([...sw.store.keys()], ["/"]);
 });
 
-test("sw: private en no-store mogen de publieke cache niet vervangen", async () => {
+test("sw: private en no-store mogen de publieke cache niet vullen", async () => {
   for (const value of ["private", "public, NO-STORE", "private, no-store"]) {
     const sw = loadSw({ fetchImpl: async () => new Response("live", { headers: { "cache-control": value } }) });
     await dispatchFetch(sw, "/theme.js");
-    let done;
-    sw.listeners.install({ waitUntil: p => { done = p; } });
-    await assert.rejects(done);
+    await assert.rejects(() => dispatchLifecycle(sw, "install"));
     assert.equal(sw.log.skipWaiting, 0);
     assert.deepEqual(sw.log.put, []);
   }
 });
 
-test("sw: bestaande tabbladen sturen de route uitsluitend door als POST", async () => {
-  const sw = loadSw({ fetchImpl: async (path, init) => {
-    assert.equal(path, "/api/surface");
+test("sw: bestaande tabbladen sturen de /api/surface GET-route uitsluitend door als POST", async () => {
+  const sw = loadSw({ fetchImpl: async (reqPath, init) => {
+    assert.equal(reqPath, "/api/surface");
     assert.equal(init.method, "POST");
     assert.deepEqual(JSON.parse(init.body), { poly: "??AA" });
     return okResp("ok");
@@ -142,83 +394,8 @@ test("sw: bestaande tabbladen sturen de route uitsluitend door als POST", async 
   assert.deepEqual(sw.log.put, []);
 });
 
-test("sw: network-first slaat foutieve responses niet op in de cache", async () => {
-  const sw = loadSw({ fetchImpl: async () => new Response("fout", { status: 500 }) });
-  const { response } = await dispatchFetch(sw, "/app.js");
-  assert.equal(response.status, 500);
-  assert.deepEqual(sw.log.put, []);
-});
-
-test("sw: gebruikt gecachete appbestanden bij een serverfout", async () => {
-  for (const [path, mode] of [["/", "navigate"], ["/app.js", "no-cors"]]) {
-    const sw = loadSw({
-      fetchImpl: async () => new Response("fout", { status: 503 }),
-      cached: { [path]: okResp("gecachet") }
-    });
-    const { response } = await dispatchFetch(sw, path, { mode });
-    assert.equal(await response.text(), "gecachet");
-    assert.deepEqual(sw.log.put, []);
-  }
-});
-
-test("sw: navigatie gebruikt gecachete startpagina bij een serverfout", async () => {
-  const sw = loadSw({
-    fetchImpl: async () => new Response("fout", { status: 503 }),
-    cached: { "/": okResp("shell") }
-  });
-  const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
-  assert.equal(await response.text(), "shell");
-});
-
-test("sw: geeft een 4xx-response door bij een gecachet appbestand", async () => {
-  const sw = loadSw({
-    fetchImpl: async () => new Response("verboden", { status: 403 }),
-    cached: { "/app.js": okResp("gecachet") }
-  });
-  const { response } = await dispatchFetch(sw, "/app.js");
-  assert.equal(response.status, 403);
-  assert.deepEqual(sw.log.put, []);
-});
-
-test("sw: offline app-shell valt terug op cache", async () => {
-  const sw = loadSw({ cached: { "/app.js": okResp("gecachet"), "/js/score-penalties.js": okResp("gecachet-penalties"), "/js/score-caps.js": okResp("gecachet-caps") } });
-  assert.equal(await (await dispatchFetch(sw, "/app.js")).response.text(), "gecachet");
-  assert.equal(await (await dispatchFetch(sw, "/js/score-penalties.js")).response.text(), "gecachet-penalties");
-  assert.equal(await (await dispatchFetch(sw, "/js/score-caps.js")).response.text(), "gecachet-caps");
-});
-
-test("sw: offline navigatie zonder cache-entry valt terug op /", async () => {
+test("sw: offline zonder cache geeft 503 voor navigatie en scripts", async () => {
+  assert.equal((await dispatchFetch(loadSw(), "/", { mode: "navigate" })).response.status, 503);
   const sw = loadSw({ cached: { "/": okResp("shell") } });
-  const { response } = await dispatchFetch(sw, "/een/diepe/link", { mode: "navigate" });
-  assert.equal(await response.text(), "shell");
-});
-
-test("sw: offline navigatie zonder gecachete startpagina geeft 503", async () => {
-  const { response } = await dispatchFetch(loadSw(), "/", { mode: "navigate" });
-  assert.equal(response.status, 503);
-});
-
-test("sw: offline script zonder cache geeft 503 in plaats van index.html", async () => {
-  const sw = loadSw({ cached: { "/index.html": okResp("shell") } });
-  const { response } = await dispatchFetch(sw, "/i18n/de.json");
-  assert.equal(response.status, 503);
-});
-
-test("sw: overige assets zijn cache-first", async () => {
-  const sw = loadSw({ fetchImpl: async () => okResp("netwerk"), cached: { "/icon-192.png": okResp("cache") } });
-  assert.equal(await (await dispatchFetch(sw, "/icon-192.png")).response.text(), "cache");
-  assert.equal(sw.log.fetches.length, 0);
-  assert.equal(await (await dispatchFetch(sw, "/icon-512.png")).response.text(), "netwerk");
-  assert.equal(sw.log.fetches.length, 1);
-});
-
-test("sw: HTTP 429 valt terug op gecachet script", async () => {
-  const sw = loadSw({
-    fetchImpl: async () => new Response("te veel verzoeken", { status: 429 }),
-    cached: { "/app.js": okResp("gecachet-app") }
-  });
-  const { response } = await dispatchFetch(sw, "/app.js");
-  assert.equal(response.status, 200);
-  assert.equal(await response.text(), "gecachet-app");
-  assert.deepEqual(sw.log.put, []);
+  assert.equal((await dispatchFetch(sw, "/i18n/de.json")).response.status, 503);
 });

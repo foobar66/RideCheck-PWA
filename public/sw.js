@@ -1,5 +1,7 @@
-const CACHE_NAME = "ridecheck-public-v277";
+const CACHE_NAME = "ridecheck-public-v278";
+const APP_VERSION = "v278";
 const NETWORK_TIMEOUT_MS = 3000;
+const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
   "/theme.js",
   "/js/score-penalties.js",
@@ -14,6 +16,20 @@ const STATIC_ASSETS = [
   "/i18n/de.json",
   "/i18n/es.json",
 ];
+const ASSET_HASHES = {
+  "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
+  "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
+  "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
+  "/app.js": "52cc69944ec464cb9b134d482358334757ff76b7144936e04478f9490c095497",
+  "/engine.js": "73117dfceeff69282340794e05fb5560b86672254084fe8eb733a54900d0226c",
+  "/engine.js?v=100": "73117dfceeff69282340794e05fb5560b86672254084fe8eb733a54900d0226c",
+  "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
+  "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
+  "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",
+  "/i18n/fr.json": "56fdfddfc3a13267f8f9837cfb7bb386a101f68a3471495d5c480ecd2a8784ff",
+  "/i18n/de.json": "44b146ee38372e727efb3c97a3c95f3bc4f587dc7462e2d351328dd7e30be5a6",
+  "/i18n/es.json": "9d75f2802f8b86878a085dd81302410c0e6955299405ee140fa909ce1c38b9e0"
+};
 
 function withDeadline(promise, timeoutMs, onTimeout) {
   if (typeof setTimeout !== "function") return promise;
@@ -29,61 +45,160 @@ function withDeadline(promise, timeoutMs, onTimeout) {
   });
 }
 
-function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
-  if (typeof setTimeout !== "function") return { promise: fetch(request), abort() {} };
+function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS, init = undefined) {
+  if (typeof setTimeout !== "function") return { promise: fetch(request, init), abort() {} };
   let controller = null;
   let fetchPromise;
   if (typeof AbortController === "function") {
     controller = new AbortController();
-    const origSignal = typeof request === "object" && request ? request.signal : null;
+    const origSignal = init?.signal || (typeof request === "object" && request ? request.signal : null);
     if (origSignal) {
       if (origSignal.aborted) controller.abort();
       else origSignal.addEventListener?.("abort", () => controller.abort(), { once: true });
     }
-    fetchPromise = fetch(request, { signal: controller.signal });
+    fetchPromise = fetch(request, { ...(init || {}), signal: controller.signal });
   } else {
-    fetchPromise = fetch(request);
+    fetchPromise = fetch(request, init);
   }
   const abort = () => { try { controller?.abort(); } catch (_) {} };
   return { promise: withDeadline(fetchPromise, timeoutMs, abort), abort };
 }
 
 function cacheable(response) {
-  return response.status === 200 && !response.redirected &&
+  return Boolean(response) && response.status === 200 && !response.redirected &&
     !/\b(?:private|no-store)\b/i.test(response.headers.get("cache-control") || "");
 }
 
-async function installShell(cache) {
+async function readResponseBytes(response, remainingMs, abort) {
+  if (typeof response.arrayBuffer === "function") {
+    const buf = await withDeadline(response.arrayBuffer(), remainingMs, abort);
+    return new Uint8Array(buf);
+  }
+  const text = await withDeadline(response.text(), remainingMs, abort);
+  if (typeof TextEncoder === "function") return new TextEncoder().encode(text);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
+  return out;
+}
+
+function decodeUtf8(bytes) {
+  if (typeof TextDecoder === "function") return new TextDecoder("utf-8").decode(bytes);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+  return out;
+}
+
+async function sha256Hex(bytes) {
+  const subtle = typeof crypto !== "undefined" ? crypto?.subtle : null;
+  if (!subtle || typeof subtle.digest !== "function") return null;
+  const digest = await subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function fetchVerifiedShell(signal) {
   // Never reuse a live navigation with a per-response nonce or bot script.
-  const source = await fetch("/?offline=1", { headers: { "X-RideCheck-Shell": "offline" }, cache: "no-store" });
+  const startedAt = Date.now();
+  const { promise, abort } = fetchWithTimeout("/?offline=1", INSTALL_TIMEOUT_MS, {
+    headers: { "X-RideCheck-Shell": "offline" },
+    cache: "no-store",
+    signal,
+  });
+  const source = await promise;
   if (!cacheable(source) || source.headers.get("x-ridecheck-shell") !== "offline" ||
       !source.headers.get("content-type")?.startsWith("text/plain") ||
       !source.headers.get("content-security-policy")?.includes("script-src 'self';")) {
+    abort();
     throw new Error("Offline shell unavailable");
+  }
+  const remaining = Math.max(1, INSTALL_TIMEOUT_MS - (Date.now() - startedAt));
+  const bytes = await readResponseBytes(source, remaining, abort);
+  const htmlText = decodeUtf8(bytes);
+  if (!htmlText.includes(`<small class="brand-version">${APP_VERSION}</small>`)) {
+    throw new Error("Offline shell version mismatch");
   }
   const headers = new Headers(source.headers);
   for (const key of ["content-encoding", "content-length", "vary", "x-ridecheck-shell"]) headers.delete(key);
   headers.set("content-type", "text/html; charset=utf-8");
-  await cache.put("/", new Response(source.body, { headers }));
+  return { key: "/", response: new Response(bytes, { status: 200, headers }) };
+}
+
+async function fetchVerifiedAsset(path, signal) {
+  const startedAt = Date.now();
+  const { promise, abort } = fetchWithTimeout(path, INSTALL_TIMEOUT_MS, {
+    cache: "reload",
+    signal,
+  });
+  const source = await promise;
+  if (!cacheable(source)) {
+    abort();
+    throw new Error(`Offline asset unavailable: ${path}`);
+  }
+  const remaining = Math.max(1, INSTALL_TIMEOUT_MS - (Date.now() - startedAt));
+  const bytes = await readResponseBytes(source, remaining, abort);
+  const expectedHash = ASSET_HASHES[path];
+  if (expectedHash) {
+    const actualHash = await sha256Hex(bytes);
+    if (actualHash && actualHash !== expectedHash) {
+      throw new Error(`Offline asset hash mismatch: ${path}`);
+    }
+  }
+  const headers = new Headers(source.headers);
+  for (const key of ["content-encoding", "content-length"]) headers.delete(key);
+  return { key: path, response: new Response(bytes, { status: source.status, headers }) };
+}
+
+async function installAtomicRelease() {
+  const installAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const tasks = [
+    () => fetchVerifiedShell(installAbort?.signal),
+    ...STATIC_ASSETS.map(path => () => fetchVerifiedAsset(path, installAbort?.signal)),
+  ];
+  // Fase 1: haal en valideer alle releasebestanden eerst volledig in geheugen (incl. versie/hashes).
+  const settledFetches = await Promise.allSettled(
+    tasks.map(fn => fn().catch(err => {
+      try { installAbort?.abort(); } catch (_) {}
+      throw err;
+    }))
+  );
+  const failedFetch = settledFetches.find(r => r.status === "rejected");
+  if (failedFetch) throw failedFetch.reason;
+
+  // Fase 2: schrijf atomisch naar de nieuwe releasecache; ruim op nádat alle schrijfacties beëindigd zijn.
+  const entries = settledFetches.map(r => r.value);
+  const cache = await caches.open(CACHE_NAME);
+  const putResults = await Promise.allSettled(
+    entries.map(({ key, response }) => cache.put(key, response))
+  );
+  const failedPut = putResults.find(r => r.status === "rejected");
+  if (failedPut) {
+    await caches.delete(CACHE_NAME);
+    throw failedPut.reason;
+  }
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await Promise.all([installShell(cache), ...STATIC_ASSETS.map(async path => {
-      const response = await fetch(path, { cache: "reload" });
-      if (!cacheable(response)) throw new Error("Offline asset unavailable");
-      await cache.put(path, response);
-    })]);
-    await self.skipWaiting();
-  })());
+  // Geen geforceerde skipWaiting(): standaard SW-levenscyclus beschermt openstaande tabbladen.
+  event.waitUntil(installAtomicRelease());
 });
 
 self.addEventListener("activate", (event) => {
+  // Geen geforceerde clients.claim(): bestaande tabbladen blijven op hun eigen consistente release.
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => k.startsWith("ridecheck-") && k !== CACHE_NAME).map(k => caches.delete(k)));
-    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "APPLY_UPDATE") return;
+  event.waitUntil((async () => {
+    const wins = typeof self.clients?.matchAll === "function"
+      ? await self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      : [];
+    // Enkel veilig overnemen als er precies 1 venster open staat (het vragende tabblad zelf).
+    if (wins.length === 1 && (!event.source || wins[0].id === event.source.id)) {
+      await self.skipWaiting();
+    }
   })());
 });
 
@@ -109,35 +224,24 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    if (asset && !path.endsWith(".js") && !path.startsWith("/engine.js?") && !path.startsWith("/i18n/")) {
-      const hit = await cache.match(path);
-      if (hit) return hit;
-    }
+    const cacheKey = navigation ? "/" : path;
+    // Onveranderlijke releasecache: HTML en alle releasebestanden komen altijd uit dezelfde CACHE_NAME.
+    const hit = await cache.match(cacheKey);
+    if (hit) return hit;
+
+    // Alleen bij onverwachte cache-evictie rechtstreeks van het netwerk (nooit los terugschrijven in CACHE_NAME).
     const startedAt = Date.now();
-    let response = null;
-    let isCacheableResp = false;
     try {
       const { promise, abort } = fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
       const raw = await promise;
       if (!raw || raw.type === "opaqueredirect" || raw.status === 0 || raw.status === 429 || raw.status >= 500) {
-        response = raw;
-      } else {
-        isCacheableResp = cacheable(raw);
-        const remaining = Math.max(1, NETWORK_TIMEOUT_MS - (Date.now() - startedAt));
-        const body = await withDeadline(
-          typeof raw.arrayBuffer === "function" ? raw.arrayBuffer() : raw.text(),
-          remaining,
-          abort
-        );
-        response = new Response(body, { status: raw.status, headers: raw.headers });
+        return raw ?? new Response("Offline", { status: 503 });
       }
+      const remaining = Math.max(1, NETWORK_TIMEOUT_MS - (Date.now() - startedAt));
+      const body = await readResponseBytes(raw, remaining, abort);
+      return new Response(body, { status: raw.status, headers: raw.headers });
     } catch {
-      response = null;
+      return new Response("Offline", { status: 503 });
     }
-    if (!response || response.status === 429 || response.status >= 500) {
-      return (await cache.match(navigation ? "/" : path)) ?? response ?? new Response("Offline", { status: 503 });
-    }
-    if (asset && isCacheableResp) event.waitUntil(cache.put(path, response.clone()));
-    return response;
   })());
 });

@@ -1299,3 +1299,30 @@ test("step 7g: explicit null slots in loc.slots never throw in getDayPrecipSum, 
   assert.equal(engine.computeWindowOnroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30", new Map()), null);
   assert.equal(engine.slotWindowDark([null], 0, 1, dailySun, "06:00", "21:30"), null);
 });
+
+test("step 8b.1: open GPX modal defers SW APPLY_UPDATE and reload until modal closes", () => {
+  const app = loadAppRuntime();
+  let posted = 0;
+  let reloaded = 0;
+  app.ctx.window.location.reload = () => { reloaded++; };
+  const fakeWaiting = { postMessage(msg) { if (msg?.type === "APPLY_UPDATE") posted++; } };
+
+  // Open GPX modal -> requestSafeSwUpdate defers without sending APPLY_UPDATE or reloading
+  app.element("gpxModal").classList.add("open");
+  app.set("pendingSwReload", true);
+  app.ctx.__w = fakeWaiting;
+  app.run("requestSafeSwUpdate(__w)");
+  delete app.ctx.__w;
+  assert.equal(posted, 0, "no APPLY_UPDATE while GPX modal is open");
+  assert.equal(reloaded, 0, "no reload while GPX modal is open");
+
+  // Flushing while modal is still open does nothing
+  app.run("flushPendingSwReload()");
+  assert.equal(posted, 0);
+  assert.equal(reloaded, 0);
+
+  // Closing GPX modal flushes the deferred update & reload cleanly
+  app.run("closeGpxModal()");
+  assert.equal(posted, 1, "APPLY_UPDATE sent once GPX modal closes");
+  assert.equal(reloaded, 1, "deferred reload runs once GPX modal closes");
+});

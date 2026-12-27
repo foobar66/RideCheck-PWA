@@ -4692,17 +4692,29 @@
          });
 
          let swReg = null;
+         let pendingSwUpdateWorker = null;
+         function hasOpenInteractiveModal() {
+           return Boolean(
+             document.getElementById("gpxModal")?.classList.contains("open") ||
+             document.getElementById("locationModal")?.classList.contains("open") ||
+             document.getElementById("plannerModal")?.classList.contains("open")
+           );
+         }
+         function requestSafeSwUpdate(worker) {
+           if (!worker) return;
+           if (hasOpenInteractiveModal()) {
+             pendingSwUpdateWorker = worker;
+             return;
+           }
+           try { worker.postMessage({ type: "APPLY_UPDATE" }); } catch (_) {}
+         }
          if ("serviceWorker" in navigator) {
            const SW_RELOAD_KEY = "ridecheck_sw_reload_ts";
            const hadController = !!navigator.serviceWorker.controller;
            let swReloaded = false;
            navigator.serviceWorker.addEventListener("controllerchange", () => {
              if (hadController && !swReloaded) {
-               if (
-                 document.getElementById("gpxModal")?.classList.contains("open") ||
-                 document.getElementById("locationModal")?.classList.contains("open") ||
-                 document.getElementById("plannerModal")?.classList.contains("open")
-               ) {
+               if (hasOpenInteractiveModal()) {
                  pendingSwReload = true;
                  return;
                }
@@ -4720,6 +4732,18 @@
            });
            navigator.serviceWorker.register("/sw.js").then((reg) => {
              swReg = reg;
+             if (reg.waiting && navigator.serviceWorker.controller) {
+               requestSafeSwUpdate(reg.waiting);
+             }
+             reg.addEventListener?.("updatefound", () => {
+               const installing = reg.installing;
+               if (!installing) return;
+               installing.addEventListener?.("statechange", () => {
+                 if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                   requestSafeSwUpdate(reg.waiting || installing);
+                 }
+               });
+             });
            }).catch(() => {});
          }
 
@@ -8092,14 +8116,13 @@
            renderGpxModal();
          }
          function flushPendingSwReload() {
-           if (!pendingSwReload) return;
-           if (
-             document.getElementById("gpxModal")?.classList.contains("open") ||
-             document.getElementById("locationModal")?.classList.contains("open") ||
-             document.getElementById("plannerModal")?.classList.contains("open")
-           ) {
-             return;
+           if (hasOpenInteractiveModal()) return;
+           if (pendingSwUpdateWorker) {
+             const w = pendingSwUpdateWorker;
+             pendingSwUpdateWorker = null;
+             try { w.postMessage({ type: "APPLY_UPDATE" }); } catch (_) {}
            }
+           if (!pendingSwReload) return;
            pendingSwReload = false;
            window.location.reload();
          }
