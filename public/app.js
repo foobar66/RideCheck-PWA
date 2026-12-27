@@ -520,6 +520,15 @@
        };
      }
 
+     function computeCommonRidePenalties({ minTemp, darkWin, missingTemp, missingPrecip } = {}) {
+       return {
+         cold: typeof minTemp === "number" && Number.isFinite(minTemp) && minTemp < 2 ? 10 : 0,
+         darkness: darkWin === true ? 10 : 0,
+         missingTemp: Boolean(missingTemp) ? 25 : 0,
+         missingPrecip: Boolean(missingPrecip) ? 15 : 0,
+       };
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1554,7 +1563,6 @@
        const extremes = getRideWeatherExtremes(windowSlots);
        const maxWind = extremes.maxWind;
        const missingTemp = extremes.missingTemp;
-       const minTemp = extremes.minTemp ?? 10;
        const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
@@ -1628,10 +1636,11 @@
        ]);
        const gustPen = computeRideGustPenalty(extremes.maxGust, "offroad");
        if (gustPen.active) { score -= gustPen.penalty; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), `−${gustPen.penalty}`]); }
-       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
-       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
-       if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
-       if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       const commonPen = computeCommonRidePenalties({ minTemp: extremes.minTemp, darkWin, missingTemp, missingPrecip });
+       if (commonPen.cold > 0) { score -= commonPen.cold; rows.push([`${tr("Koude", "Cold")} (${extremes.minTemp.toFixed(1)}°C)`, `−${commonPen.cold}`, tr("onder 2°C → −10", "below 2°C → −10")]); }
+       if (commonPen.darkness > 0) { score -= commonPen.darkness; rows.push([tr("Deels in het donker", "Partly after dark"), `−${commonPen.darkness}`, tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
+       if (commonPen.missingTemp > 0) { score -= commonPen.missingTemp; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), `−${commonPen.missingTemp}`]); }
+       if (commonPen.missingPrecip > 0) { score -= commonPen.missingPrecip; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), `−${commonPen.missingPrecip}`]); }
        const severeCap = getSevereWeatherCap(windowSlots);
        if (severeCap && score > severeCap.limit) {
          score = severeCap.limit;
@@ -2086,7 +2095,6 @@
        const extremes = getRideWeatherExtremes(windowSlots);
        const maxWind = extremes.maxWind;
        const missingTemp = extremes.missingTemp;
-       const minTemp = extremes.minTemp ?? 10;
        const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
        const anyHumid = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93);
        const darkWin = isWindowDark(loc, startIdx, hours);
@@ -2128,12 +2136,13 @@
        ]);
        const gustPen = computeRideGustPenalty(extremes.maxGust, "onroad");
        if (gustPen.active) { score -= gustPen.penalty; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), `−${gustPen.penalty}`]); }
-       if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
+       const commonPen = computeCommonRidePenalties({ minTemp: extremes.minTemp, darkWin, missingTemp, missingPrecip });
+       if (commonPen.cold > 0) { score -= commonPen.cold; rows.push([`${tr("Koude", "Cold")} (${extremes.minTemp.toFixed(1)}°C)`, `−${commonPen.cold}`, tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
        else if (anyHumid && asphaltSummary.anyDampRoad) { score -= 3; rows.push([tr("Verzadigde lucht op nat wegdek (≥93% RV)", "Saturated air on wet road (≥93% RH)"), "−3"]); }
-       if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
-       if (missingTemp) { score -= 25; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), "−25"]); }
-       if (missingPrecip) { score -= 15; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), "−15"]); }
+       if (commonPen.darkness > 0) { score -= commonPen.darkness; rows.push([tr("Deels in het donker", "Partly after dark"), `−${commonPen.darkness}`, tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
+       if (commonPen.missingTemp > 0) { score -= commonPen.missingTemp; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), `−${commonPen.missingTemp}`]); }
+       if (commonPen.missingPrecip > 0) { score -= commonPen.missingPrecip; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), `−${commonPen.missingPrecip}`]); }
        const roadCapLevel = asphaltSummary.anyWetRoad ? "wet" : asphaltSummary.anyDampRoad ? "damp" : "dry";
        const roadCap = getRoadSurfaceCap(roadCapLevel);
        if (roadCap && score > roadCap.limit) {

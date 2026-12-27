@@ -997,3 +997,80 @@ test("computeRideGustPenalty centralizes Offroad (-10) and Onroad (-12) gust pen
   assert.equal(onNoGust.score, 86);
   assert.ok(!onNoGust.rows.some(r => r[0].includes("≥45")));
 });
+
+test("computeCommonRidePenalties centralizes cold, darkness, missing temp and missing precip penalties with preserved row ordering", () => {
+  const app = loadAppRuntime();
+  const cases = [
+    ["2°C full daylight", { minTemp: 2, darkWin: false, missingTemp: false, missingPrecip: false }, { cold: 0, darkness: 0, missingTemp: 0, missingPrecip: 0 }, 0],
+    ["1.9°C cold", { minTemp: 1.9, darkWin: false, missingTemp: false, missingPrecip: false }, { cold: 10, darkness: 0, missingTemp: 0, missingPrecip: 0 }, 10],
+    ["darkness", { minTemp: 10, darkWin: true, missingTemp: false, missingPrecip: false }, { cold: 0, darkness: 10, missingTemp: 0, missingPrecip: 0 }, 10],
+    ["unknown daylight (null)", { minTemp: 10, darkWin: null, missingTemp: false, missingPrecip: false }, { cold: 0, darkness: 0, missingTemp: 0, missingPrecip: 0 }, 0],
+    ["unknown daylight (undefined)", { minTemp: 10, darkWin: undefined, missingTemp: false, missingPrecip: false }, { cold: 0, darkness: 0, missingTemp: 0, missingPrecip: 0 }, 0],
+    ["all missing temp (no extra cold penalty)", { minTemp: null, darkWin: false, missingTemp: true, missingPrecip: false }, { cold: 0, darkness: 0, missingTemp: 25, missingPrecip: 0 }, 25],
+    ["missing precip", { minTemp: 10, darkWin: false, missingTemp: false, missingPrecip: true }, { cold: 0, darkness: 0, missingTemp: 0, missingPrecip: 15 }, 15],
+    ["both missing", { minTemp: null, darkWin: false, missingTemp: true, missingPrecip: true }, { cold: 0, darkness: 0, missingTemp: 25, missingPrecip: 15 }, 40],
+    ["1°C + partial missing temp", { minTemp: 1, darkWin: false, missingTemp: true, missingPrecip: false }, { cold: 10, darkness: 0, missingTemp: 25, missingPrecip: 0 }, 35],
+    ["1°C + dark + both partially missing", { minTemp: 1, darkWin: true, missingTemp: true, missingPrecip: true }, { cold: 10, darkness: 10, missingTemp: 25, missingPrecip: 15 }, 60],
+  ];
+  for (const [label, input, expected, expectedTotal] of cases) {
+    const res = app.run(`computeCommonRidePenalties(${JSON.stringify(input)})`);
+    assert.deepEqual(
+      { cold: res.cold, darkness: res.darkness, missingTemp: res.missingTemp, missingPrecip: res.missingPrecip },
+      expected,
+      `${label}: breakdown`
+    );
+    assert.equal(res.cold + res.darkness + res.missingTemp + res.missingPrecip, expectedTotal, `${label}: total`);
+  }
+
+  // Verify score & detail row ordering in both Offroad and Onroad (clammy air stays between cold and darkness on Onroad)
+  const loc = installPayload(app);
+  // Make the window dark (21:00-23:00, well after sunset)
+  for (let i = 0; i <= 2; i++) {
+    loc.slots[i].time = `2026-04-12T${String(21 + i).padStart(2, "0")}:00`;
+    loc.slots[i].precip_mm = i === 1 ? null : 0; // partial missing precip in ride rain slots
+    loc.slots[i].temp_c = i === 0 ? 1.0 : null;  // partial missing temp with known 1.0°C
+    loc.slots[i].humidity_pct = 94;              // clammy cold air (>=93%, <10°C) on Onroad
+    loc.slots[i].solar_wm2 = 0;
+    loc.slots[i].visibility_m = 10000;
+    loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+    loc.slots[i].wind = { speed_kmh: 8, gusts_kmh: 12, bft: 2 };
+    loc.slots[i].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+  }
+
+  const offRes = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offRes.score, 40, "Offroad 100 - 10 cold - 10 dark - 25 missingTemp - 15 missingPrecip = 40");
+  const offLabels = offRes.rows.map(r => r[0]);
+  const offColdIdx = offLabels.findIndex(l => l.startsWith("Koude"));
+  const offDarkIdx = offLabels.findIndex(l => l.includes("donker"));
+  const offMissTempIdx = offLabels.findIndex(l => l.includes("temperatuurdata"));
+  const offMissPrecipIdx = offLabels.findIndex(l => l.includes("neerslagdata"));
+  assert.ok(offColdIdx > 0 && offColdIdx < offDarkIdx && offDarkIdx < offMissTempIdx && offMissTempIdx < offMissPrecipIdx, "Offroad common penalty row order");
+
+  // Keep road dry on Onroad (humidity 93% with temp 1°C -> icy/damp would trigger; use 80% in slot 1, 93% & 5°C in slot 1? No: test clammy directly with 93% + 1°C -> note road is icy -55, still check row order!)
+  const onRes = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onLabels = onRes.rows.map(r => r[0]);
+  const onColdIdx = onLabels.findIndex(l => l.startsWith("Koude"));
+  const onClammyIdx = onLabels.findIndex(l => l.includes("Klamme koude lucht"));
+  const onDarkIdx = onLabels.findIndex(l => l.includes("donker"));
+  const onMissTempIdx = onLabels.findIndex(l => l.includes("temperatuurdata"));
+  const onMissPrecipIdx = onLabels.findIndex(l => l.includes("neerslagdata"));
+  assert.ok(
+    onColdIdx > 0 && onColdIdx < onClammyIdx && onClammyIdx < onDarkIdx && onDarkIdx < onMissTempIdx && onMissTempIdx < onMissPrecipIdx,
+    "Onroad row order keeps clammy air between cold and darkness"
+  );
+
+  // All-missing temperature must NOT add cold penalty (only -25, not -35)
+  for (let i = 0; i <= 2; i++) {
+    loc.slots[i].time = `2026-04-12T${String(11 + i).padStart(2, "0")}:00`;
+    loc.slots[i].temp_c = null;
+    loc.slots[i].precip_mm = 0;
+    loc.slots[i].humidity_pct = 55;
+    loc.slots[i].solar_wm2 = 400;
+  }
+  const offAllMissing = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offAllMissing.score, 75);
+  assert.ok(!offAllMissing.rows.some(r => r[0].startsWith("Koude")), "No cold row when all temps missing");
+  const onAllMissing = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(onAllMissing.score, 75);
+  assert.ok(!onAllMissing.rows.some(r => r[0].startsWith("Koude")), "No cold row on Onroad when all temps missing");
+});
