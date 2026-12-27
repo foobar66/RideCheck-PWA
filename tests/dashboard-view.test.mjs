@@ -160,3 +160,142 @@ test("Hoofddashboard (10i.1): 17u-overgang (vandaag -> morgen) en klik op jump-b
   const eveningHtml = eveningApp.run(`render(); document.getElementById("app").innerHTML;`);
   assert.ok(eveningHtml.includes("<strong>Beste fietsmoment morgen:</strong>"));
 });
+
+test("Hoofddashboard (10i.2): tijdlijn, check-pills, ritduur (1..8u), 0-vs-null scores/temp, dagscheiding, leegmelding en aria-attributen", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, scoreColor, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, scoreColor, escapeHtml };
+
+    const checks = {
+      lightCheck: { cls: "ok", text: "☀️ Daglicht" },
+      confidenceCheck: { cls: "warn", text: "📊 Gemiddeld", title: "Model <spreiding> & info" },
+      airCheck: { cls: "ok", text: "🌬️ Goed" },
+      pollenCheck: { cls: "warn", text: "🌿 Matig" }
+    };
+
+    const timelineSlots = [
+      {
+        idx: 12, dayLbl: "ma 15", hm: "10:00", isNewDay: false, showDaySep: true,
+        isSelectedSlot: true, isPartialSlot: false, slotDurLbl: "2u",
+        windTip: "ZW 3 Bft", weatherIcon: "☀️", tempC: 0, sOff: 0, sOn: null
+      },
+      {
+        idx: 36, dayLbl: "di 16", hm: "17:00", isNewDay: true, showDaySep: true,
+        isSelectedSlot: false, isPartialSlot: true, slotDurLbl: "1/2u",
+        windTip: "W 4 Bft", weatherIcon: "🌧️", tempC: null, sOff: 58, sOn: 0
+      }
+    ];
+
+    const fullNl = renderDashboardRideControlsHtml(
+      { checks, rideHours: 2, hUnit: "u", isPartialSelected: true, durLabel: "1/2u · voorlopig", timelineSlots },
+      depsNl
+    );
+    const emptyEn = renderDashboardRideControlsHtml(
+      { checks: { lightCheck: { cls: "ok", text: "☀️ Daylight" } }, rideHours: 8, hUnit: "h", isPartialSelected: false, durLabel: "8h", timelineSlots: [] },
+      depsEn
+    );
+
+    ({ fullNl, emptyEn });
+  `);
+
+  // Check-pills en escaping van confidence-title
+  assert.ok(res.fullNl.includes('title="Model &lt;spreiding&gt; &amp; info"'));
+  assert.ok(res.fullNl.includes("🌬️ Goed"));
+  assert.ok(res.fullNl.includes("🌿 Matig"));
+
+  // Ritduur 1..8u en onvolledig-badge
+  assert.equal((res.fullNl.match(/<option value="\d"/g) || []).length, 8);
+  assert.ok(res.fullNl.includes('<option value="2" selected>2u</option>'));
+  assert.ok(res.fullNl.includes("(1/2u · voorlopig)"));
+  assert.ok(res.emptyEn.includes('<option value="8" selected>8h</option>'));
+
+  // Oorspronkelijke idx (12 en 36), 0 vs null voor temp en scores, dagscheiding met with-line
+  assert.ok(res.fullNl.includes('<div class="slot-day-sep " aria-hidden="true"><span>ma</span><span class="slot-day-sub">15</span></div>'));
+  assert.ok(res.fullNl.includes('<div class="slot-day-sep with-line" aria-hidden="true"><span>di</span><span class="slot-day-sub">16</span></div>'));
+  assert.ok(res.fullNl.includes('data-idx="12" aria-pressed="true" aria-label="ma 15 10:00, 0°C, Offroad 0/100, Onroad onvolledig" title="ma 15 10:00 · ZW 3 Bft"'));
+  assert.ok(res.fullNl.includes("☀️ 0°</span>"));
+  assert.ok(res.fullNl.includes(">0</span>"));
+  assert.ok(res.fullNl.includes(">—</span>"));
+  assert.ok(res.fullNl.includes('data-idx="36" aria-pressed="false" aria-label="di 16 17:00, Offroad 58/100, Onroad 0/100 — onvolledig venster (1/2u)"'));
+  assert.ok(res.fullNl.includes("🌧️ —</span>"));
+  assert.ok(res.fullNl.includes('<span class="slot-partial-tag" title="Onvolledig ritvenster aan het einde van de voorspelling">1/2u</span>'));
+
+  // Leegmelding zonder toekomstige tijdsloten
+  assert.ok(res.emptyEn.includes("No upcoming departure times remain in this forecast."));
+});
+
+test("Hoofddashboard (10i.2): klik op tijdslot, focusherstel, ritduurwijziging, scrollLeft en scrollActiveIntoView", () => {
+  const app = loadAppRuntime({ now: Date.parse("2026-06-15T07:00:00Z") });
+  installPayload(app, makePayload({ now: Date.parse("2026-06-15T07:00:00Z") }));
+
+  const res = app.run(`
+    const appEl = document.getElementById("app");
+    const slotBarEl = document.getElementById("slotBar");
+    slotBarEl.scrollLeft = 240;
+    let scrolledIntoView = false;
+    slotBarEl.querySelector = (sel) => sel === ".slot-btn.active" ? { scrollIntoView() { scrolledIntoView = true; } } : null;
+
+    let slotBtns = [];
+    let lastHtml = null;
+    const focused = [];
+    const ensureSlotBtns = () => {
+      if (appEl.innerHTML === lastHtml) return;
+      lastHtml = appEl.innerHTML;
+      slotBtns = [];
+      const re = /class="slot-btn[^"]*" data-idx="(\\d+)"/g;
+      let m;
+      while ((m = re.exec(appEl.innerHTML))) {
+        const idxStr = m[1];
+        const handlers = [];
+        slotBtns.push({
+          dataset: { idx: idxStr },
+          addEventListener(ev, fn) { if (ev === "click") handlers.push(fn); },
+          click() { handlers.forEach(fn => fn()); },
+          focus() { focused.push(Number(idxStr)); }
+        });
+      }
+    };
+    document.querySelectorAll = (sel) => {
+      ensureSlotBtns();
+      return sel === ".slot-btn" ? slotBtns : [];
+    };
+    document.querySelector = (sel) => {
+      ensureSlotBtns();
+      const m = sel.match(/^\\.slot-btn\\[data-idx="(\\d+)"\\]$/);
+      if (!m) return null;
+      return slotBtns.find(b => b.dataset.idx === m[1]) || null;
+    };
+
+    render(true);
+    const scrollAfterRender = slotBarEl.scrollLeft;
+    const didScrollActive = scrolledIntoView;
+
+    // Klik op het 3e zichtbare tijdslot (oorspronkelijke idx uit loc.slots)
+    const targetBtn = slotBtns[2];
+    const targetIdx = Number(targetBtn.dataset.idx);
+    targetBtn.click();
+    const afterClickIdx = selectedSlotIdx;
+
+    // Wijzig ritduur via #durSelect
+    const durSel = document.getElementById("durSelect");
+    durSel.value = "5";
+    durSel.dispatch("change");
+
+    ({
+      scrollAfterRender,
+      didScrollActive,
+      targetIdx,
+      afterClickIdx,
+      focused,
+      rideHours,
+      storedDur: localStorage.getItem(DURATION_KEY)
+    });
+  `);
+
+  assert.equal(res.scrollAfterRender, 240);
+  assert.equal(res.didScrollActive, true);
+  assert.equal(res.afterClickIdx, res.targetIdx);
+  assert.deepEqual(Array.from(res.focused), [res.targetIdx]);
+  assert.equal(res.rideHours, 5);
+  assert.equal(res.storedDur, "5");
+});

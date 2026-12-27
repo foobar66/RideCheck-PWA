@@ -1,4 +1,4 @@
-// Hoofddashboard HTML-weergave (fase 10i.1: leegmelding, header-meta, offline-/verouderd-status, briefing en beste-fietsmomentbanner).
+// Hoofddashboard HTML-weergave (fase 10i.1–10i.2: leegmelding, header-meta, status, briefing, beste-fietsmomentbanner, tijdlijn en ritduur).
 // Geen afhankelijkheden van DOM, statusbeheer, tijdzone-/scoreberekeningen of eventlisteners.
 
 function renderDashboardEmptyHtml({ tr }) {
@@ -60,4 +60,74 @@ function renderDashboardBestBannerHtml(
        </div>
        </div>
        `;
+}
+
+function renderDashboardCheckPillsHtml({ lightCheck, confidenceCheck, airCheck, pollenCheck }, { escapeHtml }) {
+  return `<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:0.25rem 0.75rem;font-weight:400;margin-right:auto;">
+              <span class="check-pill ${lightCheck.cls}">${lightCheck.text}</span>
+              ${confidenceCheck ? `<span class="check-pill ${confidenceCheck.cls}" title="${escapeHtml(confidenceCheck.title)}">${confidenceCheck.text}</span>` : ""}
+              ${airCheck ? `<span class="check-pill ${airCheck.cls}">${airCheck.text}</span>` : ""}
+              ${pollenCheck ? `<span class="check-pill ${pollenCheck.cls}">${pollenCheck.text}</span>` : ""}
+            </span>`;
+}
+
+function renderDashboardDurationHtml({ rideHours, hUnit, isPartialSelected, durLabel }, { tr }) {
+  return `<span class="dur-group">
+              <label for="durSelect" style="font-size:0.78rem;color:var(--text-muted);font-weight:400;">${tr("Ritduur:", "Duration:")}</label>
+              <select id="durSelect" class="dur-select" aria-label="${tr("Ritduur", "Ride duration")}">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(h => `<option value="${h}" ${rideHours === h ? "selected" : ""}>${h}${hUnit}</option>`).join("")}
+              </select>
+              ${isPartialSelected ? `<span class="slot-partial-tag" style="font-size:0.72rem;" title="${tr("Er zijn minder voorspellingsuren over dan de gekozen ritduur.", "Fewer forecast hours remain than the selected ride duration.")}">(${durLabel})</span>` : ""}
+            </span>`;
+}
+
+function renderDashboardSlotHtml(
+  {
+    idx, dayLbl, hm, isNewDay, showDaySep, isSelectedSlot,
+    isPartialSlot, slotDurLbl, windTip, weatherIcon, tempC, sOff, sOn
+  },
+  { tr, scoreColor, escapeHtml }
+) {
+  const partialNote = isPartialSlot
+    ? tr(` — onvolledig venster (${slotDurLbl})`, ` — incomplete window (${slotDurLbl})`)
+    : "";
+  const daySepParts = dayLbl.split(" ");
+  const daySepHtml = daySepParts.length > 1
+    ? `<span>${escapeHtml(daySepParts[0])}</span><span class="slot-day-sub">${escapeHtml(daySepParts.slice(1).join(" "))}</span>`
+    : `<span>${escapeHtml(dayLbl)}</span>`;
+  const tempAria = (typeof tempC === "number" && Number.isFinite(tempC)) ? `${Math.round(tempC)}°C` : "";
+  const offAria = `${tr("Offroad", "Offroad")} ${sOff !== null ? `${sOff}/100` : tr("onvolledig", "incomplete")}`;
+  const onAria = `${tr("Onroad", "Onroad")} ${sOn !== null ? `${sOn}/100` : tr("onvolledig", "incomplete")}`;
+  const slotAriaLabel = `${dayLbl} ${hm}${tempAria ? `, ${tempAria}` : ""}, ${offAria}, ${onAria}${partialNote}`;
+  return `${showDaySep ? `<div class="slot-day-sep ${isNewDay ? "with-line" : ""}" aria-hidden="true">${daySepHtml}</div>` : ""}
+       <button type="button" class="slot-btn ${isSelectedSlot ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}" aria-pressed="${isSelectedSlot ? "true" : "false"}" aria-label="${escapeHtml(slotAriaLabel)}" title="${escapeHtml(`${dayLbl} ${hm} · ${windTip}`)}">
+       <span class="slot-time">${hm}</span>
+       <span>${escapeHtml(weatherIcon)} ${(typeof tempC === "number" && Number.isFinite(tempC)) ? `${Math.round(tempC)}°` : "—"}</span>
+       <span class="slot-scores">
+       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOff)}" title="${tr("Offroad ritscore", "Offroad ride score")} (${slotDurLbl}): ${sOff !== null ? `${sOff}/100` : tr("onvolledig", "incomplete")}${partialNote}">${sOff ?? "—"}</span>
+       <span class="slot-score ${isPartialSlot ? "partial" : ""}" style="background:${scoreColor(sOn)}" title="${tr("Onroad ritscore", "Onroad ride score")} (${slotDurLbl}): ${sOn !== null ? `${sOn}/100` : tr("onvolledig", "incomplete")}${partialNote}">${sOn ?? "—"}</span>
+       </span>
+       ${isPartialSlot ? `<span class="slot-partial-tag" title="${tr("Onvolledig ritvenster aan het einde van de voorspelling", "Incomplete ride window at the end of the forecast")}">${slotDurLbl}</span>` : ""}
+       </button>
+       `;
+}
+
+function renderDashboardTimelineHtml({ timelineSlots }, { tr, scoreColor, escapeHtml }) {
+  return `<div class="slot-bar" id="slotBar">
+            ${timelineSlots.length ? timelineSlots.map(item => renderDashboardSlotHtml(item, { tr, scoreColor, escapeHtml })).join("") : `<div style="padding:0.55rem 0.75rem;color:var(--text-muted);font-size:0.84rem;">${tr("Geen toekomstige vertrekuren meer in deze voorspelling. Vernieuw zodra je weer verbinding hebt.", "No upcoming departure times remain in this forecast. Refresh once you are back online.")}</div>`}
+          </div>`;
+}
+
+function renderDashboardRideControlsHtml(
+  { checks, rideHours, hUnit, isPartialSelected, durLabel, timelineSlots },
+  { tr, scoreColor, escapeHtml }
+) {
+  return `<section class="card">
+          <h2>
+            <span>${tr("Vertrekuur &amp; ritduur", "Start time &amp; duration")}</span>
+            ${renderDashboardCheckPillsHtml(checks, { escapeHtml })}
+            ${renderDashboardDurationHtml({ rideHours, hUnit, isPartialSelected, durLabel }, { tr })}
+          </h2>
+          ${renderDashboardTimelineHtml({ timelineSlots }, { tr, scoreColor, escapeHtml })}
+        </section>`;
 }
