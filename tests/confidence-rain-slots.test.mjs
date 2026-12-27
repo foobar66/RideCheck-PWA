@@ -1520,3 +1520,73 @@ test("step 7h.2: timezone-aware DST continuity, non-existent spring times, fall-
   assert.doesNotMatch(dashHtml, /Beste fietsmoment vandaag:<\/strong>\s*10:00\s*–\s*12:00/, "Beste fietsmoment skips gapped 10:00 window");
   assert.match(dashHtml, /Beste fietsmoment vandaag:<\/strong>\s*12:00\s*–\s*14:00/, "Beste fietsmoment picks contiguous 12:00 window");
 });
+
+test("step 7h.3c.3: dashboard matchedNowSlot and checkHourRollover distinguish first vs second fall-back 02:00 hour", () => {
+  // Load runtime at 2026-10-25T00:30:00Z (02:30 CEST = 1st 02:00) with a mutable clock
+  const app = loadAppRuntime({ now: "2026-10-25T00:30:00Z" });
+  const payload = installPayload(app);
+  const mkSlot = (time, temp_c, weatherText) => ({
+    time,
+    temp_c,
+    apparent_c: temp_c - 1,
+    humidity_pct: 80,
+    precip_mm: 0,
+    solar_wm2: 0,
+    visibility_m: 10000,
+    weather: { code: 2, icon: "⛅", text: weatherText },
+    mud: { score: 10, level: "dry", label: "Droog", color: "#4ade80", rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, rain_48h_mm: 0, frozen: false },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 270, depart_deg: 270, depart_compass: "W", bft: 2 },
+    offroad_scores: [80, 80, 80, 80, 80, 80, 80, 80],
+    onroad_scores: [80, 80, 80, 80, 80, 80, 80, 80],
+  });
+  // Cached payload containing BOTH summer 02:00 (11.5°C) and winter 02:00 (7.5°C)
+  payload.slots = [
+    mkSlot("2026-10-25T01:00", 12.0, "Bewolkt"),
+    mkSlot("2026-10-25T02:00", 11.5, "Zomeruur"),
+    mkSlot("2026-10-25T02:00", 7.5, "Winteruur"),
+    mkSlot("2026-10-25T03:00", 6.0, "Helder"),
+  ];
+  payload.current = payload.slots[0];
+
+  // 1. At 00:30Z (first 02:00 CEST): matchedNowSlot & firstVisibleSlotIdx pick summer 02:00 (11.5°C)
+  app.run("lastRenderedHourKey = brusselsNow().hourKey; render();");
+  const headerSummer = app.element("headerMeta").innerHTML;
+  const summerHourKey = app.run("brusselsNow().hourKey");
+  assert.equal(app.run("firstVisibleSlotIdx(appData.locations[selectedLoc])"), 1, "firstVisibleSlotIdx picks 1st 02:00 at 00:30Z");
+  assert.match(headerSummer, /Nu[\s\S]*11\.5°C/, "first 02:00 selects summer 02:00 slot (11.5°C)");
+  assert.doesNotMatch(headerSummer, /7\.5°C/, "first 02:00 does not pick winter 02:00 slot");
+
+  // 2. Advance clock by 1 hour to 01:30Z (second 02:00 CET): hourKey changes, checkHourRollover triggers render,
+  //    and matchedNowSlot + firstVisibleSlotIdx pick winter 02:00 (7.5°C) from the same cached payload!
+  app.run(`
+    const RealDate = Date;
+    const tWin = RealDate.parse("2026-10-25T01:30:00Z");
+    Date = class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [tWin])); }
+      static now() { return tWin; }
+    };
+  `);
+  const winterHourKey = app.run("brusselsNow().hourKey");
+  assert.notEqual(winterHourKey, summerHourKey, "hourKey changes between 1st and 2nd 02:00 hour");
+  assert.equal(app.run("firstVisibleSlotIdx(appData.locations[selectedLoc])"), 2, "firstVisibleSlotIdx picks 2nd 02:00 at 01:30Z");
+  app.run("checkHourRollover();");
+  const headerWinter = app.element("headerMeta").innerHTML;
+  assert.match(headerWinter, /Nu[\s\S]*7\.5°C/, "second 02:00 rollover selects winter 02:00 slot (7.5°C)");
+  assert.doesNotMatch(headerWinter, /11\.5°C/, "second 02:00 does not stay stuck on summer 02:00 slot");
+
+  // 3. Cached payload starting directly at [winter 02:00, 03:00] or with a gap before [winter 02:00, 03:00]
+  //    both resolve winter 02:00 via lookahead
+  const winOnlySlots = [mkSlot("2026-10-25T02:00", 7.5, "Winteruur"), mkSlot("2026-10-25T03:00", 6.0, "Helder")];
+  app.set("__winOnlySlots", winOnlySlots);
+  const matched = app.run('findMatchingNowSlot(__winOnlySlots, brusselsNow("Europe/Brussels"), "Europe/Brussels")');
+  assert.equal(matched?.temp_c, 7.5);
+  const gappedUtc = app.run('resolveHourlyTimesUtc(["2026-10-24T23:00", "2026-10-25T02:00", "2026-10-25T03:00"], "Europe/Brussels")');
+  assert.equal(gappedUtc[1], Date.parse("2026-10-25T01:00:00Z"), "lookahead resolves winter 02:00 even after a gap");
+
+  // 4. Stale loc.current from 1st 02:00 (generated_at 00:15Z) is not labelled "Nu" at 01:30Z when 2nd 02:00 is missing
+  payload.slots = [mkSlot("2026-10-25T03:00", 6.0, "Helder")];
+  payload.current = mkSlot("2026-10-25T02:00", 11.5, "Zomeruur");
+  app.run('appData.generated_at = "2026-10-25T00:15:00Z"; render();');
+  const staleCurrentHeader = app.element("headerMeta").innerHTML;
+  assert.doesNotMatch(staleCurrentHeader, /·\s*Nu\s*·/, "stale summer 02:00 current is not labeled Nu during winter 02:00");
+});

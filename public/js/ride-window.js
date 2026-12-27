@@ -166,3 +166,56 @@ function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels
   }
   return true;
 }
+
+function resolveHourlyTimesUtc(times, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(times) || !times.length) return [];
+  const out = new Array(times.length);
+  let prevUtc = null;
+  for (let i = 0; i < times.length; i++) {
+    const instants = resolveSlotUtcInstants({ time: times[i] }, timeZone);
+    if (!instants.length) {
+      out[i] = null;
+      prevUtc = null;
+    } else if (instants.length === 1) {
+      out[i] = instants[0];
+      prevUtc = instants[0];
+    } else {
+      const [uEarly, uLate] = instants;
+      let chosen = uEarly;
+      if (prevUtc !== null && prevUtc + 3600000 === uEarly) {
+        chosen = uEarly;
+      } else if (prevUtc !== null && prevUtc + 3600000 === uLate) {
+        chosen = uLate;
+      } else if (i + 1 < times.length) {
+        const nextInstants = resolveSlotUtcInstants({ time: times[i + 1] }, timeZone);
+        if (nextInstants.includes(uEarly + 3600000) && (prevUtc === null || uEarly > prevUtc)) chosen = uEarly;
+        else if (nextInstants.includes(uLate + 3600000) && (prevUtc === null || uLate > prevUtc)) chosen = uLate;
+        else if (prevUtc !== null) chosen = uEarly > prevUtc ? uEarly : uLate;
+      } else if (prevUtc !== null) {
+        chosen = uEarly > prevUtc ? uEarly : uLate;
+      }
+      out[i] = chosen;
+      prevUtc = chosen;
+    }
+  }
+  return out;
+}
+
+function findMatchingNowSlot(slots, nowInfo, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(slots) || !slots.length || !nowInfo) return null;
+  const nowHourPrefix = nowInfo.nowHourIso || `${nowInfo.dateStr}T${String(nowInfo.hour).padStart(2, "0")}:00`;
+  const targetUtc = (typeof nowInfo.nowSlotUtc === "number" && Number.isFinite(nowInfo.nowSlotUtc))
+    ? nowInfo.nowSlotUtc
+    : null;
+  if (targetUtc !== null) {
+    const timesUtc = resolveHourlyTimesUtc(slots.map(s => s?.time), timeZone);
+    let anyUtc = false;
+    for (let i = 0; i < slots.length; i++) {
+      if (timesUtc[i] === null) continue;
+      anyUtc = true;
+      if (timesUtc[i] === targetUtc) return slots[i];
+    }
+    if (anyUtc) return null;
+  }
+  return slots.find(s => typeof s?.time === "string" && s.time.startsWith(nowHourPrefix)) || null;
+}

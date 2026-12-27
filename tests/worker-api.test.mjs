@@ -515,6 +515,17 @@ wtest("metar: dichtstbijzijnde luchthaven EBBR, parsing van -DZ en negeren van V
   assert.match(calls[0].url, /aviationweather\.gov\/api\/data\/metar\?ids=EBBR/);
 });
 
+wtest("metar (7h.3c.1): dubbele wintertijduren tellen als twee aparte natte uren in wet_hours_3h", async () => {
+  const reports = [
+    { reportTime: "2026-10-25T00:20:00Z", wxString: "-DZ", temp: 10, dewp: 9, rawOb: "METAR EBBR 250020Z -DZ" },
+    { reportTime: "2026-10-25T01:20:00Z", wxString: "-DZ", temp: 9, dewp: 8.5, rawOb: "METAR EBBR 250120Z -DZ" },
+  ];
+  setup(async () => json(reports));
+  const d = await (await call("/api/metar?lat=50.934&lon=4.372")).json();
+  assert.equal(d.wet_reports_3h, 2);
+  assert.equal(d.wet_hours_3h, 2, "00:20Z (02:00 zomer) en 01:20Z (02:00 winter) zijn 2 aparte natte uren");
+});
+
 wtest("metar: cache per ICAO-code, distance_km per aanvrager", async () => {
   const { calls, cache, ctx, flush } = setup(async () => json([
     { reportTime: "2026-12-26T10:20:00.000Z", wxString: "-DZ", temp: 9, dewp: 8, rawOb: "METAR EBBR" },

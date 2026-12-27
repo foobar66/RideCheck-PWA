@@ -1046,7 +1046,12 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
       for (const item of parsed) {
         if (item.has_precip && typeof item.wmo_code === "number" && item.wmo_code >= 51) {
           wetReports++;
-          wetHours.add(item.local_hour);
+          const utcMs = Date.parse(item.time_utc);
+          if (Number.isFinite(utcMs)) {
+            wetHours.add(String(Math.floor(utcMs / 3600000)));
+          } else {
+            wetHours.add(item.local_hour);
+          }
         }
       }
 

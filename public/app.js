@@ -500,9 +500,23 @@
        return fmt;
      }
      function brusselsNow(timeZone = getActiveTimeZone()) {
-       const parts = Object.fromEntries(getTzFormatter(timeZone).formatToParts(new Date()).map(p => [p.type, p.value]));
+       const nowDate = new Date();
+       const nowMs = nowDate.getTime();
+       const tz = timeZone || "Europe/Brussels";
+       const parts = Object.fromEntries(getTzFormatter(tz).formatToParts(nowDate).map(p => [p.type, p.value]));
+       const hourStr = parts.hour === "24" ? "00" : parts.hour;
        const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
-       return { dateStr, hour: Number(parts.hour), nowHourIso: `${dateStr}T${parts.hour}:00` };
+       const nowHourIso = `${dateStr}T${hourStr}:00`;
+       const instants = typeof resolveSlotUtcInstants === "function"
+         ? resolveSlotUtcInstants({ time: nowHourIso }, tz)
+         : [];
+       const nowSlotUtc = instants.length === 2
+         ? (nowMs >= instants[1] ? instants[1] : instants[0])
+         : (instants.length === 1 ? instants[0] : null);
+       const hourKey = nowSlotUtc !== null
+         ? `${tz}|${nowSlotUtc}`
+         : `${tz}|${dateStr}T${hourStr}`;
+       return { dateStr, hour: Number(hourStr), nowHourIso, nowMs, nowSlotUtc, hourKey, timeZone: tz };
      }
      function formatBrusselsDateTime(ms, rawStr) {
        const hasOffset = typeof rawStr === "string" && /(Z|[+-]\d\d:?\d\d)$/.test(rawStr);
@@ -2550,11 +2564,25 @@
        const isPartialSelected = effectiveHours < rideHours;
        const durLabel = isPartialSelected ? `${effectiveHours}/${rideHours}${hUnit} · ${tr("voorlopig", "provisional")}` : `${rideHours}${hUnit}`;
        const mudTr = trMud(mudView);
-       const nowHourPrefix = `${todayStr}T${String(nowBr.hour).padStart(2, "0")}:00`;
-       const matchedNowSlot = loc.slots.find(s => typeof s?.time === "string" && s.time.startsWith(nowHourPrefix));
+       const locTz = loc.timezone || getActiveTimeZone();
+       const nowBrLoc = locTz === nowBr.timeZone ? nowBr : brusselsNow(locTz);
+       const matchedNowSlot = findMatchingNowSlot(loc.slots, nowBrLoc, locTz);
        const nowSlot = matchedNowSlot || (loc.current?.weather ? loc.current : null) || loc.slots[0];
        const nowHm = typeof nowSlot.time === "string" && nowSlot.time.length >= 16 ? nowSlot.time.slice(11, 16) : "";
-       const isActualNow = typeof nowSlot.time === "string" && nowSlot.time.startsWith(nowHourPrefix);
+       let isActualNow = Boolean(matchedNowSlot);
+       if (!isActualNow && typeof nowSlot.time === "string") {
+         if (nowBrLoc.nowSlotUtc !== null) {
+           const nsInstants = resolveSlotUtcInstants({ time: nowSlot.time }, locTz);
+           if (nsInstants.length === 1) {
+             isActualNow = nsInstants[0] === nowBrLoc.nowSlotUtc;
+           } else if (nsInstants.length === 2 && typeof appData?.generated_at === "string") {
+             const genMs = Date.parse(appData.generated_at);
+             isActualNow = Number.isFinite(genMs) && genMs >= nowBrLoc.nowSlotUtc && genMs < nowBrLoc.nowSlotUtc + 3600000;
+           }
+         } else {
+           isActualNow = nowSlot.time.startsWith(nowBrLoc.nowHourIso);
+         }
+       }
        const nowPrefixLbl = isActualNow ? tr("Nu", "Now") : (typeof nowSlot.time === "string" ? formatTimeLabel(nowSlot.time).dayLbl : tr("Nu", "Now"));
 
        const headerMeta = document.getElementById("headerMeta");
@@ -3934,9 +3962,16 @@
 
          function firstVisibleSlotIdx(loc) {
            if (!loc || !loc.slots || !loc.slots.length) return 0;
-           const nowBr = brusselsNow();
+           const locTz = loc.timezone || getActiveTimeZone();
+           const nowBr = brusselsNow(locTz);
            const idx = loc.slots.findIndex(s => isVisibleTimelineSlot(s, nowBr));
            if (idx >= 0) return idx;
+           if (nowBr.nowSlotUtc !== null) {
+             const timesUtc = resolveHourlyTimesUtc(loc.slots.map(s => s?.time), locTz);
+             const futureUtcIdx = timesUtc.findIndex(u => u !== null && u >= nowBr.nowSlotUtc);
+             if (futureUtcIdx >= 0) return futureUtcIdx;
+             if (timesUtc.some(u => u !== null)) return loc.slots.length - 1;
+           }
            const futureIdx = loc.slots.findIndex(s => (s?.time || "") >= nowBr.nowHourIso);
            return futureIdx >= 0 ? futureIdx : loc.slots.length - 1;
          }
@@ -4614,11 +4649,10 @@
 
          // Automatisch verversen: elke 15 min zolang het tabblad zichtbaar is,
          // en meteen bij terugkeren als de data ouder is dan 10 min.
-         let lastRenderedHourKey = `${brusselsNow().dateStr}T${brusselsNow().hour}`;
+         let lastRenderedHourKey = brusselsNow().hourKey;
          function checkHourRollover() {
            if (!appData) return;
-           const nowBr = brusselsNow();
-           const key = `${nowBr.dateStr}T${nowBr.hour}`;
+           const key = brusselsNow().hourKey;
            if (key !== lastRenderedHourKey) {
              lastRenderedHourKey = key;
              render();
