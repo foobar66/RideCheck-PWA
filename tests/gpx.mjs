@@ -15,6 +15,6 @@ export function loadGpx(overrides={}){
     kmhToBft,isEn:()=>false,gpxSegStepKm:10,gpxMudState:{key:null,hourlyList:[]},...overrides,
   });
   vm.runInContext(gpxGeometrySource,context,{filename:'public/js/gpx-geometry.js'});
-  vm.runInContext(block('function formatHmMinutes(', 'function dayOfYearFromStr(')+'\n'+block('function gpxDegToCompass(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
+  vm.runInContext(block('function formatHmMinutes(', 'function isSunnyEnoughForGlare(')+'\n'+block('function gpxDegToCompass(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
   return context;
 }

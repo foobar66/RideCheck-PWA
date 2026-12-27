@@ -56,6 +56,16 @@ test('GPX (9a): Web Mercator projectie en inverse projectie (evenaar, negatieve 
   const p6 = e.gpxProject(50.934, 4.372, 6);
   assert.ok(Math.abs(p6.x - p5.x * 2) < 1e-9);
   assert.ok(Math.abs(p6.y - p5.y * 2) < 1e-9);
+
+  // Onafhankelijke analytische Web Mercator-referentiewaarden (geen round-trip):
+  // (45° N, 90° O) op z=0 -> x = 192, mercY = ln(1 + √2) / π ≈ 0.2805499262, y ≈ 92.08960945
+  const ref45 = e.gpxProject(45, 90, 0);
+  assert.ok(Math.abs(ref45.x - 192) < 1e-9);
+  assert.ok(Math.abs(ref45.y - 92.08960945) < 1e-6);
+  // Brussel (50.8467° N, 4.3525° O) op z=10 valt in OSM slippy tile (524, 343)
+  const bxl = e.gpxProject(50.8467, 4.3525, 10);
+  assert.equal(Math.floor(bxl.x / 256), 524);
+  assert.equal(Math.floor(bxl.y / 256), 343);
 });
 test('GPX: kompas en klok normaliseren negatieve waarden',()=>{
   assert.equal(e.gpxDegToCompass(-90),'W');assert.equal(e.gpxDegToCompass(360),'N');assert.equal(e.formatHmMinutes(-1),'23:59');assert.equal(e.formatHmMinutes(1440),'00:00');
