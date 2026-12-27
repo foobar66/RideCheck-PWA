@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v311";
-const APP_VERSION = "v311";
+const CACHE_NAME = "ridecheck-public-v312";
+const APP_VERSION = "v312";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -23,6 +23,7 @@ const STATIC_ASSETS = [
   "/js/gpx-map-view.js",
   "/js/info-modals-view.js",
   "/js/prefs-modal-view.js",
+  "/js/planner-view.js",
   "/app.js",
   "/engine.js",
   "/engine.js?v=100",
@@ -54,7 +55,8 @@ const ASSET_HASHES = {
   "/js/gpx-map-view.js": "ebcc248764ba3434e8f217a465cc132bd693cc4daf24ac43537ae8b710a32a1f",
   "/js/info-modals-view.js": "143c3c8c749c0d2a5b3ea890c84c565db91904600ba4975c58705076838cf06a",
   "/js/prefs-modal-view.js": "b37fe64d55b0c4465857c44c6520ff5a702a9d73832d69815905ddd92462ebf6",
-  "/app.js": "18869b5e776a80527d6b34ba0f07296dc5344a1e8884e4d0e26a3730543f6033",
+  "/js/planner-view.js": "7914c48351cdeb21781c9574383b2a44888bbc88ae7a1f85c04a72cad105126e",
+  "/app.js": "698dbe73b68bf86ef5c3c8c2f85bb553c0f276de35991363e0e9b75a3c2bb125",
   "/engine.js": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/engine.js?v=100": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
