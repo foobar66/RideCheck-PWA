@@ -562,3 +562,98 @@ test("GPX-hoofdmodal (10h.4): renderGpxRouteAlertsHtml en renderGpxTimingGearHtm
   assert.ok(res.sectionNl.includes("🌡️ Gevoel: —"));
   assert.ok(res.sectionNl.includes('<span class="gpx-chip">🧥 Lange broek</span><span class="gpx-chip">🔦 Voor- en achterlicht</span>'));
 });
+
+test("GPX-hoofdmodal (10h.5): kaart, hoogteprofiel, toestemming, ondergrondadvies, POI's, komende dagen (75-grens) en samenstelling", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, formatRainMm, trCompass: (c) => c, scoreColor, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, formatRainMm, trCompass: (c) => c, scoreColor, escapeHtml };
+
+    const mapDark = renderGpxMapSectionHtml({ gpxMapStyle: "dark" }, depsNl);
+    const mapOsm = renderGpxMapSectionHtml({ gpxMapStyle: "osm" }, depsEn);
+
+    const elevWith = renderGpxElevationSectionHtml({
+      elevSvgHtml: "<svg id=\\"gpxElevSvg\\"></svg>",
+      histNote: "Vergeleken met <3> ritten",
+      climbs: [{ km: 12.34, grad: 6.8, gain: 74.6 }]
+    }, depsNl);
+    const elevEmpty = renderGpxElevationSectionHtml({
+      elevSvgHtml: "<p>geen</p>",
+      histNote: "",
+      climbs: []
+    }, depsEn);
+
+    const consentPub = renderGpxSurfaceConsentHtml({ isPrivateHost: false, gpxSurfaceEnabled: true }, depsNl);
+    const consentPrivOff = renderGpxSurfaceConsentHtml({ isPrivateHost: true, gpxSurfaceEnabled: false }, depsNl);
+    const consentPrivOn = renderGpxSurfaceConsentHtml({ isPrivateHost: true, gpxSurfaceEnabled: true }, depsEn);
+
+    const surfMud = renderGpxSurfaceAdviceHtml({
+      showMudProfile: true, mudSc: 42, mudLbl: "Modderig", mudColor: "#f59e0b",
+      rain72hMm: 8.4, rainTotal: 0.2, soilCoverage: 0.8, hasMunis: true,
+      loamPct: 60, sandyLoamPct: 30, sandPct: 10,
+      mudRiskHtml: "<span>RISK</span>", mudProfileHtml: "<span>PROF</span>",
+      loamWarn: "⚠️ Leem", tireTip: "Allround <40mm>"
+    }, depsNl);
+    const surfPaved = renderGpxSurfaceAdviceHtml({
+      showMudProfile: false, isOffroad: true, isPavedRoute: true, surfOnroadPct: 95,
+      gpxAutoRoadNote: false, rideScore: 84, asphaltLabel: "Droog", asphaltNote: "Goed asfalt",
+      rainTotal: 0, gpxRainComplete: true, surfaceChipsHtml: "<span>CHIPS</span>"
+    }, depsNl);
+
+    const poisNone = renderGpxPoisSectionHtml({ midpointKm: null, poisInnerHtml: "" }, depsNl);
+    const poisSome = renderGpxPoisSectionHtml({ midpointKm: 24.6, poisInnerHtml: "<div>CAFES</div>" }, depsEn);
+
+    const daysHtml = renderGpxUpcomingDaysHtml({
+      dayRows: [
+        { d: { date: "2026-06-15", weather: { icon: "☀️" }, temp_min_c: 12, temp_max_c: 20, precip_sum_mm: 0, precip_complete: true, wind_bft: 2, depart_compass: "ZW", mud_score: 10 }, sc: 75, dayLbl: "ma 15", isBest: true },
+        { d: { date: "2026-06-16", weather: { icon: "⛅" }, temp_min_c: 10, temp_max_c: 18, precip_sum_mm: 0.5, precip_complete: true, wind_bft: 3, depart_compass: "W", mud_score: 20 }, sc: 75, dayLbl: "di 16", isBest: true },
+        { d: { date: "2026-06-17", weather: { icon: "🌧️" }, temp_min_c: null, temp_max_c: null, precip_sum_mm: 2.0, precip_complete: false, wind_bft: 4, depart_compass: "NW", mud_score: 40 }, sc: 74, dayLbl: "wo 17", isBest: false },
+        { d: { date: "2026-06-18", weather: { icon: "☁️" }, temp_min_c: 11, temp_max_c: 17, precip_sum_mm: 0, precip_complete: true, wind_bft: 2, depart_compass: "N", mud_score: 15 }, sc: null, dayLbl: "do 18", isBest: false }
+      ]
+    }, depsNl);
+
+    const composed = renderGpxModalHtml({
+      toolbarHtml: "<T/>", privacyDetailsHtml: "<P/>", controlsHtml: "<C/>",
+      autoLocNote: "Startpunt <ver>", kpisHtml: "<K/>", departuresHtml: "<D/>",
+      mapSectionHtml: mapDark, elevationSectionHtml: elevWith,
+      surfaceConsentHtml: consentPrivOn, surfaceBreakdownHtml: "<SB/>",
+      surfaceAdviceHtml: surfMud, windAnalysisHtml: "<W/>",
+      timingGearHtml: "<TG/>", poisSectionHtml: poisSome, upcomingDaysHtml: daysHtml
+    }, depsNl);
+
+    ({ mapDark, mapOsm, elevWith, elevEmpty, consentPub, consentPrivOff, consentPrivOn, surfMud, surfPaved, poisNone, poisSome, daysHtml, composed });
+  `);
+
+  assert.ok(res.mapDark.includes('id="gpxMapStyleBtn" type="button" class="gpx-map-toggle">🗺️ OSM</button>'));
+  assert.ok(res.mapOsm.includes('id="gpxMapStyleBtn" type="button" class="gpx-map-toggle">🌙 Dark</button>'));
+  assert.ok(res.mapDark.includes('id="gpxMapWrap"'));
+
+  assert.ok(res.elevWith.includes("Vergeleken met &lt;3&gt; ritten"));
+  assert.ok(res.elevWith.includes("km 12.3 (6.8%, +75 m)"));
+  assert.ok(!res.elevEmpty.includes("Steepest climbs"));
+
+  assert.equal(res.consentPub, "");
+  assert.ok(res.consentPrivOff.includes('id="gpxSurfaceConsent" >'));
+  assert.ok(res.consentPrivOn.includes('id="gpxSurfaceConsent" checked>'));
+
+  assert.ok(res.surfMud.includes('id="gpxMudRiskBox" data-mud-score="42"'));
+  assert.ok(res.surfMud.includes('id="gpxMudProfileBox"'));
+  assert.ok(res.surfMud.includes("Allround &lt;40mm&gt;"));
+  assert.ok(res.surfPaved.includes('id="gpxSurfaceChips"'));
+  assert.ok(res.surfPaved.includes("95% verhard"));
+
+  assert.equal(res.poisNone, "");
+  assert.ok(res.poisSome.includes("~km 25"));
+  assert.ok(res.poisSome.includes('id="gpxPoisBox"'));
+
+  // Komende dagen: gelijke beste scores (2x ⭐), 75-grens (👍 vs 👎) en ontbrekende score (⚠️ + —)
+  assert.equal((res.daysHtml.match(/ ⭐<\/td>/g) || []).length, 2, "Gelijke beste scores krijgen beide ⭐");
+  assert.ok(res.daysHtml.includes('title="Goed tot uitstekend (≥ 75/100)">👍</td>'));
+  assert.ok(res.daysHtml.includes('title="Minder ideaal (&lt; 75/100)">👎</td>'));
+  assert.ok(res.daysHtml.includes('title="Geen passend daglicht-ritvenster voor deze route">⚠️</td>'));
+  assert.ok(res.daysHtml.includes(">—</strong>"));
+
+  // Samenstelling behoudt DOM-ID's en escapet autoLocNote
+  assert.ok(res.composed.includes("Startpunt &lt;ver&gt;"));
+  assert.ok(res.composed.includes('<div id="gpxSurfaceBreakdownBox"><SB/></div>'));
+  assert.ok(res.composed.includes('<div class="gpx-bottom-grid">'));
+});

@@ -5424,7 +5424,7 @@
            const mudSc = worstMud?.score ?? 0;
            const mudLbl = trMudLabel(mudSc, worstMud?.label || "");
            const locIsLoam = (loc.soil_type || "").toLowerCase() === "leem";
-           let surfaceHtml = "";
+           let surfaceAdviceParams;
            if (showMudProfile) {
              const loamWarn = gpxData.soilCoverage >= 0.4 && gpxData.loamPct >= 45 && !locIsLoam
                             ? tr(
@@ -5440,53 +5440,26 @@
              } else {
                tireTip = tr("Snelle, stevige ondergrond — ook met lichter gravelprofiel rijd je hier vlot.", "Fast, firm surface — even lighter-tread gravel tires will roll smoothly.");
              }
-             const muniSummary = gpxData.soilCoverage >= 0.4 && gpxData.munis.length
-                               ? `<div class="gpx-chips" style="margin-top:0.5rem;">
-                    ${gpxData.loamPct > 0 ? `<span class="gpx-chip ${gpxData.loamPct >= 50 ? "warn" : ""}">🟤 ${tr("Leem", "Loam")}: ${gpxData.loamPct}%</span>` : ""}
-                    ${gpxData.sandyLoamPct > 0 ? `<span class="gpx-chip">🟠 ${tr("Zandleem", "Sandy loam")}: ${gpxData.sandyLoamPct}%</span>` : ""}
-                    ${gpxData.sandPct > 0 ? `<span class="gpx-chip ok">🟡 ${tr("Zandgrond", "Sandy soil")}: ${gpxData.sandPct}%</span>` : ""}
-                  </div>`
-                                                                                                                                    : "";
-             surfaceHtml = `
-               <div class="gpx-section">
-                 <div class="gpx-section-title">🟤 ${tr("Ondergrond & Modder", "Surface & Mud")} <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:0.75;">(${tr("op basis van hoofdlocatie", "based on main location")})</span></div>
-                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;font-size:0.9rem;">
-                   <span class="badge" style="background:${worstMud?.color || "#a3e635"};color:#111;">${tr("Modder", "Mud")}: ${mudSc}/100 · ${escapeHtml(mudLbl)}</span>
-                   <span style="color:var(--text-muted);">${tr("72u regen", "72h rain")}: <strong style="color:var(--text-primary);">${(worstMud?.rain_72h_mm ?? 0).toFixed(1)} mm</strong></span>
-                   <span style="color:var(--text-muted);">${tr("Tijdens rit", "During ride")}: <strong style="color:var(--text-primary);">${formatRainMm(rainTotal)}</strong></span>
-                 </div>
-                 ${muniSummary}
-                 <div id="gpxMudRiskBox" data-mud-score="${mudSc}">${renderGpxMudRiskSummaryHtml(mudSc)}</div>
-                 <div id="gpxMudProfileBox">${renderGpxMudProfileHtml(startSlot.time, estHours)}</div>
-                 ${loamWarn ? `<p class="gpx-note">${loamWarn}</p>` : ""}
-                 <p class="gpx-note">🛞 ${escapeHtml(tireTip)}</p>
-               </div>`;
+             surfaceAdviceParams = {
+               showMudProfile: true,
+               mudSc, mudLbl, mudColor: worstMud?.color,
+               rain72hMm: worstMud?.rain_72h_mm, rainTotal,
+               soilCoverage: gpxData.soilCoverage, hasMunis: gpxData.munis.length > 0,
+               loamPct: gpxData.loamPct, sandyLoamPct: gpxData.sandyLoamPct, sandPct: gpxData.sandPct,
+               mudRiskHtml: renderGpxMudRiskSummaryHtml(mudSc),
+               mudProfileHtml: renderGpxMudProfileHtml(startSlot.time, estHours),
+               loamWarn, tireTip
+             };
            } else {
-             const pavedBikeNote = isOffroad && isPavedRoute
-                                 ? `<p class="gpx-note">ℹ️ ${tr(
-                                 `Deze route is <strong>${surfOnroadPct}% verhard</strong> — modderprofiel is niet van toepassing; op asfalt telt vooral nat wegdek en opspattend water.`,
-                                 `This route is <strong>${surfOnroadPct}% paved</strong> — mud profile does not apply; wet tarmac and road spray are the main factors.`
-                 )}</p>`
-                                                                                       : (gpxAutoRoadNote && surfOnroadPct !== null
-                                                                                        ? `<p class="gpx-note">✨ ${tr(
-                                                                                        `Automatisch op <strong>Weg</strong> gezet (${surfOnroadPct}% verhard).`,
-                                                                                        `Automatically switched to <strong>Road</strong> (${surfOnroadPct}% paved).`
-                     )}</p>`
-                                                                                                                                       : "");
-             surfaceHtml = `
-               <div class="gpx-section">
-                 <div class="gpx-section-title">🛣️ ${tr("Wegdek & Omstandigheden", "Road Surface & Conditions")}</div>
-                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.45rem 0.75rem;font-size:0.9rem;">
-                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.75rem;">
-                     <span class="badge" style="background:${scoreColor(rideScore)};">${escapeHtml(worstAsphalt.label)}</span>
-                     <span style="color:var(--text-muted);">${tr("Neerslag tijdens rit", "Rain during ride")}: <strong style="color:var(--text-primary);">${formatRainMm(rainTotal, gpxRainComplete)}</strong></span>
-                   </div>
-                   <div id="gpxSurfaceChips" class="gpx-chips" style="margin-top:0;margin-left:auto;">${renderGpxSurfaceChipsHtml()}</div>
-                 </div>
-                 <p class="gpx-note">${escapeHtml(worstAsphalt.note || "")}</p>
-                 ${pavedBikeNote}
-               </div>`;
+             surfaceAdviceParams = {
+               showMudProfile: false,
+               isOffroad, isPavedRoute, surfOnroadPct, gpxAutoRoadNote,
+               rideScore, asphaltLabel: worstAsphalt.label, asphaltNote: worstAsphalt.note,
+               rainTotal, gpxRainComplete,
+               surfaceChipsHtml: renderGpxSurfaceChipsHtml()
+             };
            }
+           const surfaceHtml = renderGpxSurfaceAdviceHtml(surfaceAdviceParams, { tr, formatRainMm, scoreColor, escapeHtml });
 
            // Kledij & praktische tips
            const gearTips = [];
@@ -5593,10 +5566,6 @@
 
            const kmhU = isEn() ? "km/h" : "km/u";
 
-           const climbsHtml = gpxData.climbs.length
-                            ? `<p class="gpx-note" style="font-size:0.86rem;color:var(--text-muted);">⛰️ ${tr("Steilste klimmetjes", "Steepest climbs")}: ${gpxData.climbs.slice(0, 4).map(c => `km ${c.km.toFixed(1)} (${c.grad.toFixed(1)}%, +${Math.round(c.gain)} m)`).join(" · ")}</p>`
-                            : "";
-
            const gpxPrepared = bestGpxDeps.map((c, i) => {
              const tempTxt = c.minT !== null && c.maxT !== null
                ? (Math.abs(c.maxT - c.minT) >= 0.5 ? `${c.minT.toFixed(0)}–${c.maxT.toFixed(0)}°C` : `${c.minT.toFixed(0)}°C`)
@@ -5690,123 +5659,53 @@
              tempChange
            };
 
-           bodyEl.innerHTML = `
-             ${renderGpxToolbarHtml({ gpxData, isPrivateHost: IS_PRIVATE_HOST }, { tr, trCompass, escapeHtml })}
+           const mp = getGpxMidpoint(gpxData);
+           const upcomingDayRows = days.map(d => {
+             const sc = getGpxDayScore(d);
+             const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
+             return { d, sc, dayLbl, isBest: sc !== null && sc === bestDayScore };
+           });
 
-             ${renderGpxPrivacyDetailsHtml({ isPrivateHost: IS_PRIVATE_HOST }, { tr })}
-
-             ${renderGpxControlsHtml({ gpxBike, avgSpeedKmh: gpxData.avgSpeedKmh, speedKmh, slotOptions, kmhUnit: kmhU }, { tr, trCompass, escapeHtml })}
-
-             ${gpxAutoLocNote ? `<div class="gpx-note" style="margin:0 0 0.6rem;padding:0.45rem 0.7rem;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:var(--text-primary);">${escapeHtml(gpxAutoLocNote)}</div>` : ""}
-             ${renderGpxRouteKpisHtml(
-               {
-                 gpxData, estHours, kmhUnit: kmhU, hUnit: isEn() ? "h" : "u",
-                 offroadKpiHtml: renderGpxOffroadKpiHtml(),
-                 rideScore, forecastIncomplete, winSlotsCount: winSlots.length, windowHours,
-                 weatherIcon: weather.icon, minTemp, maxTemp
-               },
-               { tr, formatDurationHm, scoreColor, scoreLabel, escapeHtml }
-             )}
-
-           ${renderGpxDeparturesHtml({ gpxPrepared, adviceHtml: gpxDepartureAdviceHtml }, { tr, scoreColor, escapeHtml })}
-
-           <div class="gpx-section">
-           <div class="gpx-map-head">
-           <div class="gpx-section-title" style="margin-bottom:0;">🗺️ ${tr("Kaart & GPX-track", "Map & GPX track")}</div>
-           <button id="gpxMapStyleBtn" type="button" class="gpx-map-toggle">${gpxMapStyle === "dark" ? "🗺️ OSM" : "🌙 Dark"}</button>
-           </div>
-           <div id="gpxMapWrap" class="gpx-map-wrap"></div>
-           </div>
-
-           <div class="gpx-section">
-           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.75rem;margin-bottom:0.55rem;">
-           <div class="gpx-section-title" style="margin-bottom:0;">⛰️ ${tr("Hoogteprofiel", "Elevation Profile")}</div>
-           <div style="display:flex;flex-wrap:wrap;gap:0.25rem 0.65rem;font-size:0.78rem;color:var(--text-muted);">
-           <span>🔥 ${tr("Klim + tegenwind", "Climb + headwind")}</span>
-           <span>💨 ${tr("Tegenwind", "Headwind")}</span>
-           <span>🚀 ${tr("Rugwind", "Tailwind")}</span>
-           <span>↔️ ${tr("Zijwind / mix", "Crosswind / mix")}</span>
-           </div>
-           </div>
-           ${buildGpxElevSvg(gpxData, wb)}
-           ${histNote ? `<p class="gpx-note">📊 ${escapeHtml(histNote)}</p>` : ""}
-           ${climbsHtml}
-           </div>
-
-           ${IS_PRIVATE_HOST ? `<div class="gpx-section">
-             <label style="display:flex;align-items:center;gap:0.5rem;">
-               <input type="checkbox" id="gpxSurfaceConsent" ${gpxSurfaceEnabled ? "checked" : ""}>
-               ${tr("Wegdekanalyse (routepunten delen met Valhalla)", "Surface analysis (share route points with Valhalla)")}
-             </label>
-             <p class="gpx-note">${tr("Zonder toestemming worden geen routepunten voor wegdekanalyse verstuurd.", "Without consent, no route points are sent for surface analysis.")}</p>
-           </div>` : ""}
-           <div id="gpxSurfaceBreakdownBox">${renderGpxSurfaceBreakdownHtml()}</div>
-
-           <div class="gpx-bottom-grid">
-           ${surfaceHtml}
-
-           ${renderGpxWindAnalysisHtml(
-             { wb, avgWindComp, avgWindSpd, avgBft, maxGusts, gpxSegStepKm, hasElev: gpxData.hasElev, defaultWeatherIcon: weather.icon, kmhUnit: kmhU },
-             { tr, trCompass, getQuarterFeel: getGpxQuarterFeel, escapeHtml }
-           )}
-
-           ${renderGpxTimingGearHtml(
-             { lightChipCls, lightMsg, startHm, endHmNet, minFeel, routeAlerts: gpxRouteAlertsData, gearTips },
-             { tr, escapeHtml }
-           )}
-
-           ${(() => {
-             const mp = getGpxMidpoint(gpxData);
-             if (!mp) return "";
-             return `<div class="gpx-section">
-               <div class="gpx-section-title">☕ ${tr(`Koffie & water rond halverwege (~km ${Math.round(mp.km)})`, `Coffee & water near midpoint (~km ${Math.round(mp.km)})`)}</div>
-               <div id="gpxPoisBox">${renderGpxPoisInnerHtml(gpxData)}</div>
-             </div>`;
-           })()}
-
-           ${days.length ? `
-               <div class="gpx-section">
-                 <div class="gpx-section-title">📅 ${tr("Komende dagen voor deze route", "Upcoming days for this route")}</div>
-                 <div style="overflow-x:auto;">
-                   <table class="gpx-table">
-                     <thead>
-                       <tr>
-                         <th>${tr("Dag", "Day")}</th>
-                         <th>${tr("Weer", "Weather")}</th>
-                         <th>${tr("Regen", "Rain")}</th>
-                         <th>${tr("Wind", "Wind")}</th>
-                         <th>${tr("Modder", "Mud")}</th>
-                         <th>${tr("Score", "Score")}</th>
-                         <th style="text-align:center;">${tr("Advies", "Verdict")}</th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       ${days.map(d => {
-                         const sc = getGpxDayScore(d);
-                         const { dayLbl } = formatTimeLabel(`${d.date}T12:00`);
-                         const isBest = sc !== null && sc === bestDayScore;
-                         const thumb = sc === null ? "⚠️" : sc >= 75 ? "👍" : "👎";
-                         const thumbTitle = sc === null
-                           ? tr("Geen passend daglicht-ritvenster voor deze route", "No suitable daylight ride window for this route")
-                           : sc >= 75
-                             ? tr("Goed tot uitstekend (≥ 75/100)", "Good to excellent (≥ 75/100)")
-                             : tr("Minder ideaal (< 75/100)", "Less ideal (< 75/100)");
-                         return `<tr style="${isBest ? "background:rgba(74,222,128,0.08);" : ""}">
-             <td><strong>${escapeHtml(dayLbl)}</strong>${isBest ? " ⭐" : ""}</td>
-             <td>${escapeHtml(d.weather?.icon || "")} ${(typeof d.temp_min_c === "number" && Number.isFinite(d.temp_min_c) && typeof d.temp_max_c === "number" && Number.isFinite(d.temp_max_c)) ? `${d.temp_min_c.toFixed(0)}–${d.temp_max_c.toFixed(0)}°C` : "—"}</td>
-             <td>${formatRainMm(d.precip_sum_mm, d.precip_complete !== false)}</td>
-             <td>${d.wind_bft ?? 0} Bft ${trCompass(d.depart_compass || "")}</td>
-             <td>${d.mud_score ?? 0}</td>
-             <td><strong style="color:${sc !== null ? scoreColor(sc) : "var(--text-muted)"};">${sc !== null ? `${sc}/100` : "—"}</strong></td>
-             <td style="text-align:center;font-size:1.05rem;" title="${escapeHtml(thumbTitle)}">${thumb}</td>
-             </tr>`;
-                       }).join("")}
-                     </tbody>
-                   </table>
-                 </div>
-               </div>` : ""}
-           </div>
-           `;
+           bodyEl.innerHTML = renderGpxModalHtml(
+             {
+               toolbarHtml: renderGpxToolbarHtml({ gpxData, isPrivateHost: IS_PRIVATE_HOST }, { tr, trCompass, escapeHtml }),
+               privacyDetailsHtml: renderGpxPrivacyDetailsHtml({ isPrivateHost: IS_PRIVATE_HOST }, { tr }),
+               controlsHtml: renderGpxControlsHtml({ gpxBike, avgSpeedKmh: gpxData.avgSpeedKmh, speedKmh, slotOptions, kmhUnit: kmhU }, { tr, trCompass, escapeHtml }),
+               autoLocNote: gpxAutoLocNote,
+               kpisHtml: renderGpxRouteKpisHtml(
+                 {
+                   gpxData, estHours, kmhUnit: kmhU, hUnit: isEn() ? "h" : "u",
+                   offroadKpiHtml: renderGpxOffroadKpiHtml(),
+                   rideScore, forecastIncomplete, winSlotsCount: winSlots.length, windowHours,
+                   weatherIcon: weather.icon, minTemp, maxTemp
+                 },
+                 { tr, formatDurationHm, scoreColor, scoreLabel, escapeHtml }
+               ),
+               departuresHtml: renderGpxDeparturesHtml({ gpxPrepared, adviceHtml: gpxDepartureAdviceHtml }, { tr, scoreColor, escapeHtml }),
+               mapSectionHtml: renderGpxMapSectionHtml({ gpxMapStyle }, { tr }),
+               elevationSectionHtml: renderGpxElevationSectionHtml({ elevSvgHtml: buildGpxElevSvg(gpxData, wb), histNote, climbs: gpxData.climbs }, { tr, escapeHtml }),
+               surfaceConsentHtml: renderGpxSurfaceConsentHtml({ isPrivateHost: IS_PRIVATE_HOST, gpxSurfaceEnabled }, { tr }),
+               surfaceBreakdownHtml: renderGpxSurfaceBreakdownHtml(),
+               surfaceAdviceHtml: surfaceHtml,
+               windAnalysisHtml: renderGpxWindAnalysisHtml(
+                 { wb, avgWindComp, avgWindSpd, avgBft, maxGusts, gpxSegStepKm, hasElev: gpxData.hasElev, defaultWeatherIcon: weather.icon, kmhUnit: kmhU },
+                 { tr, trCompass, getQuarterFeel: getGpxQuarterFeel, escapeHtml }
+               ),
+               timingGearHtml: renderGpxTimingGearHtml(
+                 { lightChipCls, lightMsg, startHm, endHmNet, minFeel, routeAlerts: gpxRouteAlertsData, gearTips },
+                 { tr, escapeHtml }
+               ),
+               poisSectionHtml: renderGpxPoisSectionHtml(
+                 { midpointKm: mp ? mp.km : null, poisInnerHtml: mp ? renderGpxPoisInnerHtml(gpxData) : "" },
+                 { tr }
+               ),
+               upcomingDaysHtml: renderGpxUpcomingDaysHtml(
+                 { dayRows: upcomingDayRows },
+                 { tr, formatRainMm, trCompass, scoreColor, escapeHtml }
+               )
+             },
+             { escapeHtml }
+           );
 
            bindGpxModalEvents();
            requestAnimationFrame(() => renderGpxMap(gpxData, wb, { fromDeg: avgWindDeg, comp: avgWindComp, spd: avgWindSpd, bft: avgBft }));
