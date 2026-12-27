@@ -926,3 +926,74 @@ test("computeRideWindPenalty centralizes Offroad (>22 x0.7, max 18) and Onroad (
   const offMudWind = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
   assert.equal(offMudWind.score, 52);
 });
+
+test("computeRideGustPenalty centralizes Offroad (-10) and Onroad (-12) gust penalties at >=45 km/h", () => {
+  const app = loadAppRuntime();
+  const cases = [
+    // [gust, active, offroadPenalty, onroadPenalty]
+    [0, false, 0, 0],
+    [35, false, 0, 0],
+    [44.9, false, 0, 0],
+    [45, true, 10, 12],
+    [45.1, true, 10, 12],
+    [80, true, 10, 12],
+  ];
+  for (const [gust, expActive, expOffPen, expOnPen] of cases) {
+    const off = app.run(`computeRideGustPenalty(${gust}, "offroad")`);
+    assert.equal(off.threshold, 45, `offroad threshold gust=${gust}`);
+    assert.equal(off.active, expActive, `offroad active gust=${gust}`);
+    assert.equal(off.penalty, expOffPen, `offroad penalty gust=${gust}`);
+
+    const on = app.run(`computeRideGustPenalty(${gust}, "onroad")`);
+    assert.equal(on.threshold, 45, `onroad threshold gust=${gust}`);
+    assert.equal(on.active, expActive, `onroad active gust=${gust}`);
+    assert.equal(on.penalty, expOnPen, `onroad penalty gust=${gust}`);
+  }
+
+  for (const bad of ["null", "undefined", "NaN", "Infinity", "-10", '"50"']) {
+    const offBad = app.run(`computeRideGustPenalty(${bad}, "offroad")`);
+    assert.equal(offBad.active, false, `offroad invalid gust=${bad}`);
+    assert.equal(offBad.penalty, 0, `offroad invalid penalty gust=${bad}`);
+    const onBad = app.run(`computeRideGustPenalty(${bad}, "onroad")`);
+    assert.equal(onBad.active, false, `onroad invalid gust=${bad}`);
+    assert.equal(onBad.penalty, 0, `onroad invalid penalty gust=${bad}`);
+  }
+
+  // Cumulative scoring checks with wind + gusts
+  const loc = installPayload(app);
+  const setupGust = (windKmh, gustKmh, mudScore = 0) => {
+    for (let i = 0; i <= 2; i++) {
+      loc.slots[i].precip_mm = 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: windKmh, gusts_kmh: gustKmh, bft: 5 };
+      loc.slots[i].mud = { score: mudScore, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+    }
+  };
+
+  // Offroad: mud 40 (cap 59) + wind 32 (-7) + gusts 45 (-10) -> 42/100
+  setupGust(32, 45, 40);
+  const offCum = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offCum.score, 42);
+  assert.ok(offCum.rows.some(r => r[0].includes("≥45") && r[1] === "−10"));
+
+  // Onroad: dry + wind 32 (-14) + gusts 45 (-12) -> 74/100
+  setupGust(32, 45, 0);
+  const onCum = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(onCum.score, 74);
+  assert.ok(onCum.rows.some(r => r[0].includes("≥45") && r[1] === "−12"));
+
+  // Below threshold (44.9): no gust penalty applied
+  setupGust(32, 44.9, 40);
+  const offNoGust = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offNoGust.score, 52);
+  assert.ok(!offNoGust.rows.some(r => r[0].includes("≥45")));
+
+  setupGust(32, 44.9, 0);
+  const onNoGust = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(onNoGust.score, 86);
+  assert.ok(!onNoGust.rows.some(r => r[0].includes("≥45")));
+});

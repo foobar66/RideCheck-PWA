@@ -81,6 +81,7 @@ function loadFrontendHarness(htmlPath) {
       "getDayRainCap",
       "computeRideRainPenalty",
       "computeRideWindPenalty",
+      "computeRideGustPenalty",
       "getRideWeatherExtremes",
       "applySevereWeatherCap",
       "rankRideCandidates",
