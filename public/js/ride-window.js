@@ -137,15 +137,20 @@ function resolveSlotUtcInstants(slot, timeZone = "Europe/Brussels") {
   return instants;
 }
 
-function isNextHourlySlot(prev, next, timeZone = "Europe/Brussels") {
-  const prevInstants = resolveSlotUtcInstants(prev, timeZone);
-  if (!prevInstants.length) return false;
-  const nextInstants = resolveSlotUtcInstants(next, timeZone);
-  if (!nextInstants.length) return false;
-  for (let i = 0; i < prevInstants.length; i++) {
-    if (nextInstants.includes(prevInstants[i] + 3600000)) return true;
+function stepHourlyUtcCandidates(candidates, nextSlot, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(candidates) || !candidates.length || !nextSlot) return [];
+  const nextInstants = resolveSlotUtcInstants(nextSlot, timeZone);
+  if (!nextInstants.length) return [];
+  const matched = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const target = candidates[i] + 3600000;
+    if (nextInstants.includes(target)) matched.push(target);
   }
-  return false;
+  return matched;
+}
+
+function isNextHourlySlot(prev, next, timeZone = "Europe/Brussels") {
+  return stepHourlyUtcCandidates(resolveSlotUtcInstants(prev, timeZone), next, timeZone).length > 0;
 }
 
 function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels") {
@@ -154,15 +159,8 @@ function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels
   let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
   if (!candidates.length) return false;
   for (let i = startIdx + 1; i < startIdx + hours; i++) {
-    const nextInstants = resolveSlotUtcInstants(slots[i], timeZone);
-    if (!nextInstants.length) return false;
-    const matched = [];
-    for (let j = 0; j < candidates.length; j++) {
-      const target = candidates[j] + 3600000;
-      if (nextInstants.includes(target)) matched.push(target);
-    }
-    if (!matched.length) return false;
-    candidates = matched;
+    candidates = stepHourlyUtcCandidates(candidates, slots[i], timeZone);
+    if (!candidates.length) return false;
   }
   return true;
 }

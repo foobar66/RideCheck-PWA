@@ -53,6 +53,7 @@ function loadFrontendHarness(htmlPath) {
       "hmToMinutes",
       "parseSlotTimeParts",
       "resolveSlotUtcInstants",
+      "stepHourlyUtcCandidates",
       "resolveHourlyTimesUtc",
       "utcMsToLocalParts",
       "computeRideEndTime",
@@ -101,6 +102,7 @@ function loadFrontendHarness(htmlPath) {
       .join("\n")}
     globalThis.__fe = {
       scoreLabel,
+      stepHourlyUtcCandidates,
       hasContiguousWindow,
       getRideEndTime,
       isWindowDark,
@@ -146,6 +148,7 @@ vm.runInContext(
     "slotAsphaltPenalty",
     "parseSlotTimeParts",
     "resolveSlotUtcInstants",
+    "stepHourlyUtcCandidates",
     "resolveHourlyTimesUtc",
     "utcMsToLocalParts",
     "computeRideEndTime",
@@ -157,7 +160,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, isNextHourlySlot, hasContiguousWindow, computeRideEndTime, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, stepHourlyUtcCandidates, isNextHourlySlot, hasContiguousWindow, computeRideEndTime, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -634,5 +637,24 @@ for (const target of targets) {
     // Rounding 23:59:50 -> 00:00 next day must STILL be classified dark (not fooled by endMin === 0)!
     assert.equal(fe.isWindowDark({ slots: normalSlots, timezone: "Europe/Brussels", daily_sun: juneSun }, 3, dur59m50s), true);
     assert.equal(en.slotWindowDark(normalSlots, 3, dur59m50s, juneSun, "05:30", "22:00", "Europe/Brussels"), true);
+  });
+
+  test(`[${target.name}] Step 7h.5: stepHourlyUtcCandidates frontend & engine parity`, () => {
+    const check = (cands, nextSlot, tz, expected) => {
+      const fOut = [...fe.stepHourlyUtcCandidates(cands, nextSlot, tz)];
+      const eOut = [...en.stepHourlyUtcCandidates(cands, nextSlot, tz)];
+      assert.deepEqual(fOut, expected);
+      assert.deepEqual(eOut, expected);
+    };
+    const u00 = Date.parse("2026-10-25T00:00:00Z"); // 02:00 CEST
+    const u01 = Date.parse("2026-10-25T01:00:00Z"); // 02:00 CET
+    const u02 = Date.parse("2026-10-25T02:00:00Z"); // 03:00 CET
+    check([u00, u01], { time: "2026-10-25T02:00" }, "Europe/Brussels", [u01]);
+    check([u01], { time: "2026-10-25T02:00" }, "Europe/Brussels", []);
+    check([u01], { time: "2026-10-25T03:00" }, "Europe/Brussels", [u02]);
+    check([Date.parse("2026-03-29T00:00:00Z")], { time: "2026-03-29T03:00" }, "Europe/Brussels", [Date.parse("2026-03-29T01:00:00Z")]);
+    check([Date.parse("2026-06-15T12:00:00Z")], { time: "2026-06-15T16:00" }, "Europe/Brussels", []);
+    check([], { time: "2026-06-15T15:00" }, "Europe/Brussels", []);
+    check([u01], null, "Europe/Brussels", []);
   });
 }

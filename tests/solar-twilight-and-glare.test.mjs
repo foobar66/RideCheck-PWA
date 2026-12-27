@@ -209,7 +209,7 @@ test("FR, DE en ES vertalen alle nieuwe schemering-, verblindings- en kompasteks
 
 test("hasContiguousWindow ondersteunt zomer-/wintertijdovergang en weigert echte gaten", () => {
   const ctx = vm.createContext({ Math, Number, String, Array, Object, Date, Map, Intl, isFinite });
-  vm.runInContext(`${extractFn(frontendSrc, "parseSlotTimeParts")}\n${extractFn(frontendSrc, "resolveSlotUtcInstants")}\n${extractFn(frontendSrc, "isNextHourlySlot")}\n${extractFn(frontendSrc, "hasContiguousWindow")}\nglobalThis.fn = hasContiguousWindow;`, ctx);
+  vm.runInContext(`${extractFn(frontendSrc, "parseSlotTimeParts")}\n${extractFn(frontendSrc, "resolveSlotUtcInstants")}\n${extractFn(frontendSrc, "stepHourlyUtcCandidates")}\n${extractFn(frontendSrc, "isNextHourlySlot")}\n${extractFn(frontendSrc, "hasContiguousWindow")}\nglobalThis.fn = hasContiguousWindow;`, ctx);
   const fn = ctx.fn;
   assert.equal(fn([{ time: "2026-03-29T01:00" }, { time: "2026-03-29T03:00" }, { time: "2026-03-29T04:00" }], 0, 3), true);
   assert.equal(fn([{ time: "2026-10-25T01:00" }, { time: "2026-10-25T02:00" }, { time: "2026-10-25T02:00" }, { time: "2026-10-25T03:00" }], 0, 4), true);

@@ -10,21 +10,8 @@ function getRideRainSlots(loc, startIdx, hours) {
   let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
   for (let k = 1; k <= expectedHours; k++) {
     const cand = slots[startIdx + k] || null;
-    if (candidates.length && cand) {
-      const nextInstants = resolveSlotUtcInstants(cand, timeZone);
-      const matched = [];
-      for (let i = 0; i < candidates.length; i++) {
-        const target = candidates[i] + 3600000;
-        if (nextInstants.includes(target)) matched.push(target);
-      }
-      if (matched.length) {
-        out.push(cand);
-        candidates = matched;
-        continue;
-      }
-    }
-    out.push(null);
-    candidates = [];
+    candidates = stepHourlyUtcCandidates(candidates, cand, timeZone);
+    out.push(candidates.length ? cand : null);
   }
   return out;
 }
@@ -124,12 +111,7 @@ function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12)
     const sRide = slots[idx];
     const sRain = slots[idx + 1];
     if (!sRide || !sRain || !(sRide.time || "").startsWith(dateStr)) break;
-    const nextInstants = resolveSlotUtcInstants(sRain, timeZone);
-    const matched = [];
-    for (let j = 0; j < candidates.length; j++) {
-      const target = candidates[j] + 3600000;
-      if (nextInstants.includes(target)) matched.push(target);
-    }
+    const matched = stepHourlyUtcCandidates(candidates, sRain, timeZone);
     if (!matched.length) break;
     const endUtc = matched[0];
     const startUtc = endUtc - 3600000;

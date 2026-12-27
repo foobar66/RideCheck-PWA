@@ -2139,15 +2139,20 @@ function resolveSlotUtcInstants(slot, timeZone = "Europe/Brussels") {
   return instants;
 }
 
-function isNextHourlySlot(prev, next, timeZone = "Europe/Brussels") {
-  const prevInstants = resolveSlotUtcInstants(prev, timeZone);
-  if (!prevInstants.length) return false;
-  const nextInstants = resolveSlotUtcInstants(next, timeZone);
-  if (!nextInstants.length) return false;
-  for (let i = 0; i < prevInstants.length; i++) {
-    if (nextInstants.includes(prevInstants[i] + 3600000)) return true;
+function stepHourlyUtcCandidates(candidates, nextSlot, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(candidates) || !candidates.length || !nextSlot) return [];
+  const nextInstants = resolveSlotUtcInstants(nextSlot, timeZone);
+  if (!nextInstants.length) return [];
+  const matched = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const target = candidates[i] + 3600000;
+    if (nextInstants.includes(target)) matched.push(target);
   }
-  return false;
+  return matched;
+}
+
+function isNextHourlySlot(prev, next, timeZone = "Europe/Brussels") {
+  return stepHourlyUtcCandidates(resolveSlotUtcInstants(prev, timeZone), next, timeZone).length > 0;
 }
 
 /*
@@ -2163,15 +2168,8 @@ function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels
   let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
   if (!candidates.length) return false;
   for (let i = startIdx + 1; i < startIdx + hours; i++) {
-    const nextInstants = resolveSlotUtcInstants(slots[i], timeZone);
-    if (!nextInstants.length) return false;
-    const matched = [];
-    for (let j = 0; j < candidates.length; j++) {
-      const target = candidates[j] + 3600000;
-      if (nextInstants.includes(target)) matched.push(target);
-    }
-    if (!matched.length) return false;
-    candidates = matched;
+    candidates = stepHourlyUtcCandidates(candidates, slots[i], timeZone);
+    if (!candidates.length) return false;
   }
   return true;
 }
@@ -2386,12 +2384,7 @@ function countDryDaylightHours(times, precipArr, startIdx, dateStr, sunsetMin, t
     if (idx + 1 >= times.length) break;
     const chkT = times[idx];
     if (typeof chkT !== "string" || !chkT.startsWith(dateStr)) break;
-    const nextInstants = resolveSlotUtcInstants({ time: times[idx + 1] }, timeZone);
-    const matched = [];
-    for (let j = 0; j < candidates.length; j++) {
-      const target = candidates[j] + 3600000;
-      if (nextInstants.includes(target)) matched.push(target);
-    }
+    const matched = stepHourlyUtcCandidates(candidates, { time: times[idx + 1] }, timeZone);
     if (!matched.length) break;
     const endUtc = matched[0];
     const startUtc = endUtc - 3600000;
@@ -2443,23 +2436,8 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
     // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..endIdx) gebruikt `i+1`.
     const cand = slots[i + 1];
-    let rs = null;
-    if (rainCandidates.length && cand) {
-      const nextInstants = resolveSlotUtcInstants(cand, timeZone);
-      const matched = [];
-      for (let j = 0; j < rainCandidates.length; j++) {
-        const target = rainCandidates[j] + 3600000;
-        if (nextInstants.includes(target)) matched.push(target);
-      }
-      if (matched.length) {
-        rs = cand;
-        rainCandidates = matched;
-      } else {
-        rainCandidates = [];
-      }
-    } else {
-      rainCandidates = [];
-    }
+    rainCandidates = stepHourlyUtcCandidates(rainCandidates, cand, timeZone);
+    const rs = rainCandidates.length ? cand : null;
     if (!rs || typeof rs.precip_mm !== "number" || !Number.isFinite(rs.precip_mm)) missingPrecip = true;
     else rainTot += rs.precip_mm;
   }
@@ -2544,23 +2522,8 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     if (roadOnlyPen >= 32) anyWetRoad = true;
     // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..endIdx) gebruikt `i+1`.
     const cand = slots[i + 1];
-    let rs = null;
-    if (rainCandidates.length && cand) {
-      const nextInstants = resolveSlotUtcInstants(cand, timeZone);
-      const matched = [];
-      for (let j = 0; j < rainCandidates.length; j++) {
-        const target = rainCandidates[j] + 3600000;
-        if (nextInstants.includes(target)) matched.push(target);
-      }
-      if (matched.length) {
-        rs = cand;
-        rainCandidates = matched;
-      } else {
-        rainCandidates = [];
-      }
-    } else {
-      rainCandidates = [];
-    }
+    rainCandidates = stepHourlyUtcCandidates(rainCandidates, cand, timeZone);
+    const rs = rainCandidates.length ? cand : null;
     if (!rs || typeof rs.precip_mm !== "number" || !Number.isFinite(rs.precip_mm)) missingPrecip = true;
     else rainTot += rs.precip_mm;
     maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
