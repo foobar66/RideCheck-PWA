@@ -11,7 +11,11 @@ const PUBLIC_DIR = path.resolve(__dirname, "../public");
 const PRIVATE_HTML = path.resolve(__dirname, "../../index.html");
 
 const engineSrc =
+  fs.readFileSync(path.join(PUBLIC_DIR, "js", "conversions.js"), "utf8") +
+  "\n" +
   fs.readFileSync(path.join(PUBLIC_DIR, "js", "ride-window.js"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(PUBLIC_DIR, "js", "ride-rain.js"), "utf8") +
   "\n" +
   fs.readFileSync(path.join(PUBLIC_DIR, "engine.js"), "utf8");
 

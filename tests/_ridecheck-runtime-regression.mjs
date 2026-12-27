@@ -8,9 +8,13 @@ import { loadEngine } from "./engine.mjs";
 export const NOW = Date.parse("2026-06-15T07:00:00Z");
 export const scorePenaltiesSource = readFileSync(new URL("../public/js/score-penalties.js", import.meta.url), "utf8");
 export const scoreCapsSource = readFileSync(new URL("../public/js/score-caps.js", import.meta.url), "utf8");
+export const conversionsSource = readFileSync(new URL("../public/js/conversions.js", import.meta.url), "utf8")
+  .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, "");
 export const rideWindowSource = readFileSync(new URL("../public/js/ride-window.js", import.meta.url), "utf8")
   .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, "");
-export const rideRainSource = readFileSync(new URL("../public/js/ride-rain.js", import.meta.url), "utf8");
+export const rideRainSource = readFileSync(new URL("../public/js/ride-rain.js", import.meta.url), "utf8")
+  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["'];?\s*$/gm, "")
+  .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, "");
 export const weatherExtremesSource = readFileSync(new URL("../public/js/weather-extremes.js", import.meta.url), "utf8");
 export const asphaltSource = readFileSync(new URL("../public/js/asphalt.js", import.meta.url), "utf8");
 export const gpxGeometrySource = readFileSync(new URL("../public/js/gpx-geometry.js", import.meta.url), "utf8");
@@ -88,6 +92,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   assert.ok(boot > 0, "Bootstrap van app.js niet gevonden; pas de testhulp aan.");
   vm.runInContext(scorePenaltiesSource, ctx, { filename: "public/js/score-penalties.js" });
   vm.runInContext(scoreCapsSource, ctx, { filename: "public/js/score-caps.js" });
+  vm.runInContext(conversionsSource, ctx, { filename: "public/js/conversions.js" });
   vm.runInContext(rideWindowSource, ctx, { filename: "public/js/ride-window.js" });
   vm.runInContext(rideRainSource, ctx, { filename: "public/js/ride-rain.js" });
   vm.runInContext(weatherExtremesSource, ctx, { filename: "public/js/weather-extremes.js" });

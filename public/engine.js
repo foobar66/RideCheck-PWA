@@ -91,6 +91,9 @@ import {
   utcMsToLocalParts,
   computeRideEndTime,
 } from "./js/ride-window.js";
+import { roundRainMm, isWetRainMm } from "./js/ride-rain.js";
+import { kmhToBft } from "./js/conversions.js";
+export { kmhToBft };
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
@@ -200,16 +203,6 @@ function roundInt(val) {
  * Deterministic half-up rounding to 0.1 mm (`0.15` and `0.10 + 0.05` both round to `0.2`).
  * Used for ride-level dry/wet classification and rain display after aggregating ride rain slots.
  */
-function roundRainMm(mm) {
-  if (typeof mm !== "number" || !Number.isFinite(mm) || mm <= 0) return 0;
-  return Math.floor(mm * 10 + 0.5 + 1e-9) / 10;
-}
-
-/** `true` if aggregated ride rain rounds to at least `0.2 mm` (effective from `0.15 mm`). */
-function isWetRainMm(mm) {
-  return roundRainMm(mm) >= 0.2;
-}
-
 function vecRefSafe(arr, idx) {
   if (!Array.isArray(arr) || idx < 0 || idx >= arr.length) return null;
   const v = arr[idx];
@@ -230,36 +223,6 @@ function fmod(a, b) {
 export function degToCompass(deg) {
   const idx = Math.round(fmod(safeFloat(deg, 0), 360) / 22.5) % 16;
   return COMPASS_16[idx];
-}
-
-/**
- * Convert wind speed in km/h to the Beaufort scale (`0..12`).
- * Shared by both `engine.js` and `index.html` to keep wind/gust labels consistent.
- *
- * @param {number} kmh - Wind speed in km/h.
- * @returns {number} Beaufort force (`0..12`).
- */
-/*
- * [NL] Windsnelheid omrekenen naar Beaufort (Bft)
- * Vertaalt windsnelheid in km/u naar de klassieke Beaufort-schaal (0 = windstil
- * tot 12 = orkaan) via de standaard drempelwaarden.
- * - Meer lezen: https://nl.wikipedia.org/wiki/Schaal_van_Beaufort
- */
-export function kmhToBft(kmh) {
-  const v = safeFloat(kmh, 0);
-  if (v < 1) return 0;
-  if (v < 6) return 1;
-  if (v < 12) return 2;
-  if (v < 20) return 3;
-  if (v < 29) return 4;
-  if (v < 39) return 5;
-  if (v < 50) return 6;
-  if (v < 62) return 7;
-  if (v < 75) return 8;
-  if (v < 89) return 9;
-  if (v < 103) return 10;
-  if (v < 118) return 11;
-  return 12;
 }
 
 /**

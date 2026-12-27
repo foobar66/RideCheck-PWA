@@ -1,11 +1,12 @@
-const CACHE_NAME = "ridecheck-public-v325";
-const APP_VERSION = "v325";
+const CACHE_NAME = "ridecheck-public-v326";
+const APP_VERSION = "v326";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
   "/theme.js",
   "/js/score-penalties.js",
   "/js/score-caps.js",
+  "/js/conversions.js",
   "/js/ride-window.js",
   "/js/ride-rain.js",
   "/js/weather-extremes.js",
@@ -40,8 +41,9 @@ const ASSET_HASHES = {
   "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
   "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
+  "/js/conversions.js": "ab82398e19c81b2dcf65e67e390925c96977ee51507c865d76e63de0b3051e0e",
   "/js/ride-window.js": "12fdbd35223de290f9ec35ee321530ee96ad3142d441c26d7837b5a7c647041c",
-  "/js/ride-rain.js": "7057a88ba140bb51dd090cb49d8820f96eac4aa1196d9412bd385ae0b22f8774",
+  "/js/ride-rain.js": "3606c5c144eea5d1c8bd9b265ac8f523aa8863f7fd1d17639a67a06e256f9c42",
   "/js/weather-extremes.js": "7f71b326079b4987100597cefbc8ef99b36da30cc7226be628fabf1326a0194e",
   "/js/asphalt.js": "4fa305a4eef1f094130ec4c87a7b8f79eac21fabb7871dda5ca6355cfaf7f36a",
   "/js/gpx-geometry.js": "3e3c6e45ccc6b77c626c4dec20479643b757ec871506b35f1fc90dd23843e470",
@@ -60,9 +62,9 @@ const ASSET_HASHES = {
   "/js/planner-view.js": "7914c48351cdeb21781c9574383b2a44888bbc88ae7a1f85c04a72cad105126e",
   "/js/gpx-modal-view.js": "dd5e47c887d3b0a1243c93a1878cdb8ab67bd15bef476cce29a3305c7817d349",
   "/js/dashboard-view.js": "7be17201b08679ab0d7f1c0d540e361719cb3e9048cda4c13b907210a47446f1",
-  "/app.js": "91748c14d844a13a1ca7c3b10201c2f17458824e6a4de69d3d3193511cabb4b4",
-  "/engine.js": "d9f1eeddfca0359ac69278b16c4728fe1c75037c0e2ebe202d6ea8b0924d71bd",
-  "/engine.js?v=100": "d9f1eeddfca0359ac69278b16c4728fe1c75037c0e2ebe202d6ea8b0924d71bd",
+  "/app.js": "10d950e7c068dd064f61e081897a57ba21a83dc057cbab902980ed6e21bcf893",
+  "/engine.js": "b88a01b115280d79f069b5d5568ec9d348c443fc54b59ccfd0de561e78f2f916",
+  "/engine.js?v=100": "b88a01b115280d79f069b5d5568ec9d348c443fc54b59ccfd0de561e78f2f916",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",

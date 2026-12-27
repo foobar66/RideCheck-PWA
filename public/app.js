@@ -512,15 +512,6 @@
        return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
      }
 
-     function kmhToBft(kmh) {
-       const v = Number.isFinite(Number(kmh)) ? Number(kmh) : 0;
-       const limits = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
-       for (let i = 0; i < limits.length; i++) {
-         if (v < limits[i]) return i;
-       }
-       return 12;
-     }
-
      function formatTimeLabel(isoStr) {
        const [datePart, timePart] = isoStr.split("T");
        const today = brusselsNow().dateStr;

@@ -1,5 +1,11 @@
-// Zuivere ritneerslag- en motregen-helpers (afhankelijk van resolveSlotUtcInstants uit /js/ride-window.js).
+// Zuivere ritneerslag- en motregen-helpers (afhankelijk van /js/ride-window.js).
 // Geen afhankelijkheden van DOM, vertalingen of applicatiestatus.
+
+import {
+  resolveStartUtcCandidates,
+  stepHourlyUtcCandidates,
+  utcMsToLocalParts,
+} from "./ride-window.js";
 
 // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..startIdx+hours) gebruikt `startIdx+1..startIdx+hours`.
 function getRideRainSlots(loc, startIdx, hours) {
@@ -125,3 +131,27 @@ function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12)
   }
   return dryHours;
 }
+
+if (typeof globalThis !== "undefined") {
+  Object.assign(globalThis, {
+    getRideRainSlots,
+    roundRainMm,
+    isWetRainMm,
+    formatRainMm,
+    getRideRainSummary,
+    computeDryPrefixHours,
+    hasRideDrizzleHint,
+    countDryDaylightHours,
+  });
+}
+
+export {
+  getRideRainSlots,
+  roundRainMm,
+  isWetRainMm,
+  formatRainMm,
+  getRideRainSummary,
+  computeDryPrefixHours,
+  hasRideDrizzleHint,
+  countDryDaylightHours,
+};

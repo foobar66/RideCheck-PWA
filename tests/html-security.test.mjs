@@ -53,6 +53,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/theme.js", new Response("JS", { headers: { etag: '"static"' } })],
     ["/js/score-penalties.js", new Response("JS", { headers: { etag: '"penalties"' } })],
     ["/js/score-caps.js", new Response("JS", { headers: { etag: '"caps"' } })],
+    ["/js/conversions.js", new Response("JS", { headers: { etag: '"conversions"' } })],
     ["/js/ride-window.js", new Response("JS", { headers: { etag: '"window"' } })],
     ["/js/ride-rain.js", new Response("JS", { headers: { etag: '"rain"' } })],
     ["/js/weather-extremes.js", new Response("JS", { headers: { etag: '"extremes"' } })],
