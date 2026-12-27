@@ -1325,4 +1325,17 @@ test("step 8b.1: open GPX modal defers SW APPLY_UPDATE and reload until modal cl
   app.run("closeGpxModal()");
   assert.equal(posted, 1, "APPLY_UPDATE sent once GPX modal closes");
   assert.equal(reloaded, 1, "deferred reload runs once GPX modal closes");
+
+  // Step 8b.3: retryPendingSwUpdate re-sends APPLY_UPDATE when a waiting worker exists (e.g. after second tab closed)
+  app.ctx.navigator.serviceWorker = { controller: {} };
+  app.ctx.__reg = { waiting: fakeWaiting };
+  app.run("swReg = __reg");
+  delete app.ctx.__reg;
+  app.run("retryPendingSwUpdate()");
+  assert.equal(posted, 2, "retryPendingSwUpdate re-requests APPLY_UPDATE when no modal is open");
+
+  // Still respects open modal on retry
+  app.element("gpxModal").classList.add("open");
+  app.run("retryPendingSwUpdate()");
+  assert.equal(posted, 2, "retryPendingSwUpdate defers when GPX modal is open");
 });

@@ -4708,6 +4708,11 @@
            }
            try { worker.postMessage({ type: "APPLY_UPDATE" }); } catch (_) {}
          }
+         function retryPendingSwUpdate() {
+           if (swReg?.waiting && navigator.serviceWorker?.controller) {
+             requestSafeSwUpdate(swReg.waiting);
+           }
+         }
          if ("serviceWorker" in navigator) {
            const SW_RELOAD_KEY = "ridecheck_sw_reload_ts";
            const hadController = !!navigator.serviceWorker.controller;
@@ -4777,8 +4782,12 @@
              if (!isLoading && Date.now() - lastLoadedAt > 10 * 60 * 1000) {
                loadData({ silent: true, force: true });
              }
+             retryPendingSwUpdate();
              if (swReg) swReg.update().catch(() => {});
            }
+         });
+         window.addEventListener("focus", () => {
+           retryPendingSwUpdate();
          });
 
          // --- Slimme ritplanner modal ---

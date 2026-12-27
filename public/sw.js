@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v278";
-const APP_VERSION = "v278";
+const CACHE_NAME = "ridecheck-public-v279";
+const APP_VERSION = "v279";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -20,7 +20,7 @@ const ASSET_HASHES = {
   "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
   "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
-  "/app.js": "52cc69944ec464cb9b134d482358334757ff76b7144936e04478f9490c095497",
+  "/app.js": "fe87e7decb93d51496d892d6d4c27b166e15ed62ae0ec1b3bfc5aef532ee5017",
   "/engine.js": "73117dfceeff69282340794e05fb5560b86672254084fe8eb733a54900d0226c",
   "/engine.js?v=100": "73117dfceeff69282340794e05fb5560b86672254084fe8eb733a54900d0226c",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
@@ -136,11 +136,9 @@ async function fetchVerifiedAsset(path, signal) {
   const remaining = Math.max(1, INSTALL_TIMEOUT_MS - (Date.now() - startedAt));
   const bytes = await readResponseBytes(source, remaining, abort);
   const expectedHash = ASSET_HASHES[path];
-  if (expectedHash) {
-    const actualHash = await sha256Hex(bytes);
-    if (actualHash && actualHash !== expectedHash) {
-      throw new Error(`Offline asset hash mismatch: ${path}`);
-    }
+  const actualHash = await sha256Hex(bytes);
+  if (!expectedHash || !actualHash || actualHash !== expectedHash) {
+    throw new Error(`Offline asset hash mismatch: ${path}`);
   }
   const headers = new Headers(source.headers);
   for (const key of ["content-encoding", "content-length"]) headers.delete(key);
@@ -229,17 +227,33 @@ self.addEventListener("fetch", (event) => {
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
 
-    // Alleen bij onverwachte cache-evictie rechtstreeks van het netwerk (nooit los terugschrijven in CACHE_NAME).
+    // Alleen bij onverwachte cache-evictie rechtstreeks van het netwerk (nooit los terugschrijven in CACHE_NAME),
+    // en uitsluitend na strenge versie- of SHA-256-verificatie tegen de actieve release.
     const startedAt = Date.now();
     try {
       const { promise, abort } = fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
       const raw = await promise;
-      if (!raw || raw.type === "opaqueredirect" || raw.status === 0 || raw.status === 429 || raw.status >= 500) {
-        return raw ?? new Response("Offline", { status: 503 });
+      if (!raw || raw.type === "opaqueredirect" || raw.status !== 200 || raw.redirected) {
+        abort();
+        return new Response("Offline", { status: 503 });
       }
       const remaining = Math.max(1, NETWORK_TIMEOUT_MS - (Date.now() - startedAt));
       const body = await readResponseBytes(raw, remaining, abort);
-      return new Response(body, { status: raw.status, headers: raw.headers });
+      if (navigation) {
+        const htmlText = decodeUtf8(body);
+        if (!htmlText.includes(`<small class="brand-version">${APP_VERSION}</small>`)) {
+          return new Response("Release version mismatch", { status: 503 });
+        }
+      } else {
+        const expectedHash = ASSET_HASHES[path];
+        const actualHash = await sha256Hex(body);
+        if (!expectedHash || !actualHash || actualHash !== expectedHash) {
+          return new Response("Release asset hash mismatch", { status: 503 });
+        }
+      }
+      const headers = new Headers(raw.headers);
+      for (const key of ["content-encoding", "content-length"]) headers.delete(key);
+      return new Response(body, { status: raw.status, headers });
     } catch {
       return new Response("Offline", { status: 503 });
     }

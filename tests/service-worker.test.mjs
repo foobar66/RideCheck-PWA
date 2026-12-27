@@ -45,6 +45,7 @@ function loadSw({
   windows = [],
   putImpl = null,
   installTimeoutMs = null,
+  cryptoImpl = globalThis.crypto,
 } = {}) {
   const listeners = {};
   const log = { skipWaiting: 0, claim: 0, deleted: [], put: [], fetches: [], putOrder: [] };
@@ -115,7 +116,7 @@ function loadSw({
       TextEncoder,
       TextDecoder,
       Uint8Array,
-      crypto: globalThis.crypto,
+      crypto: cryptoImpl,
       setTimeout,
       clearTimeout,
       Date,
@@ -398,4 +399,50 @@ test("sw: offline zonder cache geeft 503 voor navigatie en scripts", async () =>
   assert.equal((await dispatchFetch(loadSw(), "/", { mode: "navigate" })).response.status, 503);
   const sw = loadSw({ cached: { "/": okResp("shell") } });
   assert.equal((await dispatchFetch(sw, "/i18n/de.json")).response.status, 503);
+});
+
+test("sw: cache-miss verifieert SHA-256 en HTML-versie en weigert gemengde release met 503", async () => {
+  // Server levert al nieuwere v999 app.js terwijl v278 SW een cache-miss heeft -> 503 i.p.v. mengen!
+  const swBadAsset = loadSw({
+    fetchImpl: async () => okResp("/* nieuwere release v999 */"),
+    cached: { "/": okResp("shell-v278") },
+  });
+  const badAssetRes = await dispatchFetch(swBadAsset, "/app.js");
+  assert.equal(badAssetRes.response.status, 503);
+  assert.deepEqual(swBadAsset.log.put, []);
+
+  // Server levert al nieuwere v999 HTML bij cache-miss op / -> 503 i.p.v. mengen!
+  const swBadHtml = loadSw({
+    fetchImpl: async () => okResp('<small class="brand-version">v999</small>'),
+  });
+  const badHtmlRes = await dispatchFetch(swBadHtml, "/", { mode: "navigate" });
+  assert.equal(badHtmlRes.response.status, 503);
+
+  // Server levert exact overeenkomende v278-hash bij cache-miss -> 200 zonder cache-overschrijving
+  const swGood = loadSw({
+    fetchImpl: async (p, init) => {
+      if (p.endsWith("/")) return okResp(indexHtml);
+      return realAssetResponse(new URL(p, ORIGIN).pathname, init);
+    },
+  });
+  const goodAsset = await dispatchFetch(swGood, "/js/score-caps.js");
+  assert.equal(goodAsset.response.status, 200);
+  assert.deepEqual(swGood.log.put, [], "cache-miss overschrijft CACHE_NAME niet");
+  const goodNav = await dispatchFetch(swGood, "/", { mode: "navigate" });
+  assert.equal(goodNav.response.status, 200);
+});
+
+test("sw: verplichte hashverificatie faalt expliciet als crypto.subtle ontbreekt", async () => {
+  const swNoCrypto = loadSw({
+    fetchImpl: async (p, init) => realAssetResponse(p, init),
+    cryptoImpl: null,
+  });
+  await assert.rejects(() => dispatchLifecycle(swNoCrypto, "install"), /hash mismatch/);
+  assert.equal(swNoCrypto.cacheStores.has(CACHE_NAME), false);
+
+  const missNoCrypto = await dispatchFetch(
+    loadSw({ fetchImpl: async (p, init) => realAssetResponse(new URL(p, ORIGIN).pathname, init), cryptoImpl: null }),
+    "/app.js"
+  );
+  assert.equal(missNoCrypto.response.status, 503);
 });

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -8,7 +9,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = resolve(root, "public");
 const swPath = resolve(publicDir, "sw.js");
 const htmlPath = resolve(publicDir, "index.html");
-const privateSwPath = resolve(root, "..", "sw.js");
+const privateRoot = resolve(root, "..");
+const privateSwPath = resolve(privateRoot, "sw.js");
 
 const syncOnly = process.argv.includes("--sync-hashes");
 
@@ -63,6 +65,19 @@ function updateSwManifest(source, { cacheNameLine } = {}) {
   return out;
 }
 
+function readGitHeadPrivateCacheVer() {
+  try {
+    const headSrc = execFileSync("git", ["-C", privateRoot, "show", "HEAD:sw.js"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const m = headSrc.match(/const CACHE_NAME = "ridecheck-v(\d+)";/);
+    return m ? Number(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
 sw = updateSwManifest(sw, {
   cacheNameLine: `const CACHE_NAME = "ridecheck-public-${appVersion}";`,
 });
@@ -74,16 +89,36 @@ html = html.replace(
 writeFileSync(swPath, sw, "utf8");
 writeFileSync(htmlPath, html, "utf8");
 
+let privBumpMsg = "";
 if (existsSync(privateSwPath)) {
   const privSw = readFileSync(privateSwPath, "utf8");
-  const updatedPrivSw = updateSwManifest(privSw);
+  let updatedPrivSw = updateSwManifest(privSw);
+  const privCurMatch = updatedPrivSw.match(/const CACHE_NAME = "ridecheck-v(\d+)";/);
+  if (privCurMatch) {
+    const privCur = Number(privCurMatch[1]);
+    const privHead = readGitHeadPrivateCacheVer();
+    const manifestChanged = updatedPrivSw !== privSw;
+    // Waarborg dat elke gewijzigde private release altijd een unieke CACHE_NAME krijgt
+    // (ook bij handmatige publieke versie-bump + --sync-hashes).
+    const needsUniquePrivBump =
+      (!syncOnly && (privHead === null || privCur <= privHead)) ||
+      (syncOnly && manifestChanged && privHead !== null && privCur <= privHead);
+    if (needsUniquePrivBump) {
+      const privNext = Math.max(privCur, privHead ?? privCur) + 1;
+      updatedPrivSw = updatedPrivSw.replace(
+        /const CACHE_NAME = "ridecheck-v\d+";/,
+        `const CACHE_NAME = "ridecheck-v${privNext}";`
+      );
+      privBumpMsg = ` | private sw.js: ridecheck-v${privCur} -> ridecheck-v${privNext}`;
+    }
+  }
   if (updatedPrivSw !== privSw) {
     writeFileSync(privateSwPath, updatedPrivSw, "utf8");
   }
 }
 
 if (syncOnly) {
-  console.log(`Synced SW asset hashes for ${appVersion} (${Object.keys(hashes).length} assets)`);
+  console.log(`Synced SW asset hashes for ${appVersion} (${Object.keys(hashes).length} assets)${privBumpMsg}`);
 } else {
-  console.log(`Bumped PWA version: v${current} -> ${appVersion} (${Object.keys(hashes).length} hashed assets)`);
+  console.log(`Bumped PWA version: v${current} -> ${appVersion} (${Object.keys(hashes).length} hashed assets)${privBumpMsg}`);
 }
