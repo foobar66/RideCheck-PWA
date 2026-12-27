@@ -299,3 +299,105 @@ test("Hoofddashboard (10i.2): klik op tijdslot, focusherstel, ritduurwijziging, 
   assert.equal(res.rideHours, 5);
   assert.equal(res.storedDur, "5");
 });
+
+test("Hoofddashboard (10i.3): weer-, luchtkwaliteit-, regen-, moddertrend-, score-, wind-, route- en kledijkaarten behouden ID's, thema en edge cases", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = {
+      tr: (nl) => nl, trWeather: (s) => s, trEaqi: (s) => s, trPollenLvl: (s) => s, trPollenName: (s) => s,
+      trCompass: (c) => c, uvColor, uvLabel, aqLevelColor, pm25Label, pm10Label, ozoneLabel, pollenLevelColor,
+      formatRainMm, mudColor, scoreColor, scoreLabel, kmhToBft, escapeHtml
+    };
+    const depsEn = { ...depsNl, tr: (_nl, en) => en };
+
+    // 1) Air quality: light vs dark contrast + null/missing values
+    const aqLight = renderDashboardAirQualityHtml({
+      rideAq: { eaqi: 20, eaqi_label: "Goed", eaqi_color: "#4ade80", pollen_label: "Laag", pollen_color: "#4ade80", pollen_dominant: "gras", pm2_5: 8, pm10: null, ozone: 62.4, pollen: { grass: 10, birch: 0, alder: null, mugwort: 0, ragweed: 0 } },
+      isLight: true
+    }, depsNl);
+    const aqNone = renderDashboardAirQualityHtml({ rideAq: null, isLight: false }, depsNl);
+
+    // 2) Rain: drizzle hint, KMI station, incomplete bar
+    const rainHtml = renderDashboardRainHtml({
+      rainAhead: [{ label: "06-15 10:00", short: "09u-10u", mm: 0, inRide: true }, { label: "06-15 11:00", short: "10u-11u", mm: null, inRide: true }],
+      rainAheadTotal: 0, rainAheadSpan: 2, rainAheadComplete: false, maxRain: 1.5, rainAheadIcon: "☁️",
+      hm: "09:00", hUnit: "u", kmiObs: { station: "Ukkel <AWS>", precip_24h_mm: 1.2 },
+      rideRainTotal: 0, rideRainComplete: false, hasDrizzleHint: true, isEn: false
+    }, depsNl);
+
+    // 3) Mud trend: 0 days, 1 day, multi-day
+    const mtZero = renderDashboardMudTrendHtml({ mudTrend: { days: [] } }, depsNl);
+    const mtOne = renderDashboardMudTrendHtml({
+      mudTrend: { trendIcon: "➡️", trendText: "Stabiel", tonightRain: 0, days: [{ label: "Vandaag", date: "2026-06-15", shortDay: "ma", score: 25 }], surfaces: [{ label: "Zand", score: 15 }], advice: "" }
+    }, depsNl);
+    const mtMulti = renderDashboardMudTrendHtml({
+      mudTrend: { trendIcon: "📉", trendText: "Droogt op", tonightRain: 0.6, days: [{ label: "Vandaag", date: "2026-06-15", shortDay: "ma", score: 45 }, { label: "Morgen", date: "2026-06-16", shortDay: "di", score: 25 }], surfaces: [{ label: "Leem", score: 45 }], advice: "Wacht tot morgen" }
+    }, depsNl);
+
+    // 4) Weather + Scores (0 vs null score + soil_data_complete false)
+    const weatherHtml = renderDashboardWeatherHtml({
+      rideWeather: { icon: "⛅", text: "Half bewolkt" }, durLabel: "2u", rideTempLbl: "18.0°C",
+      minApparent: null, maxUv: 4.2, rideAvgHum: 65,
+      mudView: { soil_data_complete: false, soil_moisture: 0.34, score: 30, color: "#facc15" },
+      airQuality: aqLight, rainHtml, mudTrendHtml: mtMulti
+    }, depsNl);
+    const scoresHtml = renderDashboardScoresHtml({
+      offroadScore: 0, onroadScore: null, durLabel: "2u",
+      mudView: { score: 80, color: "#f87171" }, mudTr: { label: "Zware modder" },
+      offroadExplanation: "Te nat", asphalt: { color: "#4ade80", label: "Droog" }, onroadExplanation: "Onvolledig"
+    }, depsNl);
+
+    // 5) Route suggestions + Wind + Gear (incl. tyrePressureBtn)
+    const routesHtml = renderDashboardRouteSuggestionsHtml({
+      hasGarminRoutes: true, rideHours: 2, hUnit: "u", departCompass: "ZW",
+      suggestedOffroad: { route: { id: 99, type: "gravel", name: "Bos & <Heide>", distance_km: 42, elevation_m: 310, depart_compass: "ZW" } },
+      suggestedOnroad: null
+    }, depsNl);
+    const windHtml = renderDashboardWindHtml({
+      wind: { from_compass: "ZW", bft: 4, speed_kmh: 24, gusts_kmh: 48, max_gust_kmh: 48, depart_compass: "ZW", wind_shifted: false, has_return_forecast: false, summary: "Stevige wind", gust_warning: true, wind_shift_note: "" },
+      rideHours: 2, hUnit: "h", kmhUnit: "km/h", compassSvgHtml: "<svg/>", beaufortName: "Moderate breeze",
+      severeCheck: { text: "⛈️ Storm" }, chillCheck: null,
+      weatherPrefsEval: { ok: false, insufficient: false, reasons: ["wind > 3 Bft"] },
+      routeSuggestionsHtml: routesHtml
+    }, depsEn);
+    const gearHtml = renderDashboardGearHtml({
+      minApparent: 14.2, rideHours: 2, hUnit: "u",
+      gearSections: { clothing: ["🦺 Windgilet"], equipment: ["🛞 Bandendruk: 4.5 bar", "💡 Licht"], nutrition: ["💧 2 bidons"] }
+    }, depsNl);
+
+    ({ aqLight, aqNone, rainHtml, mtZero, mtOne, mtMulti, weatherHtml, scoresHtml, routesHtml, windHtml, gearHtml });
+  `);
+
+  // Verplichte DOM-ID's, selectors & gradient-ID's
+  assert.equal(res.aqNone.statBoxesHtml, "");
+  assert.ok(res.aqLight.statBoxesHtml.includes('color:#166534'), "Light theme gebruikt donkergroene contrastkleur");
+  assert.ok(res.aqLight.statBoxesHtml.includes('class="subtle-link-btn aq-toggle-btn" data-aq-panel="aqAirPanel" aria-expanded="false"'));
+  assert.ok(res.aqLight.panelsHtml.includes('id="aqAirPanel" hidden'));
+  assert.ok(res.aqLight.panelsHtml.includes('id="aqPollenPanel" hidden'));
+
+  assert.ok(res.rainHtml.includes('id="rainModelsBtn"'));
+  assert.ok(res.rainHtml.includes("Ukkel &lt;AWS&gt;"));
+  assert.ok(res.rainHtml.includes("🌦️ Mogelijk motregen"));
+  assert.ok(res.rainHtml.includes("· onvolledig"));
+
+  assert.equal(res.mtZero, "");
+  assert.ok(!res.mtOne.includes("<polyline"), "1 dag toont geen polyline");
+  assert.ok(res.mtMulti.includes('id="mudLineGrad"') && res.mtMulti.includes('id="mudAreaGrad"'));
+  assert.ok(res.mtMulti.includes("<polyline"));
+  assert.ok(res.mtMulti.includes("Vannacht"));
+
+  assert.ok(res.weatherHtml.includes("~34%"));
+  assert.ok(res.weatherHtml.includes("(schatting)"));
+
+  assert.ok(res.scoresHtml.includes('id="offroadInfoBtn"') && res.scoresHtml.includes('id="onroadInfoBtn"'));
+  assert.ok(res.scoresHtml.includes('<div class="big-score">0<span> / 100'), "Score 0 wordt als 0/100 getoond");
+  assert.ok(res.scoresHtml.includes('<div class="big-score">—<span> (2u)'), "Score null wordt als — getoond");
+
+  assert.ok(res.windHtml.includes('id="beaufortInfoBtn"'));
+  assert.ok(res.windHtml.includes('class="gpx-suggest-link" data-gpx-id="99"'));
+  assert.ok(res.windHtml.includes("Bos &amp; &lt;Heide&gt;"));
+  assert.ok(res.windHtml.includes("No forecast"));
+  assert.ok(res.windHtml.includes("Strong gusts"));
+
+  assert.ok(res.gearHtml.includes('id="tyrePressureBtn"'));
+  assert.ok(res.gearHtml.includes("Bandendruk ↗</button>"));
+});
