@@ -50,6 +50,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/", new Response("error", { status: 404 })],
     ["/theme.js", new Response("JS", { headers: { etag: '"static"' } })],
     ["/js/score-penalties.js", new Response("JS", { headers: { etag: '"penalties"' } })],
+    ["/js/score-caps.js", new Response("JS", { headers: { etag: '"caps"' } })],
   ]) {
     assert.equal(await request(path, async () => asset), asset);
   }
