@@ -1,15 +1,20 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-// Alleen de export-syntax wordt aangepast; alle functies komen uit de echte broncode.
-const source = readFileSync(new URL('../public/engine.js', import.meta.url), 'utf8');
+// Alleen de import/export-syntax wordt aangepast; alle functies komen uit de echte broncode.
+const rideWindowSource = readFileSync(new URL('../public/js/ride-window.js', import.meta.url), 'utf8')
+  .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, '');
+const source = readFileSync(new URL('../public/engine.js', import.meta.url), 'utf8')
+  .replace(/^import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["'];?\s*$/gm, '')
+  .replace(/^export\s+/gm, '');
 export function loadEngine(overrides = {}) {
   const context = vm.createContext({
     URL, URLSearchParams, AbortController, DOMException, setTimeout, clearTimeout,
     fetch: async () => { throw new Error('Onverwachte netwerkcall: voeg een mock toe'); },
     ...overrides,
   });
-  vm.runInContext(source.replace(/^export\s+/gm, ''), context, { filename: 'public/engine.js' });
+  vm.runInContext(rideWindowSource, context, { filename: 'public/js/ride-window.js' });
+  vm.runInContext(source, context, { filename: 'public/engine.js' });
   return context;
 }
 export const plain = value => JSON.parse(JSON.stringify(value));

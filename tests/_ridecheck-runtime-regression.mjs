@@ -8,7 +8,8 @@ import { loadEngine } from "./engine.mjs";
 export const NOW = Date.parse("2026-06-15T07:00:00Z");
 export const scorePenaltiesSource = readFileSync(new URL("../public/js/score-penalties.js", import.meta.url), "utf8");
 export const scoreCapsSource = readFileSync(new URL("../public/js/score-caps.js", import.meta.url), "utf8");
-export const rideWindowSource = readFileSync(new URL("../public/js/ride-window.js", import.meta.url), "utf8");
+export const rideWindowSource = readFileSync(new URL("../public/js/ride-window.js", import.meta.url), "utf8")
+  .replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, "");
 export const rideRainSource = readFileSync(new URL("../public/js/ride-rain.js", import.meta.url), "utf8");
 export const weatherExtremesSource = readFileSync(new URL("../public/js/weather-extremes.js", import.meta.url), "utf8");
 export const asphaltSource = readFileSync(new URL("../public/js/asphalt.js", import.meta.url), "utf8");

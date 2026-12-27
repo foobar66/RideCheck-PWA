@@ -10,7 +10,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 const PRIVATE_HTML = path.resolve(__dirname, "../../index.html");
 
-const engineSrc = fs.readFileSync(path.join(PUBLIC_DIR, "engine.js"), "utf8");
+const engineSrc =
+  fs.readFileSync(path.join(PUBLIC_DIR, "js", "ride-window.js"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(PUBLIC_DIR, "engine.js"), "utf8");
 
 function extractFn(src, name) {
   const m = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`).exec(src);

@@ -39,14 +39,25 @@ for (const target of targets) {
   const inlineScripts = extractScriptTags(html)
     .filter(({ attrs, body }) => !/\bsrc=/i.test(attrs) && body.trim().length > 0)
     .map(({ body }) => body);
+  const scriptEntries = extractScriptTags(html)
+    .map(({ attrs, body }) => {
+      const srcMatch = attrs.match(/\bsrc="(\/[^"]+)"/i);
+      const isModule = /\btype="module"/i.test(attrs);
+      const code = srcMatch ? fs.readFileSync(path.join(path.dirname(target.htmlPath), srcMatch[1].slice(1)), "utf8") : body;
+      return { isModule, code };
+    })
+    .filter(({ code }) => code.trim().length > 0);
   const scripts = loadFrontendScripts(target.htmlPath);
   const fullJs = scripts.join("\n");
 
   test(`[${target.name}] External scripts (no inline JS) and Service Worker have valid JS syntax`, () => {
     assert.equal(inlineScripts.length, 0, "expected no inline <script> blocks (strict CSP)");
-    assert.ok(scripts.length >= 1, "expected at least one local <script src=\"/...\">");
-    for (const sc of scripts) {
-      assert.doesNotThrow(() => new Function(sc), "script syntax error");
+    assert.ok(scriptEntries.length >= 1, "expected at least one local <script src=\"/...\">");
+    for (const { isModule, code } of scriptEntries) {
+      const checkable = isModule
+        ? code.replace(/^import\s*\{[\s\S]*?\}\s*from\s*["'][^"']+["'];?\s*$/gm, "").replace(/^export\s*\{[\s\S]*?\};?\s*$/gm, "")
+        : code;
+      assert.doesNotThrow(() => new Function(checkable), "script syntax error");
     }
     const swSrc = fs.readFileSync(target.swPath, "utf8");
     assert.doesNotThrow(() => new Function(swSrc), "sw.js syntax error");

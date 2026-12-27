@@ -330,3 +330,33 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
 function getRideEndTime(loc, startIdx, durationHours) {
   return computeRideEndTime(loc?.slots, startIdx, durationHours, loc?.timezone || "Europe/Brussels");
 }
+
+if (typeof globalThis !== "undefined") {
+  Object.assign(globalThis, {
+    parseSlotTimeParts,
+    resolveSlotUtcInstants,
+    stepHourlyUtcCandidates,
+    isNextHourlySlot,
+    hasContiguousWindow,
+    resolveStartUtcCandidates,
+    resolveHourlyTimesUtc,
+    findMatchingNowSlot,
+    utcMsToLocalParts,
+    computeRideEndTime,
+    getRideEndTime,
+  });
+}
+
+export {
+  parseSlotTimeParts,
+  resolveSlotUtcInstants,
+  stepHourlyUtcCandidates,
+  isNextHourlySlot,
+  hasContiguousWindow,
+  resolveStartUtcCandidates,
+  resolveHourlyTimesUtc,
+  findMatchingNowSlot,
+  utcMsToLocalParts,
+  computeRideEndTime,
+  getRideEndTime,
+};

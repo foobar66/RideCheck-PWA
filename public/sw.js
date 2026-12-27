@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v324";
-const APP_VERSION = "v324";
+const CACHE_NAME = "ridecheck-public-v325";
+const APP_VERSION = "v325";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -40,7 +40,7 @@ const ASSET_HASHES = {
   "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
   "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
-  "/js/ride-window.js": "38279634ce2f12e3119086fea07122ecd4cb2635db392b19cb88bb6ca83ca2a4",
+  "/js/ride-window.js": "12fdbd35223de290f9ec35ee321530ee96ad3142d441c26d7837b5a7c647041c",
   "/js/ride-rain.js": "7057a88ba140bb51dd090cb49d8820f96eac4aa1196d9412bd385ae0b22f8774",
   "/js/weather-extremes.js": "7f71b326079b4987100597cefbc8ef99b36da30cc7226be628fabf1326a0194e",
   "/js/asphalt.js": "4fa305a4eef1f094130ec4c87a7b8f79eac21fabb7871dda5ca6355cfaf7f36a",
@@ -61,8 +61,8 @@ const ASSET_HASHES = {
   "/js/gpx-modal-view.js": "dd5e47c887d3b0a1243c93a1878cdb8ab67bd15bef476cce29a3305c7817d349",
   "/js/dashboard-view.js": "7be17201b08679ab0d7f1c0d540e361719cb3e9048cda4c13b907210a47446f1",
   "/app.js": "91748c14d844a13a1ca7c3b10201c2f17458824e6a4de69d3d3193511cabb4b4",
-  "/engine.js": "805c758a7154b6eec69dcc2af8c0075745ecf86b9e0043193e60305cda2645d6",
-  "/engine.js?v=100": "805c758a7154b6eec69dcc2af8c0075745ecf86b9e0043193e60305cda2645d6",
+  "/engine.js": "d9f1eeddfca0359ac69278b16c4728fe1c75037c0e2ebe202d6ea8b0924d71bd",
+  "/engine.js?v=100": "d9f1eeddfca0359ac69278b16c4728fe1c75037c0e2ebe202d6ea8b0924d71bd",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",
