@@ -99,6 +99,7 @@ for (const target of targets) {
         "formatRainMm",
         "computeAsphaltDrying",
         "classifyAsphalt",
+        "computeAsphaltMetrics",
         "buildAsphaltPresentation",
         "computeAsphaltStatus",
         "computeModelUncertaintyPenalty",

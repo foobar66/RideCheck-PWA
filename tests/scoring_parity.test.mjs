@@ -63,6 +63,7 @@ function loadFrontendHarness(htmlPath) {
       "hasContiguousWindow",
       "computeAsphaltDrying",
       "classifyAsphalt",
+      "computeAsphaltMetrics",
       "buildAsphaltPresentation",
       "computeAsphaltStatus",
       "getRideAsphaltSummary",

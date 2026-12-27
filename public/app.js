@@ -1660,65 +1660,20 @@
      }
 
      function computeAsphaltStatus(slot) {
-       // 1. Invoer valideren & normaliseren
-       const finNum = (v, fb) => (typeof v === "number" && Number.isFinite(v) ? v : fb);
-       const hasPrecipNow = typeof slot?.precip_mm === "number" && Number.isFinite(slot.precip_mm);
-       const hasRecentRain = (typeof slot?.mud?.rain_3h_mm === "number" && Number.isFinite(slot.mud.rain_3h_mm))
-         || (typeof slot?.mud?.rain_6h_mm === "number" && Number.isFinite(slot.mud.rain_6h_mm))
-         || (typeof slot?.mud?.rain_24h_mm === "number" && Number.isFinite(slot.mud.rain_24h_mm));
-       const pNow = finNum(slot?.precip_mm, 0);
-       const r3 = finNum(slot?.mud?.rain_3h_mm, 0);
-       const r6 = finNum(slot?.mud?.rain_6h_mm, 0);
-       const r12 = finNum(slot?.mud?.rain_12h_mm, finNum(slot?.mud?.rain_24h_mm, 0));
-       const r24 = finNum(slot?.mud?.rain_24h_mm, 0);
-       const temp = finNum(slot?.temp_c, 10);
-       const hum = finNum(slot?.humidity_pct, 70);
-       const solar = finNum(slot?.solar_wm2, 0);
-       const wind = finNum(slot?.wind?.speed_kmh, 0);
-       const vis = finNum(slot?.visibility_m, 10000);
-       const rawWmo = slot?.weather?.code;
-       const wmo = (typeof rawWmo === "number" && Number.isFinite(rawWmo)) ? rawWmo : -1;
-       const heavyDrizzle = wmo === 53 || wmo === 55 || wmo === 56 || wmo === 57;
-       const lightDrizzle = wmo === 51;
-
-       // 2. Droogcapaciteit en restvocht
-       const {
-         solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6
-       } = computeAsphaltDrying({ solar, wind, temp, hum, r3, r6 });
-
-       // 3. Wegdekclassificatie (exclusief mist)
-       const { level, roadPenalty, wetness, reason } = classifyAsphalt({
-         pNow, r3, r6, r12, r24,
-         effR3, effR6,
-         temp, hum, solar, wind,
-         heavyDrizzle, lightDrizzle,
-         hasPrecipNow, hasRecentRain
-       });
-
-       // 4. Miststraf berekenen
-       const fogPenalty = vis < 500 ? 12 : vis < 1000 ? 6 : 0;
-
-       // 5. Presentatieteksten, label, kleur en trigger opbouwen
+       const m = computeAsphaltMetrics(slot);
        const { label, color, note, trigger } = buildAsphaltPresentation({
-         level, roadPenalty, reason,
-         pNow, r3, r6, r12, r24, effR3, effR6,
-         temp, hum, solar, wind, vis, wmo,
-         heavyDrizzle
+         ...m.breakdown,
+         level: m.level,
+         heavyDrizzle: m.heavyDrizzle
        });
-
-       // 6. Resultaat samenstellen
        return {
-         level,
-         penalty: roadPenalty + fogPenalty,
-         wetness,
+         level: m.level,
+         penalty: m.penalty,
+         wetness: m.wetness,
          label,
          color,
          note,
-         breakdown: {
-           pNow, r3, r6, r12, r24, temp, hum, solar, wind, vis, wmo,
-           solarTerm, windTerm, tempFactor, humFactor, dryRate, effR3, effR6,
-           fogPenalty, roadPenalty, reason, trigger
-         }
+         breakdown: { ...m.breakdown, trigger }
        };
      }
 

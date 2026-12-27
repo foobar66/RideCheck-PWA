@@ -1782,3 +1782,34 @@ test("step 7h.4a: remaining dry daylight hours enforce hourly UTC continuity acr
   });
   assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-10-25", 20 * 60)'), 1);
 });
+
+test("step 8e.2: computeAsphaltMetrics isolates pure validation, drying, classification, and fog penalty", () => {
+  const app = loadAppRuntime();
+  // 1. r12 fallback to r24, heavyDrizzle flag, fog penalty separation, and no trigger in pure metrics
+  const m = app.run(`computeAsphaltMetrics({
+    precip_mm: 0,
+    temp_c: 0.8,
+    humidity_pct: 80,
+    solar_wm2: 50,
+    wind: { speed_kmh: 10 },
+    visibility_m: 400,
+    weather: { code: 53 },
+    mud: { rain_3h_mm: 0, rain_6h_mm: 0, rain_24h_mm: 1.7 }
+  })`);
+  assert.equal(m.level, "icy");
+  assert.equal(m.heavyDrizzle, true);
+  assert.equal(m.breakdown.roadPenalty, 55);
+  assert.equal(m.breakdown.fogPenalty, 12);
+  assert.equal(m.penalty, 67);
+  assert.equal(m.wetness, 90);
+  assert.equal(m.breakdown.reason, "icyDrizzle");
+  assert.equal(m.breakdown.r12, 1.7, "r12 falls back to r24 when rain_12h_mm is omitted");
+  assert.equal("trigger" in m.breakdown, false, "trigger belongs strictly to presentation layer");
+
+  // 2. Missing precip & recent rain -> unknown with safe numeric defaults
+  const unk = app.run("computeAsphaltMetrics({ temp_c: 15, humidity_pct: 60, solar_wm2: 200, wind: { speed_kmh: 12 }, mud: {} })");
+  assert.equal(unk.level, "unknown");
+  assert.equal(unk.penalty, 0);
+  assert.equal(unk.breakdown.reason, "missingData");
+  assert.equal(unk.breakdown.wmo, -1);
+});
