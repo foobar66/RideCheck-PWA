@@ -710,50 +710,97 @@ for (const target of targets) {
   });
 
   test(`[${target.name}] 3-way §5.2 road surface parity: classifyAsphalt ↔ slotAsphaltPenalty ↔ computeOnroadScore`, () => {
-    const cases = [
-      // Dry baseline & fog
-      { label: "dry", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 10000, wmo: 1 },
-      { label: "dry+fog<500", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 400, wmo: 45 },
-      { label: "dry+fog<1000", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 800, wmo: 45 },
-      // Ice (-55) triggers
-      { label: "icy-p", p: 0.05, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 70, s: 100, w: 10, vis: 10000, wmo: 3 },
-      { label: "icy-effR3", p: 0, r3: 0.2, r6: 0.2, r12: 0.2, r24: 0.2, t: 1, h: 80, s: 0, w: 5, vis: 10000, wmo: 3 },
-      { label: "icy-hum90", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 90, s: 100, w: 10, vis: 10000, wmo: 3 },
-      { label: "icy-lightDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 80, s: 100, w: 10, vis: 10000, wmo: 51 },
-      { label: "icy-heavyDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 75, s: 100, w: 10, vis: 10000, wmo: 53 },
-      // Puddles (-40) triggers
-      { label: "puddles-p", p: 0.5, r3: 0.5, r6: 0.5, r12: 0.5, r24: 0.5, t: 15, h: 80, s: 100, w: 10, vis: 10000, wmo: 61 },
-      { label: "puddles-effR3", p: 0, r3: 1.5, r6: 1.5, r12: 1.5, r24: 1.5, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
-      { label: "puddles-effR6", p: 0, r3: 0, r6: 3.0, r12: 3.0, r24: 3.0, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
-      // Wet (-32) triggers
-      { label: "wet-p", p: 0.1, r3: 0.1, r6: 0.1, r12: 0.1, r24: 0.1, t: 15, h: 80, s: 100, w: 10, vis: 10000, wmo: 61 },
-      { label: "wet-heavyDrizzle-h85", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 85, s: 100, w: 10, vis: 10000, wmo: 53 },
-      { label: "wet-hum93-r6", p: 0, r3: 0, r6: 0.4, r12: 0.4, r24: 0.4, t: 9, h: 93, s: 250, w: 10, vis: 10000, wmo: 3 },
-      { label: "wet-hum93-r12", p: 0, r3: 0, r6: 0, r12: 1.0, r24: 1.0, t: 9, h: 93, s: 250, w: 10, vis: 10000, wmo: 3 },
-      { label: "wet-r24-5", p: 0, r3: 0, r6: 0, r12: 0, r24: 5.0, t: 9, h: 78, s: 250, w: 10, vis: 10000, wmo: 3 },
-      { label: "wet-r24-3", p: 0, r3: 0, r6: 0, r12: 0, r24: 3.0, t: 5, h: 82, s: 250, w: 10, vis: 10000, wmo: 3 },
-      // Damp (-14) triggers
-      { label: "damp14-effR6", p: 0, r3: 0, r6: 0.35, r12: 0.35, r24: 0.35, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
-      { label: "damp14-heavyDrizzle-h84", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 84, s: 100, w: 10, vis: 10000, wmo: 55 },
-      { label: "damp14-lightDrizzle-h88", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 88, s: 100, w: 10, vis: 10000, wmo: 51 },
-      { label: "damp14-r6", p: 0, r3: 0, r6: 0.4, r12: 0.4, r24: 0.4, t: 11, h: 82, s: 250, w: 12, vis: 10000, wmo: 3 },
-      { label: "damp14-r12", p: 0, r3: 0, r6: 0, r12: 0.8, r24: 0.8, t: 9, h: 85, s: 250, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp14-hum93-r24", p: 0, r3: 0, r6: 0, r12: 0, r24: 2.0, t: 14, h: 93, s: 90, w: 10, vis: 10000, wmo: 3 },
-      // Residual damp (-10) triggers & just-below-threshold boundaries
-      { label: "damp10-p", p: 0.05, r3: 0.05, r6: 0.05, r12: 0.05, r24: 0.05, t: 15, h: 70, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-lightDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 70, s: 200, w: 10, vis: 10000, wmo: 51 },
-      { label: "damp10-r12", p: 0, r3: 0, r6: 0, r12: 0.4, r24: 0.4, t: 11, h: 78, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-r24-0.8", p: 0, r3: 0, r6: 0, r12: 0, r24: 0.8, t: 9, h: 85, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-r24-1.5", p: 0, r3: 0, r6: 0, r12: 0, r24: 1.5, t: 7, h: 65, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-r24-2.0", p: 0, r3: 0, r6: 0, r12: 0, r24: 2.0, t: 11, h: 72, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-r24-4.0", p: 0, r3: 0, r6: 0, r12: 0, r24: 4.0, t: 9, h: 55, s: 200, w: 10, vis: 10000, wmo: 3 },
-      { label: "damp10-dew-r24-0.2", p: 0, r3: 0, r6: 0, r12: 0, r24: 0.2, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
-      { label: "damp10-dew-r12-0.1", p: 0, r3: 0, r6: 0, r12: 0.1, r24: 0.1, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
-      { label: "damp10-dew-h97-calm", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 97, s: 50, w: 11, vis: 10000, wmo: 3 },
-      { label: "dry-just-below-dew", p: 0, r3: 0, r6: 0, r12: 0.09, r24: 0.19, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
+    const base = { p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 10000, wmo: 1 };
+    const mk = (overrides) => ({ ...base, ...overrides });
+
+    // Isolated on/off boundary pairs for EVERY drying, fog, and §5.2 road-surface comparison
+    // (catches both stricter and looser threshold shifts in any of the 3 JS implementations)
+    const pairs = [
+      // Drying factors (solar, wind, temp, hum) observed via effR6 >= 0.2 boundary
+      ["dry-solar-220", mk({ t: 20, h: 60, w: 0, r6: 0.7, s: 220 }), 0, mk({ t: 20, h: 60, w: 0, r6: 0.7, s: 219.9 }), 10],
+      ["dry-solar-100", mk({ t: 20, h: 60, w: 0, r6: 0.3, s: 100 }), 0, mk({ t: 20, h: 60, w: 0, r6: 0.3, s: 99.9 }), 10],
+      ["dry-wind-18", mk({ t: 20, h: 60, s: 0, r6: 0.48, w: 18 }), 0, mk({ t: 20, h: 60, s: 0, r6: 0.48, w: 17.9 }), 10],
+      ["dry-wind-10", mk({ t: 20, h: 60, s: 0, r6: 0.22, w: 10 }), 0, mk({ t: 20, h: 60, s: 0, r6: 0.22, w: 9.9 }), 10],
+      ["dry-temp-5", mk({ s: 250, w: 0, h: 60, r6: 0.45, t: 4.9 }), 10, mk({ s: 250, w: 0, h: 60, r6: 0.45, t: 5.0 }), 0],
+      ["dry-temp-10", mk({ s: 250, w: 0, h: 60, r6: 0.65, t: 9.9 }), 10, mk({ s: 250, w: 0, h: 60, r6: 0.65, t: 10.0 }), 0],
+      ["dry-temp-16", mk({ s: 250, w: 0, h: 60, r6: 0.9, t: 15.9 }), 10, mk({ s: 250, w: 0, h: 60, r6: 0.9, t: 16.0 }), 0],
+      ["dry-hum-95", mk({ s: 250, w: 20, t: 20, r6: 0.25, h: 95 }), 10, mk({ s: 250, w: 20, t: 20, r6: 0.25, h: 94.9 }), 0],
+      ["dry-hum-90", mk({ s: 250, w: 0, t: 20, r6: 0.35, h: 90 }), 10, mk({ s: 250, w: 0, t: 20, r6: 0.35, h: 89.9 }), 0],
+      ["dry-hum-82", mk({ s: 250, w: 0, t: 20, r6: 0.6, h: 82 }), 10, mk({ s: 250, w: 0, t: 20, r6: 0.6, h: 81.9 }), 0],
+      ["dry-hum-72", mk({ s: 250, w: 0, t: 20, r6: 0.85, h: 72 }), 10, mk({ s: 250, w: 0, t: 20, r6: 0.85, h: 71.9 }), 0],
+      // Fog thresholds
+      ["fog-500", mk({ vis: 499 }), 12, mk({ vis: 500 }), 6],
+      ["fog-1000", mk({ vis: 999 }), 6, mk({ vis: 1000 }), 0],
+      // Ice (-55)
+      ["icy-temp-1", mk({ t: 1.0, h: 90 }), 55, mk({ t: 1.01, h: 90 }), 0],
+      ["icy-p-0.05", mk({ t: 1.0, h: 70, p: 0.05 }), 55, mk({ t: 1.0, h: 70, p: 0.049 }), 0],
+      ["icy-effR3-0.15", mk({ t: 1.0, h: 70, s: 0, w: 0, r3: 0.15 }), 55, mk({ t: 1.0, h: 70, s: 0, w: 0, r3: 0.149 }), 10],
+      ["icy-effR6-0.3", mk({ t: 1.0, h: 70, s: 0, w: 0, r6: 0.3 }), 55, mk({ t: 1.0, h: 70, s: 0, w: 0, r6: 0.299 }), 10],
+      ["icy-hum-90", mk({ t: 1.0, h: 90 }), 55, mk({ t: 1.0, h: 89.9 }), 0],
+      ["icy-lightDrizzle", mk({ t: 1.0, h: 70, wmo: 51 }), 55, mk({ t: 1.0, h: 70, wmo: 3 }), 0],
+      ["icy-heavyDrizzle", mk({ t: 1.0, h: 70, wmo: 53 }), 55, mk({ t: 1.0, h: 70, wmo: 3 }), 0],
+      // Puddles (-40)
+      ["puddles-p-0.5", mk({ p: 0.5 }), 40, mk({ p: 0.49 }), 32],
+      ["puddles-effR3-1.5", mk({ s: 0, w: 0, r3: 1.5 }), 40, mk({ s: 0, w: 0, r3: 1.49 }), 32],
+      ["puddles-effR6-3.0", mk({ s: 0, w: 0, r6: 3.0 }), 40, mk({ s: 0, w: 0, r6: 2.99 }), 32],
+      // Wet (-32)
+      ["wet-p-0.1", mk({ p: 0.1 }), 32, mk({ p: 0.09 }), 10],
+      ["wet-effR3-0.3", mk({ s: 0, w: 0, r3: 0.3 }), 32, mk({ s: 0, w: 0, r3: 0.29 }), 10],
+      ["wet-effR6-1.0", mk({ s: 0, w: 0, r6: 1.0 }), 32, mk({ s: 0, w: 0, r6: 0.99 }), 14],
+      ["wet-heavyDrizzle-h85", mk({ wmo: 53, h: 85 }), 32, mk({ wmo: 53, h: 84.9 }), 14],
+      ["wet-hum93-hum", mk({ h: 93, t: 9.9, r12: 1.0, s: 150, w: 0 }), 32, mk({ h: 92.9, t: 9.9, r12: 1.0, s: 150, w: 0 }), 14],
+      ["wet-hum93-temp", mk({ h: 93, t: 9.9, r12: 1.0, s: 150, w: 0 }), 32, mk({ h: 93, t: 10.0, r12: 1.0, s: 150, w: 0 }), 10],
+      ["wet-hum93-r6", mk({ h: 93, t: 9.9, r6: 0.4, s: 250, w: 20 }), 32, mk({ h: 93, t: 9.9, r6: 0.39, s: 250, w: 20 }), 10],
+      ["wet-hum93-r12", mk({ h: 93, t: 9.9, r12: 1.0, s: 150, w: 0 }), 32, mk({ h: 93, t: 9.9, r12: 0.99, s: 150, w: 0 }), 14],
+      ["wet-r24-5-r24", mk({ r24: 5.0, t: 9.9, h: 78, s: 200 }), 32, mk({ r24: 4.99, t: 9.9, h: 78, s: 200 }), 10],
+      ["wet-r24-5-temp", mk({ r24: 5.0, t: 9.9, h: 78, s: 200 }), 32, mk({ r24: 5.0, t: 10.0, h: 78, s: 200 }), 10],
+      ["wet-r24-5-hum", mk({ r24: 5.0, t: 9.9, h: 78, s: 200 }), 32, mk({ r24: 5.0, t: 9.9, h: 77.9, s: 200 }), 10],
+      ["wet-r24-3-r24", mk({ r24: 3.0, t: 5.9, h: 82, s: 200 }), 32, mk({ r24: 2.99, t: 5.9, h: 82, s: 200 }), 10],
+      ["wet-r24-3-temp", mk({ r24: 3.0, t: 5.9, h: 82, s: 200 }), 32, mk({ r24: 3.0, t: 6.0, h: 82, s: 200 }), 10],
+      ["wet-r24-3-hum", mk({ r24: 3.0, t: 5.9, h: 82, s: 200 }), 32, mk({ r24: 3.0, t: 5.9, h: 81.9, s: 200 }), 10],
+      // Damp (-14)
+      ["damp14-effR6-0.35", mk({ s: 0, w: 0, t: 15, h: 70, r6: 0.35 }), 14, mk({ s: 0, w: 0, t: 15, h: 70, r6: 0.349 }), 10],
+      ["damp14-heavyDrizzle", mk({ wmo: 55, h: 70 }), 14, mk({ wmo: 3, h: 70 }), 0],
+      ["damp14-lightDrizzle-h88", mk({ wmo: 51, h: 88 }), 14, mk({ wmo: 51, h: 87.9 }), 10],
+      ["damp14-r6-r6", mk({ r6: 0.4, h: 82, t: 11.9, s: 250, w: 0 }), 14, mk({ r6: 0.39, h: 82, t: 11.9, s: 250, w: 0 }), 0],
+      ["damp14-r6-hum", mk({ r6: 0.4, h: 82, t: 11.9, s: 250, w: 0 }), 14, mk({ r6: 0.4, h: 81.9, t: 11.9, s: 250, w: 0 }), 0],
+      ["damp14-r6-temp", mk({ r6: 0.4, h: 82, t: 11.9, s: 250, w: 0 }), 14, mk({ r6: 0.4, h: 82, t: 12.0, s: 250, w: 0 }), 0],
+      ["damp14-r12-r12", mk({ r12: 0.8, t: 9.9, h: 85, s: 200 }), 14, mk({ r12: 0.79, t: 9.9, h: 85, s: 200 }), 10],
+      ["damp14-r12-temp", mk({ r12: 0.8, t: 9.9, h: 85, s: 200 }), 14, mk({ r12: 0.8, t: 10.0, h: 85, s: 200 }), 10],
+      ["damp14-r12-hum", mk({ r12: 0.8, t: 9.9, h: 85, s: 200 }), 14, mk({ r12: 0.8, t: 9.9, h: 84.9, s: 200 }), 10],
+      ["damp14-hum93-hum", mk({ h: 93, s: 99, t: 15, r12: 0.6 }), 14, mk({ h: 92.9, s: 99, t: 15, r12: 0.6 }), 0],
+      ["damp14-hum93-solar", mk({ h: 93, s: 99, t: 15, r12: 0.6 }), 14, mk({ h: 93, s: 100, t: 15, r12: 0.6 }), 0],
+      ["damp14-hum93-r6", mk({ h: 93, s: 99, t: 15, w: 20, r6: 0.2 }), 14, mk({ h: 93, s: 99, t: 15, w: 20, r6: 0.19 }), 0],
+      ["damp14-hum93-r12", mk({ h: 93, s: 99, t: 15, r12: 0.6 }), 14, mk({ h: 93, s: 99, t: 15, r12: 0.59 }), 0],
+      ["damp14-hum93-r24", mk({ h: 93, s: 99, t: 15, r24: 2.0 }), 14, mk({ h: 93, s: 99, t: 15, r24: 1.99 }), 0],
+      // Residual damp (-10)
+      ["damp10-p-0.05", mk({ p: 0.05 }), 10, mk({ p: 0.049 }), 0],
+      ["damp10-effR3-0.1", mk({ s: 0, w: 0, r3: 0.1 }), 10, mk({ s: 0, w: 0, r3: 0.099 }), 0],
+      ["damp10-effR6-0.2", mk({ s: 0, w: 0, r6: 0.2 }), 10, mk({ s: 0, w: 0, r6: 0.199 }), 0],
+      ["damp10-lightDrizzle", mk({ wmo: 51, h: 70 }), 10, mk({ wmo: 3, h: 70 }), 0],
+      ["damp10-r12-r12", mk({ r12: 0.4, t: 11.9, h: 78 }), 10, mk({ r12: 0.39, t: 11.9, h: 78 }), 0],
+      ["damp10-r12-temp", mk({ r12: 0.4, t: 11.9, h: 78 }), 10, mk({ r12: 0.4, t: 12.0, h: 78 }), 0],
+      ["damp10-r12-hum", mk({ r12: 0.4, t: 11.9, h: 78 }), 10, mk({ r12: 0.4, t: 11.9, h: 77.9 }), 0],
+      ["damp10-r24-0.8-r24", mk({ r24: 0.8, t: 9.9, h: 85 }), 10, mk({ r24: 0.79, t: 9.9, h: 85 }), 0],
+      ["damp10-r24-0.8-temp", mk({ r24: 0.8, t: 9.9, h: 85 }), 10, mk({ r24: 0.8, t: 10.0, h: 85 }), 0],
+      ["damp10-r24-0.8-hum", mk({ r24: 0.8, t: 9.9, h: 85 }), 10, mk({ r24: 0.8, t: 9.9, h: 84.9 }), 0],
+      ["damp10-r24-1.5-r24", mk({ r24: 1.5, t: 7.9, h: 65 }), 10, mk({ r24: 1.49, t: 7.9, h: 65 }), 0],
+      ["damp10-r24-1.5-temp", mk({ r24: 1.5, t: 7.9, h: 65 }), 10, mk({ r24: 1.5, t: 8.0, h: 65 }), 0],
+      ["damp10-r24-1.5-hum", mk({ r24: 1.5, t: 7.9, h: 65 }), 10, mk({ r24: 1.5, t: 7.9, h: 64.9 }), 0],
+      ["damp10-r24-2.0-r24", mk({ r24: 2.0, t: 11.9, h: 72 }), 10, mk({ r24: 1.99, t: 11.9, h: 72 }), 0],
+      ["damp10-r24-2.0-temp", mk({ r24: 2.0, t: 11.9, h: 72 }), 10, mk({ r24: 2.0, t: 12.0, h: 72 }), 0],
+      ["damp10-r24-2.0-hum", mk({ r24: 2.0, t: 11.9, h: 72 }), 10, mk({ r24: 2.0, t: 11.9, h: 71.9 }), 0],
+      ["damp10-r24-4.0-r24", mk({ r24: 4.0, t: 9.9, h: 50 }), 10, mk({ r24: 3.99, t: 9.9, h: 50 }), 0],
+      ["damp10-r24-4.0-temp", mk({ r24: 4.0, t: 9.9, h: 50 }), 10, mk({ r24: 4.0, t: 10.0, h: 50 }), 0],
+      ["damp10-dew-hum95", mk({ h: 95, s: 79, t: 15, r24: 0.2, w: 12 }), 10, mk({ h: 94.9, s: 79, t: 15, r24: 0.2, w: 12 }), 0],
+      ["damp10-dew-solar80", mk({ h: 95, s: 79, t: 15, r24: 0.2, w: 12 }), 10, mk({ h: 95, s: 80, t: 15, r24: 0.2, w: 12 }), 0],
+      ["damp10-dew-r24", mk({ h: 95, s: 79, t: 15, r24: 0.2, w: 12 }), 10, mk({ h: 95, s: 79, t: 15, r24: 0.19, w: 12 }), 0],
+      ["damp10-dew-r12", mk({ h: 95, s: 79, t: 15, r12: 0.1, w: 12 }), 10, mk({ h: 95, s: 79, t: 15, r12: 0.09, w: 12 }), 0],
+      ["damp10-dew-hum97", mk({ h: 97, s: 79, t: 15, w: 11.9 }), 10, mk({ h: 96.9, s: 79, t: 15, w: 11.9 }), 0],
+      ["damp10-dew-wind12", mk({ h: 97, s: 79, t: 15, w: 11.9 }), 10, mk({ h: 97, s: 79, t: 15, w: 12.0 }), 0],
     ];
 
-    for (const c of cases) {
+    const checkCase = (label, c, expectedPen = null) => {
       const slot = {
         time: "2026-06-15T12:00",
         precip_mm: c.p,
@@ -768,7 +815,10 @@ for (const target of targets) {
 
       const metrics = fe.computeAsphaltMetrics(slot);
       const slotPen = en.slotAsphaltPenalty(slot);
-      assert.equal(slotPen, metrics.penalty, `${c.label}: slotAsphaltPenalty vs computeAsphaltMetrics`);
+      assert.equal(slotPen, metrics.penalty, `${label}: slotAsphaltPenalty vs computeAsphaltMetrics`);
+      if (expectedPen !== null) {
+        assert.equal(metrics.penalty, expectedPen, `${label}: expected penalty ${expectedPen}`);
+      }
 
       const roadPenalty = metrics.breakdown.roadPenalty;
       const fogPenalty = metrics.breakdown.fogPenalty;
@@ -784,7 +834,47 @@ for (const target of targets) {
       expected = Math.max(0, Math.min(100, expected));
 
       const actual = en.computeOnroadScore(c.p, c.r3, c.r6, c.r12, c.r24, c.t, c.h, c.s, c.w, false, c.vis, 0, 0, c.wmo);
-      assert.equal(actual, expected, `${c.label}: computeOnroadScore vs classifyAsphalt (roadPen=${roadPenalty})`);
+      assert.equal(actual, expected, `${label}: computeOnroadScore vs classifyAsphalt (roadPen=${roadPenalty})`);
+      return metrics.penalty;
+    };
+
+    for (const [label, onCase, onPen, offCase, offPen] of pairs) {
+      assert.notEqual(onPen, offPen, `${label}: boundary pair must cross a penalty boundary`);
+      checkCase(`${label}[on]`, onCase, onPen);
+      checkCase(`${label}[off]`, offCase, offPen);
+      // Also verify with dense fog (vis=400, -12) so -10 vs -14 stays distinguishable below the 79 cap in computeOnroadScore
+      if (onCase.vis === 10000 && offCase.vis === 10000) {
+        checkCase(`${label}[on+fog]`, { ...onCase, vis: 400 }, onPen + 12);
+        checkCase(`${label}[off+fog]`, { ...offCase, vis: 400 }, offPen + 12);
+      }
+    }
+    // Active rain cap boundary (0.19 vs 0.20 mm)
+    checkCase("rain-cap-0.19", mk({ p: 0.19, r3: 0.19, r6: 0.19, r12: 0.19, r24: 0.19, t: 20, h: 50, s: 300, w: 5, wmo: 3 }), 32);
+    checkCase("rain-cap-0.20", mk({ p: 0.2, r3: 0.2, r6: 0.2, r12: 0.2, r24: 0.2, t: 20, h: 50, s: 300, w: 5, wmo: 3 }), 32);
+
+    // Deterministic seeded sweep over boundary-adjacent values (4,000 combinations)
+    let seed = 0x52494445;
+    const pick = (arr) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return arr[seed % arr.length];
+    };
+    const pVals = [0, 0.049, 0.05, 0.09, 0.1, 0.19, 0.2, 0.49, 0.5];
+    const r3Vals = [0, 0.09, 0.1, 0.149, 0.15, 0.29, 0.3, 1.49, 1.5];
+    const r6Vals = [0, 0.19, 0.2, 0.299, 0.3, 0.349, 0.35, 0.39, 0.4, 0.99, 1.0, 2.99, 3.0];
+    const r12Vals = [0, 0.09, 0.1, 0.39, 0.4, 0.59, 0.6, 0.79, 0.8, 0.99, 1.0];
+    const r24Vals = [0, 0.19, 0.2, 0.49, 0.5, 0.79, 0.8, 1.49, 1.5, 1.99, 2.0, 2.99, 3.0, 3.99, 4.0, 4.99, 5.0];
+    const tVals = [0.9, 1.0, 1.01, 4.9, 5.0, 5.9, 6.0, 7.9, 8.0, 9.9, 10.0, 11.9, 12.0, 15.9, 16.0];
+    const hVals = [64.9, 65, 71.9, 72, 77.9, 78, 81.9, 82, 84.9, 85, 87.9, 88, 89.9, 90, 92.9, 93, 94.9, 95, 96.9, 97];
+    const sVals = [0, 79, 80, 99, 100, 219.9, 220];
+    const wVals = [0, 9.9, 10, 11.9, 12, 17.9, 18];
+    const visVals = [499, 500, 999, 1000];
+    const wmoVals = [1, 51, 53, 55, 56, 57];
+
+    for (let i = 0; i < 4000; i++) {
+      checkCase(`seed#${i}`, {
+        p: pick(pVals), r3: pick(r3Vals), r6: pick(r6Vals), r12: pick(r12Vals), r24: pick(r24Vals),
+        t: pick(tVals), h: pick(hVals), s: pick(sVals), w: pick(wVals), vis: pick(visVals), wmo: pick(wmoVals),
+      });
     }
   });
 }
