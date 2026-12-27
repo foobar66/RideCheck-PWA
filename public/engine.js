@@ -2345,8 +2345,9 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
   const endUtc = startUtc + Math.round(durationHours * 3600000);
   const displayEndUtc = Math.round(endUtc / 60000) * 60000;
   const startLocal = utcMsToLocalParts(startUtc, tz);
+  const exactEndLocal = utcMsToLocalParts(endUtc, tz);
   const endLocal = utcMsToLocalParts(displayEndUtc, tz);
-  if (!startLocal || !endLocal) return null;
+  if (!startLocal || !exactEndLocal || !endLocal) return null;
 
   return {
     startUtc,
@@ -2357,8 +2358,8 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
     endDateStr: endLocal.dateStr,
     endHm: endLocal.hm,
     endMin: endLocal.mins,
-    crossesMidnight: endLocal.dateStr !== startLocal.dateStr,
-    crossesDst: startLocal.offsetMin !== endLocal.offsetMin,
+    crossesMidnight: exactEndLocal.dateStr !== startLocal.dateStr,
+    crossesDst: startLocal.offsetMin !== exactEndLocal.offsetMin,
   };
 }
 
@@ -2371,8 +2372,8 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
   const srMin = hmStrToMins(sun?.sunrise || fallbackSr);
   const ssMin = hmStrToMins(sun?.sunset || fallbackSs);
   if (srMin === null || ssMin === null) return null;
-  // Geef `true` terug als de rit vóór zonsopgang start, over middernacht loopt of ná zonsondergang eindigt.
-  return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endMin > ssMin;
+  // Geef `true` terug als de rit vóór zonsopgang start, over middernacht loopt (incl. afgerond 00:00) of ná zonsondergang eindigt.
+  return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endDateStr !== endInfo.startDateStr || endInfo.endMin > ssMin;
 }
 
 function countDryDaylightHours(times, precipArr, startIdx, dateStr, sunsetMin, timeZone = "Europe/Brussels", maxHours = 12) {
@@ -2932,7 +2933,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
             const hh = Number(t.slice(11, 13));
             const endInfo = computeRideEndTime(slots, idx - currentIdx, minRideMins / 60, nowParts.timeZone);
             const endFits = endInfo
-              ? (!endInfo.crossesMidnight && endInfo.endMin <= ssMin + 15)
+              ? (!endInfo.crossesMidnight && endInfo.endDateStr === endInfo.startDateStr && endInfo.endMin <= ssMin + 15)
               : (hh * 60 + minRideMins <= ssMin + 15);
             if (Number.isFinite(hh) && hh * 60 >= minStart && endFits && hh < 18) {
               res.push(idx);

@@ -615,5 +615,24 @@ for (const target of targets) {
     const badSpring = [mk("2026-03-29T02:00")];
     assert.equal(fe.getRideEndTime({ slots: badSpring, timezone: "Europe/Brussels" }, 0, 1), null);
     assert.equal(en.computeRideEndTime(badSpring, 0, 1, "Europe/Brussels"), null);
+
+    // Step 7h.4b: exact (unrounded) crossing detection for 59m50s just before DST / midnight
+    const dur59m50s = 3590 / 3600;
+    const fDstPre = fe.getRideEndTime({ slots: springSlots, timezone: "Europe/Brussels" }, 0, dur59m50s);
+    const eDstPre = en.computeRideEndTime(springSlots, 0, dur59m50s, "Europe/Brussels");
+    assert.deepEqual({ ...fDstPre }, { ...eDstPre }, "59m50s before DST: frontend & engine parity");
+    assert.equal(fDstPre.endHm, "03:00", "59m50s before DST rounds display to 03:00");
+    assert.equal(fDstPre.crossesDst, false, "59m50s arrival at 01:59:50 does NOT cross DST");
+    assert.equal(fDstPre.crossesMidnight, false);
+
+    const fMidPre = fe.getRideEndTime({ slots: normalSlots, timezone: "Europe/Brussels" }, 3, dur59m50s);
+    const eMidPre = en.computeRideEndTime(normalSlots, 3, dur59m50s, "Europe/Brussels");
+    assert.deepEqual({ ...fMidPre }, { ...eMidPre }, "59m50s before midnight: frontend & engine parity");
+    assert.equal(fMidPre.endHm, "00:00", "59m50s before midnight rounds display to 00:00");
+    assert.equal(fMidPre.crossesMidnight, false, "59m50s arrival at 23:59:50 does NOT cross midnight");
+    assert.equal(fMidPre.crossesDst, false);
+    // Rounding 23:59:50 -> 00:00 next day must STILL be classified dark (not fooled by endMin === 0)!
+    assert.equal(fe.isWindowDark({ slots: normalSlots, timezone: "Europe/Brussels", daily_sun: juneSun }, 3, dur59m50s), true);
+    assert.equal(en.slotWindowDark(normalSlots, 3, dur59m50s, juneSun, "05:30", "22:00", "Europe/Brussels"), true);
   });
 }

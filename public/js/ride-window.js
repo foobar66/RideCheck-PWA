@@ -304,8 +304,9 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
   const endUtc = startUtc + Math.round(durationHours * 3600000);
   const displayEndUtc = Math.round(endUtc / 60000) * 60000;
   const startLocal = utcMsToLocalParts(startUtc, tz);
+  const exactEndLocal = utcMsToLocalParts(endUtc, tz);
   const endLocal = utcMsToLocalParts(displayEndUtc, tz);
-  if (!startLocal || !endLocal) return null;
+  if (!startLocal || !exactEndLocal || !endLocal) return null;
 
   return {
     startUtc,
@@ -316,8 +317,8 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
     endDateStr: endLocal.dateStr,
     endHm: endLocal.hm,
     endMin: endLocal.mins,
-    crossesMidnight: endLocal.dateStr !== startLocal.dateStr,
-    crossesDst: startLocal.offsetMin !== endLocal.offsetMin,
+    crossesMidnight: exactEndLocal.dateStr !== startLocal.dateStr,
+    crossesDst: startLocal.offsetMin !== exactEndLocal.offsetMin,
   };
 }
 

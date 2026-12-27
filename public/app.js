@@ -977,7 +977,9 @@
        const dateStr = endInfo ? endInfo.startDateStr : startSlot.time.slice(0, 10);
        const startMin = endInfo ? endInfo.startMin : hmToMinutes(startSlot.time.slice(11, 16));
        const endMin = endInfo ? endInfo.endMin : (startMin !== null ? startMin + hours * 60 : null);
-       const endCrossesMidnight = endInfo ? endInfo.crossesMidnight : (endMin !== null && endMin >= 1440);
+       const endCrossesMidnight = endInfo
+         ? (endInfo.crossesMidnight || endInfo.endDateStr !== endInfo.startDateStr)
+         : (endMin !== null && endMin >= 1440);
        const endHm = endInfo
          ? endInfo.endHm
          : (endMin !== null ? `${Math.floor((endMin % 1440) / 60).toString().padStart(2, "0")}:${(endMin % 60).toString().padStart(2, "0")}` : "—");
@@ -1290,7 +1292,7 @@
        const srMin = hmToMinutes(sun.sunrise);
        const ssMin = hmToMinutes(sun.sunset);
        if (srMin === null || ssMin === null) return null;
-       return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endMin > ssMin;
+       return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endDateStr !== endInfo.startDateStr || endInfo.endMin > ssMin;
      }
 
      function mudColor(score) {
@@ -2438,7 +2440,7 @@
            const rainTotal = rain.total;
            const endInfo = getRideEndTime(loc, startIdx, dur);
            const inDaylight = endInfo
-             ? (!endInfo.crossesMidnight && endInfo.endMin <= dSsMin + 15)
+             ? (!endInfo.crossesMidnight && endInfo.endDateStr === endInfo.startDateStr && endInfo.endMin <= dSsMin + 15)
              : ((sMin + dur * 60) <= dSsMin + 15);
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
@@ -4738,7 +4740,7 @@
                const sMin = hmToMinutes(t0.slice(11, 16));
                if (sMin === null || sMin < minStartMin || sMin >= Math.min(dSsMin, 18 * 60)) continue;
                const endInfo = getRideEndTime(loc, i, durHours);
-               if (!endInfo || endInfo.crossesMidnight || endInfo.endMin > dSsMin + 15) continue;
+               if (!endInfo || endInfo.crossesMidnight || endInfo.endDateStr !== endInfo.startDateStr || endInfo.endMin > dSsMin + 15) continue;
 
                if (!hasContiguousWindow(loc.slots, i, durHours, loc?.timezone)) continue;
                const w = loc.slots.slice(i, i + durHours);
@@ -4760,7 +4762,7 @@
                const startHm = t0.slice(11, 16);
                const endHm = endInfo.endHm;
 
-               const inDaylight = endInfo.startMin >= dSrMin && !endInfo.crossesMidnight && endInfo.endMin <= dSsMin;
+               const inDaylight = endInfo.startMin >= dSrMin && !endInfo.crossesMidnight && endInfo.endDateStr === endInfo.startDateStr && endInfo.endMin <= dSsMin;
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
                  hasFullWindow: true, inDaylight,
@@ -6898,8 +6900,12 @@
                ? (utcMsToLocalParts(ssUtc - Math.round((estHours + 0.25) * 60) * 60000, gpxTz)?.hm || formatHmMinutes(latestDepMin))
                : formatHmMinutes(latestDepMin);
              const beforeSr = startMin < srMin;
-             const afterSs = endNetInfo ? (endNetInfo.crossesMidnight || endNetInfo.endMin > ssMin) : (endMinNet > ssMin);
-             const nearDuskBreak = endBreakInfo ? (endBreakInfo.crossesMidnight || endBreakInfo.endMin > ssMin - 15) : (endMinBreak > ssMin - 15);
+             const afterSs = endNetInfo
+               ? (endNetInfo.crossesMidnight || endNetInfo.endDateStr !== endNetInfo.startDateStr || endNetInfo.endMin > ssMin)
+               : (endMinNet > ssMin);
+             const nearDuskBreak = endBreakInfo
+               ? (endBreakInfo.crossesMidnight || endBreakInfo.endDateStr !== endBreakInfo.startDateStr || endBreakInfo.endMin > ssMin - 15)
+               : (endMinBreak > ssMin - 15);
              const minsToSr = (endNetInfo && srUtc !== null) ? (srUtc - endNetInfo.startUtc) / 60000 : (srMin - startMin);
              const minsToSs = (endNetInfo && ssUtc !== null) ? (ssUtc - endNetInfo.startUtc) / 60000 : (ssMin - startMin);
              if (beforeSr) {
@@ -7122,7 +7128,7 @@
                const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
                const arrInfo = getRideEndTime(loc, idx, estHours);
                if (!arrInfo) continue;
-               if (depMin < srMin - 30 || arrInfo.crossesMidnight || arrInfo.endMin > ssMin + 15) continue;
+               if (depMin < srMin - 30 || arrInfo.crossesMidnight || arrInfo.endDateStr !== arrInfo.startDateStr || arrInfo.endMin > ssMin + 15) continue;
 
                if (!hasContiguousWindow(loc.slots, idx, windowHours, loc?.timezone)) continue;
                const cWin = loc.slots.slice(idx, idx + windowHours);
@@ -7134,7 +7140,7 @@
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots, true);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
-               const lightOk = depMin >= srMin && !arrInfo.crossesMidnight && arrInfo.endMin <= ssMin;
+               const lightOk = depMin >= srMin && !arrInfo.crossesMidnight && arrInfo.endDateStr === arrInfo.startDateStr && arrInfo.endMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
                const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
                const rainComplete = cRain.complete;
