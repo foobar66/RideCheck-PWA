@@ -12,6 +12,51 @@ test('GPX: hoofdwindrichtingen en passage over datumgrens',()=>{
   for(const [lat,lon,expected] of [[1,0,0],[0,1,90],[-1,0,180],[0,-1,270]]) assert.equal(e.gpxBearing(0,0,lat,lon),expected);
   assert.equal(e.gpxBearing(0,179,0,-179),90);
 });
+test('GPX (9a): Web Mercator projectie en inverse projectie (evenaar, negatieve coördinaten, ±85.0511° clamping, zoomniveaus)',()=>{
+  // Evenaar (0, 0) ligt exact in het midden van de wereldkaart op elk zoomniveau
+  assert.ok(Math.abs(e.gpxLatToMercY(0)) < 1e-12);
+  assert.ok(Math.abs(e.gpxMercYToLat(0)) < 1e-12);
+  for (const z of [0, 5, 12, 18]) {
+    const world = 256 * Math.pow(2, z);
+    const eq = e.gpxProject(0, 0, z);
+    assert.ok(Math.abs(eq.x - world / 2) < 1e-9, `z=${z} equator x`);
+    assert.ok(Math.abs(eq.y - world / 2) < 1e-9, `z=${z} equator y`);
+    const eqBack = e.gpxUnproject(eq.x, eq.y, z);
+    assert.ok(Math.abs(eqBack.lat) < 1e-9 && Math.abs(eqBack.lon) < 1e-9, `z=${z} equator round-trip`);
+  }
+
+  // Round-trip over noordelijke, zuidelijke, westelijke en oostelijke coördinaten op verschillende zoomniveaus
+  const coords = [
+    [50.934, 4.372],      // Grimbergen
+    [-33.8688, -70.6693], // Santiago (zuid/west)
+    [-33.8688, 151.2093], // Sydney (zuid/oost)
+    [40.7128, -74.006],   // New York (noord/west)
+    [85.0511, 180],       // Grens noord/oost
+    [-85.0511, -180],     // Grens zuid/west
+  ];
+  for (const z of [0, 5, 12, 18]) {
+    for (const [lat, lon] of coords) {
+      const p = e.gpxProject(lat, lon, z);
+      const back = e.gpxUnproject(p.x, p.y, z);
+      assert.ok(Math.abs(back.lat - lat) < 1e-6, `z=${z} lat round-trip (${lat},${lon})`);
+      assert.ok(Math.abs(back.lon - lon) < 1e-6, `z=${z} lon round-trip (${lat},${lon})`);
+    }
+  }
+
+  // Mercator-begrenzing op ±85.0511°: extremen voorbij de poolgrens worden exact afgekapt
+  assert.equal(e.gpxLatToMercY(90), e.gpxLatToMercY(85.0511));
+  assert.equal(e.gpxLatToMercY(-90), e.gpxLatToMercY(-85.0511));
+  const clampedN = e.gpxUnproject(e.gpxProject(90, 10, 8).x, e.gpxProject(90, 10, 8).y, 8);
+  const clampedS = e.gpxUnproject(e.gpxProject(-90, -10, 8).x, e.gpxProject(-90, -10, 8).y, 8);
+  assert.ok(Math.abs(clampedN.lat - 85.0511) < 1e-6);
+  assert.ok(Math.abs(clampedS.lat + 85.0511) < 1e-6);
+
+  // Zoomschaling: elk zoomniveau verdubbelt wereldpixels exact
+  const p5 = e.gpxProject(50.934, 4.372, 5);
+  const p6 = e.gpxProject(50.934, 4.372, 6);
+  assert.ok(Math.abs(p6.x - p5.x * 2) < 1e-9);
+  assert.ok(Math.abs(p6.y - p5.y * 2) < 1e-9);
+});
 test('GPX: kompas en klok normaliseren negatieve waarden',()=>{
   assert.equal(e.gpxDegToCompass(-90),'W');assert.equal(e.gpxDegToCompass(360),'N');assert.equal(e.formatHmMinutes(-1),'23:59');assert.equal(e.formatHmMinutes(1440),'00:00');
 });

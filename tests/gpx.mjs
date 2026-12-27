@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { kmhToBft } from '../public/engine.js';
+const gpxGeometrySource=readFileSync(new URL('../public/js/gpx-geometry.js',import.meta.url),'utf8');
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 function block(start,end){
   const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
@@ -13,6 +14,7 @@ export function loadGpx(overrides={}){
     COMPASS_16:['N','NNO','NO','ONO','O','OZO','ZO','ZZO','Z','ZZW','ZW','WZW','W','WNW','NW','NNW'],
     kmhToBft,isEn:()=>false,gpxSegStepKm:10,gpxMudState:{key:null,hourlyList:[]},...overrides,
   });
-  vm.runInContext(block('function formatHmMinutes(', 'function dayOfYearFromStr(')+'\n'+block('function gpxHaversine(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
+  vm.runInContext(gpxGeometrySource,context,{filename:'public/js/gpx-geometry.js'});
+  vm.runInContext(block('function formatHmMinutes(', 'function dayOfYearFromStr(')+'\n'+block('function gpxDegToCompass(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
   return context;
 }

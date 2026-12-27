@@ -55,6 +55,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/js/ride-rain.js", new Response("JS", { headers: { etag: '"rain"' } })],
     ["/js/weather-extremes.js", new Response("JS", { headers: { etag: '"extremes"' } })],
     ["/js/asphalt.js", new Response("JS", { headers: { etag: '"asphalt"' } })],
+    ["/js/gpx-geometry.js", new Response("JS", { headers: { etag: '"gpx-geometry"' } })],
   ]) {
     assert.equal(await request(path, async () => asset), asset);
   }
