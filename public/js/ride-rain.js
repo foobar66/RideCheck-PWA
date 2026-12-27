@@ -109,3 +109,37 @@ function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
     return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && Number.isFinite(v) && v >= 0.1);
   });
 }
+
+// Telt opeenvolgende aaneengesloten droge daglichturen (< 0.05 mm/u) vanaf `startIdx` tot `sunsetMin`,
+// inclusief strikte UTC-uurcontinuïteit naar het neerslageindslot (`idx + 1`).
+function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12) {
+  const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+  const timeZone = loc?.timezone || "Europe/Brussels";
+  if (startIdx < 0 || startIdx >= slots.length || !Number.isFinite(sunsetMin)) return 0;
+  let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
+  if (!candidates.length) return 0;
+  let dryHours = 0;
+  for (let hOff = 0; hOff < maxHours; hOff++) {
+    const idx = startIdx + hOff;
+    const sRide = slots[idx];
+    const sRain = slots[idx + 1];
+    if (!sRide || !sRain || !(sRide.time || "").startsWith(dateStr)) break;
+    const nextInstants = resolveSlotUtcInstants(sRain, timeZone);
+    const matched = [];
+    for (let j = 0; j < candidates.length; j++) {
+      const target = candidates[j] + 3600000;
+      if (nextInstants.includes(target)) matched.push(target);
+    }
+    if (!matched.length) break;
+    const endUtc = matched[0];
+    const startUtc = endUtc - 3600000;
+    const startLoc = utcMsToLocalParts(startUtc, timeZone);
+    const endLoc = utcMsToLocalParts(endUtc, timeZone);
+    if (!startLoc || !endLoc || endLoc.dateStr !== startLoc.dateStr || endLoc.mins > sunsetMin) break;
+    const pVal = sRain?.precip_mm;
+    if (typeof pVal !== "number" || !Number.isFinite(pVal) || pVal >= 0.05) break;
+    candidates = matched;
+    dryHours++;
+  }
+  return dryHours;
+}

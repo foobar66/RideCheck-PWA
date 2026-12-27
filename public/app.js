@@ -2530,21 +2530,7 @@
            const bWind = computeDynamicWind(loc, dayBest.startIdx, dayBest.dur);
            const dSunObj = (loc.daily_sun && loc.daily_sun[d.date]) || { sunrise: d.sunrise, sunset: d.sunset };
            const ssMinDay = hmToMinutes(dSunObj.sunset) ?? 17 * 60;
-           let recomputedDry = 0;
-           for (let hOff = 0; hOff < 12; hOff++) {
-             const sRide = loc.slots[dayBest.startIdx + hOff];
-             const sRain = loc.slots[dayBest.startIdx + 1 + hOff];
-             if (!sRide || !(sRide.time || "").startsWith(d.date)) break;
-             const rEnd = getRideEndTime(loc, dayBest.startIdx + hOff, 1);
-             const rH = Number((sRide.time || "").slice(11, 13));
-             const exceedsSunset = rEnd
-               ? (rEnd.crossesMidnight || rEnd.endMin > ssMinDay)
-               : (!Number.isFinite(rH) || (rH + 1) * 60 > ssMinDay);
-             if (exceedsSunset) break;
-             const pVal = sRain?.precip_mm;
-             if (typeof pVal !== "number" || !Number.isFinite(pVal) || pVal >= 0.05) break;
-             recomputedDry++;
-           }
+           const recomputedDry = countDryDaylightHours(loc, dayBest.startIdx, d.date, ssMinDay, 12);
            return {
              ...d,
              best_time: bSlot.time,

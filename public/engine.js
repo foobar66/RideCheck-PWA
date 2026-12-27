@@ -2375,6 +2375,36 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
   return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endMin > ssMin;
 }
 
+function countDryDaylightHours(times, precipArr, startIdx, dateStr, sunsetMin, timeZone = "Europe/Brussels", maxHours = 12) {
+  if (!Array.isArray(times) || startIdx < 0 || startIdx >= times.length || !Number.isFinite(sunsetMin)) return 0;
+  let candidates = resolveSlotUtcInstants({ time: times[startIdx] }, timeZone);
+  if (!candidates.length) return 0;
+  let dryHours = 0;
+  for (let hOff = 0; hOff < maxHours; hOff++) {
+    const idx = startIdx + hOff;
+    if (idx + 1 >= times.length) break;
+    const chkT = times[idx];
+    if (typeof chkT !== "string" || !chkT.startsWith(dateStr)) break;
+    const nextInstants = resolveSlotUtcInstants({ time: times[idx + 1] }, timeZone);
+    const matched = [];
+    for (let j = 0; j < candidates.length; j++) {
+      const target = candidates[j] + 3600000;
+      if (nextInstants.includes(target)) matched.push(target);
+    }
+    if (!matched.length) break;
+    const endUtc = matched[0];
+    const startUtc = endUtc - 3600000;
+    const startLoc = utcMsToLocalParts(startUtc, timeZone);
+    const endLoc = utcMsToLocalParts(endUtc, timeZone);
+    if (!startLoc || !endLoc || endLoc.dateStr !== startLoc.dateStr || endLoc.mins > sunsetMin) break;
+    const chkP = vecRefSafe(precipArr, idx + 1);
+    if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
+    candidates = matched;
+    dryHours++;
+  }
+  return dryHours;
+}
+
 /**
  * Compute the Offroad / Gravel score (`0..100`) over a contiguous `hours`-long ride window
  * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
@@ -2957,25 +2987,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
         // Tel hoeveel aaneengesloten droge daglichturen (< 0.05 mm/u) er vanaf `bestDay.idx` nog volgen tot zonsondergang.
         const sunsetMins = hmStrToMins(ss) ?? 17 * 60;
-        let dryHours = 0;
-        for (let hOff = 0; hOff < 12; hOff++) {
-          const chkIdx = bestDay.idx + hOff;
-          if (chkIdx + 1 >= nTimes) break;
-          const chkT = times[chkIdx];
-          if (!chkT.startsWith(dStr)) break;
-          const chkSlotIdx = chkIdx - currentIdx;
-          const chkEnd = chkSlotIdx >= 0 && chkSlotIdx < slots.length
-            ? computeRideEndTime(slots, chkSlotIdx, 1, nowParts.timeZone)
-            : null;
-          const chkH = Number(chkT.slice(11, 13));
-          const exceedsSunset = chkEnd
-            ? (chkEnd.crossesMidnight || chkEnd.endMin > sunsetMins)
-            : (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins);
-          if (exceedsSunset) break;
-          const chkP = vecRefSafe(precipArr, chkIdx + 1);
-          if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
-          dryHours++;
-        }
+        const dryHours = countDryDaylightHours(times, precipArr, bestDay.idx, dStr, sunsetMins, nowParts.timeZone, 12);
 
         // Voeg de samenvatting voor deze dag toe aan `dailyForecast`.
         dailyForecast.push({

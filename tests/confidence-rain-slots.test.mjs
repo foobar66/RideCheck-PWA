@@ -1694,3 +1694,78 @@ test("step 7h.4: timezone-aware getRideEndTime, daylight/twilight checks, midnig
   const gpxHtml = gpxApp.element("gpxModalBody").innerHTML;
   assert.match(gpxHtml, /01:00 → 03:30 \(netto\)/, "GPX 1u30 across spring-forward displays 01:00 → 03:30 (netto)");
 });
+
+test("step 7h.4a: remaining dry daylight hours enforce hourly UTC continuity across gaps and preserve 0.05 mm threshold", () => {
+  const app = loadAppRuntime({ now: "2026-06-15T10:00:00Z" });
+  const mk = (time, precip_mm = 0) => ({
+    time,
+    precip_mm,
+    temp_c: 18,
+    apparent_c: 18,
+    humidity_pct: 60,
+    solar_wm2: 400,
+    visibility_m: 10000,
+    weather: { code: 1, icon: "🌤️", text: "Licht bewolkt" },
+    mud: { score: 5, level: "dry", label: "Droog", color: "#4ade80", rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, rain_48h_mm: 0, frozen: false },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 270, depart_deg: 270, depart_compass: "W", bft: 2 },
+    offroad_scores: [90, 90, 90, 90, 90, 90, 90, 90],
+    onroad_scores: [90, 90, 90, 90, 90, 90, 90, 90],
+  });
+
+  // Exact scenario from review: 14:00 (0mm), 15:00 (0mm), 17:00 (0mm) -> only 1 contiguous dry hour (14->15), NOT 2!
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-06-15T14:00", 0), mk("2026-06-15T15:00", 0), mk("2026-06-15T17:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 20 * 60)'), 1);
+
+  // Gap immediately on first step (14:00 -> 16:00) -> 0 hours
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-06-15T14:00", 0), mk("2026-06-15T16:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 20 * 60)'), 0);
+
+  // Preserves < 0.05 mm/h threshold (0.04 passes, 0.05 stops)
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-06-15T14:00", 0), mk("2026-06-15T15:00", 0.04), mk("2026-06-15T16:00", 0.05)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 20 * 60)'), 1);
+
+  // Preserves sunset boundary and rejects non-DST 01:00 -> 03:00 jump
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-06-15T15:00", 0), mk("2026-06-15T16:00", 0), mk("2026-06-15T17:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 17 * 60)'), 2);
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 16 * 60 + 59)'), 1);
+
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-06-15T01:00", 0), mk("2026-06-15T03:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-06-15", 20 * 60)'), 0);
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-03-29T01:00", 0), mk("2026-03-29T03:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-03-29", 20 * 60)'), 1);
+
+  // End-to-end daily overview render with 14:00 -> 15:00 -> 17:00 displays "1u droog", NOT "2u droog"
+  const payload = installPayload(app);
+  payload.timezone = "Europe/Brussels";
+  payload.daily_sun = { "2026-06-15": { sunrise: "05:30", sunset: "20:00" } };
+  payload.slots = [mk("2026-06-15T14:00", 0), mk("2026-06-15T15:00", 0), mk("2026-06-15T17:00", 0)];
+  payload.daily_forecast = [{
+    date: "2026-06-15", sunrise: "05:30", sunset: "20:00", temp_min_c: 12, temp_max_c: 20,
+    precip_sum_mm: 0, precip_complete: true, wind_max_kmh: 12,
+    weather: { code: 1, icon: "🌤️", text: "Licht bewolkt" },
+    best_time: "2026-06-15T14:00", dry_hours: 2, ride_score: 90, offroad_score: 90, onroad_score: 90,
+    mud_score: 5, mud_label: "Droog", mud_color: "#4ade80", depart_compass: "W", wind_speed_kmh: 10, wind_bft: 2,
+  }];
+  app.run("rideHours = 1; render();");
+  const dashHtml = app.element("app").innerHTML;
+  assert.match(dashHtml, /1u\s+droog/, "daily overview recomputedDry stops at 15:00->17:00 gap (1u droog)");
+  assert.doesNotMatch(dashHtml, /2u\s+droog/, "daily overview does not count gapped 15:00->17:00 hour");
+});
