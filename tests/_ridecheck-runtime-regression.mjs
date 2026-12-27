@@ -23,6 +23,7 @@ export const gpxElevationSource = readFileSync(new URL("../public/js/gpx-elevati
 export const gpxSurfaceViewSource = readFileSync(new URL("../public/js/gpx-surface-view.js", import.meta.url), "utf8");
 export const gpxPoisViewSource = readFileSync(new URL("../public/js/gpx-pois-view.js", import.meta.url), "utf8");
 export const gpxMapViewSource = readFileSync(new URL("../public/js/gpx-map-view.js", import.meta.url), "utf8");
+export const infoModalsViewSource = readFileSync(new URL("../public/js/info-modals-view.js", import.meta.url), "utf8");
 export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 export function makeElement(id = "") {
@@ -97,6 +98,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   vm.runInContext(gpxSurfaceViewSource, ctx, { filename: "public/js/gpx-surface-view.js" });
   vm.runInContext(gpxPoisViewSource, ctx, { filename: "public/js/gpx-pois-view.js" });
   vm.runInContext(gpxMapViewSource, ctx, { filename: "public/js/gpx-map-view.js" });
+  vm.runInContext(infoModalsViewSource, ctx, { filename: "public/js/info-modals-view.js" });
   vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
   const run = code => vm.runInContext(code, ctx);
   const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };
