@@ -176,7 +176,7 @@ test("sw: volledig geslaagde installatie bouwt consistente release zonder geforc
     existingCaches: ["ridecheck-public-v1"],
   });
   await dispatchLifecycle(sw, "install");
-  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/js/ride-window.js", "/js/ride-rain.js", "/js/weather-extremes.js", "/js/asphalt.js", "/js/gpx-geometry.js", "/js/solar.js", "/js/gpx-wind.js", "/js/gpx-route.js", "/js/gpx-surface.js", "/js/gpx-mud.js", "/js/gpx-departures.js", "/js/gpx-elevation.js", "/js/gpx-surface-view.js", "/js/gpx-pois-view.js", "/js/gpx-map-view.js", "/js/info-modals-view.js", "/js/prefs-modal-view.js", "/js/planner-view.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/manifest.json"]) {
+  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/js/ride-window.js", "/js/ride-rain.js", "/js/weather-extremes.js", "/js/asphalt.js", "/js/gpx-geometry.js", "/js/solar.js", "/js/gpx-wind.js", "/js/gpx-route.js", "/js/gpx-surface.js", "/js/gpx-mud.js", "/js/gpx-departures.js", "/js/gpx-elevation.js", "/js/gpx-surface-view.js", "/js/gpx-pois-view.js", "/js/gpx-map-view.js", "/js/info-modals-view.js", "/js/prefs-modal-view.js", "/js/planner-view.js", "/js/gpx-modal-view.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/manifest.json"]) {
     assert.ok(sw.log.put.includes(asset), asset);
   }
   assert.equal(sw.log.skipWaiting, 0, "geen geforceerde skipWaiting tijdens install");
@@ -364,7 +364,7 @@ test("sw: navigatie met queryparams en onbekende parameters schrijven nooit naar
   for (const reqPath of ["/", "/index.html", "/?lang=fr", "/route?naam=rit", "/?offline=1"]) {
     assert.equal(await (await dispatchFetch(sw, reqPath, { mode: "navigate" })).response.text(), "shell");
   }
-  for (const reqPath of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/js/ride-window.js?extra=1", "/js/ride-rain.js?extra=1", "/js/weather-extremes.js?extra=1", "/js/asphalt.js?extra=1", "/js/gpx-geometry.js?extra=1", "/js/solar.js?extra=1", "/js/gpx-wind.js?extra=1", "/js/gpx-route.js?extra=1", "/js/gpx-surface.js?extra=1", "/js/gpx-mud.js?extra=1", "/js/gpx-departures.js?extra=1", "/js/gpx-elevation.js?extra=1", "/js/gpx-surface-view.js?extra=1", "/js/gpx-pois-view.js?extra=1", "/js/gpx-map-view.js?extra=1", "/js/info-modals-view.js?extra=1", "/js/prefs-modal-view.js?extra=1", "/js/planner-view.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
+  for (const reqPath of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/js/ride-window.js?extra=1", "/js/ride-rain.js?extra=1", "/js/weather-extremes.js?extra=1", "/js/asphalt.js?extra=1", "/js/gpx-geometry.js?extra=1", "/js/solar.js?extra=1", "/js/gpx-wind.js?extra=1", "/js/gpx-route.js?extra=1", "/js/gpx-surface.js?extra=1", "/js/gpx-mud.js?extra=1", "/js/gpx-departures.js?extra=1", "/js/gpx-elevation.js?extra=1", "/js/gpx-surface-view.js?extra=1", "/js/gpx-pois-view.js?extra=1", "/js/gpx-map-view.js?extra=1", "/js/info-modals-view.js?extra=1", "/js/prefs-modal-view.js?extra=1", "/js/planner-view.js?extra=1", "/js/gpx-modal-view.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
     assert.equal((await dispatchFetch(sw, reqPath)).handled, false);
   }
   assert.equal((await dispatchFetch(sw, "/app.js", { method: "POST" })).handled, false);

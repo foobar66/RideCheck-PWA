@@ -5225,17 +5225,7 @@
          }
 
          function renderGpxPrivacyNotice() {
-           return `
-             <div id="gpxPrivacyNotice" class="gpx-privacy">
-               <strong>${tr("Je GPX-bestand blijft op je toestel. Bij het openen deelt RideCheck automatisch routegegevens.", "Your GPX file stays on your device. Opening it automatically shares route data.")}</strong>
-               <ul>
-                 <li>${tr("Voor de wegdekanalyse ontvangt Valhalla via Cloudflare de coördinaten van maximaal 250 routepunten, inclusief begin- en eindpunten. Bij korte routes kan dit de hele route zijn.", "For surface analysis, Valhalla receives the coordinates of up to 250 route points via Cloudflare, including start and end points. For short routes this can be the entire route.")}</li>
-                 <li>${tr("Open-Meteo ontvangt 3 tot 6 routepunten voor weer en modder. OpenStreetMap ziet het kaartgebied. Beide diensten zien ook je IP-adres.", "Open-Meteo receives 3 to 6 route points for weather and mud forecasts. OpenStreetMap sees the map area. Both services also see your IP address.")}</li>
-                 <li>${tr("Ligt de start meer dan 15 km van je gekozen locatie? Dan gebruikt RideCheck het startpunt alleen tijdens deze sessie voor het weer. Nominatim kan de afgeronde startcoördinaten ontvangen voor de plaatsnaam.", "If the start is more than 15 km from your selected location, RideCheck uses it for weather during this session only. Nominatim may receive rounded start coordinates to look up the place name.")}</li>
-                 <li>${tr("Alleen als je koffie of drinkwater zoekt, ontvangt Overpass het zoekgebied rond het midden van de route.", "Overpass receives the search area around the route midpoint only when you search for coffee or drinking water.")}</li>
-               </ul>
-               ${tr("Wil je deze gegevens niet delen? Kies of sleep dan geen GPX-bestand.", "If you prefer to keep this data private, do not select or drop a GPX file.")}
-             </div>`;
+           return renderGpxPrivacyNoticeHtml({ tr });
          }
 
          function renderGpxModal() {
@@ -5244,30 +5234,19 @@
            if (!bodyEl || !appData) return;
            const loc = appData.locations[selectedLoc] || appData.locations[appData.default_location];
            if (!loc || !Array.isArray(loc.slots) || !loc.slots.length) {
-             bodyEl.innerHTML = `<p class="modal-note">${tr("Geen RideCheck-data beschikbaar.", "No RideCheck data available.")}</p>`;
+             bodyEl.innerHTML = renderGpxEmptyHtml(tr("Geen RideCheck-data beschikbaar.", "No RideCheck data available."));
              return;
            }
            if (titleEl) {
              titleEl.textContent = tr(`🗺️ GPX Route Check · ${loc.name}`, `🗺️ GPX Route Check · ${loc.name}`);
            }
 
-           const bikeOpts = [
-             ["gravel", tr("🪨 Gravel", "🪨 Gravel")],
-             ["mtb", tr("🚵 MTB", "🚵 MTB")],
-             ["road", tr("🛣️ Weg", "🛣️ Road")]
-           ];
-
            // Toon de gegevensdeling vóór de eerste klik of drop.
            if (!gpxData) {
-             bodyEl.innerHTML = `
-               ${IS_PRIVATE_HOST ? "" : renderGpxPrivacyNotice()}
-               <div id="gpxDropzone" class="gpx-dropzone" role="button" tabindex="0" ${IS_PRIVATE_HOST ? "" : 'aria-describedby="gpxPrivacyNotice"'}>
-                 <div style="font-size:1.8rem;">📂</div>
-                 <div style="font-weight:700;font-size:0.95rem;">${tr("Kies een GPX-bestand of sleep het hierheen", "Choose a GPX file or drag & drop it here")}</div>
-                 ${IS_PRIVATE_HOST ? `<div style="font-size:0.78rem;color:var(--text-muted);">${tr("Routebestanden worden lokaal verwerkt. Wegdekanalyse deelt maximaal 250 routepunten met Valhalla, alleen met jouw toestemming.", "Route files are processed locally. Surface analysis shares up to 250 route points with Valhalla only with your consent.")}</div>` : ""}
-               </div>
-               ${gpxError ? `<p class="gpx-note" style="color:#fca5a5;margin-top:0.55rem;">⚠️ ${escapeHtml(gpxError)}</p>` : ""}
-               `;
+             bodyEl.innerHTML = renderGpxUploadHtml(
+               { isPrivateHost: IS_PRIVATE_HOST, gpxError },
+               { tr, escapeHtml }
+             );
              bindGpxModalEvents();
              return;
            }
@@ -5288,7 +5267,7 @@
            const endIdx = Math.min(loc.slots.length, gpxSlotIdx + windowHours);
            const winSlots = loc.slots.slice(gpxSlotIdx, endIdx);
            if (!winSlots.length) {
-             bodyEl.innerHTML = `<p class="modal-note">${tr("Geen voorspellingsuren beschikbaar voor dit vertrekmoment.", "No forecast hours available for this departure time.")}</p>`;
+             bodyEl.innerHTML = renderGpxEmptyHtml(tr("Geen voorspellingsuren beschikbaar voor dit vertrekmoment.", "No forecast hours available for this departure time."));
              return;
            }
            const gpxRain = getRideRainSummary(loc, gpxSlotIdx, winSlots.length);
@@ -5594,13 +5573,23 @@
 
            // Tijdslot dropdown opties (daglicht-slots komende 48u + altijd het geselecteerde slot)
            const slotLimit = Math.min(loc.slots.length, Math.max(60, gpxSlotIdx + 1));
-           const slotOptsHtml = loc.slots.slice(0, slotLimit).map((s, idx) => {
+           const slotOptions = [];
+           for (let idx = 0; idx < slotLimit; idx++) {
+             const s = loc.slots[idx];
              const hm = s.time.slice(11, 16);
              const hNum = parseInt(hm.slice(0, 2), 10);
-             if (idx !== gpxSlotIdx && (idx >= 60 || hNum < 7 || hNum > 19)) return "";
+             if (idx !== gpxSlotIdx && (idx >= 60 || hNum < 7 || hNum > 19)) continue;
              const { dayLbl } = formatTimeLabel(s.time);
-             return `<option value="${idx}" ${idx === gpxSlotIdx ? "selected" : ""}>${escapeHtml(dayLbl)} ${hm} (${(typeof s.temp_c === "number" && Number.isFinite(s.temp_c)) ? `${s.temp_c.toFixed(0)}°C` : "—"}, ${Math.round(s.wind?.speed_kmh || 0)} ${isEn() ? "km/h" : "km/u"} ${trCompass(s.wind?.from_compass || "")})</option>`;
-           }).join("");
+             slotOptions.push({
+               idx,
+               selected: idx === gpxSlotIdx,
+               dayLbl,
+               hm,
+               tempC: s.temp_c,
+               windSpeedKmh: s.wind?.speed_kmh,
+               windFromCompass: s.wind?.from_compass || ""
+             });
+           }
 
            const kmhU = isEn() ? "km/h" : "km/u";
            const fmtSegKm = (m) => { const v = m / 1000; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); };
@@ -5629,31 +5618,11 @@
                             : "";
 
            bodyEl.innerHTML = `
-             <div class="gpx-toolbar">
-               <div style="min-width:0;">
-                 <div style="font-weight:700;font-size:1.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(gpxData.routeName)}</div>
-                 <div style="font-size:0.84rem;color:var(--text-muted);">${escapeHtml(gpxData.fileName)} · ${gpxData.isLoop ? tr("Lus", "Loop") : tr("Punt-naar-punt", "Point-to-point")} · ${tr("verste punt", "furthest")} ${gpxData.furthestKm.toFixed(1)} km (${trCompass(gpxData.furthestCompass)})${gpxData.isReversed ? ` · <strong style="color:#38bdf8;">🔄 ${tr("Omgekeerd", "Reversed")}</strong>` : ""}</div>
-               </div>
-               <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
-                 <button id="gpxReverseBtn" type="button" class="planner-pill ${gpxData.isReversed ? "active" : ""}" title="${tr("Keer de rijrichting van de GPX-route om (vergelijk wind & klimmetjes)", "Reverse the GPX route direction (compare wind & climbs)")}">🔄 ${gpxData.isReversed ? tr("Omgekeerd", "Reversed") : tr("Keer route om", "Reverse route")}</button>
-                 <button id="gpxChangeBtn" type="button" class="planner-pill" style="border-color:rgba(56,189,248,0.5);" ${IS_PRIVATE_HOST ? "" : 'aria-describedby="gpxPrivacyNotice"'}>📂 ${tr("Andere GPX", "Other GPX")}</button>
-               </div>
-             </div>
+             ${renderGpxToolbarHtml({ gpxData, isPrivateHost: IS_PRIVATE_HOST }, { tr, trCompass, escapeHtml })}
 
-             ${IS_PRIVATE_HOST ? "" : `<details class="gpx-privacy-details">
-               <summary>${tr("Welke gegevens deelt RideCheck bij elke GPX?", "What data does RideCheck share for each GPX file?")}</summary>
-               ${renderGpxPrivacyNotice()}
-             </details>`}
+             ${renderGpxPrivacyDetailsHtml({ isPrivateHost: IS_PRIVATE_HOST }, { tr })}
 
-             <div class="gpx-controls-row">
-               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem 0.75rem;">
-                 <div class="planner-pills">
-                   ${bikeOpts.map(([val, lbl]) => `<button type="button" class="planner-pill ${gpxBike === val ? "active" : ""}" data-gbike="${val}">${lbl}</button>`).join("")}
-                 </div>
-                 ${gpxData.avgSpeedKmh === null ? `<span style="font-size:0.82rem;color:var(--text-muted);">${tr(`GPX bevat geen tijdsinformatie, ik ga uit van een gemiddelde snelheid van ${Math.round(speedKmh)} km/u`, `GPX has no timestamps, assuming an average speed of ${Math.round(speedKmh)} km/h`)}</span>` : ""}
-               </div>
-               <select id="gpxSlotSelect" class="gpx-slot-select" aria-label="${tr("Vertrektijd", "Departure time")}">${slotOptsHtml}</select>
-             </div>
+             ${renderGpxControlsHtml({ gpxBike, avgSpeedKmh: gpxData.avgSpeedKmh, speedKmh, slotOptions, kmhUnit: kmhU }, { tr, trCompass, escapeHtml })}
 
              ${gpxAutoLocNote ? `<div class="gpx-note" style="margin:0 0 0.6rem;padding:0.45rem 0.7rem;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);color:var(--text-primary);">${escapeHtml(gpxAutoLocNote)}</div>` : ""}
              <div class="gpx-kpis">
