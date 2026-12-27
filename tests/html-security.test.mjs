@@ -70,6 +70,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/js/prefs-modal-view.js", new Response("JS", { headers: { etag: '"prefs-modal-view"' } })],
     ["/js/planner-view.js", new Response("JS", { headers: { etag: '"planner-view"' } })],
     ["/js/gpx-modal-view.js", new Response("JS", { headers: { etag: '"gpx-modal-view"' } })],
+    ["/js/dashboard-view.js", new Response("JS", { headers: { etag: '"dashboard-view"' } })],
   ]) {
     assert.equal(await request(path, async () => asset), asset);
   }

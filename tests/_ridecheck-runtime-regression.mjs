@@ -27,6 +27,7 @@ export const infoModalsViewSource = readFileSync(new URL("../public/js/info-moda
 export const prefsModalViewSource = readFileSync(new URL("../public/js/prefs-modal-view.js", import.meta.url), "utf8");
 export const plannerViewSource = readFileSync(new URL("../public/js/planner-view.js", import.meta.url), "utf8");
 export const gpxModalViewSource = readFileSync(new URL("../public/js/gpx-modal-view.js", import.meta.url), "utf8");
+export const dashboardViewSource = readFileSync(new URL("../public/js/dashboard-view.js", import.meta.url), "utf8");
 export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 export function makeElement(id = "") {
@@ -105,6 +106,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   vm.runInContext(prefsModalViewSource, ctx, { filename: "public/js/prefs-modal-view.js" });
   vm.runInContext(plannerViewSource, ctx, { filename: "public/js/planner-view.js" });
   vm.runInContext(gpxModalViewSource, ctx, { filename: "public/js/gpx-modal-view.js" });
+  vm.runInContext(dashboardViewSource, ctx, { filename: "public/js/dashboard-view.js" });
   vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
   const run = code => vm.runInContext(code, ctx);
   const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };
