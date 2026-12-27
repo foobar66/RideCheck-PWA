@@ -24,6 +24,10 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`public/theme.js`](../public/theme.js) | Tiny render-blocking bootstrap script loaded in `<head>` that applies the saved light/dark theme before first paint (prevents flash of wrong theme without inline JS). |
 | [`public/js/score-penalties.js`](../public/js/score-penalties.js) | Pure, zero-dependency score penalty helpers shared by Offroad and Onroad scoring (`computeRideRainPenalty`, `computeRideWindPenalty`, `computeRideGustPenalty`, `computeCommonRidePenalties`). |
 | [`public/js/score-caps.js`](../public/js/score-caps.js) | Pure, zero-dependency WMO severe-weather classifiers and Offroad/Onroad score cap helpers (`isThunderstorm`, `isFreezingPrecipitation`, `getSevereWeatherFlags`, `getSevereWeatherCap`, `getOffroadScoreCap`, `getRoadSurfaceCap`, `getRideRainCap`, `getDayRainCap`). |
+| [`public/js/ride-window.js`](../public/js/ride-window.js) | Pure, zero-dependency timezone- and DST-aware time-window helpers: UTC instant resolution, chronological disambiguation, candidate stepping, contiguous window checks, current-slot matching, and elapsed ride end-times (`resolveSlotUtcInstants`, `stepHourlyUtcCandidates`, `resolveStartUtcCandidates`, `resolveHourlyTimesUtc`, `hasContiguousWindow`, `findMatchingNowSlot`, `computeRideEndTime`, `getRideEndTime`). |
+| [`public/js/ride-rain.js`](../public/js/ride-rain.js) | Pure ride-precipitation helpers (depends on `ride-window.js`): trailing-hour rain slots, half-up dryness thresholds, precipitation formatting, drizzle hints, Plan B dry prefix, and contiguous remaining dry daylight hours (`getRideRainSlots`, `roundRainMm`, `isWetRainMm`, `formatRainMm`, `getRideRainSummary`, `computeDryPrefixHours`, `hasRideDrizzleHint`, `countDryDaylightHours`). |
+| [`public/js/weather-extremes.js`](../public/js/weather-extremes.js) | Pure, zero-dependency helper computing temperature, wind, and wind-gust extremes across ride slots without UI fallbacks (`getRideWeatherExtremes`). |
+| [`public/js/asphalt.js`](../public/js/asphalt.js) | Pure, zero-dependency asphalt drying capacity, 7-level road-surface classification, and numeric asphalt metrics (`computeAsphaltDrying`, `classifyAsphalt`, `computeAsphaltMetrics`). |
 | [`public/app.js`](../public/app.js) | Complete interactive UI logic: dashboard, hourly timeline (`1h–8h`), best ride windows, mud trend, wind/tailwind compass + Beaufort scale, collapsible air quality/pollen, clothing/gear/nutrition advice, Smart Ride Planner, GPX Route Check (interactive OpenStreetMap with wind arrows, elevation profile, grayscale Road Surface Types card, mud risk by surface, 5/10/20 km wind segments, route mud profile, reverse route & Top 3 departure times), location search/GPS, multi-language switcher (EN/NL built-in + FR/DE/ES), and per-user `localStorage` caching. |
 | [`public/engine.js`](../public/engine.js) | Client-side weather & scoring engine. Fetches Open-Meteo multi-model forecasts (European 4-model ensemble in Europe; NOAA GFS/HRRR + ICON Global + ECMWF + GEM outside Europe), 7-day precipitation history, `0–9 cm` multi-layer soil moisture, air quality & pollen, 15-minute/Buienradar nowcasts, KMI/RMI ground observations, airport METAR present-weather observations, and geocoding directly from the user's browser; computes consensus, mud index, wind/tailwind advice, and 1–8h offroad/onroad ride scores in the location's local timezone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON translation dictionaries for French (`fr.json`), German (`de.json`), and Spanish (`es.json`); English and Dutch are built into `public/app.js`. |
@@ -43,7 +47,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Main project overview, live app link, screenshots, user guide, security summary, deployment instructions, and third-party data attributions / legal notices (English & Dutch). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | This repository structure and file reference page. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Detailed breakdown of the Mud Index, Offroad/Onroad scoring formulas, multi-model consensus, and wind/tailwind logic. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`, 545 tests): mud parity, 2,000-window Onroad parity, KMI & METAR calibration, GPX route reversal, atomic Service Worker upgrade & offline tests, i18n coverage, runtime/DOM integration regressions, and frontend/CSP/UI invariants, plus shared test helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`): mud parity, Onroad/Offroad scoring parity, timezone & DST regressions, KMI & METAR calibration, GPX route reversal, atomic Service Worker upgrade & offline tests, i18n coverage, runtime/DOM integration regressions, and frontend/CSP/UI invariants, plus shared test helpers. |
 | [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Vulnerability reporting policy, weekly Dependabot config, and OpenSSF Scorecard workflow. |
 | [`docs/screenshots/`](screenshots/) | The Dutch README uses the screenshots with the `-nl` suffix. The English README uses the other screenshots. |
 | [`LICENSE`](../LICENSE) | Open-source MIT License text. |
@@ -59,13 +63,41 @@ To stay zero-build and zero-framework while splitting `public/app.js` into focus
 1. `/theme.js` (in `<head>`, prevents theme flash)
 2. `/js/score-penalties.js` (pure penalty calculators)
 3. `/js/score-caps.js` (pure WMO classifiers & score caps)
-4. `/app.js` (interactive UI & state; dynamically imports `/engine.js?v=100` as an ES module)
+4. `/js/ride-window.js` (pure timezone/DST window continuity, UTC resolution & ride end-times)
+5. `/js/ride-rain.js` (pure ride-rain, dryness-threshold, drizzle & dry-hours helpers; depends on `/js/ride-window.js`)
+6. `/js/weather-extremes.js` (pure temperature, wind & gust extremes)
+7. `/js/asphalt.js` (pure drying capacity, road-surface classification & numeric asphalt metrics)
+8. `/app.js` (interactive UI, localized presentation & state; dynamically imports `/engine.js?v=100` as an ES module)
+
+### Separation of Pure Calculations and Presentation
+When extracting logic from `public/app.js`, pure domain calculations (validation, numeric formulas, classifications, and reason codes) live in `public/js/*.js` with zero DOM, theme, or translation dependencies, while `public/app.js` remains responsible for localized labels, notes, theme colors, and UI rendering. The asphalt module illustrates this pattern:
+
+```text
+public/js/asphalt.js
+  computeAsphaltDrying()
+  classifyAsphalt()
+  computeAsphaltMetrics()
+            ↓
+public/app.js
+  buildAsphaltPresentation()
+  computeAsphaltStatus()
+```
+
+### Timezone & DST Architecture
+Forecast slots carry local wall-clock ISO timestamps (`YYYY-MM-DDTHH:MM`), while real riding time, observations, and daylight depend on exact elapsed UTC instants:
+
+- **Per-location IANA timezone**: Every location carries its IANA timezone (`loc.timezone` / `nowParts.timeZone`; `Europe/Brussels` default in the private Guile backend), used consistently across window checks, end-time calculations, radar aggregation, and dashboard rollover.
+- **UTC disambiguation of repeated fall-back hours**: Ambiguous winter-time hours (e.g., two `02:00` slots on the last Sunday of October) are resolved chronologically via `resolveHourlyTimesUtc()` and `resolveStartUtcCandidates()` (including lookahead after data gaps). Multi-model consensus, air quality, KMI ground observations, METAR observations/counters, radar aggregation, and dashboard `Now`-slot / hour-rollover tracking all use UTC keys so the first and second `02:00` hours stay distinct.
+- **Missing-hour & non-existent spring-forward detection**: `resolveSlotUtcInstants()` returns `[]` for non-existent spring-forward hours, and `stepHourlyUtcCandidates()` / `hasContiguousWindow()` require exact 3,600,000 ms UTC steps between consecutive hourly slots so data gaps are never silently bridged.
+- **Real elapsed ride duration vs. local clock time**: `getRideEndTime()` / `computeRideEndTime()` adds the real elapsed duration (`startUtc + Math.round(durationHours * 3600000)`) before converting back to local wall-clock time. Exact unrounded `endUtc` determines `crossesDst` and `crossesMidnight`, while minute-rounded `displayEndUtc` drives `endDateStr`, `endHm`, and `endMin`; daylight checks guard against both `crossesMidnight` and `endDateStr !== startDateStr`.
+- **Separate precipitation tail slots**: Because Open-Meteo hourly precipitation at timestamp `t` represents the preceding hour `[t−1, t)`, a ride over `[startIdx..startIdx+hours)` reads precipitation from `[startIdx+1..startIdx+hours]` via UTC-checked `getRideRainSlots()` and `countDryDaylightHours()`.
+- **Cross-runtime parity**: The exact same UTC resolution, candidate-stepping, end-time, daylight, and dry-hours semantics are maintained in parity across the browser frontend (`public/js/ride-window.js`, `public/js/ride-rain.js`), client engine (`public/engine.js`), and private Guile backend (`ride_check.scm`).
 
 ### Atomic Release Cache & Update Procedure
 Because HTML and multiple JavaScript files must always match the exact same release, both the public (`public/sw.js`) and private Service Workers follow an **atomic cache-first app-shell** model:
 
 1. **Two-phase atomic `install`**:
-   - *Phase 1 (fetch & verify)*: Fetches the offline HTML shell (`/?offline=1` with `X-RideCheck-Shell: offline` on Cloudflare; `/` and `/index.html` on private Nginx) and every path in `STATIC_ASSETS` with `cache: "reload"` and an install timeout (`INSTALL_TIMEOUT_MS`). Verifies HTTP `200`, cacheability (rejecting `429`, `5xx`, redirects, `private`/`no-store`), the `<small class="brand-version">vNNN</small>` release marker in the HTML shell, and mandatory SHA-256 digests (`crypto.subtle`) of all static assets (currently 12 entries in `STATIC_ASSETS`) against `ASSET_HASHES`. On any failure or unavailable `crypto.subtle`, remaining fetches are aborted and the install rejects before creating the new cache.
+   - *Phase 1 (fetch & verify)*: Fetches the offline HTML shell (`/?offline=1` with `X-RideCheck-Shell: offline` on Cloudflare; `/` and `/index.html` on private Nginx) and every path in `STATIC_ASSETS` with `cache: "reload"` and an install timeout (`INSTALL_TIMEOUT_MS`). Verifies HTTP `200`, cacheability (rejecting `429`, `5xx`, redirects, `private`/`no-store`), the `<small class="brand-version">vNNN</small>` release marker in the HTML shell, and mandatory SHA-256 digests (`crypto.subtle`) of every static asset declared in `STATIC_ASSETS` against `ASSET_HASHES`. On any failure or unavailable `crypto.subtle`, remaining fetches are aborted and the install rejects before creating the new cache.
    - *Phase 2 (atomic write)*: Writes all validated entries into the new `CACHE_NAME` via `Promise.allSettled`. If any write fails (e.g. storage quota), the SW waits for all pending writes to settle and then deletes the partial `CACHE_NAME`, leaving the active previous release untouched.
 2. **Immutable release cache & verified cache-miss fallback (`fetch`)**:
    - Navigations (`/`, `/index.html`, or deep paths) and all `STATIC_ASSETS` (JS modules, `/i18n/*.json`, manifest, icons) are served **cache-first** from `CACHE_NAME` and are never overwritten by loose network responses during normal browsing.

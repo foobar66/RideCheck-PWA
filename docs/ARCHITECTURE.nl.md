@@ -24,6 +24,10 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`public/theme.js`](../public/theme.js) | Klein bootstrap-script in `<head>` dat het opgeslagen licht/donker-thema vóór de eerste render toepast (geen flash-of-wrong-theme en geen inline JS). |
 | [`public/js/score-penalties.js`](../public/js/score-penalties.js) | Zuivere, zelfstandige scoreaftrek-helpers gedeeld door Offroad en Onroad (`computeRideRainPenalty`, `computeRideWindPenalty`, `computeRideGustPenalty`, `computeCommonRidePenalties`). |
 | [`public/js/score-caps.js`](../public/js/score-caps.js) | Zuivere, zelfstandige WMO-ernstcontroles en scoreplafond-helpers voor Offroad en Onroad (`isThunderstorm`, `isFreezingPrecipitation`, `getSevereWeatherFlags`, `getSevereWeatherCap`, `getOffroadScoreCap`, `getRoadSurfaceCap`, `getRideRainCap`, `getDayRainCap`). |
+| [`public/js/ride-window.js`](../public/js/ride-window.js) | Zuivere, zelfstandige tijdzone- en DST-bewuste tijdvenster-helpers: UTC-resolutie, chronologische disambiguatie, kandidaatstappen, aaneengesloten venstercontrole, actueel-slotselectie en riteindtijden (`resolveSlotUtcInstants`, `stepHourlyUtcCandidates`, `resolveStartUtcCandidates`, `resolveHourlyTimesUtc`, `hasContiguousWindow`, `findMatchingNowSlot`, `computeRideEndTime`, `getRideEndTime`). |
+| [`public/js/ride-rain.js`](../public/js/ride-rain.js) | Zuivere ritneerslag-helpers (afhankelijk van `ride-window.js`): neerslageindslots, half-up droogtedrempels, neerslagweergave, motregensignaal, Plan B-droogvenster en aaneengesloten resterende droge daglichturen (`getRideRainSlots`, `roundRainMm`, `isWetRainMm`, `formatRainMm`, `getRideRainSummary`, `computeDryPrefixHours`, `hasRideDrizzleHint`, `countDryDaylightHours`). |
+| [`public/js/weather-extremes.js`](../public/js/weather-extremes.js) | Zuivere, zelfstandige helper voor temperatuur-, wind- en windstootextremen over een reeks rituren zonder UI-fallbacks (`getRideWeatherExtremes`). |
+| [`public/js/asphalt.js`](../public/js/asphalt.js) | Zuivere, zelfstandige droogcapaciteit, 7-niveaus wegdekclassificatie en numerieke asfaltberekeningen (`computeAsphaltDrying`, `classifyAsphalt`, `computeAsphaltMetrics`). |
 | [`public/app.js`](../public/app.js) | Volledige interactieve UI-logica: dashboard, uurlijkse tijdlijn (`1u–8u`), beste fietsmomenten, moddertrend, wind-/rugwindkompas + Beaufort-tabel, uitklapbare luchtkwaliteit/pollen, kleding-/uitrustings-/voedingsadvies, Slimme ritplanner, GPX Route Check (interactieve OpenStreetMap met windpijlen, hoogteprofiel, wegdektypes, moddergevoeligheid per wegdek, 5/10/20 km windsegmenten, modderprofiel langs de route, route omkeren & Top 3 vertrekmomenten), locatiezoeker/GPS, taalkiezer (NL/EN ingebouwd + FR/DE/ES) en lokale `localStorage`-cache. |
 | [`public/engine.js`](../public/engine.js) | Client-side weer- & scoring-engine. Haalt Open-Meteo multi-model voorspellingen (Europees 4-model-ensemble in Europa; NOAA GFS/HRRR + ICON Global + ECMWF + GEM buiten Europa), 7-daagse neerslaghistoriek, `0–9 cm` bodemvocht, luchtkwaliteit & pollen, 15-min/Buienradar nowcasts, KMI-grondmetingen, luchthaven-METAR weerswaarnemingen en geocoding op; berekent consensus, modder-index, wind-/rugwindadvies en 1–8u offroad/onroad-scores in de lokale tijdzone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON-vertaalbestanden voor Frans (`fr.json`), Duits (`de.json`) en Spaans (`es.json`); Nederlands en Engels zitten rechtstreeks in `public/app.js`. |
@@ -43,7 +47,7 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Hoofdoverzicht, live app-link, screenshots, gebruikershandleiding, beveiligingsoverzicht, deploy-instructies en bronvermeldingen (Engels en Nederlands). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | Dit overzicht van de repository-structuur en bestanden. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Gedetailleerde uitleg van de Modder-Index, Offroad/Onroad-formules, multi-model consensus en wind-/rugwindlogica. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`, 545 tests): modder-pariteit, 2.000-venster Onroad-pariteit, KMI- & METAR-kalibratie, GPX-omkering, atomische Service Worker-upgrade- & offlinetests, i18n-validatie, runtime-/DOM-integratietests en UI/CSP-checks, plus gedeelde test-helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`): modder-pariteit, Onroad/Offroad-scoringspariteit, tijdzone- & DST-regressies, KMI- & METAR-kalibratie, GPX-omkering, atomische Service Worker-upgrade- & offlinetests, i18n-validatie, runtime-/DOM-integratietests en UI/CSP-checks, plus gedeelde test-helpers. |
 | [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Beveiligingsbeleid (vulnerability reporting), wekelijkse Dependabot-configuratie en OpenSSF Scorecard-workflow. |
 | [`docs/screenshots/`](screenshots/) | De Nederlandse README gebruikt de afbeeldingen met het achtervoegsel `-nl`. De Engelse README gebruikt de overige afbeeldingen. |
 | [`LICENSE`](../LICENSE) | Open-source MIT-licentietekst. |
@@ -59,13 +63,41 @@ Om zonder bundler of framework toch `public/app.js` gecontroleerd op te splitsen
 1. `/theme.js` (in `<head>`, voorkomt flits van het verkeerde thema)
 2. `/js/score-penalties.js` (zuivere scoreaftrek-helpers)
 3. `/js/score-caps.js` (zuivere WMO-ernstcontroles en scoreplafonds)
-4. `/app.js` (interactieve UI & status; laadt `/engine.js?v=100` dynamisch als ES-module)
+4. `/js/ride-window.js` (zuivere tijdzone-/DST-venstercontinuïteit, UTC-resolutie en riteindtijden)
+5. `/js/ride-rain.js` (zuivere ritneerslag-, droogtedrempel-, motregen- en droge-uren-helpers; afhankelijk van `/js/ride-window.js`)
+6. `/js/weather-extremes.js` (zuivere temperatuur-, wind- en windstootextremen)
+7. `/js/asphalt.js` (zuivere droogcapaciteit, wegdekclassificatie en numerieke asfaltberekeningen)
+8. `/app.js` (interactieve UI, gelokaliseerde presentatie & status; laadt `/engine.js?v=100` dynamisch als ES-module)
+
+### Scheiding tussen berekeningen en presentatie
+Bij het opsplitsen van `public/app.js` verhuizen zuivere domeinberekeningen (invoervalidatie, numerieke formules, classificaties en reden-codes) naar `public/js/*.js` zonder enige DOM-, thema- of vertaalafhankelijkheid, terwijl `public/app.js` verantwoordelijk blijft voor gelokaliseerde labels, uitlegteksten, themakleuren en UI-weergave. De asfaltmodule illustreert dit principe:
+
+```text
+public/js/asphalt.js
+  computeAsphaltDrying()
+  classifyAsphalt()
+  computeAsphaltMetrics()
+            ↓
+public/app.js
+  buildAsphaltPresentation()
+  computeAsphaltStatus()
+```
+
+### Tijdzone- en DST-architectuur
+Voorspellingsslots dragen lokale wandklok-tijdstempels (`YYYY-MM-DDTHH:MM`), terwijl werkelijke ritduur, metingen en daglicht afhangen van exacte verstreken UTC-tijdstippen:
+
+- **Lokale IANA-tijdzone per locatie**: elke locatie draagt zijn eigen IANA-tijdzone (`loc.timezone` / `nowParts.timeZone`; standaard `Europe/Brussels` in de private Guile-backend), consequent gebruikt bij venstercontroles, eindtijden, radaraggregatie en dashboard-rollover.
+- **UTC-disambiguatie van dubbele wintertijduren**: dubbelzinnige wintertijduren (bv. twee `02:00`-slots op de laatste zondag van oktober) worden chronologisch gedisambigueerd via `resolveHourlyTimesUtc()` en `resolveStartUtcCandidates()` (inclusief lookahead na datagaten). Multi-modelconsensus, luchtkwaliteit, KMI-grondmetingen, METAR-waarnemingen/-tellers, radaraggregatie en het actuele dashboard-slot (`Nu` + uur-rollover) gebruiken UTC-sleutels zodat het eerste en tweede `02:00`-uur strikt gescheiden blijven.
+- **Detectie van ontbrekende uren en niet-bestaande zomertijduren**: `resolveSlotUtcInstants()` geeft `[]` terug voor niet-bestaande zomertijduren, en `stepHourlyUtcCandidates()` / `hasContiguousWindow()` eisen exact 3.600.000 ms UTC tussen opeenvolgende uurslots zodat datagaten nooit stilzwijgend worden overbrugd.
+- **Werkelijk verstreken ritduur versus lokale kloktijd**: `getRideEndTime()` / `computeRideEndTime()` telt de werkelijk verstreken duur op (`startUtc + Math.round(durationHours * 3600000)`) vóór omzetting naar lokale wandkloktijd. De onafgeronde `endUtc` bepaalt `crossesDst` en `crossesMidnight`, terwijl de op de minuut afgeronde `displayEndUtc` de presentatievelden (`endDateStr`, `endHm`, `endMin`) levert; daglichtchecks controleren zowel `crossesMidnight` als `endDateStr !== startDateStr`.
+- **Afzonderlijke neerslageindslots**: omdat Open-Meteo-neerslag op tijdstip `t` de som van het voorgaande uur `[t−1, t)` is, leest een rit over `[startIdx..startIdx+hours)` de neerslag uit `[startIdx+1..startIdx+hours]` via UTC-gecontroleerde `getRideRainSlots()` en `countDryDaylightHours()`.
+- **Pariteit over alle drie de runtimes**: exact dezelfde UTC-resolutie, kandidaatstappen, eindtijd-, daglicht- en droge-urensemantiek worden synchroon onderhouden in de browser-frontend (`public/js/ride-window.js`, `public/js/ride-rain.js`), de client-engine (`public/engine.js`) en de private Guile-backend (`ride_check.scm`).
 
 ### Atomische releasecache & updateprocedure
 Omdat HTML en meerdere JavaScript-bestanden altijd exact uit dezelfde release moeten komen, gebruiken zowel de publieke (`public/sw.js`) als de private Service Worker een **atomische cache-first app-shell**:
 
 1. **Tweefase atomische `install`**:
-   - *Fase 1 (ophalen & valideren)*: haalt de offline HTML-shell (`/?offline=1` met `X-RideCheck-Shell: offline` op Cloudflare; `/` en `/index.html` op private Nginx) en elk bestand uit `STATIC_ASSETS` op met `cache: "reload"` en een installatietimeout (`INSTALL_TIMEOUT_MS`). Controleert HTTP `200`, cachebaarheid (weigert `429`, `5xx`, redirects, `private`/`no-store`), het versielabel `<small class="brand-version">vNNN</small>` in de HTML-shell en verplichte SHA-256-hashes (`crypto.subtle`) voor alle statische bestanden (momenteel 12 items in `STATIC_ASSETS`) tegen `ASSET_HASHES`. Bij elke fout of ontbrekende `crypto.subtle` worden lopende fetches afgebroken en faalt de installatie nog vóórdat een nieuwe cache wordt aangemaakt.
+   - *Fase 1 (ophalen & valideren)*: haalt de offline HTML-shell (`/?offline=1` met `X-RideCheck-Shell: offline` op Cloudflare; `/` en `/index.html` op private Nginx) en elk bestand uit `STATIC_ASSETS` op met `cache: "reload"` en een installatietimeout (`INSTALL_TIMEOUT_MS`). Controleert HTTP `200`, cachebaarheid (weigert `429`, `5xx`, redirects, `private`/`no-store`), het versielabel `<small class="brand-version">vNNN</small>` in de HTML-shell en verplichte SHA-256-hashes (`crypto.subtle`) voor alle statische bestanden uit `STATIC_ASSETS` tegen `ASSET_HASHES`. Bij elke fout of ontbrekende `crypto.subtle` worden lopende fetches afgebroken en faalt de installatie nog vóórdat een nieuwe cache wordt aangemaakt.
    - *Fase 2 (atomisch wegschrijven)*: schrijft alle gevalideerde bestanden via `Promise.allSettled` naar de nieuwe `CACHE_NAME`. Mislukt een schrijfactie (bv. opslagquotum), dan wacht de SW tot álle schrijfacties beëindigd zijn en verwijdert daarna de gedeeltelijke `CACHE_NAME`, zodat de actieve oudere release volledig intact blijft.
 2. **Onveranderlijke releasecache & geverifieerde cache-miss-fallback (`fetch`)**:
    - Navigaties (`/`, `/index.html` of diepe paden) en alle `STATIC_ASSETS` (JS-modules, `/i18n/*.json`, manifest, iconen) worden **cache-first** uit `CACHE_NAME` geserveerd en tijdens normaal gebruik nooit met losse netwerkbestanden overschreven.
