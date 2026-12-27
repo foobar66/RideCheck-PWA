@@ -55,6 +55,7 @@ function loadFrontendHarness(htmlPath) {
       "resolveSlotUtcInstants",
       "stepHourlyUtcCandidates",
       "resolveHourlyTimesUtc",
+      "resolveStartUtcCandidates",
       "utcMsToLocalParts",
       "computeRideEndTime",
       "getRideEndTime",
@@ -103,7 +104,9 @@ function loadFrontendHarness(htmlPath) {
     globalThis.__fe = {
       scoreLabel,
       stepHourlyUtcCandidates,
+      resolveStartUtcCandidates,
       hasContiguousWindow,
+      getRideRainSlots,
       getRideEndTime,
       isWindowDark,
       computeAsphaltStatus,
@@ -150,6 +153,7 @@ vm.runInContext(
     "resolveSlotUtcInstants",
     "stepHourlyUtcCandidates",
     "resolveHourlyTimesUtc",
+    "resolveStartUtcCandidates",
     "utcMsToLocalParts",
     "computeRideEndTime",
     "isNextHourlySlot",
@@ -160,7 +164,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, stepHourlyUtcCandidates, isNextHourlySlot, hasContiguousWindow, computeRideEndTime, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, stepHourlyUtcCandidates, resolveStartUtcCandidates, isNextHourlySlot, hasContiguousWindow, computeRideEndTime, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -656,5 +660,50 @@ for (const target of targets) {
     check([Date.parse("2026-06-15T12:00:00Z")], { time: "2026-06-15T16:00" }, "Europe/Brussels", []);
     check([], { time: "2026-06-15T15:00" }, "Europe/Brussels", []);
     check([u01], null, "Europe/Brussels", []);
+  });
+
+  test(`[${target.name}] Step 7h.5a: missing second fall-back 02:00 uses consistent UTC start (00:00Z) everywhere`, () => {
+    const mk = (t, precip_mm = 0) => ({
+      time: t,
+      precip_mm,
+      temp_c: 12,
+      humidity_pct: 70,
+      solar_wm2: 100,
+      visibility_m: 10000,
+      wind: { speed_kmh: 10, gusts_kmh: 15 },
+      weather: { code: 1 },
+      mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+    });
+    // Missing second 02:00: [01:00 (23:00Z), 02:00 (00:00Z), 03:00 (02:00Z)] -> gap between index 1 and index 2!
+    const gappedFall = [mk("2026-10-25T01:00", 0), mk("2026-10-25T02:00", 0), mk("2026-10-25T03:00", 5.0)];
+    const u00 = Date.parse("2026-10-25T00:00:00Z");
+    const u01 = Date.parse("2026-10-25T01:00:00Z");
+    assert.deepEqual([...fe.resolveStartUtcCandidates(gappedFall, 1, "Europe/Brussels")], [u00]);
+    assert.deepEqual([...en.resolveStartUtcCandidates(gappedFall, 1, "Europe/Brussels")], [u00]);
+    assert.equal(fe.getRideEndTime({ slots: gappedFall, timezone: "Europe/Brussels" }, 1, 1).endUtc, u01);
+    assert.equal(en.computeRideEndTime(gappedFall, 1, 1, "Europe/Brussels").endUtc, u01);
+    assert.equal(fe.hasContiguousWindow(gappedFall, 1, 2, "Europe/Brussels"), false);
+    assert.equal(en.hasContiguousWindow(gappedFall, 1, 2, "Europe/Brussels"), false);
+    assert.deepEqual([...fe.getRideRainSlots({ slots: gappedFall, timezone: "Europe/Brussels" }, 1, 1)], [null]);
+
+    // 1h score at index 1 must treat missing 01:00Z rain slot as missing (-15) rather than using 03:00's 5.0 mm!
+    const fallSun = { "2026-10-25": { sunrise: "07:20", sunset: "17:25" } };
+    const dayMap = new Map([["2026-10-25", 0]]);
+    const loc = { slots: gappedFall, timezone: "Europe/Brussels", sunrise: "07:20", sunset: "17:25", daily_sun: fallSun, daily_forecast: [{ date: "2026-10-25", precip_sum_mm: 0 }] };
+    // 100 - 15 (missing precip) - 10 (dark before 07:20) = 75 (if 5.0 mm from 03:00 leaked, score would be <= 58/59!)
+    assert.equal(fe.computeOffroadRideScore(loc, 1, 1), 75);
+    assert.equal(en.computeWindowOffroadScore(gappedFall, 1, 1, fallSun, "07:20", "17:25", "Europe/Brussels"), 75);
+    assert.equal(fe.computeOnroadRideScore(loc, 1, 1), 75);
+    assert.equal(en.computeWindowOnroadScore(gappedFall, 1, 1, fallSun, "07:20", "17:25", dayMap, "Europe/Brussels"), 75);
+
+    // Positive lookahead case: sequence starting directly at [02:00 (winter), 03:00] resolves index 0 to 01:00Z -> contiguous!
+    const winStart = [mk("2026-10-25T02:00", 0), mk("2026-10-25T03:00", 0)];
+    assert.deepEqual([...fe.resolveStartUtcCandidates(winStart, 0, "Europe/Brussels")], [u01]);
+    assert.deepEqual([...en.resolveStartUtcCandidates(winStart, 0, "Europe/Brussels")], [u01]);
+    assert.equal(fe.hasContiguousWindow(winStart, 0, 2, "Europe/Brussels"), true);
+    assert.equal(en.hasContiguousWindow(winStart, 0, 2, "Europe/Brussels"), true);
+    assert.equal(fe.getRideRainSlots({ slots: winStart, timezone: "Europe/Brussels" }, 0, 1)[0]?.time, "2026-10-25T03:00");
+    // Standalone isNextHourlySlot stays true without sequence context
+    assert.equal(en.isNextHourlySlot(mk("2026-10-25T02:00"), mk("2026-10-25T03:00"), "Europe/Brussels"), true);
   });
 }

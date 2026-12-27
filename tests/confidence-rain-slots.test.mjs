@@ -1768,4 +1768,17 @@ test("step 7h.4a: remaining dry daylight hours enforce hourly UTC continuity acr
   const dashHtml = app.element("app").innerHTML;
   assert.match(dashHtml, /1u\s+droog/, "daily overview recomputedDry stops at 15:00->17:00 gap (1u droog)");
   assert.doesNotMatch(dashHtml, /2u\s+droog/, "daily overview does not count gapped 15:00->17:00 hour");
+
+  // Step 7h.5a: missing second fall-back 02:00 [01:00, 02:00, 03:00] from index 1 -> 0 dry hours (NOT 1!)
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-10-25T01:00", 0), mk("2026-10-25T02:00", 0), mk("2026-10-25T03:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 1, "2026-10-25", 20 * 60)'), 0);
+  // Starting directly at [02:00, 03:00] resolves via lookahead to winter 02:00 (01:00Z) -> 1 dry hour
+  app.set("__dryLoc", {
+    timezone: "Europe/Brussels",
+    slots: [mk("2026-10-25T02:00", 0), mk("2026-10-25T03:00", 0)],
+  });
+  assert.equal(app.run('countDryDaylightHours(__dryLoc, 0, "2026-10-25", 20 * 60)'), 1);
 });

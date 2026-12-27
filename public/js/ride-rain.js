@@ -7,7 +7,7 @@ function getRideRainSlots(loc, startIdx, hours) {
   const expectedHours = Math.max(0, Number(hours) || 0);
   const timeZone = loc?.timezone || "Europe/Brussels";
   const out = [];
-  let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
+  let candidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
   for (let k = 1; k <= expectedHours; k++) {
     const cand = slots[startIdx + k] || null;
     candidates = stepHourlyUtcCandidates(candidates, cand, timeZone);
@@ -103,7 +103,7 @@ function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12)
   const slots = Array.isArray(loc?.slots) ? loc.slots : [];
   const timeZone = loc?.timezone || "Europe/Brussels";
   if (startIdx < 0 || startIdx >= slots.length || !Number.isFinite(sunsetMin)) return 0;
-  let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
+  let candidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
   if (!candidates.length) return 0;
   let dryHours = 0;
   for (let hOff = 0; hOff < maxHours; hOff++) {

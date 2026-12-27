@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v293";
-const APP_VERSION = "v293";
+const CACHE_NAME = "ridecheck-public-v294";
+const APP_VERSION = "v294";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -22,11 +22,11 @@ const ASSET_HASHES = {
   "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
   "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
-  "/js/ride-window.js": "dd6ac120ceea829cc6e1e7bf35eb7785f5a59b10a86c78d69ff329a1c6c32063",
-  "/js/ride-rain.js": "0542847c7d3dfe1a66e54573b13cb6cde65e48e905fc8527b49519229b29b401",
+  "/js/ride-window.js": "38279634ce2f12e3119086fea07122ecd4cb2635db392b19cb88bb6ca83ca2a4",
+  "/js/ride-rain.js": "7057a88ba140bb51dd090cb49d8820f96eac4aa1196d9412bd385ae0b22f8774",
   "/app.js": "5083853698d0a1c1bba2cc4ac6d51eebbb4e8349ada9cbbf9af553a3254404e4",
-  "/engine.js": "88b74e10159531e99975afe618c655d71006b30ba63f2150d76733bacb739294",
-  "/engine.js?v=100": "88b74e10159531e99975afe618c655d71006b30ba63f2150d76733bacb739294",
+  "/engine.js": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
+  "/engine.js?v=100": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",

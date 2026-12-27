@@ -156,13 +156,26 @@ function isNextHourlySlot(prev, next, timeZone = "Europe/Brussels") {
 function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels") {
   if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
   if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
-  let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
+  let candidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
   if (!candidates.length) return false;
   for (let i = startIdx + 1; i < startIdx + hours; i++) {
     candidates = stepHourlyUtcCandidates(candidates, slots[i], timeZone);
     if (!candidates.length) return false;
   }
   return true;
+}
+
+function resolveStartUtcCandidates(slotsOrTimes, startIdx, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(slotsOrTimes) || !Number.isInteger(startIdx) || startIdx < 0 || startIdx >= slotsOrTimes.length) {
+    return [];
+  }
+  const item = slotsOrTimes[startIdx];
+  const slot = typeof item === "string" ? { time: item } : item;
+  const instants = resolveSlotUtcInstants(slot, timeZone);
+  if (instants.length <= 1) return instants;
+  const times = slotsOrTimes.map(el => (typeof el === "string" ? el : el?.time));
+  const resolved = resolveHourlyTimesUtc(times, timeZone)[startIdx];
+  return resolved !== null && resolved !== undefined ? [resolved] : [instants[0]];
 }
 
 function resolveHourlyTimesUtc(times, timeZone = "Europe/Brussels") {
@@ -289,15 +302,9 @@ function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/B
   const parsed = parseSlotTimeParts(startSlot);
   if (!parsed) return null;
   const tz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
-  const instants = resolveSlotUtcInstants(startSlot, tz);
-  let startUtc = null;
-  if (instants.length === 1) {
-    startUtc = instants[0];
-  } else if (instants.length === 2) {
-    const timesUtc = resolveHourlyTimesUtc(slots.map(s => s?.time), tz);
-    startUtc = timesUtc[startIdx] ?? instants[0];
-  }
-  if (startUtc === null) return null;
+  const startCands = resolveStartUtcCandidates(slots, startIdx, tz);
+  if (!startCands.length) return null;
+  const startUtc = startCands[0];
 
   const endUtc = startUtc + Math.round(durationHours * 3600000);
   const displayEndUtc = Math.round(endUtc / 60000) * 60000;
