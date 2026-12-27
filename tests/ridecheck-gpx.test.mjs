@@ -261,3 +261,72 @@ test('GPX (9e): encodePolyline6 en computeGpxSurfaceSampling behouden 250-punten
   assert.ok(Math.abs(segDecoded[0][0][0] - 50.9) < 1e-6);
   assert.ok(Math.abs(segDecoded[0].at(-1)[0] - (50.9 + 399 * 0.0001)) < 1e-6);
 });
+test('GPX (9f): gpx-mud.js berekent gemeenten, bodemdekking, modderankers (3..6) en modderprofiel zelfstandig',()=>{
+  // 1) Dichtstbijzijnde gemeente binnen 12 km vs buiten dekkingsgebied
+  const grimb = e.findNearestGpxSoilMunicipality(50.934, 4.372);
+  assert.equal(grimb.name, 'Grimbergen');
+  assert.equal(grimb.soil, 'zandleem');
+  assert.equal(grimb.factor, 1.02);
+  const aarschot = e.findNearestGpxSoilMunicipality(50.984, 4.837);
+  assert.equal(aarschot.soil, 'zandgrond');
+  assert.equal(aarschot.factor, 0.80);
+  assert.equal(e.findNearestGpxSoilMunicipality(48.8566, 2.3522), null);
+
+  // 2) Bodemdekking over gemengde segmenten (leem, zandleem, zandgrond en buiten Vlaams-Brabant)
+  const cov = e.computeGpxSoilCoverage([
+    { lat: 50.934, lon: 4.372, d: 2000 }, // Grimbergen (zandleem)
+    { lat: 50.734, lon: 4.234, d: 3000 }, // Halle (leem)
+    { lat: 50.984, lon: 4.837, d: 1000 }, // Aarschot (zandgrond)
+    { lat: 48.856, lon: 2.352, d: 4000 }, // Parijs (buiten VB)
+  ], 10000);
+  assert.ok(Math.abs(cov.soilCoverage - 0.6) < 1e-9);
+  assert.equal(cov.munis[0].name, 'Halle');
+  assert.equal(cov.loamPct, 50);
+  assert.equal(cov.sandyLoamPct, 33);
+  assert.equal(cov.sandPct, 17);
+
+  // 3) Modderankers: 3..6 segmenten afhankelijk van lengte, 4 decimalen, fallback zandleem/1.0/null buiten VB
+  const shortGpx = { totalDistKm: 12, segs: [{ lat: 50.934123, lon: 4.372456, cum: 12000 }] };
+  const shortAnchors = e.buildGpxMudAnchors(shortGpx);
+  assert.equal(shortAnchors.length, 3);
+  assert.equal(shortAnchors[0].lat, 50.9341);
+  assert.equal(shortAnchors[0].lon, 4.3725);
+  assert.equal(shortAnchors[0].muniName, 'Grimbergen');
+
+  const outsideGpx = { totalDistKm: 90, segs: [{ lat: 48.8566, lon: 2.3522, cum: 90000 }] };
+  const outsideAnchors = e.buildGpxMudAnchors(outsideGpx);
+  assert.equal(outsideAnchors.length, 6);
+  assert.equal(outsideAnchors[0].muniName, null);
+  assert.equal(outsideAnchors[0].soilType, 'zandleem');
+  assert.equal(outsideAnchors[0].soilFactor, 1.0);
+
+  // 4) Modderprofiel via geïnjecteerde callback: tijdindexering, peakNote, ontbrekende data en <2 ankers
+  const times = ['2026-06-15T09:00', '2026-06-15T10:00', '2026-06-15T11:00', '2026-06-15T12:00', '2026-06-15T13:00'];
+  const anchors = [
+    { kmStart: 0, kmEnd: 10, lat: 50.93, lon: 4.37, soilType: 'zandleem', soilFactor: 1.02, muniName: 'Grimbergen' },
+    { kmStart: 10, kmEnd: 20, lat: 50.73, lon: 4.23, soilType: 'leem', soilFactor: 1.12, muniName: 'Halle' },
+    { kmStart: 20, kmEnd: 30, lat: 50.98, lon: 4.83, soilType: 'zandgrond', soilFactor: 0.80, muniName: 'Aarschot' },
+  ];
+  const hourlyList = [
+    { hourly: { time: times, tag: 'a0' } },
+    { hourly: { time: times, tag: 'a1' } },
+    { hourly: null }, // ontbrekende weerdata op anker 2 wordt veilig overgeslagen
+  ];
+  const calls = [];
+  const fakeCompute = (h, idx, factor, soilType) => {
+    calls.push({ tag: h.tag, idx, factor, soilType });
+    const score = h.tag === 'a1' ? 42 : 20;
+    return { score, color: score >= 40 ? '#facc15' : '#4ade80', rain_72h_mm: score / 10, frozen: true, thaw_mud: false };
+  };
+  const prof = e.computeGpxMudProfile(anchors, hourlyList, '2026-06-15T10:00', 3, fakeCompute);
+  assert.equal(prof.segResults.length, 2);
+  assert.equal(calls[0].idx, 2); // baseIdx=1 + round((0.5/3)*3)=1 -> 2
+  assert.equal(calls[1].idx, 3); // baseIdx=1 + round((1.5/3)*3)=2 -> 3
+  assert.equal(prof.worstSeg.muniName, 'Halle');
+  assert.equal(prof.worstSeg.frozen, true);   // score 42 >= 35
+  assert.equal(prof.segResults[0].frozen, false); // score 20 < 35
+  assert.equal(prof.minScore, 20);
+  assert.equal(prof.showPeakNote, true); // 42 - 20 = 22 >= 12
+  assert.equal(e.computeGpxMudProfile(anchors.slice(0, 1), hourlyList, '2026-06-15T10:00', 2, fakeCompute), null);
+  assert.equal(e.computeGpxMudProfile(anchors, hourlyList, '2026-06-15T10:00', 2, null), null);
+});

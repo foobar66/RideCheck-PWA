@@ -80,6 +80,8 @@ function createHarness(htmlPath) {
       "computeGpxRouteCore",
       "encodePolyline6",
       "computeGpxSurfaceSampling",
+      "findNearestGpxSoilMunicipality",
+      "computeGpxSoilCoverage",
       "buildGpxFromPoints",
       "reverseGpxRoute",
     ]
