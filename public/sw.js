@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v294";
-const APP_VERSION = "v294";
+const CACHE_NAME = "ridecheck-public-v295";
+const APP_VERSION = "v295";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   "/js/score-caps.js",
   "/js/ride-window.js",
   "/js/ride-rain.js",
+  "/js/weather-extremes.js",
   "/app.js",
   "/engine.js",
   "/engine.js?v=100",
@@ -24,7 +25,8 @@ const ASSET_HASHES = {
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
   "/js/ride-window.js": "38279634ce2f12e3119086fea07122ecd4cb2635db392b19cb88bb6ca83ca2a4",
   "/js/ride-rain.js": "7057a88ba140bb51dd090cb49d8820f96eac4aa1196d9412bd385ae0b22f8774",
-  "/app.js": "5083853698d0a1c1bba2cc4ac6d51eebbb4e8349ada9cbbf9af553a3254404e4",
+  "/js/weather-extremes.js": "7f71b326079b4987100597cefbc8ef99b36da30cc7226be628fabf1326a0194e",
+  "/app.js": "41ece802461e322e3fc8a1c61de3692a7753fe0dc98c9c3273fdde3b6478ea97",
   "/engine.js": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/engine.js?v=100": "c738820110d9557349f235ae0010b3c85bbd1f3bc565b2bac61931b746818548",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",

@@ -10,6 +10,7 @@ export const scorePenaltiesSource = readFileSync(new URL("../public/js/score-pen
 export const scoreCapsSource = readFileSync(new URL("../public/js/score-caps.js", import.meta.url), "utf8");
 export const rideWindowSource = readFileSync(new URL("../public/js/ride-window.js", import.meta.url), "utf8");
 export const rideRainSource = readFileSync(new URL("../public/js/ride-rain.js", import.meta.url), "utf8");
+export const weatherExtremesSource = readFileSync(new URL("../public/js/weather-extremes.js", import.meta.url), "utf8");
 export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 export function makeElement(id = "") {
@@ -71,6 +72,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   vm.runInContext(scoreCapsSource, ctx, { filename: "public/js/score-caps.js" });
   vm.runInContext(rideWindowSource, ctx, { filename: "public/js/ride-window.js" });
   vm.runInContext(rideRainSource, ctx, { filename: "public/js/ride-rain.js" });
+  vm.runInContext(weatherExtremesSource, ctx, { filename: "public/js/weather-extremes.js" });
   vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
   const run = code => vm.runInContext(code, ctx);
   const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };
