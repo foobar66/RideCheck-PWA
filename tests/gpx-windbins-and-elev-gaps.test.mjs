@@ -306,3 +306,71 @@ test("GPX (10c): POI-knoppen behouden kaartgegevens en escapen naam en openingsu
   assert.match(html, /1\.3 km van route/);
   assert.ok(html.includes('https://www.openstreetmap.org/?mlat=51&mlon=4#map=17/51/4'));
 });
+
+test("GPX (10d): gpx-map-view.js rendert tegels, SVG-route, segmentbadges, windoverlay, POI-pins en tooltip zonder DOM", () => {
+  const res = loadAppRuntime().run(`
+    const depsEn = {
+      getGpxQuarterFeel: () => ({ icon: "🚀", text: "Tail < 5", color: "#4ade80" }),
+      tr: (_nl, en) => en,
+      trCompass: c => c,
+      escapeHtml,
+    };
+    const gpx = {
+      isLoop: false,
+      totalDistM: 4000,
+      mapPts: [
+        { lat: 50.90, lon: 4.35, cum: 0, segIdx: 0 },
+        { lat: 50.92, lon: 4.37, cum: 2000, segIdx: 0 },
+        { lat: 50.93, lon: 4.39, cum: 2000, segIdx: 1 },
+        { lat: 50.95, lon: 4.41, cum: 4000, segIdx: 1 },
+      ],
+    };
+    const wb = { quarters: [0, 1, 2, 3].map(i => ({ startM: i * 1000, endM: (i + 1) * 1000 })) };
+    const zoom = 12, W = 960, H = 385;
+    const cPx = gpxProject(50.925, 4.38, zoom);
+    const originX = cPx.x - W / 2, originY = cPx.y - H / 2;
+    const matchedPois = {
+      coffee: [{ lat: 50.925, lon: 4.38, kind: "cafe", name: "<Stop>", routeKm: 2.0, offRouteM: 120, hours: "09:00–17:00" }],
+      water: [
+        { lat: 50.93, lon: 4.385, kind: "water", name: "", routeKm: 2.5, offRouteM: 1400 },
+        { lat: 10.0, lon: 10.0, kind: "water", name: "Far", routeKm: 2.5, offRouteM: 500 }, // buiten beeld
+      ],
+    };
+    const darkMap = renderGpxMapHtml({
+      gpx, wb,
+      windInfo: { fromDeg: 225, comp: "ZW", spd: 22, bft: 4 },
+      matchedPois,
+      selectedPoi: { lat: 50.925, lon: 4.38, kind: "cafe" },
+      mapStyle: "dark", zoom, originX, originY, W, H,
+    }, depsEn);
+    const osmNoWind = renderGpxMapHtml({
+      gpx: { ...gpx, isLoop: true }, wb: null,
+      windInfo: null, matchedPois: null, selectedPoi: null,
+      mapStyle: "osm", zoom, originX, originY, W, H,
+    }, depsEn);
+    const tipCafe = renderGpxPoiTooltipHtml(matchedPois.coffee[0], depsEn);
+    const tipWater = renderGpxPoiTooltipHtml(matchedPois.water[0], depsEn);
+    ({
+      darkHtml: darkMap.html,
+      renderedPoiCount: darkMap.renderedPois.length,
+      osmHtml: osmNoWind.html,
+      tipCafe,
+      tipWater,
+    });
+  `);
+
+  assert.match(res.darkHtml, /class="gpx-map-tiles is-dark"/);
+  assert.match(res.darkHtml, /tile\.openstreetmap\.org\/12\//);
+  assert.match(res.darkHtml, /stroke="#38bdf8"/);
+  assert.match(res.darkHtml, /fill="#ef4444"/, "Niet-lus route toont rood eindpunt");
+  assert.ok(res.darkHtml.includes("<title>S1 (0–1 km): Tail &lt; 5</title>"));
+  assert.match(res.darkHtml, /Prevailing wind.*ZW.*22 km\/h \(4 Bft\)/);
+  assert.equal(res.renderedPoiCount, 2, "Off-screen POI wordt uitgefilterd");
+  assert.ok(res.darkHtml.includes("&lt;Stop&gt;"), "Geselecteerd POI-label wordt ge-escaped");
+  assert.match(res.osmHtml, /class="gpx-map-tiles "/);
+  assert.match(res.osmHtml, /stroke="#0284c7"/);
+  assert.doesNotMatch(res.osmHtml, /fill="#ef4444"/, "Lus-route toont geen apart rood eindpunt");
+  assert.doesNotMatch(res.osmHtml, /Prevailing wind/);
+  assert.ok(res.tipCafe.includes("&lt;Stop&gt;") && res.tipCafe.includes("120 m off route") && res.tipCafe.includes("09:00–17:00"));
+  assert.ok(res.tipWater.includes("Drinking water") && res.tipWater.includes("1.4 km off route"));
+});

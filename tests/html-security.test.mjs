@@ -11,8 +11,8 @@ const request = (path, fetch, init) => worker.fetch(
 test("pages suppress referrers by default and OpenStreetMap tiles opt in to origin sharing", () => {
   const headers = read("../public/_headers");
   assert.match(headers, /^  Referrer-Policy: no-referrer$/m);
-  const app = read("../public/app.js");
-  assert.match(app, /tilesHtml.*<img [^>]*referrerpolicy="strict-origin-when-cross-origin"/);
+  const mapView = read("../public/js/gpx-map-view.js");
+  assert.match(mapView, /tilesHtml.*<img [^>]*referrerpolicy="strict-origin-when-cross-origin"/);
 });
 
 test("HTML has one fresh nonce per response and keeps the static policy intact", async () => {
@@ -65,6 +65,7 @@ test("redirects, errors and static JavaScript pass through unchanged", async () 
     ["/js/gpx-elevation.js", new Response("JS", { headers: { etag: '"gpx-elevation"' } })],
     ["/js/gpx-surface-view.js", new Response("JS", { headers: { etag: '"gpx-surface-view"' } })],
     ["/js/gpx-pois-view.js", new Response("JS", { headers: { etag: '"gpx-pois-view"' } })],
+    ["/js/gpx-map-view.js", new Response("JS", { headers: { etag: '"gpx-map-view"' } })],
   ]) {
     assert.equal(await request(path, async () => asset), asset);
   }
