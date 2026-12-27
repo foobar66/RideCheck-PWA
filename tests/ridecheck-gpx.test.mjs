@@ -155,3 +155,63 @@ test('GPX (9c): computeGpxWindBreakdownPure werkt zelfstandig met expliciete ste
   assert.equal(missingRain.quarters[0].rainMmH, null);
   assert.equal(missingRain.quarters[0].rainMissing, true);
 });
+test('GPX (9d): gpx-route.js berekent segmenten, snelheid, hoogtemeters, klimmen, lussen, kaartpunten, windBins en afstandslimieten zelfstandig',()=>{
+  // 1) Afstandslimiet gooit getypeerde GPX_TOO_LONG zonder vertaling
+  assert.throws(
+    () => e.computeGpxRouteCore([
+      { lat: 0, lon: 0, ele: null, ts: null, newSeg: true, segIdx: 0 },
+      { lat: 3, lon: 0, ele: null, ts: null, newSeg: false, segIdx: 0 },
+    ]),
+    err => err && err.code === 'GPX_TOO_LONG'
+  );
+
+  // 2) Multi-segment met ontbrekende hoogte, steile klim, dubbele punten en pauzes in tijdstempels
+  const baseTs = Date.UTC(2026, 5, 15, 8, 0, 0);
+  const pts = [];
+  for (let i = 0; i <= 20; i++) {
+    // Segment 0: ~2.2 km noordwaarts, klim van 40m -> 100m over i=0..10 (~1.1 km, ~5.4%), daarna hoogte-gat op i=13..15
+    const ele = (i >= 13 && i <= 15) ? null : (i <= 10 ? 40 + i * 6 : 100);
+    pts.push({ lat: 50.9 + i * 0.001, lon: 4.37, ele, ts: baseTs + i * 20000, newSeg: i === 0, segIdx: 0 });
+  }
+  // Dubbel trackpunt mag niets breken
+  pts.push({ lat: 50.92, lon: 4.37, ele: 100, ts: baseTs + 21 * 20000, newSeg: false, segIdx: 0 });
+  // Segment 1: nieuw segment met eigen hoogte
+  for (let i = 0; i <= 5; i++) {
+    pts.push({ lat: 50.93 + i * 0.001, lon: 4.38, ele: 50 + i * 2, ts: baseTs + (30 + i) * 20000, newSeg: i === 0, segIdx: 1 });
+  }
+
+  const core = e.computeGpxRouteCore(pts);
+  assert.equal(core.hasElev, true);
+  assert.equal(core.isLoop, false);
+  assert.ok(core.totalDistKm > 2.5 && core.totalDistKm < 3.5);
+  assert.ok(core.avgSpeedKmh > 15 && core.avgSpeedKmh < 30);
+  assert.ok(core.climbs.length >= 1 && core.climbs[0].grad >= 4.5);
+  // Profiel splitst bij zowel ontbrekende hoogte als nieuw segment (minstens 3 aparte segIdx-runs)
+  const profRuns = new Set(core.profile.map(p => p.segIdx));
+  assert.ok(profRuns.size >= 3, `verwacht >= 3 profielruns, kreeg ${profRuns.size}`);
+  assert.equal(core.windBins, null);
+  assert.equal(core.bbox.minLat, 50.9);
+  assert.equal(core.bbox.maxLon, 4.38);
+
+  // 3) Override-opties bij omkeren worden gerespecteerd (ook expliciete null)
+  const overridden = e.computeGpxRouteCore(pts, { overrideAvgSpeedKmh: 24.5, overrideMovingHours: null });
+  assert.equal(overridden.avgSpeedKmh, 24.5);
+  assert.equal(overridden.movingHours, null);
+
+  // 4) > 400 segmenten activeert windBins met behoud van exactSegs en totale afstand; >= 520 punten activeert mapPts-downsampling
+  const manyPts = Array.from({ length: 600 }, (_, i) => ({
+    lat: 50.9 + i * 0.0002,
+    lon: 4.37 + (i % 2 === 0 ? 0 : 0.0001),
+    ele: 20,
+    ts: null,
+    newSeg: i === 0,
+    segIdx: 0,
+  }));
+  const longCore = e.computeGpxRouteCore(manyPts);
+  assert.ok(Array.isArray(longCore.windBins) && longCore.windBins.length > 0);
+  const binDist = longCore.windBins.reduce((s, b) => s + b.d, 0);
+  assert.ok(Math.abs(binDist - longCore.totalDistM) < 1e-6);
+  assert.ok(longCore.mapPts.length < manyPts.length && longCore.mapPts.length >= 260);
+  assert.equal(longCore.mapPts[0].lat, manyPts[0].lat);
+  assert.equal(longCore.mapPts.at(-1).lat, manyPts.at(-1).lat);
+});

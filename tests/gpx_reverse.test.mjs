@@ -67,7 +67,20 @@ function createHarness(htmlPath) {
     function renderGpxModal() { renderCount++; }
     ${extractConstArr(frontendSrc, "COMPASS_16")}
     ${extractConstArr(frontendSrc, "VB_SOIL_MUNIS")}
-    ${["gpxHaversine", "gpxBearing", "gpxDegToCompass", "buildGpxFromPoints", "reverseGpxRoute"]
+    ${[
+      "gpxHaversine",
+      "gpxBearing",
+      "gpxDegToCompass",
+      "computeGpxSegmentsAndMetrics",
+      "computeGpxLoopAndFurthest",
+      "computeGpxElevationProfile",
+      "detectGpxClimbs",
+      "computeGpxMapPointsAndBbox",
+      "computeGpxWindBins",
+      "computeGpxRouteCore",
+      "buildGpxFromPoints",
+      "reverseGpxRoute",
+    ]
       .map((n) => extractFn(frontendSrc, n))
       .join("\n")}
     globalThis.__gpx = {

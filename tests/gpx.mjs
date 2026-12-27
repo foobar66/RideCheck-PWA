@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import { kmhToBft } from '../public/engine.js';
 const gpxGeometrySource=readFileSync(new URL('../public/js/gpx-geometry.js',import.meta.url),'utf8');
 const gpxWindSource=readFileSync(new URL('../public/js/gpx-wind.js',import.meta.url),'utf8');
+const gpxRouteSource=readFileSync(new URL('../public/js/gpx-route.js',import.meta.url),'utf8');
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 function block(start,end){
   const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
@@ -17,6 +18,7 @@ export function loadGpx(overrides={}){
   });
   vm.runInContext(gpxGeometrySource,context,{filename:'public/js/gpx-geometry.js'});
   vm.runInContext(gpxWindSource,context,{filename:'public/js/gpx-wind.js'});
+  vm.runInContext(gpxRouteSource,context,{filename:'public/js/gpx-route.js'});
   vm.runInContext(block('function formatHmMinutes(', 'function isSunnyEnoughForGlare(')+'\n'+block('function gpxDegToCompass(', 'function detectBikeFromGpxDoc(')+'\n'+block('function computeGpxWindBreakdown(', 'function getGpxQuarterFeel('),context,{filename:'public/app.js (GPX-functies)'});
   return context;
 }
