@@ -194,3 +194,21 @@ test("GPX (9g): computeBestGpxDepartures bewaart 7-daagse horizon, daglicht, win
   assert.equal(res.thunderSc, 25);
   assert.equal(res.thunderFlag, true);
 });
+
+test("GPX hoogteprofiel: segmentlabels, themakleur en veilige tooltips", () => {
+  const svg = loadAppRuntime().run(`
+    renderGpxElevation({
+      hasElev: true, minEle: 10, maxEle: 20, totalDistKm: 4, totalDistM: 4000,
+      profile: [{ km: 0, ele: 10 }, { km: 4, ele: 20 }]
+    }, {
+      quarters: [0, 1, 2, 3].map(i => ({ startM: i * 1000, endM: (i + 1) * 1000 }))
+    }, {
+      isLightTheme: () => true, tr: (nl, en) => en, escapeHtml,
+      getGpxQuarterFeel: () => ({ text: "wind < 5", icon: "↑", color: "green" })
+    })
+  `);
+  assert.match(svg, /Elevation profile & segments/);
+  assert.match(svg, /rgba\(15,23,42,0\.28\)/);
+  assert.equal(svg.match(/<title>/g).length, 4);
+  assert.ok(svg.includes("<title>S4 (3–4 km): wind &lt; 5</title>"));
+});
