@@ -262,3 +262,47 @@ test("GPX (10b): gpx-surface-view.js rendert chips, offroad-KPI, wegdekverdeling
   assert.match(res.prof, /Muddiest section.*Halle.*62\/100/);
   assert.equal(res.profWrongKey, "");
 });
+
+test("GPX (10c): POI-weergave negeert oude routes en vraagt matches alleen op na laden", () => {
+  const res = loadAppRuntime().run(`
+    let calls = 0;
+    const show = (state, mp = { km: 25 }) => renderGpxPois(mp, "route", state, {
+      tr: (_nl, en) => en, escapeHtml,
+      getMatches: () => { calls++; return null; }
+    });
+    ({
+      missing: show({}, null),
+      stale: show({ key: "old", loading: true, error: true, pois: [] }),
+      loading: show({ key: "route", loading: true, pois: [] }),
+      error: show({ key: "route", error: true }),
+      empty: show({ key: "route", pois: [] }),
+      calls
+    });
+  `);
+  assert.equal(res.missing, "");
+  assert.match(res.stale, /Searches around km 15–35/);
+  assert.match(res.loading, /Searching cafes/);
+  assert.match(res.error, /id="gpxLoadPoisBtn".*try again/s);
+  assert.match(res.empty, /No cafes.*No OSM drinking-water/s);
+  assert.equal(res.calls, 1);
+});
+
+test("GPX (10c): POI-knoppen behouden kaartgegevens en escapen naam en openingsuren", () => {
+  const html = loadAppRuntime().run(`
+    const poi = { lat: 51, lon: 4, routeKm: 12.35, offRouteM: 123 };
+    renderGpxPois({ km: 12 }, "r", { key: "r", pois: [] }, {
+      tr: nl => nl, escapeHtml,
+      getMatches: () => ({
+        coffee: [{ ...poi, kind: "cafe", name: "<Café>", hours: "A & B" }, { ...poi, kind: "bakery" }],
+        water: [{ ...poi, kind: "water", offRouteM: 1250 }]
+      })
+    });
+  `);
+  assert.match(html, /data-gpx-poi-lat="51" data-gpx-poi-lon="4" data-gpx-poi-kind="cafe"/);
+  assert.match(html, /&lt;Café&gt;.*A &amp; B/);
+  assert.match(html, /Bakkerij<\/button>/);
+  assert.match(html, /Drinkwaterpunt<\/button>/);
+  assert.match(html, /123 m van route/);
+  assert.match(html, /1\.3 km van route/);
+  assert.ok(html.includes('https://www.openstreetmap.org/?mlat=51&mlon=4#map=17/51/4'));
+});
