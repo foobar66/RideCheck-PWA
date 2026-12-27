@@ -22,10 +22,13 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | --- | --- |
 | [`public/index.html`](../public/index.html) | Semantic HTML shell and CSS styles (dark & light mode) with **zero inline `<script>` blocks** for strict CSP compliance. |
 | [`public/theme.js`](../public/theme.js) | Tiny render-blocking bootstrap script loaded in `<head>` that applies the saved light/dark theme before first paint (prevents flash of wrong theme without inline JS). |
+| [`public/js/score-penalties.js`](../public/js/score-penalties.js) | Pure, zero-dependency score penalty helpers shared by Offroad and Onroad scoring (`computeRideRainPenalty`, `computeRideWindPenalty`, `computeRideGustPenalty`, `computeCommonRidePenalties`). |
+| [`public/js/score-caps.js`](../public/js/score-caps.js) | Pure, zero-dependency WMO severe-weather classifiers and Offroad/Onroad score cap helpers (`isThunderstorm`, `isFreezingPrecipitation`, `getSevereWeatherFlags`, `getSevereWeatherCap`, `getOffroadScoreCap`, `getRoadSurfaceCap`, `getRideRainCap`, `getDayRainCap`). |
 | [`public/app.js`](../public/app.js) | Complete interactive UI logic: dashboard, hourly timeline (`1h–8h`), best ride windows, mud trend, wind/tailwind compass + Beaufort scale, collapsible air quality/pollen, clothing/gear/nutrition advice, Smart Ride Planner, GPX Route Check (interactive OpenStreetMap with wind arrows, elevation profile, grayscale Road Surface Types card, mud risk by surface, 5/10/20 km wind segments, route mud profile, reverse route & Top 3 departure times), location search/GPS, multi-language switcher (EN/NL built-in + FR/DE/ES), and per-user `localStorage` caching. |
 | [`public/engine.js`](../public/engine.js) | Client-side weather & scoring engine. Fetches Open-Meteo multi-model forecasts (European 4-model ensemble in Europe; NOAA GFS/HRRR + ICON Global + ECMWF + GEM outside Europe), 7-day precipitation history, `0–9 cm` multi-layer soil moisture, air quality & pollen, 15-minute/Buienradar nowcasts, KMI/RMI ground observations, airport METAR present-weather observations, and geocoding directly from the user's browser; computes consensus, mud index, wind/tailwind advice, and 1–8h offroad/onroad ride scores in the location's local timezone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON translation dictionaries for French (`fr.json`), German (`de.json`), and Spanish (`es.json`); English and Dutch are built into `public/app.js`. |
-| [`public/sw.js`](../public/sw.js) | Service Worker that caches static PWA assets for fast startup and offline fallback while keeping `/api/*` network-only. |
+| [`public/sw.js`](../public/sw.js) | Version-consistent Service Worker using an atomic, SHA-256-verified cache-first release snapshot for HTML, JS modules, translations, manifest, and icons, while keeping `/api/*` network-only. |
+| [`scripts/bump-version.mjs`](../scripts/bump-version.mjs) | Version & integrity sync script (invoked by the pre-commit hook) that bumps `CACHE_NAME` / `APP_VERSION` / `index.html` and regenerates SHA-256 `ASSET_HASHES` for every entry in `STATIC_ASSETS`. |
 | [`public/_headers`](../public/_headers) | Cloudflare Workers Static Assets security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`). |
 | [`public/.well-known/security.txt`](../public/.well-known/security.txt) | RFC 9116 security disclosure contact file. |
 | [`public/manifest.json`](../public/manifest.json) | Web App Manifest (app name, theme colors, icons, `standalone` display mode) enabling installation on Android, iOS, and desktop. |
@@ -40,11 +43,46 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Main project overview, live app link, screenshots, user guide, security summary, deployment instructions, and third-party data attributions / legal notices (English & Dutch). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | This repository structure and file reference page. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Detailed breakdown of the Mud Index, Offroad/Onroad scoring formulas, multi-model consensus, and wind/tailwind logic. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`, 503 tests): mud parity, 2,000-window Onroad parity, KMI & METAR calibration, GPX route reversal, i18n coverage, runtime/DOM integration regressions, and frontend/CSP/UI invariants, plus shared test helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Automated Node.js test suite (`npm test`, 543 tests): mud parity, 2,000-window Onroad parity, KMI & METAR calibration, GPX route reversal, atomic Service Worker upgrade & offline tests, i18n coverage, runtime/DOM integration regressions, and frontend/CSP/UI invariants, plus shared test helpers. |
 | [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Vulnerability reporting policy, weekly Dependabot config, and OpenSSF Scorecard workflow. |
 | [`docs/screenshots/`](screenshots/) | The Dutch README uses the screenshots with the `-nl` suffix. The English README uses the other screenshots. |
 | [`LICENSE`](../LICENSE) | Open-source MIT License text. |
 | [`.gitignore`](../.gitignore) | Excludes `node_modules/`, `.wrangler/`, and `dist/` from Git. |
+
+---
+
+## 4. Modular Frontend (`/js/`), Service Worker Cache & Update Architecture
+
+### Script Load Order
+To stay zero-build and zero-framework while splitting `public/app.js` into focused files, shared pure modules live under `public/js/` and are loaded synchronously in dependency order before `public/app.js`:
+
+1. `/theme.js` (in `<head>`, prevents theme flash)
+2. `/js/score-penalties.js` (pure penalty calculators)
+3. `/js/score-caps.js` (pure WMO classifiers & score caps)
+4. `/app.js` (interactive UI & state; dynamically imports `/engine.js?v=100` as an ES module)
+
+### Atomic Release Cache & Update Procedure
+Because HTML and multiple JavaScript files must always match the exact same release, both the public (`public/sw.js`) and private Service Workers follow an **atomic cache-first app-shell** model:
+
+1. **Two-phase atomic `install`**:
+   - *Phase 1 (fetch & verify)*: Fetches the offline HTML shell (`/?offline=1` with `X-RideCheck-Shell: offline` on Cloudflare; `/` and `/index.html` on private Nginx) and every path in `STATIC_ASSETS` with `cache: "reload"` and an install timeout (`INSTALL_TIMEOUT_MS`). Verifies HTTP `200`, cacheability (rejecting `429`, `5xx`, redirects, `private`/`no-store`), the `<small class="brand-version">vNNN</small>` release marker in HTML, and the SHA-256 digest of every static asset against `ASSET_HASHES`. On any failure, remaining fetches are aborted and the install rejects before creating the new cache.
+   - *Phase 2 (atomic write)*: Writes all validated entries into the new `CACHE_NAME` via `Promise.allSettled`. If any write fails (e.g. storage quota), the SW waits for all pending writes to settle and then deletes the partial `CACHE_NAME`, leaving the active previous release untouched.
+2. **Immutable release cache (`fetch`)**:
+   - Navigations (`/`, `/index.html`, or deep paths) and all `STATIC_ASSETS` (JS modules, `/i18n/*.json`, manifest, icons) are served **cache-first** from `CACHE_NAME` and are never overwritten by loose network responses during normal browsing. This prevents mixing old cached HTML with newer network JS.
+   - Dynamic traffic is unaffected: `/api/*` remains network-only (legacy `GET /api/surface?poly=...` is still translated to `POST /api/surface` without caching), and on the private PWA `/data/ridecheck.json` remains network-first with schema validation and offline fallback (`x-ridecheck-sw-fallback: 1`).
+3. **Safe multi-tab & modal-aware activation**:
+   - `install` does **not** force `skipWaiting()`, and `activate` does **not** force `clients.claim()`. Multiple open tabs therefore continue running safely on their own release until all tabs close.
+   - When only **one** window is open and no interactive modal (`gpxModal`, `locationModal`, `plannerModal`) is active, `app.js` sends `{ type: "APPLY_UPDATE" }` to the waiting worker; the SW verifies `clients.matchAll({ type: "window", includeUncontrolled: true }).length === 1` before calling `skipWaiting()`. Open GPX analyses are protected by deferring both `APPLY_UPDATE` and `controllerchange` reloads until the modal closes (with a 60-second Safari/WebKit reload-loop guard).
+4. **Cloudflare JavaScript Detections & CSP nonce note**:
+   - First/uncached visits hit `serveShell()` in `src/index.ts`, receiving a fresh per-request CSP nonce and allowing Cloudflare JavaScript Detections to run.
+   - Repeat SW-controlled navigations are served locally from the nonce-free precached offline shell (`script-src 'self';`, fetched via `/?offline=1` as `text/plain` so Cloudflare never injects a per-request inline script into the cached copy). All `/api/*` requests continue to pass live through Cloudflare WAF, origin checks, and rate limiters.
+
+### Requirements for Adding Future `/js/*.js` Modules
+1. Name the file `public/js/<kebab-case>.js` (lowercase ASCII letters, digits, and hyphens only — required by the private Nginx regex `^/js/[a-z0-9-]+\.js$`). Keep dependencies explicit and acyclic.
+2. Add `<script src="/js/<name>.js"></script>` in `public/index.html` in dependency order before `/app.js`.
+3. Add `"/js/<name>.js"` to `STATIC_ASSETS` in both `public/sw.js` and the private `sw.js`.
+4. Run `node scripts/bump-version.mjs` (or commit via the pre-commit hook) so `CACHE_NAME`, `APP_VERSION`, and `ASSET_HASHES` are updated together.
+5. Load the new script in `tests/_ridecheck-runtime-regression.mjs` before `app.js` (`loadFrontendScripts()` in `tests/_helpers.mjs` discovers it automatically from `index.html`), and extend `tests/service-worker.test.mjs`, `tests/html-security.test.mjs`, and private `test_sw.mjs`.
 
 ## Optional Web Application Firewall
 
@@ -52,7 +90,7 @@ The public site uses a custom Cloudflare WAF rule configured separately from [`w
 
 To apply the same checks, scope the rule to your RideCheck hostname and exclude Cloudflare’s `/cdn-cgi/` paths. Allow `GET` and `HEAD` on listed paths and `POST` only on `/api/surface`. Block other requests. The Worker still enforces the method required by each API endpoint.
 
-Include the app’s static files, translations under `/i18n/`, `/.well-known/security.txt` and API routes in the allowed paths. Update the list before deploying new files or routes.
+Include the app’s static files, modular scripts under `/js/`, translations under `/i18n/`, `/.well-known/security.txt` and API routes in the allowed paths. Update the list before deploying new files or routes.
 
 ## API abuse protection
 

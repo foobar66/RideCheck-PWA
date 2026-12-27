@@ -22,10 +22,13 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | --- | --- |
 | [`public/index.html`](../public/index.html) | Semantische HTML-structuur en CSS-styling (donkere en lichte modus) met **nul inline `<script>`-blokken** voor een strikte CSP. |
 | [`public/theme.js`](../public/theme.js) | Klein bootstrap-script in `<head>` dat het opgeslagen licht/donker-thema vóór de eerste render toepast (geen flash-of-wrong-theme en geen inline JS). |
+| [`public/js/score-penalties.js`](../public/js/score-penalties.js) | Zuivere, zelfstandige scoreaftrek-helpers gedeeld door Offroad en Onroad (`computeRideRainPenalty`, `computeRideWindPenalty`, `computeRideGustPenalty`, `computeCommonRidePenalties`). |
+| [`public/js/score-caps.js`](../public/js/score-caps.js) | Zuivere, zelfstandige WMO-ernstcontroles en scoreplafond-helpers voor Offroad en Onroad (`isThunderstorm`, `isFreezingPrecipitation`, `getSevereWeatherFlags`, `getSevereWeatherCap`, `getOffroadScoreCap`, `getRoadSurfaceCap`, `getRideRainCap`, `getDayRainCap`). |
 | [`public/app.js`](../public/app.js) | Volledige interactieve UI-logica: dashboard, uurlijkse tijdlijn (`1u–8u`), beste fietsmomenten, moddertrend, wind-/rugwindkompas + Beaufort-tabel, uitklapbare luchtkwaliteit/pollen, kleding-/uitrustings-/voedingsadvies, Slimme ritplanner, GPX Route Check (interactieve OpenStreetMap met windpijlen, hoogteprofiel, wegdektypes, moddergevoeligheid per wegdek, 5/10/20 km windsegmenten, modderprofiel langs de route, route omkeren & Top 3 vertrekmomenten), locatiezoeker/GPS, taalkiezer (NL/EN ingebouwd + FR/DE/ES) en lokale `localStorage`-cache. |
 | [`public/engine.js`](../public/engine.js) | Client-side weer- & scoring-engine. Haalt Open-Meteo multi-model voorspellingen (Europees 4-model-ensemble in Europa; NOAA GFS/HRRR + ICON Global + ECMWF + GEM buiten Europa), 7-daagse neerslaghistoriek, `0–9 cm` bodemvocht, luchtkwaliteit & pollen, 15-min/Buienradar nowcasts, KMI-grondmetingen, luchthaven-METAR weerswaarnemingen en geocoding op; berekent consensus, modder-index, wind-/rugwindadvies en 1–8u offroad/onroad-scores in de lokale tijdzone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON-vertaalbestanden voor Frans (`fr.json`), Duits (`de.json`) en Spaans (`es.json`); Nederlands en Engels zitten rechtstreeks in `public/app.js`. |
-| [`public/sw.js`](../public/sw.js) | Service Worker die statische PWA-bestanden cachet voor snelle opstart en offline fallback, terwijl `/api/*` altijd via het netwerk gaat. |
+| [`public/sw.js`](../public/sw.js) | Versieconsistente Service Worker met een atomische, via SHA-256 geverifieerde cache-first release-snapshot voor HTML, JS-modules, vertalingen, manifest en iconen, terwijl `/api/*` uitsluitend via het netwerk gaat. |
+| [`scripts/bump-version.mjs`](../scripts/bump-version.mjs) | Versie- en integriteitsscript (aangeroepen door de pre-commit hook) dat `CACHE_NAME`, `APP_VERSION` en `index.html` bijwerkt en de SHA-256 `ASSET_HASHES` voor alle `STATIC_ASSETS` herrekent. |
 | [`public/_headers`](../public/_headers) | Security headers voor Cloudflare Workers Static Assets (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`). |
 | [`public/.well-known/security.txt`](../public/.well-known/security.txt) | RFC 9116-contactbestand voor het melden van kwetsbaarheden. |
 | [`public/manifest.json`](../public/manifest.json) | Web App Manifest (app-naam, themakleuren, iconen, `standalone`-weergave) voor installatie op Android, iOS en desktop. |
@@ -40,11 +43,46 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | [`README.md`](../README.md) / [`README.nl.md`](../README.nl.md) | Hoofdoverzicht, live app-link, screenshots, gebruikershandleiding, beveiligingsoverzicht, deploy-instructies en bronvermeldingen (Engels en Nederlands). |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) / [`docs/ARCHITECTURE.nl.md`](ARCHITECTURE.nl.md) | Dit overzicht van de repository-structuur en bestanden. |
 | [`docs/SCORING.md`](SCORING.md) / [`docs/SCORING.nl.md`](SCORING.nl.md) | Gedetailleerde uitleg van de Modder-Index, Offroad/Onroad-formules, multi-model consensus en wind-/rugwindlogica. |
-| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`, 503 tests): modder-pariteit, 2.000-venster Onroad-pariteit, KMI- & METAR-kalibratie, GPX-omkering, i18n-validatie, runtime-/DOM-integratietests en UI/CSP-checks, plus gedeelde test-helpers. |
+| [`tests/*.test.mjs`](../tests/), [`tests/_helpers.mjs`](../tests/_helpers.mjs) | Geautomatiseerde Node.js test suite (`npm test`, 543 tests): modder-pariteit, 2.000-venster Onroad-pariteit, KMI- & METAR-kalibratie, GPX-omkering, atomische Service Worker-upgrade- & offlinetests, i18n-validatie, runtime-/DOM-integratietests en UI/CSP-checks, plus gedeelde test-helpers. |
 | [`SECURITY.md`](../SECURITY.md), [`.github/`](../.github/) | Beveiligingsbeleid (vulnerability reporting), wekelijkse Dependabot-configuratie en OpenSSF Scorecard-workflow. |
 | [`docs/screenshots/`](screenshots/) | De Nederlandse README gebruikt de afbeeldingen met het achtervoegsel `-nl`. De Engelse README gebruikt de overige afbeeldingen. |
 | [`LICENSE`](../LICENSE) | Open-source MIT-licentietekst. |
 | [`.gitignore`](../.gitignore) | Sluit `node_modules/`, `.wrangler/` en `dist/` uit van Git. |
+
+---
+
+## 4. Modulaire Frontend (`/js/`), Service Worker-cache & Updatearchitectuur
+
+### Laadvolgorde van scripts
+Om zonder bundler of framework toch `public/app.js` gecontroleerd op te splitsen, staan gedeelde zuivere modules onder `public/js/` en worden ze synchroon in afhankelijkheidsvolgorde geladen vóór `public/app.js`:
+
+1. `/theme.js` (in `<head>`, voorkomt flits van het verkeerde thema)
+2. `/js/score-penalties.js` (zuivere scoreaftrek-helpers)
+3. `/js/score-caps.js` (zuivere WMO-ernstcontroles en scoreplafonds)
+4. `/app.js` (interactieve UI & status; laadt `/engine.js?v=100` dynamisch als ES-module)
+
+### Atomische releasecache & updateprocedure
+Omdat HTML en meerdere JavaScript-bestanden altijd exact uit dezelfde release moeten komen, gebruiken zowel de publieke (`public/sw.js`) als de private Service Worker een **atomische cache-first app-shell**:
+
+1. **Tweefase atomische `install`**:
+   - *Fase 1 (ophalen & valideren)*: haalt de offline HTML-shell (`/?offline=1` met `X-RideCheck-Shell: offline` op Cloudflare; `/` en `/index.html` op private Nginx) en elk bestand uit `STATIC_ASSETS` op met `cache: "reload"` en een installatietimeout (`INSTALL_TIMEOUT_MS`). Controleert HTTP `200`, cachebaarheid (weigert `429`, `5xx`, redirects, `private`/`no-store`), de versiemarkering `<small class="brand-version">vNNN</small>` in de HTML en de SHA-256-hash van elk statisch bestand tegen `ASSET_HASHES`. Bij elke fout worden lopende fetches afgebroken en faalt de installatie nog vóórdat een nieuwe cache wordt aangemaakt.
+   - *Fase 2 (atomisch wegschrijven)*: schrijft alle gevalideerde bestanden via `Promise.allSettled` naar de nieuwe `CACHE_NAME`. Mislukt een schrijfactie (bv. opslagquotum), dan wacht de SW tot álle schrijfacties beëindigd zijn en verwijdert daarna de gedeeltelijke `CACHE_NAME`, zodat de actieve oudere release volledig intact blijft.
+2. **Onveranderlijke releasecache (`fetch`)**:
+   - Navigaties (`/`, `/index.html` of diepe paden) en alle `STATIC_ASSETS` (JS-modules, `/i18n/*.json`, manifest, iconen) worden **cache-first** uit `CACHE_NAME` geserveerd en tijdens normaal gebruik nooit met losse netwerkbestanden overschreven. Zo kunnen oude HTML en nieuwe JS nooit door elkaar raken.
+   - Dynamisch verkeer blijft ongewijzigd: `/api/*` gaat altijd rechtstreeks via het netwerk (oude `GET /api/surface?poly=...` wordt nog steeds zonder caching vertaald naar `POST /api/surface`), en op de private PWA blijft `/data/ridecheck.json` network-first met schemavalidatie en offline fallback (`x-ridecheck-sw-fallback: 1`).
+3. **Veilige activatie bij meerdere tabbladen en geopende modals**:
+   - `install` forceert **geen** `skipWaiting()` en `activate` forceert **geen** `clients.claim()`. Meerdere geopende tabbladen blijven daardoor veilig op hun eigen consistente release draaien tot alle tabbladen gesloten zijn.
+   - Staat er slechts **één** venster open én is er geen interactieve modal (`gpxModal`, `locationModal`, `plannerModal`) geopend, dan stuurt `app.js` `{ type: "APPLY_UPDATE" }` naar de wachtende worker; de SW controleert `clients.matchAll({ type: "window", includeUncontrolled: true }).length === 1` voordat `skipWaiting()` wordt aangeroepen. Geopende GPX-analyses blijven beschermd doordat zowel `APPLY_UPDATE` als `controllerchange`-herladingen worden uitgesteld totdat de modal sluit (met een 60s-bescherming tegen Safari/WebKit-herlaadlussen).
+4. **Cloudflare JavaScript Detections & CSP-nonce**:
+   - Eerste of ongecachete bezoeken raken `serveShell()` in `src/index.ts`, krijgen een verse per-request CSP-nonce en laten Cloudflare JavaScript Detections draaien.
+   - Herhaalbezoeken onder controle van de SW worden lokaal geserveerd vanuit de nonce-vrije offline shell (`script-src 'self';`, opgehaald via `/?offline=1` als `text/plain` zodat Cloudflare geen inline bot-script in de gecachete kopie injecteert). Alle `/api/*`-verzoeken blijven rechtstreeks door de Cloudflare WAF, origin-controles en rate limiters lopen.
+
+### Vereisten voor toekomstige `/js/*.js`-modules
+1. Geef het bestand de naam `public/js/<kebab-case>.js` (alleen kleine ASCII-letters, cijfers en koppeltekens — vereist door de strikte private Nginx-regex `^/js/[a-z0-9-]+\.js$`). Houd afhankelijkheden expliciet en acyclisch.
+2. Voeg `<script src="/js/<naam>.js"></script>` in afhankelijkheidsvolgorde vóór `/app.js` toe in `public/index.html`.
+3. Voeg `"/js/<naam>.js"` toe aan `STATIC_ASSETS` in zowel `public/sw.js` als de private `sw.js`.
+4. Draai `node scripts/bump-version.mjs` (of commit via de pre-commit hook) zodat `CACHE_NAME`, `APP_VERSION` en `ASSET_HASHES` gezamenlijk worden bijgewerkt.
+5. Laad het nieuwe bestand vóór `app.js` in `tests/_ridecheck-runtime-regression.mjs` (`loadFrontendScripts()` in `tests/_helpers.mjs` pikt het automatisch uit `index.html` op) en breid `tests/service-worker.test.mjs`, `tests/html-security.test.mjs` en de private `test_sw.mjs` uit.
 
 ## Optionele Web Application Firewall
 
@@ -52,7 +90,7 @@ De publieke site gebruikt een eigen Cloudflare WAF-regel die los van [`wrangler.
 
 Wil je dezelfde controles toepassen, beperk de regel dan tot je RideCheck-hostnaam en zonder de Cloudflare-paden onder `/cdn-cgi/` uit. Sta `GET` en `HEAD` toe op de paden in de lijst en `POST` enkel op `/api/surface`. Blokkeer de overige verzoeken. De Worker controleert zelf ook welke methode elk API-endpoint vereist.
 
-Neem de statische bestanden van de app, de vertalingen onder `/i18n/`, `/.well-known/security.txt` en de API-routes op in de lijst met toegestane paden. Werk de lijst bij voordat je nieuwe bestanden of routes uitrolt.
+Neem de statische bestanden van de app, de modulaire scripts onder `/js/`, de vertalingen onder `/i18n/`, `/.well-known/security.txt` en de API-routes op in de lijst met toegestane paden. Werk de lijst bij voordat je nieuwe bestanden of routes uitrolt.
 
 ## Bescherming tegen API-misbruik
 
