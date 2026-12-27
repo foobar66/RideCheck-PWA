@@ -1024,12 +1024,12 @@ test("computeCommonRidePenalties centralizes cold, darkness, missing temp and mi
 
   // Verify score & detail row ordering in both Offroad and Onroad (clammy air stays between cold and darkness on Onroad)
   const loc = installPayload(app);
-  // Make the window dark (21:00-23:00, well after sunset)
+  // Make the window dark (21:00-23:00, well after sunset) with 1.9°C + 94% RH (cold + clammy, without icy road <=1.5°C)
   for (let i = 0; i <= 2; i++) {
     loc.slots[i].time = `2026-04-12T${String(21 + i).padStart(2, "0")}:00`;
     loc.slots[i].precip_mm = i === 1 ? null : 0; // partial missing precip in ride rain slots
-    loc.slots[i].temp_c = i === 0 ? 1.0 : null;  // partial missing temp with known 1.0°C
-    loc.slots[i].humidity_pct = 94;              // clammy cold air (>=93%, <10°C) on Onroad
+    loc.slots[i].temp_c = i === 0 ? 1.9 : null;  // partial missing temp with known 1.9°C (<2°C, >1.5°C so no icy road)
+    loc.slots[i].humidity_pct = 94;              // clammy cold air (>=93%, <10°C) on Onroad without >=95% saturated dew
     loc.slots[i].solar_wm2 = 0;
     loc.slots[i].visibility_m = 10000;
     loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
@@ -1046,8 +1046,8 @@ test("computeCommonRidePenalties centralizes cold, darkness, missing temp and mi
   const offMissPrecipIdx = offLabels.findIndex(l => l.includes("neerslagdata"));
   assert.ok(offColdIdx > 0 && offColdIdx < offDarkIdx && offDarkIdx < offMissTempIdx && offMissTempIdx < offMissPrecipIdx, "Offroad common penalty row order");
 
-  // Keep road dry on Onroad (humidity 93% with temp 1°C -> icy/damp would trigger; use 80% in slot 1, 93% & 5°C in slot 1? No: test clammy directly with 93% + 1°C -> note road is icy -55, still check row order!)
   const onRes = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(onRes.score, 35, "Onroad 100 - 10 cold - 5 clammy - 10 dark - 25 missingTemp - 15 missingPrecip = 35");
   const onLabels = onRes.rows.map(r => r[0]);
   const onColdIdx = onLabels.findIndex(l => l.startsWith("Koude"));
   const onClammyIdx = onLabels.findIndex(l => l.includes("Klamme koude lucht"));
@@ -1073,4 +1073,98 @@ test("computeCommonRidePenalties centralizes cold, darkness, missing temp and mi
   const onAllMissing = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
   assert.equal(onAllMissing.score, 75);
   assert.ok(!onAllMissing.rows.some(r => r[0].startsWith("Koude")), "No cold row on Onroad when all temps missing");
+});
+
+test("getRideScoreInputs centralizes shared score inputs across valid, interrupted, missing-data, and severe windows", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+
+  const resetClean = () => {
+    for (let i = 0; i <= 3; i++) {
+      loc.slots[i].time = `2026-04-12T${String(11 + i).padStart(2, "0")}:00`;
+      loc.slots[i].precip_mm = 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: 10, gusts_kmh: 15, bft: 2 };
+      loc.slots[i].mud = { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+    }
+  };
+
+  // 1. Valid complete ride window
+  resetClean();
+  const valid = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.ok(valid !== null);
+  assert.equal(valid.windowSlots.length, 2);
+  assert.equal(valid.rain.complete, true);
+  assert.equal(valid.rain.total, 0);
+  assert.equal(valid.extremes.minTemp, 18);
+  assert.equal(valid.darkWin, false);
+  assert.deepEqual(
+    { cold: valid.commonPen.cold, darkness: valid.commonPen.darkness, missingTemp: valid.commonPen.missingTemp, missingPrecip: valid.commonPen.missingPrecip },
+    { cold: 0, darkness: 0, missingTemp: 0, missingPrecip: 0 }
+  );
+  assert.equal(valid.severeCap, null);
+
+  // 2. Non-contiguous (interrupted) ride window -> null, score details return incomplete
+  loc.slots[1].time = "2026-04-12T13:00"; // 2h gap between slot 0 (11:00) and slot 1 (13:00)
+  assert.equal(app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)"), null);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).incomplete"), true);
+  assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).incomplete"), true);
+
+  // 3. Missing tail precipitation slot (window slots contiguous, but end-hour slot absent) -> valid inputs with missingPrecip penalty
+  resetClean();
+  const savedSlots = loc.slots;
+  loc.slots = savedSlots.slice(0, 2); // only 11:00 and 12:00 (2h window contiguous, tail rain slot 13:00 missing)
+  const missingTail = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.ok(missingTail !== null);
+  assert.equal(missingTail.rain.complete, false);
+  assert.equal(missingTail.commonPen.missingPrecip, 15);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 85);
+  assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 85);
+  loc.slots = savedSlots;
+
+  // 4. All missing temperatures -> no cold penalty, only missingTemp (-25)
+  resetClean();
+  loc.slots[0].temp_c = null;
+  loc.slots[1].temp_c = null;
+  const allMissingTemp = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.equal(allMissingTemp.extremes.minTemp, null);
+  assert.equal(allMissingTemp.commonPen.cold, 0);
+  assert.equal(allMissingTemp.commonPen.missingTemp, 25);
+
+  // 5. Partially missing temperature with cold (1.5°C) -> both cold (-10) and missingTemp (-25)
+  resetClean();
+  loc.slots[0].temp_c = 1.5;
+  loc.slots[1].temp_c = null;
+  const partialCold = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.equal(partialCold.extremes.minTemp, 1.5);
+  assert.equal(partialCold.commonPen.cold, 10);
+  assert.equal(partialCold.commonPen.missingTemp, 25);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 65);
+
+  // 6. Thunderstorm & freezing precipitation caps computed upfront and still applied at the end
+  resetClean();
+  loc.slots[1].weather = { code: 95, icon: "⛈️", text: "Onweer" };
+  const thunderInputs = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.deepEqual({ limit: thunderInputs.severeCap.limit, reason: thunderInputs.severeCap.reason }, { limit: 25, reason: "thunder" });
+  const offThunder = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onThunder = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offThunder.score, 25);
+  assert.equal(onThunder.score, 25);
+  assert.equal(offThunder.rows[offThunder.rows.length - 1][1], "max 25");
+  assert.equal(onThunder.rows[onThunder.rows.length - 1][1], "max 25");
+
+  resetClean();
+  loc.slots[0].weather = { code: 66, icon: "🌧️", text: "Aanvriezende regen" };
+  const freezeInputs = app.run("getRideScoreInputs(appData.locations.grimbergen, 0, 2)");
+  assert.deepEqual({ limit: freezeInputs.severeCap.limit, reason: freezeInputs.severeCap.reason }, { limit: 35, reason: "freezing" });
+  const offFreeze = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const onFreeze = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offFreeze.score, 35);
+  assert.equal(onFreeze.score, 35);
+  assert.equal(offFreeze.rows[offFreeze.rows.length - 1][1], "max 35");
+  assert.equal(onFreeze.rows[onFreeze.rows.length - 1][1], "max 35");
 });

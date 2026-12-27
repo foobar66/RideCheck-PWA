@@ -529,6 +529,29 @@
        };
      }
 
+     function getRideScoreInputs(loc, startIdx, hours) {
+       if (!hasContiguousWindow(loc?.slots, startIdx, hours)) {
+         return null;
+       }
+       const windowSlots = loc.slots.slice(startIdx, startIdx + hours);
+       const rain = getRideRainSummary(loc, startIdx, hours);
+       const extremes = getRideWeatherExtremes(windowSlots);
+       const darkWin = isWindowDark(loc, startIdx, hours);
+       return {
+         windowSlots,
+         rain,
+         extremes,
+         darkWin,
+         commonPen: computeCommonRidePenalties({
+           minTemp: extremes.minTemp,
+           darkWin,
+           missingTemp: extremes.missingTemp,
+           missingPrecip: !rain.complete,
+         }),
+         severeCap: getSevereWeatherCap(windowSlots),
+       };
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1548,22 +1571,17 @@
 
      function computeOffroadScoreDetails(loc, startIdx, hours) {
        const kmhU = isEn() ? "km/h" : "km/u";
-       if (!hasContiguousWindow(loc.slots, startIdx, hours)) {
+       const inputs = getRideScoreInputs(loc, startIdx, hours);
+       if (!inputs) {
          return { score: null, rows: [[tr("Onvoldoende voorspellingsdekking", "Insufficient forecast coverage"), "—"]], incomplete: true };
        }
-       const endIdx = startIdx + hours;
-       const windowSlots = loc.slots.slice(startIdx, endIdx);
+       const { windowSlots, rain, extremes, commonPen, severeCap } = inputs;
        const rows = [[tr("Basisscore", "Base score"), "100"]];
 
        const mudScore = Math.max(...windowSlots.map(s => s.mud?.score ?? 0));
        const frozenWet = windowSlots.some(s => Boolean(s.mud?.frozen) && (s.mud?.score ?? 0) >= 35);
-       const rain = getRideRainSummary(loc, startIdx, hours);
-       const missingPrecip = !rain.complete;
        const rainTotal = rain.total;
-       const extremes = getRideWeatherExtremes(windowSlots);
        const maxWind = extremes.maxWind;
-       const missingTemp = extremes.missingTemp;
-       const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
        const mudPen = Math.round(mudScore * 0.62);
@@ -1636,12 +1654,10 @@
        ]);
        const gustPen = computeRideGustPenalty(extremes.maxGust, "offroad");
        if (gustPen.active) { score -= gustPen.penalty; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), `−${gustPen.penalty}`]); }
-       const commonPen = computeCommonRidePenalties({ minTemp: extremes.minTemp, darkWin, missingTemp, missingPrecip });
        if (commonPen.cold > 0) { score -= commonPen.cold; rows.push([`${tr("Koude", "Cold")} (${extremes.minTemp.toFixed(1)}°C)`, `−${commonPen.cold}`, tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (commonPen.darkness > 0) { score -= commonPen.darkness; rows.push([tr("Deels in het donker", "Partly after dark"), `−${commonPen.darkness}`, tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (commonPen.missingTemp > 0) { score -= commonPen.missingTemp; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), `−${commonPen.missingTemp}`]); }
        if (commonPen.missingPrecip > 0) { score -= commonPen.missingPrecip; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), `−${commonPen.missingPrecip}`]); }
-       const severeCap = getSevereWeatherCap(windowSlots);
        if (severeCap && score > severeCap.limit) {
          score = severeCap.limit;
          rows.push(
@@ -2080,24 +2096,19 @@
 
      function computeOnroadScoreDetails(loc, startIdx, hours) {
        const kmhU = isEn() ? "km/h" : "km/u";
-       if (!hasContiguousWindow(loc.slots, startIdx, hours)) {
+       const inputs = getRideScoreInputs(loc, startIdx, hours);
+       if (!inputs) {
          return { score: null, rows: [[tr("Onvoldoende voorspellingsdekking", "Insufficient forecast coverage"), "—"]], incomplete: true };
        }
-       const endIdx = startIdx + hours;
-       const windowSlots = loc.slots.slice(startIdx, endIdx);
+       const { windowSlots, rain, extremes, commonPen, severeCap } = inputs;
        const rows = [[tr("Basisscore", "Base score"), "100"]];
 
        const asphaltSummary = getRideAsphaltSummary(loc, startIdx, hours);
        const worstRoad = asphaltSummary.worstStatus;
-       const rain = getRideRainSummary(loc, startIdx, hours);
-       const missingPrecip = !rain.complete;
        const rainTotal = rain.total;
-       const extremes = getRideWeatherExtremes(windowSlots);
        const maxWind = extremes.maxWind;
-       const missingTemp = extremes.missingTemp;
        const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
        const anyHumid = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93);
-       const darkWin = isWindowDark(loc, startIdx, hours);
 
        let score = 100;
        score -= worstRoad.penalty;
@@ -2136,7 +2147,6 @@
        ]);
        const gustPen = computeRideGustPenalty(extremes.maxGust, "onroad");
        if (gustPen.active) { score -= gustPen.penalty; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), `−${gustPen.penalty}`]); }
-       const commonPen = computeCommonRidePenalties({ minTemp: extremes.minTemp, darkWin, missingTemp, missingPrecip });
        if (commonPen.cold > 0) { score -= commonPen.cold; rows.push([`${tr("Koude", "Cold")} (${extremes.minTemp.toFixed(1)}°C)`, `−${commonPen.cold}`, tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
        else if (anyHumid && asphaltSummary.anyDampRoad) { score -= 3; rows.push([tr("Verzadigde lucht op nat wegdek (≥93% RV)", "Saturated air on wet road (≥93% RH)"), "−3"]); }
@@ -2171,7 +2181,6 @@
            );
          }
        }
-       const severeCap = getSevereWeatherCap(windowSlots);
        if (severeCap && score > severeCap.limit) {
          score = severeCap.limit;
          rows.push(

@@ -83,6 +83,7 @@ function loadFrontendHarness(htmlPath) {
       "computeRideWindPenalty",
       "computeRideGustPenalty",
       "computeCommonRidePenalties",
+      "getRideScoreInputs",
       "getRideWeatherExtremes",
       "applySevereWeatherCap",
       "rankRideCandidates",
