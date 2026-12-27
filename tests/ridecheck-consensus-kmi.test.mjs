@@ -193,3 +193,135 @@ test('asfalt: 95% RV + 22 W/m² zon + 0.4 mm/24u is licht vochtig (10), niet dro
   });
   assert.equal(pen,10);
 });
+
+test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ, KMI/METAR en actuele slotselectie',()=>{
+  const fallTimes=['2026-10-25T01:00','2026-10-25T02:00','2026-10-25T02:00','2026-10-25T03:00'];
+  const raw={
+    timezone:'Europe/Brussels',
+    hourly:{
+      time:fallTimes.slice(),
+      precipitation:[0,5.5,0,0],
+      weather_code:[2,2,2,2],
+      temperature_2m:[12,11,10,9],
+      apparent_temperature:[11,10,9,8],
+      relative_humidity_2m:[80,82,84,86],
+      wind_speed_10m:[10,10,10,10],
+      wind_gusts_10m:[18,18,18,18],
+      wind_direction_10m:[270,270,270,270],
+      uv_index:[0,0,0,0],
+      shortwave_radiation:[0,0,0,0],
+      visibility:[10000,10000,10000,10000],
+      et0_fao_evapotranspiration:[0,0,0,0],
+      soil_moisture_0_to_1cm:[0.2,0.2,0.2,0.2],
+      soil_moisture_1_to_3cm:[0.2,0.2,0.2,0.2],
+      soil_moisture_3_to_9cm:[0.2,0.2,0.2,0.2],
+    },
+    daily:{
+      time:['2026-10-25'],
+      sunrise:['2026-10-25T07:20'],
+      sunset:['2026-10-25T17:30'],
+      temperature_2m_min:[8],
+      temperature_2m_max:[14],
+      wind_speed_10m_max:[15],
+    },
+  };
+  const consensus={
+    hourly:{
+      time:fallTimes.slice(),
+      precipitation_knmi_seamless:[0.0,0.1,2.0,0.0],
+      precipitation_icon_eu:[0.0,0.1,2.0,0.0],
+      weather_code_knmi_seamless:[2,51,63,2],
+      weather_code_icon_eu:[2,51,63,2],
+    },
+  };
+  const aq={
+    hourly:{
+      time:fallTimes.slice(),
+      european_aqi:[15,20,55,18],
+    },
+  };
+
+  // 1. Consensus vanaf 01:00: 02:00 zomeruur (0.1 mm / WMO 51) vs 02:00 winteruur (2.0 mm / WMO 63) mogen elkaar niet overschrijven
+  const r1=e.applyMultiModelConsensus(raw,consensus,'2026-10-25T01:00',null,['knmi_seamless','icon_eu'],'Europe/Brussels',Date.parse('2026-10-24T23:15:00Z'));
+  assert.deepEqual(plain(r1.forecastPrecip),[0,0.1,2.0,0]);
+  assert.deepEqual(plain(r1.forecastWmo),[2,51,63,2]);
+  assert.equal(r1.modelsByIdx[1].knmi,0.1);
+  assert.equal(r1.modelsByIdx[2].knmi,2.0);
+
+  // 2. Historische grens tijdens 2e 02:00 (winteruur 01:30Z): verleden 02:00 zomeruur (5.5 mm) blijft onaangeroerd!
+  const r2=e.applyMultiModelConsensus(raw,consensus,'2026-10-25T02:00',null,['knmi_seamless','icon_eu'],'Europe/Brussels',Date.parse('2026-10-25T01:30:00Z'));
+  assert.deepEqual(plain(r2.forecastPrecip),[0,5.5,2.0,0]);
+  assert.equal(r2.modelsByIdx[1],null);
+  assert.equal(r2.modelsByIdx[2].knmi,2.0);
+
+  // 3. Consensus die pas start op het 2e 02:00 ([02:00, 03:00]) mag enkel op 02:00 winteruur landen via lookahead
+  const consWinterOnly={
+    hourly:{
+      time:['2026-10-25T02:00','2026-10-25T03:00'],
+      precipitation_knmi_seamless:[2.0,0.0],
+      weather_code_knmi_seamless:[63,2],
+    },
+  };
+  const r3=e.applyMultiModelConsensus(raw,consWinterOnly,'2026-10-25T01:00',null,['knmi_seamless'],'Europe/Brussels',Date.parse('2026-10-24T23:15:00Z'));
+  assert.deepEqual(plain(r3.forecastPrecip),[0,5.5,2.0,0]);
+  assert.equal(r3.modelsByIdx[1],null);
+  assert.equal(r3.modelsByIdx[2].knmi,2.0);
+
+  // 4. buildLocationPayload selecteert exact het juiste 02:00-slot (zomeruur bij 00:30Z, winteruur bij 01:30Z) + aparte AQ & precip_models
+  const pos={id:'grimbergen',name:'Grimbergen',lat:50.934,lon:4.372,soilFactor:1,soilType:'zandleem'};
+  const locSummer=e.buildLocationPayload(pos,raw,e.getNowPartsForTimeZone('Europe/Brussels',new Date('2026-10-25T00:30:00Z')),consensus,aq,null,['knmi_seamless','icon_eu']);
+  assert.equal(locSummer.slots.length,3,'start bij 1e 02:00 -> [02:00 zomer, 02:00 winter, 03:00]');
+  assert.equal(locSummer.slots[0].precip_mm,0.1);
+  assert.equal(locSummer.slots[0].precip_models.knmi,0.1);
+  assert.equal(locSummer.slots[0].air_quality.eaqi,20);
+  assert.equal(locSummer.slots[1].precip_mm,2.0);
+  assert.equal(locSummer.slots[1].precip_models.knmi,2.0);
+  assert.equal(locSummer.slots[1].air_quality.eaqi,55);
+
+  const locWinter=e.buildLocationPayload(pos,raw,e.getNowPartsForTimeZone('Europe/Brussels',new Date('2026-10-25T01:30:00Z')),consensus,aq,null,['knmi_seamless','icon_eu']);
+  assert.equal(locWinter.slots.length,2,'start bij 2e 02:00 -> [02:00 winter, 03:00]');
+  assert.equal(locWinter.slots[0].precip_mm,2.0);
+  assert.equal(locWinter.slots[0].precip_models.knmi,2.0);
+  assert.equal(locWinter.slots[0].air_quality.eaqi,55);
+  assert.equal(locWinter.slots[1].time,'2026-10-25T03:00');
+  assert.equal(locWinter.slots[1].precip_mm,0);
+
+  // 5. America/New_York wintertijd (2026-11-01 01:00 EDT vs 01:00 EST)
+  const nyTimes=['2026-11-01T00:00','2026-11-01T01:00','2026-11-01T01:00','2026-11-01T02:00'];
+  const nyRaw={...raw,timezone:'America/New_York',hourly:{...raw.hourly,time:nyTimes,precipitation:[0,0,0,0]},daily:{...raw.daily,time:['2026-11-01'],sunrise:['2026-11-01T06:30'],sunset:['2026-11-01T16:50']}};
+  const nyCons={hourly:{time:nyTimes,precipitation_icon_eu:[0,0.2,1.8,0],weather_code_icon_eu:[2,51,63,2]}};
+  const nyEst=e.buildLocationPayload(pos,nyRaw,e.getNowPartsForTimeZone('America/New_York',new Date('2026-11-01T06:30:00Z')),nyCons,null,null,['icon_eu']);
+  assert.equal(nyEst.slots.length,2,'NY 01:30 EST -> start bij 2e 01:00');
+  assert.equal(nyEst.slots[0].time,'2026-11-01T01:00');
+  assert.equal(nyEst.slots[0].precip_mm,1.8);
+  assert.equal(nyEst.slots[0].precip_models.icon,1.8);
+
+  // 6. KMI en METAR op het 2e 02:00 winteruur onderscheiden zomer- vs winter-02:00
+  const kmiH={precipitation:[0,0,0,0],relative_humidity_2m:[70,70,70,70]};
+  e.applyKmiObservations(kmiH,fallTimes,'2026-10-25T02:00',{
+    station:'Ukkel',
+    hours:[
+      {time:'2026-10-25T02:00',precip_mm:1.6,humidity_pct:96},
+      {time:'2026-10-25T02:00',precip_mm:0.4,humidity_pct:88},
+      {time:'2026-10-25T01:00',precip_mm:0.0,humidity_pct:82},
+    ],
+  },'Europe/Brussels',Date.parse('2026-10-25T01:30:00Z'));
+  assert.deepEqual(plain(kmiH.precipitation),[0,0.4,1.6,0]);
+  assert.deepEqual(plain(kmiH.relative_humidity_2m),[70,70,96,70]);
+
+  const metarH={weather_code:[2,2,2,2],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
+  const mMeta=e.applyMetarObservations(metarH,fallTimes,'2026-10-25T02:00',{
+    in_zone:true,icao:'EBBR',
+    latest:{local_hour:'2026-10-25T02:00',time_utc:'2026-10-25T01:20:00Z',wx_string:'-DZ',wmo_code:51,has_precip:true,temp_c:10,dewp_c:9.5},
+    recent_wx:[
+      {local_hour:'2026-10-25T02:00',time_utc:'2026-10-25T01:20:00Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+      {local_hour:'2026-10-25T02:00',time_utc:'2026-10-25T00:20:00Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+    ],
+  },Date.parse('2026-10-25T01:30:00Z'),'Europe/Brussels');
+  assert.equal(metarH.weather_code[1],2,'zomer-02:00 weercode onaangeroerd');
+  assert.equal(metarH.weather_code[2],53,'2 opeenvolgende echte uren -DZ (00:20Z + 01:20Z) schalen op naar 53 op winter-02:00');
+  assert.ok(metarH.relative_humidity_2m[2]>=95,'dauwpunt-RV op winter-02:00');
+  assert.equal(metarH.relative_humidity_2m[1],70,'zomer-02:00 RV onaangeroerd');
+  assert.equal(mMeta.applied_current,true);
+  assert.equal(mMeta.applied_history,true);
+});

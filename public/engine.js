@@ -697,20 +697,36 @@ async function fetchKmiObservations(lat, lon, signal) {
  * echte metingen van het dichtstbijzijnde KMI-weerstation (temperatuur, wind,
  * neerslag). Toekomstige uren blijven ongewijzigd.
  */
-function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
+function applyKmiObservations(hourly, times, nowStr, kmiRaw, timeZone = "Europe/Brussels", nowMs = null) {
   if (!kmiRaw || !Array.isArray(kmiRaw.hours) || kmiRaw.hours.length === 0) return null;
+  const timesUtc = resolveHourlyTimesUtc(times, timeZone);
+  const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
+  const curIdx = findExactSlotIndex(times, nowStr, timeZone, nowMs, timesUtc);
+
+  // kmiRaw.hours is newest-first; disambiguate chronologically (oldest-first) so repeated fall-back hours stay distinct.
+  const chronoTimes = [];
+  for (let i = kmiRaw.hours.length - 1; i >= 0; i--) {
+    chronoTimes.push(kmiRaw.hours[i]?.time || "");
+  }
+  const chronoUtc = resolveHourlyTimesUtc(chronoTimes, timeZone);
+
+  const byUtc = new Map();
   const byTime = new Map();
-  const nowMs = Date.parse(nowStr);
+  const refNowMs = nowSlotUtc !== null ? nowSlotUtc : Date.parse(nowStr);
   let sum24 = 0;
   let sum48 = 0;
+  let latestUtc = null;
   for (let i = 0; i < kmiRaw.hours.length; i++) {
     const h = kmiRaw.hours[i];
     if (!h || typeof h.time !== "string") continue;
-    byTime.set(h.time, h);
+    const hUtc = chronoUtc[kmiRaw.hours.length - 1 - i];
+    if (i === 0) latestUtc = hUtc;
+    if (hUtc !== null && !byUtc.has(hUtc)) byUtc.set(hUtc, h);
+    if (!byTime.has(h.time)) byTime.set(h.time, h);
     if (typeof h.precip_mm === "number" && Number.isFinite(h.precip_mm)) {
-      const hMs = Date.parse(h.time);
-      if (Number.isFinite(nowMs) && Number.isFinite(hMs)) {
-        const ageMs = nowMs - hMs;
+      const hMs = hUtc !== null ? hUtc : Date.parse(h.time);
+      if (Number.isFinite(refNowMs) && Number.isFinite(hMs)) {
+        const ageMs = refNowMs - hMs;
         if (ageMs >= 0 && ageMs < 24 * 3600000) sum24 += h.precip_mm;
         if (ageMs >= 0 && ageMs < 48 * 3600000) sum48 += h.precip_mm;
       } else {
@@ -726,8 +742,9 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
 
   for (let i = 0; i < times.length; i++) {
     const tStr = times[i];
-    if (tStr > nowStr) break;
-    const obs = byTime.get(tStr);
+    const u = timesUtc[i];
+    if (u !== null && nowSlotUtc !== null ? u > nowSlotUtc : tStr > nowStr) break;
+    const obs = (u !== null && byUtc.size > 0) ? byUtc.get(u) : byTime.get(tStr);
     if (!obs) continue;
     if (typeof obs.precip_mm === "number" && Number.isFinite(obs.precip_mm)) {
       const prev = precipArr[i];
@@ -740,7 +757,8 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
         appliedHours++;
       }
     }
-    if (tStr === nowStr && typeof obs.humidity_pct === "number" && Number.isFinite(obs.humidity_pct)) {
+    const isCurSlot = curIdx >= 0 ? i === curIdx : tStr === nowStr;
+    if (isCurSlot && typeof obs.humidity_pct === "number" && Number.isFinite(obs.humidity_pct)) {
       const prevH = humArr[i];
       if (typeof prevH !== "number" || !Number.isFinite(prevH) || obs.humidity_pct > prevH) {
         humArr[i] = obs.humidity_pct;
@@ -748,14 +766,13 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw) {
     }
   }
 
-  // If the latest KMI observation is for the immediately preceding hour (e.g. 10:00 at 11:05)
-  // and no exact nowStr KMI row exists yet, still apply its humidity floor to nowStr.
-  if (!byTime.has(nowStr) && latest && typeof latest.time === "string" && typeof latest.humidity_pct === "number" && Number.isFinite(latest.humidity_pct)) {
-    const curIdx = times.indexOf(nowStr);
-    const latestMs = Date.parse(latest.time);
-    const nowMs = Date.parse(nowStr);
-    const diffMs = nowMs - latestMs;
-    const isPrevHour = Number.isFinite(latestMs) && Number.isFinite(nowMs) && diffMs > 0 && diffMs <= 3600000;
+  // If the latest KMI observation is for the immediately preceding hour (e.g. 10:00 at 11:05,
+  // or summer 02:00 at winter 02:05) and no exact current KMI row exists yet, still apply its humidity floor.
+  const hasNowObs = (nowSlotUtc !== null && byUtc.size > 0) ? byUtc.has(nowSlotUtc) : byTime.has(nowStr);
+  if (!hasNowObs && latest && typeof latest.time === "string" && typeof latest.humidity_pct === "number" && Number.isFinite(latest.humidity_pct)) {
+    const latestMs = latestUtc !== null ? latestUtc : Date.parse(latest.time);
+    const diffMs = Number.isFinite(refNowMs) && Number.isFinite(latestMs) ? refNowMs - latestMs : NaN;
+    const isPrevHour = Number.isFinite(diffMs) && diffMs > 0 && diffMs <= 3600000;
     if (curIdx >= 0 && isPrevHour) {
       const prevH = humArr[curIdx];
       if (typeof prevH !== "number" || !Number.isFinite(prevH) || latest.humidity_pct > prevH) {
@@ -885,7 +902,7 @@ function isMetarObservationFresh(latest, nowStr, nowMs = null) {
  * into the current hourly slot (`nowStr`) so fine drizzle missed by rain gauges and
  * NWP models is reflected in road wetness and weather codes.
  */
-function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
+function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, timeZone = "Europe/Brussels") {
   if (!metarRaw || !metarRaw.in_zone || !metarRaw.latest) return null;
   const latest = metarRaw.latest;
   const wetHours = roundInt(safeFloat(metarRaw.wet_hours_3h, 0));
@@ -918,7 +935,10 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
         }
         if (wc >= 51 && wc <= 57 && metarItemHasPrecip(item)) {
           consecReports++;
-          if (typeof item.local_hour === "string") consecHours.add(item.local_hour);
+          const hourKey = (typeof item.time_utc === "string" && itemTsMs !== null)
+            ? Math.floor(itemTsMs / 3600000)
+            : item.local_hour;
+          if (hourKey !== undefined && hourKey !== null) consecHours.add(hourKey);
           if (itemTsMs !== null) prevTsMs = itemTsMs;
         } else {
           break;
@@ -936,7 +956,9 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
     }
   }
 
-  const curIdx = times.indexOf(nowStr);
+  const timesUtc = resolveHourlyTimesUtc(times, timeZone);
+  const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
+  const curIdx = findExactSlotIndex(times, nowStr, timeZone, nowMs, timesUtc);
   const wmoArr = Array.isArray(hourly.weather_code) ? hourly.weather_code.slice() : [];
   const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
   const hasPrecip = Array.isArray(hourly.precipitation);
@@ -945,35 +967,54 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null) {
   let appliedHistory = false;
 
   // Apply a conservative trace-moisture floor to past/current METAR-confirmed
-  // precipitation hours (<= nowStr) where rain gauges/models read 0.0 mm.
+  // precipitation hours (<= current slot) where rain gauges/models read 0.0 mm.
   // Light drizzle (-DZ) uses 0.08 mm (< 0.1 mm wet threshold) so a single -DZ stays
   // Damp (-14) rather than immediately jumping to Wet (-32), while 3h of -DZ
   // (0.24 mm) still carries dampness into the next 1–2 hours.
   if (precipArr) {
-    const wetByHour = new Map();
+    const wetByUtc = new Map();
+    const wetByLocal = new Map();
+    const mergeWet = (map, key, wc) => {
+      const prevWc = map.get(key) ?? -1;
+      if (wmoSeverityRank(wc) > wmoSeverityRank(prevWc) || (wmoSeverityRank(wc) === wmoSeverityRank(prevWc) && wc > prevWc)) {
+        map.set(key, wc);
+      }
+    };
     for (const item of recentList) {
-      if (!item || typeof item.local_hour !== "string") continue;
-      if (item.local_hour > nowStr) continue;
+      if (!item) continue;
       if (isMetarItemFuture(item, nowMs)) continue;
       if (!metarItemHasPrecip(item)) continue;
       const wc = typeof item.wmo_code === "number" && Number.isFinite(item.wmo_code) ? roundInt(item.wmo_code) : null;
-      if (wc !== null && wc >= 51) {
-        const prevWc = wetByHour.get(item.local_hour) ?? -1;
-        if (wmoSeverityRank(wc) > wmoSeverityRank(prevWc) || (wmoSeverityRank(wc) === wmoSeverityRank(prevWc) && wc > prevWc)) {
-          wetByHour.set(item.local_hour, wc);
-        }
+      if (wc === null || wc < 51) continue;
+      const obsUtcMs = typeof item.time_utc === "string" ? Date.parse(item.time_utc) : NaN;
+      if (Number.isFinite(obsUtcMs)) {
+        const itemSlotUtc = Math.floor(obsUtcMs / 3600000) * 3600000;
+        if (nowSlotUtc !== null && itemSlotUtc > nowSlotUtc) continue;
+        mergeWet(wetByUtc, itemSlotUtc, wc);
+      } else if (typeof item.local_hour === "string") {
+        if (item.local_hour > nowStr) continue;
+        mergeWet(wetByLocal, item.local_hour, wc);
       }
     }
     for (let i = 0; i < times.length; i++) {
       const tStr = times[i];
-      if (tStr > nowStr) break;
-      const wc = wetByHour.get(tStr);
+      const u = timesUtc[i];
+      if (u !== null && nowSlotUtc !== null ? u > nowSlotUtc : tStr > nowStr) break;
+      const wcUtc = u !== null ? wetByUtc.get(u) : undefined;
+      const wcLoc = wetByLocal.get(tStr);
+      let wc = wcUtc;
+      if (wcLoc !== undefined) {
+        if (wc === undefined || wmoSeverityRank(wcLoc) > wmoSeverityRank(wc) || (wmoSeverityRank(wcLoc) === wmoSeverityRank(wc) && wcLoc > wc)) {
+          wc = wcLoc;
+        }
+      }
       if (wc === undefined) continue;
       const traceFloor = (wc >= 61 && wc <= 99) ? 0.25 : wc >= 53 ? 0.15 : 0.08;
       const prevP = precipArr[i];
       if (typeof prevP !== "number" || !Number.isFinite(prevP) || traceFloor > prevP) {
         precipArr[i] = traceFloor;
-        if (tStr === nowStr) appliedCurrent = true;
+        const isCurrentSlot = curIdx >= 0 ? i === curIdx : tStr === nowStr;
+        if (isCurrentSlot) appliedCurrent = true;
         else appliedHistory = true;
       }
     }
@@ -1050,12 +1091,14 @@ function classifyEaqi(eaqi) {
  * om in een map geïndexeerd op ISO-uurtijdstip (`YYYY-MM-DDTHH:00`), zodat
  * `buildLocationPayload` snel per uurslot de luchtkwaliteit kan opzoeken.
  */
-function buildAirQualityMap(aqRaw) {
+function buildAirQualityMap(aqRaw, timeZone = "Europe/Brussels") {
   const tbl = new Map();
+  tbl._byUtc = new Map();
   const h = aqRaw?.hourly;
   if (!h || !Array.isArray(h.time)) return tbl;
 
   const times = h.time;
+  const timesUtc = resolveHourlyTimesUtc(times, timeZone);
   const eaqiArr = h.european_aqi || [];
   const pm25Arr = h.pm2_5 || [];
   const pm10Arr = h.pm10 || [];
@@ -1107,7 +1150,7 @@ function buildAirQualityMap(aqRaw) {
       const [pollenLevel, pollenLabel, pollenColor] = hasPollen
         ? POLLEN_LEVEL_META[worstRank]
         : ["unknown", "Onbekend", "#9ca3af"];
-      tbl.set(times[i], {
+      const entry = {
         eaqi: eaqiInt,
         eaqi_label: eaqiLabel,
         eaqi_color: eaqiColor,
@@ -1120,7 +1163,9 @@ function buildAirQualityMap(aqRaw) {
         pollen_dominant: hasPollen ? domName : null,
         pollen_max: hasPollen ? domVal : null,
         pollen: pollenVals,
-      });
+      };
+      tbl.set(times[i], entry);
+      if (timesUtc[i] !== null) tbl._byUtc.set(timesUtc[i], entry);
     }
   }
   return tbl;
@@ -1145,34 +1190,54 @@ function buildAirQualityMap(aqRaw) {
  * Belangrijk: historische neerslag vóór `nowStr` wordt NIET overschreven, zodat
  * de modderindex op de werkelijke voorbije regen blijft rekenen.
  */
-function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels) {
+function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensusModels, timeZone = "Europe/Brussels", nowMs = null) {
   // Tabel met neerslag per model per uur (voor de UI-tooltip en onzekerheidsstraf).
   const modelsTbl = new Map();
+  modelsTbl._byUtc = new Map();
   // Basis-uurlijkse forecast uit de primaire Open-Meteo call.
   const baseH = raw.hourly || {};
   const baseTimes = baseH.time || [];
+  const modelsByIdx = new Array(baseTimes.length).fill(null);
   // Maak kopieën van neerslag en WMO-code zodat de originele historische arrays intact blijven (voor de modderindex).
   const forecastPrecip = [...(baseH.precipitation || [])];
   const forecastWmo = [...(baseH.weather_code || [])];
   // Controleer of er überhaupt multi-model consensusdata of radardata aanwezig is.
   const hasCons = Boolean(consensusRaw?.hourly?.time);
-  if (!hasCons && !radarMap) return { modelsTbl, forecastPrecip, forecastWmo };
+  if (!hasCons && !radarMap) return { modelsTbl, modelsByIdx, forecastPrecip, forecastWmo };
 
-  // Bouw een snelle tijdstip -> index lookup-map voor de consensus-arrays.
+  // Disambigueer herhaalde lokale wintertijduren via unieke UTC-tijdstippen.
+  const baseUtc = resolveHourlyTimesUtc(baseTimes, timeZone);
+  const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
+
+  // Bouw een snelle tijdstip -> index lookup-map (op unieke UTC-ms, met string-fallback voor niet-ISO testdata).
   const consH = hasCons ? consensusRaw.hourly : null;
-  const consTimeMap = new Map();
+  const consByUtc = new Map();
+  const consByStr = new Map();
   if (consH && Array.isArray(consH.time)) {
+    const consUtc = resolveHourlyTimesUtc(consH.time, timeZone);
     for (let i = 0; i < consH.time.length; i++) {
-      consTimeMap.set(consH.time[i], i);
+      if (consUtc[i] !== null && !consByUtc.has(consUtc[i])) {
+        consByUtc.set(consUtc[i], i);
+      }
+      if (!consByStr.has(consH.time[i])) {
+        consByStr.set(consH.time[i], i);
+      }
     }
   }
 
   for (let idx = 0; idx < baseTimes.length; idx++) {
     const t = baseTimes[idx];
-    // Sla alle uren vóór `nowStr` over: historische neerslag mag niet door modelconsensus worden overschreven.
-    if (t < nowStr) continue;
-    const ci = consTimeMap.has(t) ? consTimeMap.get(t) : null;
-    const rmm = radarMap && radarMap.has(t) ? radarMap.get(t) : null;
+    const u = baseUtc[idx];
+    // Sla alle historische uren over: neerslag vóór het actuele uur mag niet door modelconsensus worden overschreven.
+    if (u !== null && nowSlotUtc !== null ? u < nowSlotUtc : t < nowStr) continue;
+    const ci = u !== null
+      ? (consByUtc.has(u) ? consByUtc.get(u) : null)
+      : (consByStr.has(t) ? consByStr.get(t) : null);
+    const rmm = radarMap
+      ? (u !== null && radarMap._byUtc
+          ? (radarMap._byUtc.has(u) ? radarMap._byUtc.get(u) : null)
+          : (radarMap.has(t) ? radarMap.get(t) : null))
+      : null;
     // Geen consensusdata én geen radar voor dit uur? Laat de basisforecast ongewijzigd.
     if (ci === null && rmm === null) continue;
 
@@ -1206,6 +1271,8 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     }
     if (hasModels) {
       modelsTbl.set(t, mObj);
+      modelsByIdx[idx] = mObj;
+      if (u !== null) modelsTbl._byUtc.set(u, mObj);
     }
 
     let modelP;
@@ -1256,7 +1323,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     }
   }
 
-  return { modelsTbl, forecastPrecip, forecastWmo };
+  return { modelsTbl, modelsByIdx, forecastPrecip, forecastWmo };
 }
 
 // --- 8. Mud Index, Wind Advice & Ride Scores ---
@@ -1576,15 +1643,18 @@ function countWetModels(pm) {
  * Geeft een kleine aftrek op de ritscore wanneer de 4 weermodellen het sterk
  * oneens zijn over neerslag in hetzelfde uurslot (bv. 2 modellen droog, 2 nat).
  */
-function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH) {
+function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH, timeZone = "Europe/Brussels") {
   // Bekijk een venster van 3 uur rond `idx`: het uur ervoor, het uur zelf en het uur erna.
   const start = Math.max(0, idx - 1);
   const end = Math.min(times.length, idx + 2);
+  const timesUtc = precipModelsMap?._byUtc ? resolveHourlyTimesUtc(times, timeZone) : null;
   // Houd bij hoeveel weermodellen maximaal regen voorspellen in één van die 3 uren.
   let maxWetModels = 0;
   for (let i = start; i < end; i++) {
-    // Haal de neerslagvoorspelling per model op voor tijdstip `times[i]`.
-    const pm = precipModelsMap ? precipModelsMap.get(times[i]) : null;
+    // Haal de neerslagvoorspelling per model op (UTC-sleutel voor dubbele wintertijduren, anders tijdstring).
+    const pm = precipModelsMap
+      ? (timesUtc && timesUtc[i] !== null ? precipModelsMap._byUtc.get(timesUtc[i]) : precipModelsMap.get(times[i]))
+      : null;
     // Update het maximum aantal "natte" modellen (regen >= 0.2 mm/u).
     maxWetModels = Math.max(maxWetModels, countWetModels(pm));
   }
@@ -1934,6 +2004,88 @@ function hasContiguousWindow(slots, startIdx, hours, timeZone = "Europe/Brussels
     candidates = matched;
   }
   return true;
+}
+
+function resolveHourlyTimesUtc(times, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(times) || !times.length) return [];
+  const out = new Array(times.length);
+  let prevUtc = null;
+  for (let i = 0; i < times.length; i++) {
+    const instants = resolveSlotUtcInstants({ time: times[i] }, timeZone);
+    if (!instants.length) {
+      out[i] = null;
+      prevUtc = null;
+    } else if (instants.length === 1) {
+      out[i] = instants[0];
+      prevUtc = instants[0];
+    } else {
+      const [uEarly, uLate] = instants;
+      let chosen = uEarly;
+      if (prevUtc !== null) {
+        if (prevUtc + 3600000 === uEarly) chosen = uEarly;
+        else if (prevUtc + 3600000 === uLate) chosen = uLate;
+        else chosen = uEarly > prevUtc ? uEarly : uLate;
+      } else if (i + 1 < times.length) {
+        const nextInstants = resolveSlotUtcInstants({ time: times[i + 1] }, timeZone);
+        if (nextInstants.includes(uEarly + 3600000)) chosen = uEarly;
+        else if (nextInstants.includes(uLate + 3600000)) chosen = uLate;
+      }
+      out[i] = chosen;
+      prevUtc = chosen;
+    }
+  }
+  return out;
+}
+
+function resolveNowSlotUtc(nowStr, timeZone = "Europe/Brussels", nowMs = null) {
+  const instants = resolveSlotUtcInstants({ time: nowStr }, timeZone);
+  if (!instants.length) return null;
+  if (instants.length === 1) return instants[0];
+  if (typeof nowMs === "number" && Number.isFinite(nowMs)) {
+    return nowMs >= instants[1] ? instants[1] : instants[0];
+  }
+  return instants[0];
+}
+
+function findCurrentSlotIndex(times, nowStr, timeZone = "Europe/Brussels", nowMs = null, timesUtc = null) {
+  if (!Array.isArray(times) || !times.length) return 0;
+  const utcArr = Array.isArray(timesUtc) ? timesUtc : resolveHourlyTimesUtc(times, timeZone);
+  const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
+  if (nowSlotUtc !== null) {
+    let lastLe = -1;
+    let anyUtc = false;
+    for (let i = 0; i < times.length; i++) {
+      const u = utcArr[i];
+      if (u === null || u === undefined) continue;
+      anyUtc = true;
+      if (u === nowSlotUtc) return i;
+      if (u <= nowSlotUtc) lastLe = i;
+    }
+    if (anyUtc) return lastLe >= 0 ? lastLe : 0;
+  }
+  let currentIdx = 0;
+  for (let i = 0; i < times.length; i++) {
+    if (times[i] === nowStr) return i;
+    if (times[i] <= nowStr) currentIdx = i;
+  }
+  return currentIdx;
+}
+
+function findExactSlotIndex(times, nowStr, timeZone = "Europe/Brussels", nowMs = null, timesUtc = null) {
+  if (!Array.isArray(times) || !times.length) return -1;
+  const utcArr = Array.isArray(timesUtc) ? timesUtc : resolveHourlyTimesUtc(times, timeZone);
+  const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
+  if (nowSlotUtc !== null) {
+    let anyUtc = false;
+    for (let i = 0; i < times.length; i++) {
+      const u = utcArr[i];
+      if (u === null || u === undefined) continue;
+      anyUtc = true;
+      if (u === nowSlotUtc) return i;
+    }
+    if (anyUtc) return -1;
+  }
+  return times.indexOf(nowStr);
 }
 
 function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
@@ -2330,16 +2482,20 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   // Huidige uur-sleutel (`YYYY-MM-DDTHH:00`) en huidige datum (`YYYY-MM-DD`) in de lokale tijdzone van de locatie.
   const nowStr = nowParts.nowHourIso;
   const todayDate = nowParts.dateStr;
+  const timeZone = nowParts.timeZone || "Europe/Brussels";
+  const nowMs = typeof nowParts.nowMs === "number" && Number.isFinite(nowParts.nowMs) ? nowParts.nowMs : null;
   // Combineer de 4 weermodellen en radar-nowcast tot één verbeterde neerslag- en weercode-verwachting.
-  const { modelsTbl: precipModelsMap, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
+  const { modelsByIdx: precipModelsByIdx, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
     raw,
     consensusRaw,
     nowStr,
     radarMap,
-    consensusModels
+    consensusModels,
+    timeZone,
+    nowMs
   );
   // Bouw een snelle lookup-map voor luchtkwaliteit (EAQI, fijnstof) en pollen per uur.
-  const aqMap = buildAirQualityMap(aqRaw);
+  const aqMap = buildAirQualityMap(aqRaw, timeZone);
 
   // Stel het werk-`hourly`-object samen met de nieuwe consensus-neerslag en -weercodes.
   const hourly = {
@@ -2348,23 +2504,15 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     weather_code: forecastWmo,
   };
   const times = hourly.time || [];
+  const timesUtc = resolveHourlyTimesUtc(times, timeZone);
   // Pas (alleen binnen België) het actuele uurslot aan met echte metingen van het dichtstbijzijnde KMI-station.
-  const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw);
+  const kmiMeta = applyKmiObservations(hourly, times, nowStr, kmiRaw, timeZone, nowMs);
   // Pas (binnen Benelux/grensstreek) actuele motregen/neerslag uit luchthaven-METAR toe.
-  const metarMeta = applyMetarObservations(hourly, times, nowStr, metarRaw, nowParts.nowMs ?? null);
+  const metarMeta = applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs, timeZone);
   const nTimes = times.length;
 
-  // Zoek de index van het huidige uur (`currentIdx`) in de `times`-array.
-  let currentIdx = 0;
-  for (let i = 0; i < nTimes; i++) {
-    if (times[i] === nowStr) {
-      currentIdx = i;
-      break;
-    }
-    if (times[i] <= nowStr) {
-      currentIdx = i;
-    }
-  }
+  // Zoek de index van het huidige uur (`currentIdx`) in de `times`-array (tijdzone- en wintertijdbewust).
+  const currentIdx = findCurrentSlotIndex(times, nowStr, timeZone, nowMs, timesUtc);
 
   // Verwerk vanaf nu maximaal 121 uren vooruit (~5 dagen) tot uurslots voor de PWA.
   const endIdx = Math.min(nTimes, currentIdx + 121);
@@ -2413,20 +2561,24 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     );
 
     // Voeg het volledig opgebouwde uurslot toe aan de `slots`-array voor de PWA.
+    const slotUtc = timesUtc[idx];
+    const aqEntry = (slotUtc !== null && aqMap._byUtc)
+      ? (aqMap._byUtc.get(slotUtc) || null)
+      : (aqMap.get(tStr) || null);
     slots.push({
       time: tStr,
       temp_c: temp,
       apparent_c: apparent,
       humidity_pct: hum,
       precip_mm: precipH,
-      precip_models: precipModelsMap.get(tStr) || null,
+      precip_models: precipModelsByIdx[idx] || null,
       uv_index: uvVal,
       solar_wm2: solarWm2,
       visibility_m: visM,
       weather: wmo,
       mud,
       wind,
-      air_quality: aqMap.get(tStr) || null,
+      air_quality: aqEntry,
       ride_score: rideScore,
     });
   }

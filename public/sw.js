@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v283";
-const APP_VERSION = "v283";
+const CACHE_NAME = "ridecheck-public-v284";
+const APP_VERSION = "v284";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -25,8 +25,8 @@ const ASSET_HASHES = {
   "/js/ride-window.js": "c19dc8b511b56187d70817266067a3b59849c48742ab06032d94b36b3ad7123e",
   "/js/ride-rain.js": "26b7e253c8dcaa9432eee177a9ddf6895f6fd4bf5b8fbcb3f088e679b9cf5559",
   "/app.js": "dbf6b19d8f9d855e78e904cbfe6bbde937e9de93c007f54e8b3cb2d6a293bddc",
-  "/engine.js": "3d1ae5f42e7e4e15a315de9a0815c116facfd52a293adee11ecd17ad5ef4e4f3",
-  "/engine.js?v=100": "3d1ae5f42e7e4e15a315de9a0815c116facfd52a293adee11ecd17ad5ef4e4f3",
+  "/engine.js": "1df1a5815cded9bc1b601c9397e0cbc8127f8751f5e800aa7380677fb20d02c5",
+  "/engine.js?v=100": "1df1a5815cded9bc1b601c9397e0cbc8127f8751f5e800aa7380677fb20d02c5",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",
