@@ -358,7 +358,7 @@
      // scoreaftrek-helpers in public/js/score-penalties.js en WMO-/plafond-helpers in public/js/score-caps.js.
 
      function getRideScoreInputs(loc, startIdx, hours) {
-       if (!hasContiguousWindow(loc?.slots, startIdx, hours)) {
+       if (!hasContiguousWindow(loc?.slots, startIdx, hours, loc?.timezone)) {
          return null;
        }
        const windowSlots = loc.slots.slice(startIdx, startIdx + hours);
@@ -927,7 +927,7 @@
      function computeRideWindowChecks(loc, startIdx, hours) {
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
-       const hasFullCoverage = hasContiguousWindow(loc.slots, startIdx, hours);
+       const hasFullCoverage = hasContiguousWindow(loc.slots, startIdx, hours, loc?.timezone);
        const rain = getRideRainSummary(loc, startIdx, hours);
        const rainSlots = rain.slots;
        const rainTotal = rain.total;
@@ -1455,7 +1455,7 @@
      }
 
      function computeOffroadRideScore(loc, startIdx, hours) {
-       if (!hasContiguousWindow(loc.slots, startIdx, hours)) return null;
+       if (!hasContiguousWindow(loc.slots, startIdx, hours, loc?.timezone)) return null;
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.offroad_scores;
        if (Array.isArray(backendScores) && hours >= 1 && hours <= backendScores.length && Number.isFinite(backendScores[hours - 1])) {
@@ -1849,7 +1849,7 @@
        const slots = Array.isArray(loc?.slots) ? loc.slots : [];
        const checkStart = Math.max(0, startIdx);
        const endIdx = startIdx + hours;
-       const includeTail = endIdx < slots.length && endIdx > checkStart && isNextHourlySlot(slots[endIdx - 1], slots[endIdx]);
+       const includeTail = endIdx < slots.length && endIdx > checkStart && hasContiguousWindow(slots, checkStart, endIdx - checkStart + 1, loc?.timezone);
        const checkEnd = Math.min(slots.length - 1, includeTail ? endIdx : endIdx - 1);
        let maxWetModels = 0;
        for (let i = checkStart; i <= checkEnd; i++) {
@@ -1975,7 +1975,7 @@
      }
 
      function computeOnroadRideScore(loc, startIdx, hours) {
-       if (!hasContiguousWindow(loc.slots, startIdx, hours)) return null;
+       if (!hasContiguousWindow(loc.slots, startIdx, hours, loc?.timezone)) return null;
        // Gebruik bij voorkeur de gezaghebbende backend-score (1–8u) uit ride_check.scm
        const backendScores = loc.slots?.[startIdx]?.onroad_scores;
        let score;
@@ -2415,17 +2415,8 @@
            const endIdx = Math.min(loc.slots.length, startIdx + dur);
            const w = loc.slots.slice(startIdx, endIdx);
            const sMin = hmToMinutes(loc.slots[startIdx].time.slice(11, 16)) ?? 540;
-           let hasFullWindow = w.length === dur;
-           if (hasFullWindow) {
-             for (let k = 0; k < dur; k++) {
-               const tStr = w[k].time || "";
-               const m = hmToMinutes(tStr.slice(11, 16));
-               if (!tStr.startsWith(dateStr) || m !== sMin + k * 60) {
-                 hasFullWindow = false;
-                 break;
-               }
-             }
-           }
+           const hasFullWindow = hasContiguousWindow(loc.slots, startIdx, dur, loc?.timezone)
+             && w.every(s => (s.time || "").startsWith(dateStr));
            const rain = getRideRainSummary(loc, startIdx, dur);
            const rainComplete = rain.complete;
            const rainTotal = rain.total;
@@ -4713,7 +4704,7 @@
                if (sMin === null || sMin < minStartMin || sMin >= Math.min(dSsMin, 18 * 60)) continue;
                if ((sMin + durHours * 60) > dSsMin + 15) continue;
 
-               if (!hasContiguousWindow(loc.slots, i, durHours)) continue;
+               if (!hasContiguousWindow(loc.slots, i, durHours, loc?.timezone)) continue;
                const w = loc.slots.slice(i, i + durHours);
                if (w.some(s => !(s.time || "").startsWith(dateStr))) continue;
 
@@ -7083,7 +7074,7 @@
                const arrMin = depMin + Math.round(estHours * 60);
                if (depMin < srMin - 30 || arrMin > ssMin + 15) continue;
 
-               if (!hasContiguousWindow(loc.slots, idx, windowHours)) continue;
+               if (!hasContiguousWindow(loc.slots, idx, windowHours, loc?.timezone)) continue;
                const cWin = loc.slots.slice(idx, idx + windowHours);
                const baseSc = isOffroad
                             ? computeOffroadRideScore(loc, idx, windowHours)

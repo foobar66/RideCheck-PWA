@@ -1348,34 +1348,175 @@ test("step 7h.1: Smart Ride Planner and GPX departure comparison delegate window
   // Make all other slots rainy so a non-skipped 10:00 window would otherwise rank #1.
   const tomorrow = "2026-06-16";
   loc.slots = loc.slots.filter(s => s.time !== `${tomorrow}T11:00`);
+  const idx10 = loc.slots.findIndex(s => s.time === `${tomorrow}T10:00`);
+  assert.ok(idx10 >= 0, "10:00 slot on tomorrow exists");
   for (const s of loc.slots) {
     if (!s.time.startsWith(`${tomorrow}T10:`) && !s.time.startsWith(`${tomorrow}T12:`) && !s.time.startsWith(`${tomorrow}T13:`) && !s.time.startsWith(`${tomorrow}T14:`)) {
       s.precip_mm = 3.0;
     }
   }
 
-  // Spy on hasContiguousWindow to prove both planner and GPX comparison delegate to it.
+  // Spy on both hasContiguousWindow and computeOnroadRideScore:
+  // if Planner/GPX delegate directly before scoring, idx10 is checked by hasContiguousWindow
+  // (returning false) and computeOnroadRideScore is never even invoked for idx10.
   app.run(`
     globalThis.__origHasContiguous = hasContiguousWindow;
-    globalThis.__contiguousCalls = 0;
-    hasContiguousWindow = function(slots, startIdx, hours) {
-      globalThis.__contiguousCalls++;
-      return globalThis.__origHasContiguous(slots, startIdx, hours);
+    globalThis.__origOnroadScore = computeOnroadRideScore;
+    globalThis.__rejectedIdx10 = 0;
+    globalThis.__scoredIdx10 = 0;
+    hasContiguousWindow = function(slots, startIdx, hours, tz) {
+      const ok = globalThis.__origHasContiguous(slots, startIdx, hours, tz);
+      if (startIdx === ${idx10} && !ok) globalThis.__rejectedIdx10++;
+      return ok;
+    };
+    computeOnroadRideScore = function(locArg, startIdx, hours) {
+      if (startIdx === ${idx10}) globalThis.__scoredIdx10++;
+      return globalThis.__origOnroadScore(locArg, startIdx, hours);
     };
   `);
 
   const plan = app.run('computeSmartPlan(appData.locations.grimbergen, "onroad", 2, "tomorrow")');
-  const plannerCalls = app.run("globalThis.__contiguousCalls");
-  assert.ok(plannerCalls > 0, "Smart Ride Planner calls hasContiguousWindow");
+  assert.equal(app.run("globalThis.__rejectedIdx10"), 1, "Smart Ride Planner rejects idx10 directly via hasContiguousWindow");
+  assert.equal(app.run("globalThis.__scoredIdx10"), 0, "Smart Ride Planner never scores gapped idx10");
   assert.ok(plan.length > 0, "Smart Ride Planner still finds contiguous tomorrow windows");
   assert.ok(plan.every(c => c.startHm !== "10:00"), "Smart Ride Planner skips gapped 10:00 window");
   assert.ok(plan.some(c => c.startHm === "12:00"), "Smart Ride Planner picks contiguous 12:00 window");
 
-  // Reset spy counter and check GPX departure comparison
-  app.run("globalThis.__contiguousCalls = 0; renderGpxModal();");
-  const gpxCalls = app.run("globalThis.__contiguousCalls");
-  assert.ok(gpxCalls > 0, "GPX departure comparison calls hasContiguousWindow");
+  // Reset spy counters and check GPX departure comparison
+  app.run("globalThis.__rejectedIdx10 = 0; globalThis.__scoredIdx10 = 0; renderGpxModal();");
+  assert.equal(app.run("globalThis.__rejectedIdx10"), 1, "GPX departure comparison rejects idx10 directly via hasContiguousWindow");
+  assert.equal(app.run("globalThis.__scoredIdx10"), 0, "GPX departure comparison never scores gapped idx10");
   const gpxHtml = app.element("gpxModalBody").innerHTML;
   assert.doesNotMatch(gpxHtml, /Morgen 10:00[–-]12:00/, "GPX departure comparison skips gapped 10:00 window");
   assert.match(gpxHtml, /Morgen 12:00–14:00/, "GPX departure comparison includes contiguous 12:00 window");
+});
+
+test("step 7h.2: timezone-aware DST continuity, non-existent spring times, fall-back ambiguity, and Beste fietsmoment", () => {
+  const app = loadAppRuntime();
+  const engine = loadEngine();
+
+  // 1. Pairwise matrix across timezones (app/ride-window.js + engine.js parity)
+  const cases = [
+    ["Europe/Brussels", "2026-03-29T01:00", "2026-03-29T03:00", true],
+    ["Europe/Brussels", "2026-10-25T02:00", "2026-10-25T02:00", true],
+    ["Europe/Brussels", "2026-06-15T01:00", "2026-06-15T03:00", false],
+    ["Europe/Brussels", "2026-06-15T02:00", "2026-06-15T02:00", false],
+    ["America/New_York", "2026-03-08T01:00", "2026-03-08T03:00", true],
+    ["America/New_York", "2026-11-01T01:00", "2026-11-01T01:00", true],
+    ["America/New_York", "2026-03-29T01:00", "2026-03-29T03:00", false],
+    ["Europe/London", "2026-03-29T00:00", "2026-03-29T02:00", true],
+    ["Europe/London", "2026-10-25T01:00", "2026-10-25T01:00", true],
+    ["Asia/Tokyo", "2026-03-29T01:00", "2026-03-29T03:00", false],
+    ["UTC", "2026-10-25T02:00", "2026-10-25T02:00", false],
+    ["Europe/Brussels", "2026-06-15T23:00", "2026-06-16T00:00", true],
+    // Negative tests for non-existent spring-forward local times
+    ["Europe/Brussels", "2026-03-29T01:00", "2026-03-29T02:00", false],
+    ["Europe/Brussels", "2026-03-29T02:00", "2026-03-29T03:00", false],
+    ["America/New_York", "2026-03-08T01:00", "2026-03-08T02:00", false],
+    ["America/New_York", "2026-03-08T02:00", "2026-03-08T03:00", false],
+    ["Europe/London", "2026-03-29T00:00", "2026-03-29T01:00", false],
+    ["Europe/London", "2026-03-29T01:00", "2026-03-29T02:00", false],
+  ];
+
+  for (const [tz, t1, t2, expected] of cases) {
+    const fePair = app.run(`isNextHourlySlot({ time: "${t1}" }, { time: "${t2}" }, "${tz}")`);
+    const enPair = engine.isNextHourlySlot({ time: t1 }, { time: t2 }, tz);
+    assert.equal(fePair, expected, `frontend isNextHourlySlot(${t1} -> ${t2}, ${tz})`);
+    assert.equal(enPair, expected, `engine isNextHourlySlot(${t1} -> ${t2}, ${tz})`);
+  }
+
+  // Non-existent spring-forward time rejected even for 1-hour windows
+  for (const [tz, badTime] of [
+    ["Europe/Brussels", "2026-03-29T02:00"],
+    ["America/New_York", "2026-03-08T02:00"],
+    ["Europe/London", "2026-03-29T01:00"],
+  ]) {
+    assert.equal(app.run(`hasContiguousWindow([{ time: "${badTime}" }], 0, 1, "${tz}")`), false, `frontend rejects non-existent 1h ${badTime} (${tz})`);
+    assert.equal(engine.hasContiguousWindow([{ time: badTime }], 0, 1, tz), false, `engine rejects non-existent 1h ${badTime} (${tz})`);
+  }
+
+  // 2. Fall-back ambiguity & chain continuity:
+  //    [01:00, 02:00, 02:00, 03:00] valid, [01:00, 02:00, 03:00] missing repeated hour, [02:00, 02:00, 02:00] invalid
+  const mkDry = (time, precip_mm = 0) => ({
+    time,
+    temp_c: 18,
+    humidity_pct: 55,
+    precip_mm,
+    solar_wm2: 400,
+    visibility_m: 10000,
+    weather: { code: 1, icon: "☀️", text: "Helder" },
+    mud: { score: 0, frozen: false, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0 },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 270 },
+    precip_models: { knmi: 0, icon: 0 },
+  });
+
+  const beFallFull = [mkDry("2026-10-25T01:00"), mkDry("2026-10-25T02:00"), mkDry("2026-10-25T02:00"), mkDry("2026-10-25T03:00")];
+  const beFallMissingRepeat = [mkDry("2026-10-25T01:00"), mkDry("2026-10-25T02:00"), mkDry("2026-10-25T03:00", 5.0)];
+  const beFallTriple = [mkDry("2026-10-25T02:00"), mkDry("2026-10-25T02:00"), mkDry("2026-10-25T02:00")];
+  const nyFallFull = [mkDry("2026-11-01T00:00"), mkDry("2026-11-01T01:00"), mkDry("2026-11-01T01:00"), mkDry("2026-11-01T02:00")];
+  const nyFallMissingRepeat = [mkDry("2026-11-01T00:00"), mkDry("2026-11-01T01:00"), mkDry("2026-11-01T02:00", 5.0)];
+
+  app.set("__beFallFull", beFallFull);
+  app.set("__beFallMissingRepeat", beFallMissingRepeat);
+  app.set("__beFallTriple", beFallTriple);
+  app.set("__nyFallFull", nyFallFull);
+  app.set("__nyFallMissingRepeat", nyFallMissingRepeat);
+
+  assert.equal(app.run('hasContiguousWindow(__beFallFull, 0, 4, "Europe/Brussels")'), true);
+  assert.equal(engine.hasContiguousWindow(beFallFull, 0, 4, "Europe/Brussels"), true);
+  assert.equal(app.run('hasContiguousWindow(__beFallMissingRepeat, 0, 3, "Europe/Brussels")'), false);
+  assert.equal(engine.hasContiguousWindow(beFallMissingRepeat, 0, 3, "Europe/Brussels"), false);
+  assert.equal(app.run('hasContiguousWindow(__beFallTriple, 0, 3, "Europe/Brussels")'), false);
+  assert.equal(engine.hasContiguousWindow(beFallTriple, 0, 3, "Europe/Brussels"), false);
+  assert.equal(app.run('hasContiguousWindow(__nyFallFull, 0, 4, "America/New_York")'), true);
+  assert.equal(engine.hasContiguousWindow(nyFallFull, 0, 4, "America/New_York"), true);
+  assert.equal(app.run('hasContiguousWindow(__nyFallMissingRepeat, 0, 3, "America/New_York")'), false);
+  assert.equal(engine.hasContiguousWindow(nyFallMissingRepeat, 0, 3, "America/New_York"), false);
+
+  // Tail rain slot on missing repeated hour must be rejected (-15 missingPrecip, ignoring 5.0 mm on 03:00) in both app.js and engine.js
+  const locBeMissing = { timezone: "Europe/Brussels", sunrise: "06:00", sunset: "21:30", daily_sun: {}, slots: beFallMissingRepeat };
+  app.set("__locBeMissing", locBeMissing);
+  const feRainMissing = app.run("getRideRainSummary(__locBeMissing, 0, 2)");
+  assert.equal(feRainMissing.complete, false, "getRideRainSummary detects missing second 02:00 tail slot");
+  assert.equal(feRainMissing.total, 0, "5.0 mm on skipped 03:00 slot is not counted");
+  assert.equal(app.run("computeOffroadScoreDetails(__locBeMissing, 0, 2).score"), 75, "frontend offroad: 100 - 10(dark) - 15(missingPrecip)");
+  assert.equal(engine.computeWindowOffroadScore(beFallMissingRepeat, 0, 2, {}, "06:00", "21:30", "Europe/Brussels"), 75, "engine offroad parity");
+  assert.equal(app.run("computeOnroadScoreDetails(__locBeMissing, 0, 2).score"), 75, "frontend onroad: 100 - 10(dark) - 15(missingPrecip)");
+  assert.equal(engine.computeWindowOnroadScore(beFallMissingRepeat, 0, 2, {}, "06:00", "21:30", new Map(), "Europe/Brussels"), 75, "engine onroad parity");
+
+  // 3. Full America/New_York spring-forward scoring parity (01:00 -> 03:00 -> 04:00)
+  const nySpringSlots = [mkDry("2026-03-08T01:00"), mkDry("2026-03-08T03:00"), mkDry("2026-03-08T04:00")];
+  const locNySpring = { timezone: "America/New_York", sunrise: "06:00", sunset: "21:30", daily_sun: {}, slots: nySpringSlots };
+  app.set("__locNySpring", locNySpring);
+  assert.equal(app.run("getRideRainSummary(__locNySpring, 0, 2).complete"), true, "NY spring-forward rain slots complete");
+  assert.equal(app.run("computeOffroadScoreDetails(__locNySpring, 0, 2).score"), 90, "frontend NY spring offroad (dark -10 only)");
+  assert.equal(engine.computeWindowOffroadScore(nySpringSlots, 0, 2, {}, "06:00", "21:30", "America/New_York"), 90, "engine NY spring offroad parity");
+  assert.equal(app.run("computeOnroadScoreDetails(__locNySpring, 0, 2).score"), 90, "frontend NY spring onroad (dark -10 only)");
+  assert.equal(engine.computeWindowOnroadScore(nySpringSlots, 0, 2, {}, "06:00", "21:30", new Map(), "America/New_York"), 90, "engine NY spring onroad parity");
+
+  // Same NY slots under Europe/Brussels must be rejected (2026-03-08 is NOT EU DST)
+  assert.equal(engine.computeWindowOffroadScore(nySpringSlots, 0, 2, {}, "06:00", "21:30", "Europe/Brussels"), null);
+
+  // 4. Invalid timezone falls back gracefully to Europe/Brussels without throwing, and formatter cache is reused
+  assert.equal(app.run('isNextHourlySlot({ time: "2026-03-29T01:00" }, { time: "2026-03-29T03:00" }, "Invalid/Zone")'), true);
+  assert.equal(engine.isNextHourlySlot({ time: "2026-03-29T01:00" }, { time: "2026-03-29T03:00" }, "Invalid/Zone"), true);
+  assert.ok(app.run("resolveSlotUtcInstants._fmtCache.has('Europe/Brussels')"), "Intl.DateTimeFormat cache populated");
+
+  // 5. Beste fietsmoment (app.js evalCand) delegates to hasContiguousWindow and preserves same-day guard
+  const appBest = loadAppRuntime();
+  const locBest = installPayload(appBest);
+  const today = "2026-06-15";
+  // Remove 11:00 today so 10:00..12:00 is gapped, and make all other today slots rainy except 10:00 and 12:00..14:00
+  locBest.slots = locBest.slots.filter(s => s.time !== `${today}T11:00`);
+  for (const s of locBest.slots) {
+    s.offroad_scores = null;
+    s.onroad_scores = null;
+    if (s.time.startsWith(today) && !["10:00", "12:00", "13:00", "14:00"].includes(s.time.slice(11, 16))) {
+      s.precip_mm = 4.0;
+    }
+  }
+  appBest.run("rideHours = 2; selectedSlotIdx = 0; render();");
+  const dashHtml = appBest.element("app").innerHTML;
+  assert.doesNotMatch(dashHtml, /Beste fietsmoment vandaag:<\/strong>\s*10:00\s*–\s*12:00/, "Beste fietsmoment skips gapped 10:00 window");
+  assert.match(dashHtml, /Beste fietsmoment vandaag:<\/strong>\s*12:00\s*–\s*14:00/, "Beste fietsmoment picks contiguous 12:00 window");
 });

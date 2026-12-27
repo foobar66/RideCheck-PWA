@@ -1,21 +1,30 @@
-// Zuivere ritneerslag- en motregen-helpers (afhankelijk van isNextHourlySlot uit /js/ride-window.js).
+// Zuivere ritneerslag- en motregen-helpers (afhankelijk van resolveSlotUtcInstants uit /js/ride-window.js).
 // Geen afhankelijkheden van DOM, vertalingen of applicatiestatus.
 
 // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..startIdx+hours) gebruikt `startIdx+1..startIdx+hours`.
 function getRideRainSlots(loc, startIdx, hours) {
   const slots = Array.isArray(loc?.slots) ? loc.slots : [];
   const expectedHours = Math.max(0, Number(hours) || 0);
+  const timeZone = loc?.timezone || "Europe/Brussels";
   const out = [];
-  let prev = slots[startIdx] || null;
+  let candidates = resolveSlotUtcInstants(slots[startIdx], timeZone);
   for (let k = 1; k <= expectedHours; k++) {
     const cand = slots[startIdx + k] || null;
-    if (prev && cand && isNextHourlySlot(prev, cand)) {
-      out.push(cand);
-      prev = cand;
-    } else {
-      out.push(null);
-      prev = null;
+    if (candidates.length && cand) {
+      const nextInstants = resolveSlotUtcInstants(cand, timeZone);
+      const matched = [];
+      for (let i = 0; i < candidates.length; i++) {
+        const target = candidates[i] + 3600000;
+        if (nextInstants.includes(target)) matched.push(target);
+      }
+      if (matched.length) {
+        out.push(cand);
+        candidates = matched;
+        continue;
+      }
     }
+    out.push(null);
+    candidates = [];
   }
   return out;
 }

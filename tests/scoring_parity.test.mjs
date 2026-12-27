@@ -38,6 +38,8 @@ function loadFrontendHarness(htmlPath) {
     Array,
     Object,
     String,
+    Map,
+    Intl,
     isFinite,
     Infinity,
   });
@@ -50,6 +52,7 @@ function loadFrontendHarness(htmlPath) {
       "scoreLabel",
       "hmToMinutes",
       "parseSlotTimeParts",
+      "resolveSlotUtcInstants",
       "isNextHourlySlot",
       "hasContiguousWindow",
       "computeAsphaltDrying",
@@ -122,6 +125,7 @@ const enCtx = vm.createContext({
   isFinite,
   Infinity,
   Map,
+  Intl,
 });
 vm.runInContext(
   `
@@ -135,6 +139,7 @@ vm.runInContext(
     "computeOnroadScore",
     "slotAsphaltPenalty",
     "parseSlotTimeParts",
+    "resolveSlotUtcInstants",
     "isNextHourlySlot",
     "hasContiguousWindow",
     "slotWindowDark",
