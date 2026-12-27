@@ -103,33 +103,75 @@ function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
   });
 }
 
-// Telt opeenvolgende aaneengesloten droge daglichturen (< 0.05 mm/u) vanaf `startIdx` tot `sunsetMin`,
+// Gedeelde kernberekening voor opeenvolgende aaneengesloten droge daglichturen (< 0.05 mm/u) tot `sunsetMin`,
 // inclusief strikte UTC-uurcontinuïteit naar het neerslageindslot (`idx + 1`).
-function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12) {
-  const slots = Array.isArray(loc?.slots) ? loc.slots : [];
-  const timeZone = loc?.timezone || "Europe/Brussels";
-  if (startIdx < 0 || startIdx >= slots.length || !Number.isFinite(sunsetMin)) return 0;
-  let candidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
+function countDryDaylightHoursCore({
+  items,
+  getTime,
+  getRainSlot,
+  getPrecipMm,
+  startIdx,
+  dateStr,
+  sunsetMin,
+  timeZone = "Europe/Brussels",
+  maxHours = 12,
+}) {
+  if (!Array.isArray(items) || startIdx < 0 || startIdx >= items.length || !Number.isFinite(sunsetMin)) return 0;
+  let candidates = resolveStartUtcCandidates(items, startIdx, timeZone);
   if (!candidates.length) return 0;
   let dryHours = 0;
   for (let hOff = 0; hOff < maxHours; hOff++) {
     const idx = startIdx + hOff;
-    const sRide = slots[idx];
-    const sRain = slots[idx + 1];
-    if (!sRide || !sRain || !(sRide.time || "").startsWith(dateStr)) break;
-    const matched = stepHourlyUtcCandidates(candidates, sRain, timeZone);
+    if (idx + 1 >= items.length) break;
+    const chkT = getTime(items, idx);
+    if (typeof chkT !== "string" || !chkT.startsWith(dateStr)) break;
+    const rainSlot = getRainSlot(items, idx + 1);
+    if (!rainSlot) break;
+    const matched = stepHourlyUtcCandidates(candidates, rainSlot, timeZone);
     if (!matched.length) break;
     const endUtc = matched[0];
     const startUtc = endUtc - 3600000;
     const startLoc = utcMsToLocalParts(startUtc, timeZone);
     const endLoc = utcMsToLocalParts(endUtc, timeZone);
     if (!startLoc || !endLoc || endLoc.dateStr !== startLoc.dateStr || endLoc.mins > sunsetMin) break;
-    const pVal = sRain?.precip_mm;
+    const pVal = getPrecipMm(items, idx + 1);
     if (typeof pVal !== "number" || !Number.isFinite(pVal) || pVal >= 0.05) break;
     candidates = matched;
     dryHours++;
   }
   return dryHours;
+}
+
+// Frontend-adapter op `loc.slots` (gebruikt door app.js).
+function countDryDaylightHours(loc, startIdx, dateStr, sunsetMin, maxHours = 12) {
+  const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+  const timeZone = loc?.timezone || "Europe/Brussels";
+  return countDryDaylightHoursCore({
+    items: slots,
+    getTime: (arr, i) => arr[i]?.time,
+    getRainSlot: (arr, i) => arr[i] || null,
+    getPrecipMm: (arr, i) => arr[i]?.precip_mm,
+    startIdx,
+    dateStr,
+    sunsetMin,
+    timeZone,
+    maxHours,
+  });
+}
+
+// Engine-adapter op parallelle `times`- en `precipArr`-arrays (gebruikt door engine.js).
+function countDryDaylightHoursFromArrays(times, precipArr, startIdx, dateStr, sunsetMin, timeZone = "Europe/Brussels", maxHours = 12) {
+  return countDryDaylightHoursCore({
+    items: times,
+    getTime: (arr, i) => arr[i],
+    getRainSlot: (arr, i) => ({ time: arr[i] }),
+    getPrecipMm: (_arr, i) => (Array.isArray(precipArr) && i >= 0 && i < precipArr.length ? precipArr[i] : null),
+    startIdx,
+    dateStr,
+    sunsetMin,
+    timeZone,
+    maxHours,
+  });
 }
 
 if (typeof globalThis !== "undefined") {
@@ -141,7 +183,9 @@ if (typeof globalThis !== "undefined") {
     getRideRainSummary,
     computeDryPrefixHours,
     hasRideDrizzleHint,
+    countDryDaylightHoursCore,
     countDryDaylightHours,
+    countDryDaylightHoursFromArrays,
   });
 }
 
@@ -153,5 +197,7 @@ export {
   getRideRainSummary,
   computeDryPrefixHours,
   hasRideDrizzleHint,
+  countDryDaylightHoursCore,
   countDryDaylightHours,
+  countDryDaylightHoursFromArrays,
 };

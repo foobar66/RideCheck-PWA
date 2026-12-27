@@ -91,7 +91,7 @@ import {
   utcMsToLocalParts,
   computeRideEndTime,
 } from "./js/ride-window.js";
-import { roundRainMm, isWetRainMm } from "./js/ride-rain.js";
+import { roundRainMm, isWetRainMm, countDryDaylightHoursFromArrays } from "./js/ride-rain.js";
 import { kmhToBft } from "./js/conversions.js";
 export { kmhToBft };
 
@@ -2055,31 +2055,6 @@ function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs
   return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endDateStr !== endInfo.startDateStr || endInfo.endMin > ssMin;
 }
 
-function countDryDaylightHours(times, precipArr, startIdx, dateStr, sunsetMin, timeZone = "Europe/Brussels", maxHours = 12) {
-  if (!Array.isArray(times) || startIdx < 0 || startIdx >= times.length || !Number.isFinite(sunsetMin)) return 0;
-  let candidates = resolveStartUtcCandidates(times, startIdx, timeZone);
-  if (!candidates.length) return 0;
-  let dryHours = 0;
-  for (let hOff = 0; hOff < maxHours; hOff++) {
-    const idx = startIdx + hOff;
-    if (idx + 1 >= times.length) break;
-    const chkT = times[idx];
-    if (typeof chkT !== "string" || !chkT.startsWith(dateStr)) break;
-    const matched = stepHourlyUtcCandidates(candidates, { time: times[idx + 1] }, timeZone);
-    if (!matched.length) break;
-    const endUtc = matched[0];
-    const startUtc = endUtc - 3600000;
-    const startLoc = utcMsToLocalParts(startUtc, timeZone);
-    const endLoc = utcMsToLocalParts(endUtc, timeZone);
-    if (!startLoc || !endLoc || endLoc.dateStr !== startLoc.dateStr || endLoc.mins > sunsetMin) break;
-    const chkP = vecRefSafe(precipArr, idx + 1);
-    if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
-    candidates = matched;
-    dryHours++;
-  }
-  return dryHours;
-}
-
 /**
  * Compute the Offroad / Gravel score (`0..100`) over a contiguous `hours`-long ride window
  * starting at `startIdx`, accounting for mud, rain, wind/gusts, temperature, frost, darkness,
@@ -2632,7 +2607,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
 
         // Tel hoeveel aaneengesloten droge daglichturen (< 0.05 mm/u) er vanaf `bestDay.idx` nog volgen tot zonsondergang.
         const sunsetMins = hmStrToMins(ss) ?? 17 * 60;
-        const dryHours = countDryDaylightHours(times, precipArr, bestDay.idx, dStr, sunsetMins, nowParts.timeZone, 12);
+        const dryHours = countDryDaylightHoursFromArrays(times, precipArr, bestDay.idx, dStr, sunsetMins, nowParts.timeZone, 12);
 
         // Voeg de samenvatting voor deze dag toe aan `dailyForecast`.
         dailyForecast.push({

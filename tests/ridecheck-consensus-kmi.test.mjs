@@ -353,12 +353,12 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   ]);
 
   // 7h.4a: resterende droge daglichturen stoppen bij datagaten (incl. neerslageindslot) en behouden 0.05 mm grens
-  assert.equal(e.countDryDaylightHours(['2026-06-15T14:00','2026-06-15T15:00','2026-06-15T17:00'],[0,0,0],0,'2026-06-15',20*60,'Europe/Brussels'),1);
-  assert.equal(e.countDryDaylightHours(['2026-06-15T14:00','2026-06-15T16:00'],[0,0],0,'2026-06-15',20*60,'Europe/Brussels'),0);
-  assert.equal(e.countDryDaylightHours(['2026-06-15T14:00','2026-06-15T15:00','2026-06-15T16:00'],[0,0.04,0.05],0,'2026-06-15',20*60,'Europe/Brussels'),1);
-  assert.equal(e.countDryDaylightHours(['2026-06-15T01:00','2026-06-15T03:00'],[0,0],0,'2026-06-15',20*60,'Europe/Brussels'),0);
-  assert.equal(e.countDryDaylightHours(['2026-03-29T01:00','2026-03-29T03:00'],[0,0],0,'2026-03-29',20*60,'Europe/Brussels'),1);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-06-15T14:00','2026-06-15T15:00','2026-06-15T17:00'],[0,0,0],0,'2026-06-15',20*60,'Europe/Brussels'),1);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-06-15T14:00','2026-06-15T16:00'],[0,0],0,'2026-06-15',20*60,'Europe/Brussels'),0);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-06-15T14:00','2026-06-15T15:00','2026-06-15T16:00'],[0,0.04,0.05],0,'2026-06-15',20*60,'Europe/Brussels'),1);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-06-15T01:00','2026-06-15T03:00'],[0,0],0,'2026-06-15',20*60,'Europe/Brussels'),0);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-03-29T01:00','2026-03-29T03:00'],[0,0],0,'2026-03-29',20*60,'Europe/Brussels'),1);
   // 7h.5a: ontbrekend tweede winter-02:00 -> index 1 is zomer-02:00 (00:00Z), dus gat naar 03:00 (02:00Z) -> 0 droge uren
-  assert.equal(e.countDryDaylightHours(['2026-10-25T01:00','2026-10-25T02:00','2026-10-25T03:00'],[0,0,0],1,'2026-10-25',20*60,'Europe/Brussels'),0);
-  assert.equal(e.countDryDaylightHours(['2026-10-25T02:00','2026-10-25T03:00'],[0,0],0,'2026-10-25',20*60,'Europe/Brussels'),1);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-10-25T01:00','2026-10-25T02:00','2026-10-25T03:00'],[0,0,0],1,'2026-10-25',20*60,'Europe/Brussels'),0);
+  assert.equal(e.countDryDaylightHoursFromArrays(['2026-10-25T02:00','2026-10-25T03:00'],[0,0],0,'2026-10-25',20*60,'Europe/Brussels'),1);
 });
