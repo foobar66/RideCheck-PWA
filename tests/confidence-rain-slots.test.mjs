@@ -1249,3 +1249,53 @@ test("step 7f: isNextHourlySlot guards tail rain slot against gaps while support
   ])`);
   assert.equal(ranked[0].startIdx, 1, "complete dry window (+10 bonus -> 85) beats incomplete gapped window (no bonus -> 80)");
 });
+
+test("step 7g: explicit null slots in loc.slots never throw in getDayPrecipSum, scoring details, or engine", () => {
+  const app = loadAppRuntime();
+  const engine = loadEngine();
+  const loc = installPayload(app);
+
+  const mkSlot = (time, precipMm) => ({
+    time,
+    temp_c: 18,
+    apparent_c: 18,
+    humidity_pct: 55,
+    precip_mm: precipMm,
+    precip_models: null,
+    solar_wm2: 400,
+    visibility_m: 10000,
+    weather: { code: 1, icon: "🌤️", text: "Licht bewolkt" },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 220, bft: 2 },
+    mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+  });
+
+  const dailySun = { "2026-06-15": { sunrise: "06:00", sunset: "21:30" } };
+  loc.daily_sun = dailySun;
+  loc.sunrise = "06:00";
+  loc.sunset = "21:30";
+  loc.daily_forecast = []; // forces getDayPrecipSum to iterate loc.slots
+
+  // 1. Explicit null tail slot [11:00, 12:00, null] with empty daily_forecast
+  loc.slots = [mkSlot("2026-06-15T11:00", 0), mkSlot("2026-06-15T12:00", 0), null];
+  const rainNullTail = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(rainNullTail.complete, false);
+  assert.equal(rainNullTail.isDry, false);
+  assert.equal(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-15")'), 0);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 85);
+  assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score"), 85);
+  assert.equal(engine.computeWindowOffroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30"), 85);
+  assert.equal(engine.computeWindowOnroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30", new Map()), 85);
+
+  // 2. getDayPrecipSum sums valid slots while skipping explicit null entries
+  loc.slots = [mkSlot("2026-06-15T11:00", 0.4), null, mkSlot("2026-06-15T12:00", 0.2), undefined];
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-15")') - 0.6) < 1e-12);
+
+  // 3. Explicit null inside ride window [11:00, null, 13:00] -> incomplete / null, never throws
+  loc.slots = [mkSlot("2026-06-15T11:00", 0), null, mkSlot("2026-06-15T13:00", 0)];
+  assert.equal(app.run("hasContiguousWindow(appData.locations.grimbergen.slots, 0, 2)"), false);
+  assert.equal(app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).incomplete"), true);
+  assert.equal(app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).incomplete"), true);
+  assert.equal(engine.computeWindowOffroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30"), null);
+  assert.equal(engine.computeWindowOnroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30", new Map()), null);
+  assert.equal(engine.slotWindowDark([null], 0, 1, dailySun, "06:00", "21:30"), null);
+});

@@ -2058,10 +2058,12 @@
 
      function getDayPrecipSum(loc, dateStr) {
        if (!dateStr) return 0;
-       const df = (loc.daily_forecast || []).find(d => d.date === dateStr);
+       const df = (loc?.daily_forecast || []).find(d => d?.date === dateStr);
        if (df && typeof df.precip_sum_mm === "number") return df.precip_sum_mm;
-       return (loc.slots || []).reduce((acc, s) => (
-         typeof s.time === "string" && s.time.startsWith(dateStr) ? acc + (s.precip_mm || 0) : acc
+       return (loc?.slots || []).reduce((acc, s) => (
+         typeof s?.time === "string" && s.time.startsWith(dateStr) && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm)
+           ? acc + s.precip_mm
+           : acc
        ), 0);
      }
 
@@ -2731,7 +2733,7 @@
              _best: dayBest.score
            };
          }
-         const hasSlotsForDay = loc.slots.some(s => s.time.startsWith(d.date));
+         const hasSlotsForDay = loc.slots.some(s => typeof s?.time === "string" && s.time.startsWith(d.date));
          if (hasSlotsForDay) {
            return { ...d, _noWindow: true, _slotIdx: -1, _dur: null, _off: null, _on: null, _best: -1 };
          }
@@ -2749,7 +2751,7 @@
        const durLabel = isPartialSelected ? `${effectiveHours}/${rideHours}${hUnit} · ${tr("voorlopig", "provisional")}` : `${rideHours}${hUnit}`;
        const mudTr = trMud(mudView);
        const nowHourPrefix = `${todayStr}T${String(nowBr.hour).padStart(2, "0")}:00`;
-       const matchedNowSlot = loc.slots.find(s => typeof s.time === "string" && s.time.startsWith(nowHourPrefix));
+       const matchedNowSlot = loc.slots.find(s => typeof s?.time === "string" && s.time.startsWith(nowHourPrefix));
        const nowSlot = matchedNowSlot || (loc.current?.weather ? loc.current : null) || loc.slots[0];
        const nowHm = typeof nowSlot.time === "string" && nowSlot.time.length >= 16 ? nowSlot.time.slice(11, 16) : "";
        const isActualNow = typeof nowSlot.time === "string" && nowSlot.time.startsWith(nowHourPrefix);
@@ -4322,7 +4324,7 @@
                const curLoc = appData.locations[selectedLoc];
                if (prevTime) {
                  const nowBr = brusselsNow();
-                 const keepIdx = curLoc.slots.findIndex(s => s.time === prevTime);
+                 const keepIdx = curLoc.slots.findIndex(s => s?.time === prevTime);
                  selectedSlotIdx = (keepIdx >= 0 && isVisibleTimelineSlot(curLoc.slots[keepIdx], nowBr)) ? keepIdx : firstVisibleSlotIdx(curLoc);
                } else {
                  selectedSlotIdx = firstVisibleSlotIdx(curLoc);
@@ -6973,7 +6975,7 @@
 
            // Bepaal tijdslot (standaard huidig geselecteerd slot, of bewaarde GPX-starttijd na refresh)
            if (gpxStartTime) {
-             const matchedIdx = loc.slots.findIndex(s => s.time === gpxStartTime);
+             const matchedIdx = loc.slots.findIndex(s => s?.time === gpxStartTime);
              gpxSlotIdx = matchedIdx >= 0 ? matchedIdx : firstVisibleSlotIdx(loc);
            }
            if (gpxSlotIdx === null || gpxSlotIdx < 0 || gpxSlotIdx >= loc.slots.length) {

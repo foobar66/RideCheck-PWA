@@ -1805,7 +1805,7 @@ function hasContiguousWindow(slots, startIdx, hours) {
 function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
   // Controleer of `startIdx` binnen het geldige bereik van `slots` valt.
   if (startIdx < 0 || startIdx >= slots.length) return null;
-  const tStr = slots[startIdx].time || "";
+  const tStr = slots[startIdx]?.time || "";
   // Vereis een geldig ISO-tijdstip (`YYYY-MM-DDTHH:MM`).
   if (tStr.length < 16) return null;
   // Splits de datum (`YYYY-MM-DD`) en zet het startuur (`HH:MM`) om naar minuten sinds middernacht.
@@ -1916,7 +1916,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   const uncEnd = includeTail ? endIdx : endIdx - 1;
   let maxWetModels = 0;
   for (let i = startIdx; i <= uncEnd; i++) {
-    maxWetModels = Math.max(maxWetModels, countWetModels(slots[i].precip_models));
+    maxWetModels = Math.max(maxWetModels, countWetModels(slots[i]?.precip_models));
   }
 
   // Houd de zwaarste weg-/asfaltstraf en overige extremen binnen het venster bij.
@@ -1959,7 +1959,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   // Bereken de resterende modelonzekerheidsstraf (gebouwd om dubbel straffen met `rainTot` te vermijden).
   const rawUnc = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
   const uncPen = Math.max(0, rawUnc - roundInt(rainTot * 14.0));
-  const d0 = (slots[startIdx].time || "").slice(0, 10);
+  const d0 = (slots[startIdx]?.time || "").slice(0, 10);
   const dayRain = safeFloat(dayRainMap.get(d0), 0.0);
 
   // Stel de uiteindelijke onroad-score (0–100) samen met strafpunten en harde bovengrenzen.
