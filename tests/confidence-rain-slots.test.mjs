@@ -849,3 +849,80 @@ test("computeRideRainPenalty centralizes Offroad (x12, max 30) and Onroad (x14, 
     assert.equal(offBad.raw, 0);
   }
 });
+
+test("computeRideWindPenalty centralizes Offroad (>22 x0.7, max 18) and Onroad (>14 x0.8, max 22) wind penalties and shows unrounded wind in details", () => {
+  const app = loadAppRuntime();
+  const cases = [
+    // [wind, offroadPenalty, onroadPenalty]
+    [0, 0, 0],
+    [14, 0, 0],
+    [15, 0, 1],
+    [16.4, 0, 2],
+    [22, 0, 6],
+    [23, 1, 7],
+    [32, 7, 14],
+    [45, 16, 22],
+    [50, 18, 22],
+  ];
+  for (const [wind, expOffPen, expOnPen] of cases) {
+    const off = app.run(`computeRideWindPenalty(${wind}, "offroad")`);
+    assert.equal(off.threshold, 22, `offroad threshold wind=${wind}`);
+    assert.equal(off.factor, 0.7, `offroad factor wind=${wind}`);
+    assert.equal(off.maxPenalty, 18, `offroad maxPenalty wind=${wind}`);
+    assert.equal(off.penalty, expOffPen, `offroad penalty wind=${wind}`);
+
+    const on = app.run(`computeRideWindPenalty(${wind}, "onroad")`);
+    assert.equal(on.threshold, 14, `onroad threshold wind=${wind}`);
+    assert.equal(on.factor, 0.8, `onroad factor wind=${wind}`);
+    assert.equal(on.maxPenalty, 22, `onroad maxPenalty wind=${wind}`);
+    assert.equal(on.penalty, expOnPen, `onroad penalty wind=${wind}`);
+  }
+
+  // Invalid / non-finite / negative input safely returns 0 penalty
+  for (const bad of ["null", "undefined", "NaN", "Infinity", "-5", '"30"']) {
+    const offBad = app.run(`computeRideWindPenalty(${bad}, "offroad")`);
+    assert.equal(offBad.penalty, 0, `offroad invalid wind=${bad}`);
+    assert.equal(offBad.raw, 0, `offroad invalid raw wind=${bad}`);
+    const onBad = app.run(`computeRideWindPenalty(${bad}, "onroad")`);
+    assert.equal(onBad.penalty, 0, `onroad invalid wind=${bad}`);
+    assert.equal(onBad.raw, 0, `onroad invalid raw wind=${bad}`);
+  }
+
+  // Presentation fix & cap ordering in score details
+  const loc = installPayload(app);
+  const setupWind = (windKmh, mudScore = 0) => {
+    for (let i = 0; i <= 2; i++) {
+      loc.slots[i].precip_mm = 0;
+      loc.slots[i].temp_c = 18;
+      loc.slots[i].humidity_pct = 55;
+      loc.slots[i].solar_wm2 = 400;
+      loc.slots[i].visibility_m = 10000;
+      loc.slots[i].weather = { code: 1, icon: "🌤️", text: "Licht bewolkt" };
+      loc.slots[i].wind = { speed_kmh: windKmh, gusts_kmh: Math.min(40, windKmh + 5), bft: 3 };
+      loc.slots[i].mud = { score: mudScore, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false };
+    }
+  };
+
+  // Onroad 16.4 km/u shows unrounded 16.4 in formula rather than rounded 16
+  setupWind(16.4, 0);
+  const on164 = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(on164.score, 98);
+  const onWindRow = on164.rows.find(r => r[0].startsWith("Wind ("));
+  assert.ok(onWindRow, "onroad wind row present at 16.4 km/u");
+  assert.equal(onWindRow[1], "−2");
+  assert.equal(onWindRow[2], "(16.4 − 14) × 0.8 = 1.9 → −2 (max −22)");
+
+  // Offroad 23.4 km/u shows unrounded 23.4 in formula
+  setupWind(23.4, 0);
+  const off234 = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(off234.score, 99);
+  const offWindRow = off234.rows.find(r => r[0].startsWith("Wind ("));
+  assert.ok(offWindRow, "offroad wind row present at 23.4 km/u");
+  assert.equal(offWindRow[1], "−1");
+  assert.equal(offWindRow[2], "(23.4 − 22) × 0.7 = 1.0 → −1 (max −18)");
+
+  // Offroad cap ordering preserved: mud 40 -> capped 59, then wind 32 km/u (-7) -> 52
+  setupWind(32, 40);
+  const offMudWind = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  assert.equal(offMudWind.score, 52);
+});

@@ -494,6 +494,22 @@
        };
      }
 
+     function computeRideWindPenalty(maxWind, rideType) {
+       const isOffroad = rideType === "offroad";
+       const threshold = isOffroad ? 22 : 14;
+       const factor = isOffroad ? 0.7 : 0.8;
+       const maxPenalty = isOffroad ? 18 : 22;
+       const wind = (typeof maxWind === "number" && Number.isFinite(maxWind) && maxWind > 0) ? maxWind : 0;
+       const raw = Math.max(0, wind - threshold) * factor;
+       return {
+         threshold,
+         factor,
+         maxPenalty,
+         raw,
+         penalty: Math.min(maxPenalty, Math.round(raw)),
+       };
+     }
+
      // Centrale temperatuur- en windextremen over een reeks rit-uurslots (zonder 10°C-fallback voor UI).
      function getRideWeatherExtremes(slots) {
        const list = Array.isArray(slots) ? slots : [];
@@ -1594,15 +1610,13 @@
            ]);
          }
        }
-       if (maxWind > 22) {
-         const wPen = Math.min(18, Math.round((maxWind - 22) * 0.7));
-         score -= wPen;
-         if (wPen > 0) rows.push([
-           `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
-           `−${wPen}`,
-           `(${Math.round(maxWind)} − 22) × 0.7 = ${((maxWind - 22) * 0.7).toFixed(1)} → −${wPen} (max −18)`
-         ]);
-       }
+       const windPen = computeRideWindPenalty(maxWind, "offroad");
+       score -= windPen.penalty;
+       if (windPen.penalty > 0) rows.push([
+         `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
+         `−${windPen.penalty}`,
+         `(${Number(maxWind.toFixed(2))} − ${windPen.threshold}) × ${windPen.factor} = ${windPen.raw.toFixed(1)} → −${windPen.penalty} (max −${windPen.maxPenalty})`
+       ]);
        if (gustWarn) { score -= 10; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−10"]); }
        if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (darkWin === true) { score -= 10; rows.push([tr("Deels in het donker", "Partly after dark"), "−10", tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
@@ -2096,15 +2110,13 @@
          `−${uncPen}`,
          tr("1 nat model: −8 · ≥2 natte modellen: −14 (afgebouwd bij reeds meegewogen regen)", "1 wet model: −8 · ≥2 wet models: −14 (tapered if rain already counted)")
        ]);
-       if (maxWind > 14) {
-         const wPen = Math.min(22, Math.round((maxWind - 14) * 0.8));
-         score -= wPen;
-         if (wPen > 0) rows.push([
-           `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
-           `−${wPen}`,
-           `(${Math.round(maxWind)} − 14) × 0.8 = ${((maxWind - 14) * 0.8).toFixed(1)} → −${wPen} (max −22)`
-         ]);
-       }
+       const windPen = computeRideWindPenalty(maxWind, "onroad");
+       score -= windPen.penalty;
+       if (windPen.penalty > 0) rows.push([
+         `${tr("Wind", "Wind")} (${Math.round(maxWind)} ${kmhU})`,
+         `−${windPen.penalty}`,
+         `(${Number(maxWind.toFixed(2))} − ${windPen.threshold}) × ${windPen.factor} = ${windPen.raw.toFixed(1)} → −${windPen.penalty} (max −${windPen.maxPenalty})`
+       ]);
        if (gustWarn) { score -= 12; rows.push([tr("Sterke windstoten (≥45 km/u)", "Strong gusts (≥45 km/h)"), "−12"]); }
        if (minTemp < 2) { score -= 10; rows.push([`${tr("Koude", "Cold")} (${minTemp.toFixed(1)}°C)`, "−10", tr("onder 2°C → −10", "below 2°C → −10")]); }
        if (anyClammy) { score -= 5; rows.push([tr("Klamme koude lucht (≥93% RV, <10°C)", "Clammy cold air (≥93% RH, <10°C)"), "−5"]); }
