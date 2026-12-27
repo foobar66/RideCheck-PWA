@@ -1,6 +1,6 @@
 # Scoring & Weather Methodology
 
-RideCheck computes its scores transparently in the browser: the weather engine lives in [`public/engine.js`](../public/engine.js), and the ride planner, wind advice and GPX analysis live in [`public/app.js`](../public/app.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty** and **tailwind return routing** across your chosen ride duration.
+RideCheck computes its scores transparently in the browser: the weather engine lives in [`public/engine.js`](../public/engine.js), shared pure scoring/GPX modules live under [`public/js/`](ARCHITECTURE.md#4-modular-frontend-js-service-worker-cache--update-architecture), and the UI orchestration lives in [`public/app.js`](../public/app.js). Rather than showing raw weather numbers alone, it models **trail mud**, **asphalt drying**, **multi-model uncertainty** and **tailwind return routing** across your chosen ride duration.
 
 `engine.js` is a port of `ride_check.scm`. On private hosts the payload comes from that server backend instead; this document describes the JavaScript implementation.
 

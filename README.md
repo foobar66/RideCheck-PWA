@@ -129,7 +129,7 @@ The offline banner stays visible as you browse the saved forecast. Check the **U
 RideCheck PWA uses a **hybrid serverless architecture** designed to run on the **Cloudflare Workers Free Tier**:
 
 ```text
-Browser (PWA: public/index.html + public/theme.js + public/app.js + public/engine.js)
+Browser (PWA: public/index.html + public/theme.js + public/js/*.js + public/app.js + public/engine.js)
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Forecast (4 models + minutely_15)
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Air Quality & Pollen
  ├── Direct fetch (user's IP) ──▶ Open-Meteo Geocoding

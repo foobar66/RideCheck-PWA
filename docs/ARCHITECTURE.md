@@ -28,7 +28,14 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`public/js/ride-rain.js`](../public/js/ride-rain.js) | Pure ride-precipitation helpers (depends on `ride-window.js`): trailing-hour rain slots, half-up dryness thresholds, precipitation formatting, drizzle hints, Plan B dry prefix, and contiguous remaining dry daylight hours (`getRideRainSlots`, `roundRainMm`, `isWetRainMm`, `formatRainMm`, `getRideRainSummary`, `computeDryPrefixHours`, `hasRideDrizzleHint`, `countDryDaylightHours`). |
 | [`public/js/weather-extremes.js`](../public/js/weather-extremes.js) | Pure, zero-dependency helper computing temperature, wind, and wind-gust extremes across ride slots without UI fallbacks (`getRideWeatherExtremes`). |
 | [`public/js/asphalt.js`](../public/js/asphalt.js) | Pure, zero-dependency asphalt drying capacity, 7-level road-surface classification, and numeric asphalt metrics (`computeAsphaltDrying`, `classifyAsphalt`, `computeAsphaltMetrics`). |
-| [`public/app.js`](../public/app.js) | Complete interactive UI logic: dashboard, hourly timeline (`1h–8h`), best ride windows, mud trend, wind/tailwind compass + Beaufort scale, collapsible air quality/pollen, clothing/gear/nutrition advice, Smart Ride Planner, GPX Route Check (interactive OpenStreetMap with wind arrows, elevation profile, grayscale Road Surface Types card, mud risk by surface, 5/10/20 km wind segments, route mud profile, reverse route & Top 3 departure times), location search/GPS, multi-language switcher (EN/NL built-in + FR/DE/ES), and per-user `localStorage` caching. |
+| [`public/js/gpx-geometry.js`](../public/js/gpx-geometry.js) | Pure, zero-dependency GPX geodesic and Web Mercator projection helpers (`gpxHaversine`, `gpxBearing`, `gpxLatToMercY`, `gpxMercYToLat`, `gpxProject`, `gpxUnproject`). |
+| [`public/js/solar.js`](../public/js/solar.js) | Pure, zero-dependency astronomical solar position and civil twilight calculators (`dayOfYearFromStr`, `solarDeclinationRad`, `validLatitude`, `computeCivilTwilight`, `computeSolarPosition`). |
+| [`public/js/gpx-wind.js`](../public/js/gpx-wind.js) | Pure GPX wind- and segment-breakdown calculator with explicit `stepKm`, `routeHourly`, `degToCompass`, and `kmhToBft` injection (`computeGpxWindBreakdownPure`, preserving `totalsOnly`, `windBins`, and `exactSegs` boundary precision). |
+| [`public/js/gpx-route.js`](../public/js/gpx-route.js) | Pure GPX route analysis helpers (depends on `gpx-geometry.js`): distance/speed/elevation metrics with typed `GPX_TOO_LONG` limit error, loop/furthest detection, elevation profile with gap splitting, two-pointer climb detection, map downsampling/bbox, and directional wind-bins (`computeGpxSegmentsAndMetrics`, `computeGpxLoopAndFurthest`, `computeGpxElevationProfile`, `detectGpxClimbs`, `computeGpxMapPointsAndBbox`, `computeGpxWindBins`, `computeGpxRouteCore`). |
+| [`public/js/gpx-surface.js`](../public/js/gpx-surface.js) | Pure, zero-dependency polyline6 encoder and `/api/surface` segment sampling enforcing the 250-point total budget and 12-segment limit (`encodePolyline6`, `computeGpxSurfaceSampling`). |
+| [`public/js/gpx-mud.js`](../public/js/gpx-mud.js) | Pure Flemish Brabant municipal soil dataset (`VB_SOIL_MUNIS`) and GPX soil/mud helpers (depends on `gpx-geometry.js`, injects `engine.js`'s `computeMudAtIndex` via callback): `findNearestGpxSoilMunicipality`, `computeGpxSoilCoverage`, `buildGpxMudAnchors`, `computeGpxMudProfile`. |
+| [`public/js/gpx-departures.js`](../public/js/gpx-departures.js) | Pure GPX departure ranking across the 7-day horizon (depends on `ride-window.js`, `ride-rain.js`, `weather-extremes.js`, `score-caps.js`; injects time/score/wind callbacks): daylight/DST filtering, wind bias, severe-weather caps, `+10` dry bonus, top-3 spaced selection, and per-day best map (`rankAndPickGpxDepartures`, `computeBestGpxDepartures`). |
+| [`public/app.js`](../public/app.js) | Interactive UI logic, localized presentation, state management, and network orchestration: dashboard, hourly timeline (`1h–8h`), best ride windows, mud trend, wind/tailwind compass + Beaufort scale, collapsible air quality/pollen, clothing/gear/nutrition advice, Smart Ride Planner, GPX Route Check modal (interactive OpenStreetMap with wind arrows, elevation profile, Road Surface Types card, mud risk by surface, 5/10/20 km wind segments, route mud profile, reverse route & Top 3 departure times), location search/GPS, multi-language switcher (EN/NL built-in + FR/DE/ES), and per-user `localStorage` caching. |
 | [`public/engine.js`](../public/engine.js) | Client-side weather & scoring engine. Fetches Open-Meteo multi-model forecasts (European 4-model ensemble in Europe; NOAA GFS/HRRR + ICON Global + ECMWF + GEM outside Europe), 7-day precipitation history, `0–9 cm` multi-layer soil moisture, air quality & pollen, 15-minute/Buienradar nowcasts, KMI/RMI ground observations, airport METAR present-weather observations, and geocoding directly from the user's browser; computes consensus, mud index, wind/tailwind advice, and 1–8h offroad/onroad ride scores in the location's local timezone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON translation dictionaries for French (`fr.json`), German (`de.json`), and Spanish (`es.json`); English and Dutch are built into `public/app.js`. |
 | [`public/sw.js`](../public/sw.js) | Version-consistent Service Worker using an atomic, SHA-256-verified cache-first release snapshot for HTML, JS modules, translations, manifest, and icons, while keeping `/api/*` network-only. |
@@ -67,21 +74,41 @@ To stay zero-build and zero-framework while splitting `public/app.js` into focus
 5. `/js/ride-rain.js` (pure ride-rain, dryness-threshold, drizzle & dry-hours helpers; depends on `/js/ride-window.js`)
 6. `/js/weather-extremes.js` (pure temperature, wind & gust extremes)
 7. `/js/asphalt.js` (pure drying capacity, road-surface classification & numeric asphalt metrics)
-8. `/app.js` (interactive UI, localized presentation & state; dynamically imports `/engine.js?v=100` as an ES module)
+8. `/js/gpx-geometry.js` (pure geodesic distance/bearing & Web Mercator projection)
+9. `/js/solar.js` (pure solar position & civil twilight calculations)
+10. `/js/gpx-wind.js` (pure GPX wind- and segment-breakdown calculations)
+11. `/js/gpx-route.js` (pure GPX route metrics, elevation profile, climbs, bbox & wind-bins; depends on `/js/gpx-geometry.js`)
+12. `/js/gpx-surface.js` (pure polyline6 encoding & 250-point `/api/surface` sampling)
+13. `/js/gpx-mud.js` (pure municipal soil coverage, mud anchors & route mud profile; depends on `/js/gpx-geometry.js`)
+14. `/js/gpx-departures.js` (pure 7-day GPX departure candidate evaluation & ranking; depends on `/js/ride-window.js`, `/js/ride-rain.js`, `/js/weather-extremes.js`, `/js/score-caps.js`)
+15. `/app.js` (interactive UI, localized presentation, network calls & state; dynamically imports `/engine.js?v=100` as an ES module)
 
 ### Separation of Pure Calculations and Presentation
-When extracting logic from `public/app.js`, pure domain calculations (validation, numeric formulas, classifications, and reason codes) live in `public/js/*.js` with zero DOM, theme, or translation dependencies, while `public/app.js` remains responsible for localized labels, notes, theme colors, and UI rendering. The asphalt module illustrates this pattern:
+When extracting logic from `public/app.js`, pure domain calculations (validation, numeric formulas, classifications, and reason/error codes) live in `public/js/*.js` with zero DOM, theme, network, or translation dependencies, while `public/app.js` remains responsible for localized labels, notes, theme colors, caching/fetch orchestration, and UI rendering. Both the asphalt and GPX pipelines follow this pattern:
 
 ```text
-public/js/asphalt.js
-  computeAsphaltDrying()
-  classifyAsphalt()
-  computeAsphaltMetrics()
-            ↓
-public/app.js
-  buildAsphaltPresentation()
-  computeAsphaltStatus()
+public/js/asphalt.js                        public/js/gpx-{geometry,wind,route,surface,mud,departures}.js
+  computeAsphaltDrying()                      computeGpxRouteCore(), computeGpxSurfaceSampling()
+  classifyAsphalt()                           computeGpxSoilCoverage(), buildGpxMudAnchors(), computeGpxMudProfile()
+  computeAsphaltMetrics()                     computeGpxWindBreakdownPure(), computeBestGpxDepartures()
+            ↓                                                   ↓
+public/app.js                               public/app.js
+  buildAsphaltPresentation()                  buildGpxFromPoints(), computeGpxWindBreakdown()
+  computeAsphaltStatus()                      ensureGpxSurface(), ensureGpxMudProfile(), renderGpxModal()
 ```
+
+### Phase 10 Baseline (Pre-GUI Refactoring)
+Measured at the end of Phase 9 (`v305` / `ridecheck-v418`, 23 hashed static assets in both Service Workers):
+
+| Metric | Value |
+| --- | ---: |
+| `public/app.js` | 7,489 lines |
+| `public/index.html` | 2,138 lines |
+| Extracted pure modules under `public/js/` | 13 files (1,593 lines total) |
+| Named rendering / HTML / SVG / modal functions in `public/app.js` | 21 |
+| Automated tests (568 public PWA + 8 private SW + 258 Guile) | 834 |
+
+Primary remaining GUI responsibilities in `public/app.js`: main dashboard (`render()`, 875 lines), GPX modal (`renderGpxModal()`, 838 lines), interactive GPX map (`renderGpxMap()`, 262 lines), Smart Ride Planner (`renderPlannerModal()`, 254 lines), info/preferences modals (`openTyrePressureModal`, `openScoreInfoModal`, `openRainModelsModal`, `renderPrefsModal`), and GPX elevation SVG (`buildGpxElevSvg()`, 102 lines).
 
 ### Timezone & DST Architecture
 Forecast slots carry local wall-clock ISO timestamps (`YYYY-MM-DDTHH:MM`), while real riding time, observations, and daylight depend on exact elapsed UTC instants:
