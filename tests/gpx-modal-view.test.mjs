@@ -484,3 +484,81 @@ test("GPX-hoofdmodal (10h.3): klik op segmentlengte en hover op segmentrij werke
   assert.ok(res.hoverTransform.startsWith("translate("), "Hover op segmentrij moet kaartstip positioneren");
   assert.equal(res.clearedReadout, "standaard");
 });
+
+test("GPX-hoofdmodal (10h.4): renderGpxRouteAlertsHtml en renderGpxTimingGearHtml behouden prioriteit, volgorde, CSS-klassen en dubbele neerslagmelding", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, escapeHtml };
+
+    // 1) Alle waarschuwingen samen: onweer wint van ijzel, beide onvolledig-neerslagmeldingen gelijktijdig, aaneengesloten zon, regen, afkoeling
+    const allAlertsNl = renderGpxRouteAlertsHtml({
+      hasThunder: true,
+      hasFreezing: true,
+      rainIncomplete: true,
+      lowSun: { contiguousSpan: true, glareKm: 6.4, firstKm: 10, lastKm: 16, compass: "W" },
+      rainEnRoute: { firstKm: 12, lastKm: 28, t0Hm: "10:30", t1Hm: "11:15", maxR: 1.4 },
+      hasMissingSegmentRain: true,
+      tempChange: { kind: "cool", tStart: 16.2, tEnd: 12.8 }
+    }, depsNl);
+
+    // 2) IJzel zonder onweer, verspreide zon, opwarming (EN)
+    const iceWarmEn = renderGpxRouteAlertsHtml({
+      hasThunder: false,
+      hasFreezing: true,
+      rainIncomplete: false,
+      lowSun: { contiguousSpan: false, glareKm: 3.2, firstKm: 2, lastKm: 19, compass: "E" },
+      rainEnRoute: null,
+      hasMissingSegmentRain: false,
+      tempChange: { kind: "warm", tStart: 8.1, tEnd: 12.6 }
+    }, depsEn);
+
+    // 3) Geen enkele waarschuwing -> lege string
+    const noAlerts = renderGpxRouteAlertsHtml({
+      hasThunder: false, hasFreezing: false, rainIncomplete: false,
+      lowSun: null, rainEnRoute: null, hasMissingSegmentRain: false, tempChange: null
+    }, depsNl);
+
+    // 4) Volledige sectie met ontbrekende gevoelstemperatuur en escaping van lightMsg
+    const sectionNl = renderGpxTimingGearHtml({
+      lightChipCls: "warn",
+      lightMsg: "🔦 Vertrek <vroeg> & donker",
+      startHm: "06:00",
+      endHmNet: "08:30",
+      minFeel: null,
+      routeAlerts: {
+        hasThunder: false, hasFreezing: false, rainIncomplete: false,
+        lowSun: null, rainEnRoute: null, hasMissingSegmentRain: false, tempChange: null
+      },
+      gearTips: ["🧥 Lange broek", "🔦 Voor- en achterlicht"]
+    }, depsNl);
+
+    ({ allAlertsNl, iceWarmEn, noAlerts, sectionNl });
+  `);
+
+  // Onweer wint van ijzel
+  assert.ok(res.allAlertsNl.includes('<span class="gpx-chip bad">⛈️ Onweer verwacht — niet veilig om te fietsen</span>'));
+  assert.ok(!res.allAlertsNl.includes("ijzel"));
+
+  // Beide onvolledig-neerslagmeldingen kunnen gelijktijdig verschijnen, in vaste volgorde
+  const idxThunder = res.allAlertsNl.indexOf("⛈️");
+  const idxRainInc = res.allAlertsNl.indexOf("Neerslagvoorspelling onvolledig<");
+  const idxSun = res.allAlertsNl.indexOf("Laagstaande zon tegen (~6.4 km, km 10–16, W)");
+  const idxRainRoute = res.allAlertsNl.indexOf("Regen onderweg rond km 12–28 (10:30–11:15, tot 1.4 mm/u)");
+  const idxSegInc = res.allAlertsNl.indexOf("Neerslagvoorspelling onvolledig voor deel van de route");
+  const idxCool = res.allAlertsNl.indexOf("Koelt onderweg af: 16°C → 13°C");
+  assert.ok(idxThunder >= 0 && idxThunder < idxRainInc && idxRainInc < idxSun && idxSun < idxRainRoute && idxRainRoute < idxSegInc && idxSegInc < idxCool);
+
+  // IJzel, verspreide zon en opwarming (class ok)
+  assert.ok(res.iceWarmEn.includes('<span class="gpx-chip bad">🧊 Freezing rain/ice expected — hazardous roads</span>'));
+  assert.ok(res.iceWarmEn.includes("Low sun ahead (~3.2 km scattered, E)"));
+  assert.ok(res.iceWarmEn.includes('<span class="gpx-chip ok">☀️ Warms up en route: 8°C → 13°C</span>'));
+
+  // Geen alerts -> geen lege wrapper
+  assert.equal(res.noAlerts, "");
+
+  // Volledige sectie
+  assert.ok(res.sectionNl.includes('<span class="gpx-chip warn">🔦 Vertrek &lt;vroeg&gt; &amp; donker</span>'));
+  assert.ok(res.sectionNl.includes("🕒 06:00 → 08:30 (netto)"));
+  assert.ok(res.sectionNl.includes("🌡️ Gevoel: —"));
+  assert.ok(res.sectionNl.includes('<span class="gpx-chip">🧥 Lange broek</span><span class="gpx-chip">🔦 Voor- en achterlicht</span>'));
+});

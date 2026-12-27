@@ -1,4 +1,4 @@
-// GPX-hoofdmodal HTML-weergave (fase 10h.1–10h.3: leegmelding, upload/privacy, werkbalk, bediening, tijdslotopties, route-KPI's, vertrekadvies en windanalyse).
+// GPX-hoofdmodal HTML-weergave (fase 10h.1–10h.4: upload/privacy, werkbalk, bediening, KPI's, vertrekadvies, windanalyse en timing/kledij).
 // Geen afhankelijkheden van DOM, statusbeheer, bestandsverwerking of netwerkverkeer.
 
 function renderGpxPrivacyNoticeHtml({ tr }) {
@@ -340,5 +340,80 @@ function renderGpxWindAnalysisHtml(
            <tbody>${quarterRows}</tbody>
            </table>
            </div>
+           </div>`;
+}
+
+function renderGpxRouteAlertsHtml(
+  { hasThunder, hasFreezing, rainIncomplete, lowSun, rainEnRoute, hasMissingSegmentRain, tempChange },
+  { tr }
+) {
+  const routeAlerts = [];
+  if (hasThunder) {
+    routeAlerts.push(`<span class="gpx-chip bad">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</span>`);
+  } else if (hasFreezing) {
+    routeAlerts.push(`<span class="gpx-chip bad">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</span>`);
+  }
+  if (rainIncomplete) {
+    routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}</span>`);
+  }
+  if (lowSun) {
+    const glareText = lowSun.contiguousSpan
+      ? tr(
+        `Laagstaande zon tegen (~${lowSun.glareKm.toFixed(1)} km, km ${lowSun.firstKm}–${lowSun.lastKm}, ${lowSun.compass}) — zonnebril`,
+        `Low sun ahead (~${lowSun.glareKm.toFixed(1)} km, km ${lowSun.firstKm}–${lowSun.lastKm}, ${lowSun.compass}) — sunglasses`
+      )
+      : tr(
+        `Laagstaande zon tegen (~${lowSun.glareKm.toFixed(1)} km verspreid, ${lowSun.compass}) — zonnebril`,
+        `Low sun ahead (~${lowSun.glareKm.toFixed(1)} km scattered, ${lowSun.compass}) — sunglasses`
+      );
+    routeAlerts.push(`<span class="gpx-chip warn">☀️ ${glareText}</span>`);
+  }
+  if (rainEnRoute) {
+    routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
+      `Regen onderweg rond km ${rainEnRoute.firstKm}–${rainEnRoute.lastKm} (${rainEnRoute.t0Hm}–${rainEnRoute.t1Hm}, tot ${rainEnRoute.maxR.toFixed(1)} mm/u)`,
+      `Rain en route around km ${rainEnRoute.firstKm}–${rainEnRoute.lastKm} (${rainEnRoute.t0Hm}–${rainEnRoute.t1Hm}, up to ${rainEnRoute.maxR.toFixed(1)} mm/h)`
+    )}</span>`);
+  }
+  if (hasMissingSegmentRain) {
+    routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr(
+      "Neerslagvoorspelling onvolledig voor deel van de route",
+      "Precipitation forecast incomplete for part of the route"
+    )}</span>`);
+  }
+  if (tempChange) {
+    if (tempChange.kind === "cool") {
+      routeAlerts.push(`<span class="gpx-chip warn">🌡️ ${tr(
+        `Koelt onderweg af: ${Math.round(tempChange.tStart)}°C → ${Math.round(tempChange.tEnd)}°C — neem extra laagje mee`,
+        `Cools down en route: ${Math.round(tempChange.tStart)}°C → ${Math.round(tempChange.tEnd)}°C — bring an extra layer`
+      )}</span>`);
+    } else if (tempChange.kind === "warm") {
+      routeAlerts.push(`<span class="gpx-chip ok">☀️ ${tr(
+        `Warmt onderweg op: ${Math.round(tempChange.tStart)}°C → ${Math.round(tempChange.tEnd)}°C`,
+        `Warms up en route: ${Math.round(tempChange.tStart)}°C → ${Math.round(tempChange.tEnd)}°C`
+      )}</span>`);
+    }
+  }
+  return routeAlerts.length ? `<div class="gpx-chips">${routeAlerts.join("")}</div>` : "";
+}
+
+function renderGpxGearTipsHtml(gearTips) {
+  return `<div class="gpx-chips">
+           ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
+           </div>`;
+}
+
+function renderGpxTimingGearHtml(
+  { lightChipCls, lightMsg, startHm, endHmNet, minFeel, routeAlerts, gearTips },
+  { tr, escapeHtml }
+) {
+  return `<div class="gpx-section">
+           <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
+           <div class="gpx-chips" style="margin-top:0;">
+           <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
+           <span class="gpx-chip">🕒 ${startHm} → ${endHmNet} (${tr("netto", "net")})</span>
+           <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
+           </div>
+           ${renderGpxRouteAlertsHtml(routeAlerts, { tr })}
+           ${renderGpxGearTipsHtml(gearTips)}
            </div>`;
 }

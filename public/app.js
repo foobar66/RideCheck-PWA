@@ -5656,6 +5656,40 @@
              }
            }
 
+           const { hasThunder: gpxHasThunder, hasFreezing: gpxHasFreezing } = getSevereWeatherFlags(winSlots);
+           const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
+           const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null || q.rainMissing);
+           let rainEnRoute = null;
+           if (wetSegs.length) {
+             const firstM = wetSegs[0].q.startM;
+             const lastM = wetSegs[wetSegs.length - 1].q.endM;
+             const totRouteM = gpxData.totalDistM || 1;
+             const firstKm = Math.round(firstM / 1000);
+             const lastKm = Math.round(lastM / 1000);
+             const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
+             const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
+             const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
+             const t0Hm = getRideEndTime(loc, gpxSlotIdx, (firstM / totRouteM) * estHours)?.endHm || formatHmMinutes(t0Min);
+             const t1Hm = getRideEndTime(loc, gpxSlotIdx, (lastM / totRouteM) * estHours)?.endHm || formatHmMinutes(t1Min);
+             rainEnRoute = { firstKm, lastKm, t0Hm, t1Hm, maxR };
+           }
+           let tempChange = null;
+           const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
+           if (segTemps.length >= 2) {
+             const tStart = segTemps[0], tEnd = segTemps[segTemps.length - 1];
+             if (tStart - tEnd >= 3.0) tempChange = { kind: "cool", tStart, tEnd };
+             else if (tEnd - tStart >= 4.0) tempChange = { kind: "warm", tStart, tEnd };
+           }
+           const gpxRouteAlertsData = {
+             hasThunder: gpxHasThunder,
+             hasFreezing: gpxHasFreezing,
+             rainIncomplete: !gpxRainComplete,
+             lowSun: gpxLowSun,
+             rainEnRoute,
+             hasMissingSegmentRain: missingRainSegs.length > 0,
+             tempChange
+           };
+
            bodyEl.innerHTML = `
              ${renderGpxToolbarHtml({ gpxData, isPrivateHost: IS_PRIVATE_HOST }, { tr, trCompass, escapeHtml })}
 
@@ -5716,81 +5750,10 @@
              { tr, trCompass, getQuarterFeel: getGpxQuarterFeel, escapeHtml }
            )}
 
-           <div class="gpx-section">
-           <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
-           <div class="gpx-chips" style="margin-top:0;">
-           <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
-           <span class="gpx-chip">🕒 ${startHm} → ${endHmNet} (${tr("netto", "net")})</span>
-           <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
-           </div>
-           ${(() => {
-             const routeAlerts = [];
-             const { hasThunder: gpxHasThunder, hasFreezing: gpxHasFreezing } = getSevereWeatherFlags(winSlots);
-             if (gpxHasThunder) {
-               routeAlerts.push(`<span class="gpx-chip bad">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</span>`);
-             } else if (gpxHasFreezing) {
-               routeAlerts.push(`<span class="gpx-chip bad">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</span>`);
-             }
-             if (!gpxRainComplete) {
-               routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}</span>`);
-             }
-             if (gpxLowSun) {
-               const glareText = gpxLowSun.contiguousSpan
-                 ? tr(
-                   `Laagstaande zon tegen (~${gpxLowSun.glareKm.toFixed(1)} km, km ${gpxLowSun.firstKm}–${gpxLowSun.lastKm}, ${gpxLowSun.compass}) — zonnebril`,
-                   `Low sun ahead (~${gpxLowSun.glareKm.toFixed(1)} km, km ${gpxLowSun.firstKm}–${gpxLowSun.lastKm}, ${gpxLowSun.compass}) — sunglasses`
-                 )
-                 : tr(
-                   `Laagstaande zon tegen (~${gpxLowSun.glareKm.toFixed(1)} km verspreid, ${gpxLowSun.compass}) — zonnebril`,
-                   `Low sun ahead (~${gpxLowSun.glareKm.toFixed(1)} km scattered, ${gpxLowSun.compass}) — sunglasses`
-                 );
-               routeAlerts.push(`<span class="gpx-chip warn">☀️ ${glareText}</span>`);
-             }
-             const wetSegs = wb.quarters.map((q, qi) => ({ q, qi })).filter(x => typeof x.q.rainMmH === "number" && Number.isFinite(x.q.rainMmH) && x.q.rainMmH >= 0.2);
-             const missingRainSegs = wb.quarters.filter(q => q.rainMmH === null || q.rainMissing);
-             if (wetSegs.length) {
-               const firstM = wetSegs[0].q.startM;
-               const lastM = wetSegs[wetSegs.length - 1].q.endM;
-               const totRouteM = gpxData.totalDistM || 1;
-               const firstKm = Math.round(firstM / 1000);
-               const lastKm = Math.round(lastM / 1000);
-               const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
-               const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
-               const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
-               const t0Hm = getRideEndTime(loc, gpxSlotIdx, (firstM / totRouteM) * estHours)?.endHm || formatHmMinutes(t0Min);
-               const t1Hm = getRideEndTime(loc, gpxSlotIdx, (lastM / totRouteM) * estHours)?.endHm || formatHmMinutes(t1Min);
-               routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
-               `Regen onderweg rond km ${firstKm}–${lastKm} (${t0Hm}–${t1Hm}, tot ${maxR.toFixed(1)} mm/u)`,
-               `Rain en route around km ${firstKm}–${lastKm} (${t0Hm}–${t1Hm}, up to ${maxR.toFixed(1)} mm/h)`
-                     )}</span>`);
-             }
-             if (missingRainSegs.length) {
-               routeAlerts.push(`<span class="gpx-chip warn">⚠️ ${tr(
-                       "Neerslagvoorspelling onvolledig voor deel van de route",
-                       "Precipitation forecast incomplete for part of the route"
-                     )}</span>`);
-             }
-             const segTemps = wb.quarters.map(q => q.tempC).filter(t => t !== null);
-             if (segTemps.length >= 2) {
-               const tStart = segTemps[0], tEnd = segTemps[segTemps.length - 1];
-               if (tStart - tEnd >= 3.0) {
-                 routeAlerts.push(`<span class="gpx-chip warn">🌡️ ${tr(
-                 `Koelt onderweg af: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — neem extra laagje mee`,
-                 `Cools down en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C — bring an extra layer`
-                       )}</span>`);
-               } else if (tEnd - tStart >= 4.0) {
-                 routeAlerts.push(`<span class="gpx-chip ok">☀️ ${tr(
-                 `Warmt onderweg op: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`,
-                 `Warms up en route: ${Math.round(tStart)}°C → ${Math.round(tEnd)}°C`
-                       )}</span>`);
-               }
-             }
-             return routeAlerts.length ? `<div class="gpx-chips">${routeAlerts.join("")}</div>` : "";
-           })()}
-           <div class="gpx-chips">
-           ${gearTips.map(t => `<span class="gpx-chip">${t}</span>`).join("")}
-           </div>
-           </div>
+           ${renderGpxTimingGearHtml(
+             { lightChipCls, lightMsg, startHm, endHmNet, minFeel, routeAlerts: gpxRouteAlertsData, gearTips },
+             { tr, escapeHtml }
+           )}
 
            ${(() => {
              const mp = getGpxMidpoint(gpxData);
