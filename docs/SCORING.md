@@ -445,7 +445,7 @@ The advisor recommends heading out **into** the wind you expect on the way back,
 - **Light wind**: departure `< 8 km/h` and return `< 10 km/h` means any direction is fine.
 - A shift of **`>= 35°`** shows an explicit note; a gust **`>= 45 km/h`** anywhere in the window shows a warning.
 
-The engine also stores a per-hour wind advice, used by the 5-day forecast. It looks **2 hours** ahead and needs `>= 10 km/h` at departure for the calm-return rule.
+The engine also stores a per-hour wind advice for each slot (used as fallback by the 5-day forecast). Using the default 2-hour ride duration, its return moment is `start + max(1, round(2 / 2))` — **1 hour** ahead — and it uses the same **`>= 8 km/h`** departure threshold for the calm-return rule.
 
 ---
 
@@ -466,15 +466,11 @@ Candidates are ranked by **ranking score**: dry windows (`< 0.2 mm` and complete
 
 ### 7.2 5-day forecast
 
-The daily cards use a simpler **2-hour** calculation. Hours start at `07:00` or `sunrise − 30 min` (whichever is later), before `18:00`, ending by `sunset + 15 min`; if none fits 2 hours, 1-hour fits are tried, then all remaining hours.
+In the engine (`daily_forecast`), each day evaluates candidate daylight hours starting at `07:00` or `sunrise − 30 min` (whichever is later), before `18:00`, and ending by `sunset + 15 min` on the same date (timezone- and DST-aware). It tries **2-hour** fits first, then **1-hour** fits; if no daylight window fits (e.g. late in the evening), the day is skipped rather than recommending a nighttime hour.
 
-It differs from the window scores in sections 4 and 5:
+Each candidate uses the **exact same window score functions** as sections 4 and 5 (including darkness penalty, drizzle WMO codes in the road surface penalty, and the full multi-hour Onroad calculation), with a 2-hour window when the next slot is on the same date and 1 hour otherwise. The engine stores the hour with the highest `max(Offroad, Onroad)` plus the number of consecutive dry daylight hours (`< 0.05 mm`) from then until sunset (at most 12, stopping at data gaps or midnight).
 
-- no darkness penalty;
-- drizzle weather codes are not considered in the road surface penalty;
-- Onroad is the lower of the two hourly scores, each using the combined 2-hour rain and wind.
-
-The card shows the hour with the highest `max(Offroad, Onroad)`, plus the number of consecutive dry hours (`< 0.05 mm`) from then until sunset (at most 12).
+In the PWA dashboard, whenever hourly slots are available for a day, the 5-day card overrides this 2-hour fallback with the **best time of day** logic from section 7.1 for the user's selected ride duration (along with the matching dynamic wind advice and dry-hour count). Only days without hourly slots fall back to the engine's `daily_forecast` summary.
 
 ---
 

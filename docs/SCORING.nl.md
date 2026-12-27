@@ -445,7 +445,7 @@ De adviseur raadt aan om **tegen** de verwachte terugwegwind in te vertrekken, z
 - **Weinig wind**: start `< 8 km/u` en terug `< 10 km/u` betekent dat elke richting prima is.
 - Een winddraai van **`>= 35°`** geeft een melding; een windstoot **`>= 45 km/u`** in het venster geeft een waarschuwing.
 
-De engine bewaart ook een uurlijks windadvies voor de 5-daagse voorspelling (kijkt **2 uur** vooruit en vereist `>= 10 km/u` bij start voor de rustige-terugweg-regel).
+De engine bewaart ook per uurslot een windadvies (gebruikt als fallback voor de 5-daagse voorspelling). Met de standaard ritduur van 2 uur ligt het terugkeermoment op `start + max(1, round(2 / 2))` — **1 uur** vooruit — en geldt dezelfde drempel van **`>= 8 km/u`** bij vertrek voor de rustige-terugweg-regel.
 
 ---
 
@@ -466,15 +466,11 @@ Kandidaten worden gerangschikt op **rangschikkingsscore**: droge vensters (`< 0,
 
 ### 7.2 5-daagse voorspelling
 
-De dagkaarten gebruiken een eenvoudigere **2-uursberekening**. Uren starten vanaf `07:00` of `zonsopgang − 30 min` (wat het laatste is), vóór `18:00`, eindigend uiterlijk `zonsondergang + 15 min`; past geen 2 uur, dan 1 uur, dan alle resterende uren.
+In de engine (`daily_forecast`) beoordeelt elke dag de kandidaat-daguren vanaf `07:00` of `zonsopgang − 30 min` (wat het laatste is), vóór `18:00`, en eindigend uiterlijk `zonsondergang + 15 min` op dezelfde datum (tijdzone- en zomertijd-/wintertijdbewust). Eerst worden **2-uursvensters** geprobeerd, daarna **1-uursvensters**; past er geen enkel daglichtvenster meer (bv. 's avonds laat), dan wordt de dag overgeslagen zodat geen nachtelijk vertrekuur wordt aangeraden.
 
-Verschillen met de vensterscores in secties 4 en 5:
+Elke kandidaat gebruikt **exact dezelfde vensterscore-functies** als secties 4 en 5 (inclusief duisternis-aftrek, motregencodes in de wegdek-aftrek en de volledige meeruurse Onroad-berekening), met een 2-uursvenster als het volgende slot op dezelfde datum valt en anders 1 uur. De engine bewaart het uur met de hoogste `max(Offroad, Onroad)` plus het aantal aaneengesloten droge daglichturen (`< 0,05 mm`) vanaf dat moment tot zonsondergang (max. 12, begrensd op datagaten en middernacht).
 
-- geen duisternis-aftrek;
-- motregencodes worden niet meegewogen in de wegdek-aftrek;
-- Onroad is de laagste van de twee uurlijkse scores, elk met de gecombineerde 2-uursregen en -wind.
-
-De kaart toont het uur met de hoogste `max(Offroad, Onroad)` plus het aantal opeenvolgende droge uren (`< 0,05 mm`) vanaf dat moment tot zonsondergang (max. 12).
+In het PWA-dashboard overschrijft elke dagkaart met beschikbare uurslots deze 2-uurs-fallback met de logica van **beste fietsmoment van de dag** uit sectie 7.1 voor de gekozen ritduur (inclusief bijbehorend dynamisch windadvies en aantal droge uren). Enkel dagen zonder uurslots vallen terug op de `daily_forecast`-samenvatting van de engine.
 
 ---
 

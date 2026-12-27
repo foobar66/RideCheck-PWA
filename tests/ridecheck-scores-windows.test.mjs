@@ -5,7 +5,7 @@ import { loadEngine, slots, sun } from './engine.mjs';
 const e = loadEngine();
 const off = (s,i=0,h=2) => e.computeWindowOffroadScore(s,i,h,sun,'06:00','20:00');
 const on = (s,i=0,h=2,days=new Map()) => e.computeWindowOnroadScore(s,i,h,sun,'06:00','20:00',days);
-const road = (overrides={}) => { const a={p:0,r3:0,r6:0,r12:0,r24:0,t:15,h:60,s:300,w:10,g:false,v:10000,u:0,d:0,...overrides}; return computeOnroadScore(a.p,a.r3,a.r6,a.r12,a.r24,a.t,a.h,a.s,a.w,a.g,a.v,a.u,a.d); };
+const road = (overrides={}) => { const a={p:0,r3:0,r6:0,r12:0,r24:0,t:15,h:60,s:300,w:10,g:false,v:10000,u:0,d:0,wmo:-1,...overrides}; return computeOnroadScore(a.p,a.r3,a.r6,a.r12,a.r24,a.t,a.h,a.s,a.w,a.g,a.v,a.u,a.d,a.wmo); };
 test('offroad: ideale rit 100; onafhankelijke straf voor windstoten en koude', () => {
   assert.equal(computeOffroadScore(0,false,0,10,false,15),100);
   assert.equal(computeOffroadScore(0,false,0,10,true,15),90);
@@ -27,6 +27,17 @@ test('onroad: dagregen begrenst score op 90 of 85', () => {
 test('onroad: actieve regen begrenst score op 58 vanaf 0.2 mm', () => assert.equal(road({p:0.2}),58));
 test('onroad: vocht rond het vriespunt voorkomt ideaal advies', () => {
   assert.equal(road({t:1,h:90}),35); assert.equal(road({t:1,h:60}),90);
+});
+test('onroad: §5.2 pariteit voor dauw (r24>=0.2 / r12>=0.1) en motregen-WMO', () => {
+  // Verzadigde lucht met lage zon + lichte recente regen: roadPenalty=10, air=-3, cap=79
+  assert.equal(road({h:95,s:50,r24:0.2}),79);
+  assert.equal(road({h:95,s:50,r12:0.1}),79);
+  assert.equal(road({h:95,s:50,r24:0.19,r12:0.09,w:12}),100);
+  // Optionele WMO-motregencodes (51 = licht, 53/55 = zwaar)
+  assert.equal(road({wmo:51}),79);                 // light drizzle -> roadPenalty 10, cap 79
+  assert.equal(road({wmo:51,h:88}),79);            // light drizzle + hum>=88 -> roadPenalty 14, cap 79
+  assert.equal(road({wmo:53,h:85}),68);            // heavy drizzle + hum>=85 -> roadPenalty 32, cap 68
+  assert.equal(road({wmo:51,t:1,h:80}),35);        // light drizzle bij <=1°C -> ijzelkans 55 + koude 10 = 35
 });
 test('scores blijven tussen nul en honderd bij extreme geldige omstandigheden', () => {
   assert.equal(computeOffroadScore(100,true,20,150,true,-10),0);

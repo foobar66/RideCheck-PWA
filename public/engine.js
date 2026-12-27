@@ -1842,8 +1842,12 @@ function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH, ti
 export function computeOnroadScore(
   precipH, rain3h, rain6h, rain12h, rain24h,
   temp, hum, solar, windSpeed, gustWarning, visM,
-  uncertaintyPenalty, dayRainMm
+  uncertaintyPenalty, dayRainMm, wmo = -1
 ) {
+  const wmoCode = roundInt(safeFloat(wmo, -1));
+  const heavyDrizzle = wmoCode === 53 || wmoCode === 55 || wmoCode === 56 || wmoCode === 57;
+  const lightDrizzle = wmoCode === 51;
+
   const tempFactor = temp < 5.0 ? 0.25 : temp < 10.0 ? 0.45 : temp < 16.0 ? 0.75 : 1.0;
   const humFactor = hum >= 95.0 ? 0.0 : hum >= 90.0 ? 0.1 : hum >= 82.0 ? 0.4 : hum >= 72.0 ? 0.7 : 1.0;
   const dryRate =
@@ -1857,7 +1861,7 @@ export function computeOnroadScore(
   const fogPenalty = visM < 500.0 ? 12 : visM < 1000.0 ? 6 : 0;
 
   let roadPenalty = 0;
-  if (temp <= 1.0 && (precipH >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0)) {
+  if (temp <= 1.0 && (precipH >= 0.05 || effR3 >= 0.15 || effR6 >= 0.3 || hum >= 90.0 || lightDrizzle || heavyDrizzle)) {
     roadPenalty = 55;
   } else if (precipH >= 0.5 || effR3 >= 1.5 || effR6 >= 3.0) {
     roadPenalty = 40;
@@ -1865,6 +1869,7 @@ export function computeOnroadScore(
     precipH >= 0.1 ||
     effR3 >= 0.3 ||
     effR6 >= 1.0 ||
+    (heavyDrizzle && hum >= 85.0) ||
     (hum >= 93.0 && temp < 10.0 && (rain6h >= 0.4 || rain12h >= 1.0)) ||
     (rain24h >= 5.0 && temp < 10.0 && hum >= 78.0) ||
     (rain24h >= 3.0 && temp < 6.0 && hum >= 82.0)
@@ -1872,6 +1877,8 @@ export function computeOnroadScore(
     roadPenalty = 32;
   } else if (
     effR6 >= 0.35 ||
+    heavyDrizzle ||
+    (lightDrizzle && hum >= 88.0) ||
     (rain6h >= 0.4 && hum >= 82.0 && temp < 12.0) ||
     (rain12h >= 0.8 && temp < 10.0 && hum >= 85.0) ||
     (hum >= 93.0 && solar < 100.0 && (rain6h >= 0.2 || rain12h >= 0.6 || rain24h >= 2.0))
@@ -1881,12 +1888,13 @@ export function computeOnroadScore(
     precipH >= 0.05 ||
     effR3 >= 0.1 ||
     effR6 >= 0.2 ||
+    lightDrizzle ||
     (rain12h >= 0.4 && temp < 12.0 && hum >= 78.0) ||
     (rain24h >= 0.8 && temp < 10.0 && hum >= 85.0) ||
     (rain24h >= 1.5 && temp < 8.0 && hum >= 65.0) ||
     (rain24h >= 2.0 && temp < 12.0 && hum >= 72.0) ||
     (rain24h >= 4.0 && temp < 10.0) ||
-    (hum >= 95.0 && solar < 80.0 && (rain24h >= 0.5 || (hum >= 97.0 && windSpeed < 12.0)))
+    (hum >= 95.0 && solar < 80.0 && (rain24h >= 0.2 || rain12h >= 0.1 || (hum >= 97.0 && windSpeed < 12.0)))
   ) {
     roadPenalty = 10;
   }
