@@ -525,118 +525,269 @@ async function fetchAirQuality(lat, lon, signal) {
   }
 }
 
+function formatUtcToLocalParts(utcMs, timeZone = "Europe/Brussels") {
+  const rawTz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
+  const cache = formatUtcToLocalParts._fmtCache || (formatUtcToLocalParts._fmtCache = new Map());
+  let fmt = cache.get(rawTz);
+  if (!fmt) {
+    let tz = rawTz;
+    try {
+      fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+    } catch (_) {
+      tz = "Europe/Brussels";
+      fmt = cache.get(tz) || new Intl.DateTimeFormat("en-GB", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+      if (cache.size >= 64) cache.clear();
+      cache.set(tz, fmt);
+    }
+    if (tz === rawTz) {
+      if (cache.size >= 64) cache.clear();
+      cache.set(tz, fmt);
+    }
+  }
+  const parts = fmt.formatToParts(new Date(utcMs));
+  let year = "0000", month = "01", day = "01", hour = "00", minute = "00";
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === "year") year = p.value;
+    else if (p.type === "month") month = p.value;
+    else if (p.type === "day") day = p.value;
+    else if (p.type === "hour") hour = p.value;
+    else if (p.type === "minute") minute = p.value;
+  }
+  if (hour === "24") hour = "00";
+  const dateStr = `${year}-${month}-${day}`;
+  return {
+    dateStr,
+    hh: Number(hour),
+    mm: Number(minute),
+    hourIso: `${dateStr}T${hour}:00`,
+  };
+}
+
+/**
+ * Map a sub-hourly radar observation UTC instant (`utcMs`) to the exact UTC instant
+ * of its Open-Meteo hourly end-slot (`HH:00` local time, summing the preceding hour).
+ * When `localMm` is provided, works identically for whole-hour, half-hour (e.g. Asia/Kolkata),
+ * and quarter-hour timezones as well as spring-forward and fall-back DST transitions.
+ */
+function radarEndHourUtc(utcMs, localMm = null) {
+  if (typeof utcMs !== "number" || !Number.isFinite(utcMs)) return null;
+  if (typeof localMm === "number" && Number.isFinite(localMm)) {
+    const mm = Math.max(0, Math.min(59, Math.trunc(localMm)));
+    return mm === 0 ? utcMs : utcMs + (60 - mm) * 60000;
+  }
+  return Math.ceil(utcMs / 3600000) * 3600000;
+}
+
+function resolveSubHourlyTimesUtc(times, stepMs, timeZone = "Europe/Brussels", anchorUtcMs = null) {
+  if (!Array.isArray(times) || !times.length) return [];
+  const out = new Array(times.length);
+  const maxStepLookahead = Math.ceil(3600000 / stepMs) + 1;
+  let prevUtc = null;
+  for (let i = 0; i < times.length; i++) {
+    const instants = resolveSlotUtcInstants({ time: times[i] }, timeZone);
+    if (!instants.length) {
+      out[i] = null;
+      prevUtc = null;
+    } else if (instants.length === 1) {
+      out[i] = instants[0];
+      prevUtc = instants[0];
+    } else {
+      const [uEarly, uLate] = instants;
+      let chosen = uEarly;
+      if (prevUtc !== null) {
+        if (prevUtc + stepMs === uEarly) chosen = uEarly;
+        else if (prevUtc + stepMs === uLate) chosen = uLate;
+        else chosen = uEarly > prevUtc ? uEarly : uLate;
+      } else {
+        const maxLook = Math.min(times.length - 1 - i, maxStepLookahead);
+        const scoreCandidate = (u0) => {
+          let matched = 0;
+          for (let k = 1; k <= maxLook; k++) {
+            const nextInst = resolveSlotUtcInstants({ time: times[i + k] }, timeZone);
+            if (!nextInst.length) break;
+            if (nextInst.includes(u0 + k * stepMs)) matched++;
+            else break;
+          }
+          return matched;
+        };
+        const sEarly = scoreCandidate(uEarly);
+        const sLate = scoreCandidate(uLate);
+        if (sEarly > sLate) chosen = uEarly;
+        else if (sLate > sEarly) chosen = uLate;
+        else if (typeof anchorUtcMs === "number" && Number.isFinite(anchorUtcMs)) {
+          chosen = Math.abs(uLate - anchorUtcMs) < Math.abs(uEarly - anchorUtcMs) ? uLate : uEarly;
+        }
+      }
+      out[i] = chosen;
+      prevUtc = chosen;
+    }
+  }
+  return out;
+}
+
+function aggregateMinutely15Radar(data, fallbackTimeZone = "Europe/Brussels", nowMs = null) {
+  const times = data?.minutely_15?.time;
+  const precs = data?.minutely_15?.precipitation;
+  if (!Array.isArray(times) || !Array.isArray(precs)) return null;
+  const tz = (typeof data?.timezone === "string" && data.timezone.trim())
+    ? data.timezone.trim()
+    : (fallbackTimeZone || "Europe/Brussels");
+  const n = Math.min(times.length, precs.length);
+  const timesUtc = resolveSubHourlyTimesUtc(times.slice(0, n), 15 * 60000, tz, nowMs);
+  const tbl = new Map();
+  tbl._byUtc = new Map();
+  for (let i = 0; i < n; i++) {
+    const t = times[i];
+    const p = precs[i];
+    const u = timesUtc[i];
+    if (u === null || typeof t !== "string" || t.length < 16 || typeof p !== "number" || !Number.isFinite(p)) continue;
+    const mm = Number(t.slice(14, 16));
+    if (!Number.isFinite(mm)) continue;
+    const endUtc = radarEndHourUtc(u, mm);
+    if (endUtc === null) continue;
+    const localKey = formatUtcToLocalParts(endUtc, tz).hourIso;
+    const nextSum = (tbl._byUtc.get(endUtc) || 0) + p;
+    tbl._byUtc.set(endUtc, nextSum);
+    tbl.set(localKey, nextSum);
+  }
+  return tbl._byUtc.size > 0 ? tbl : null;
+}
+
 /**
  * Fetch 15-minute high-resolution precipitation nowcast (next 3 hours) from Open-Meteo
  * for locations outside the Benelux Buienradar zone, aggregated to hourly mm totals.
  */
-async function fetchOpenMeteoMinutely15(lat, lon, signal) {
+async function fetchOpenMeteoMinutely15(lat, lon, signal, fallbackTimeZone = "Europe/Brussels", nowMs = null) {
   try {
     const url = `${OPEN_METEO_URL}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&minutely_15=precipitation&forecast_minutely_15=12&timezone=auto`;
     const data = await fetchJsonWithTimeout(url, 8000, signal);
-    const times = data?.minutely_15?.time;
-    const precs = data?.minutely_15?.precipitation;
-    if (!Array.isArray(times) || !Array.isArray(precs)) return null;
-    const tbl = new Map();
-    const n = Math.min(times.length, precs.length);
-    for (let i = 0; i < n; i++) {
-      const t = times[i];
-      const p = precs[i];
-      if (typeof t === "string" && t.length >= 16 && typeof p === "number" && Number.isFinite(p)) {
-        // Open-Meteo uurslots zijn sommen over het voorgaande uur (14:00 = 13:00–14:00).
-        // 14:00 hoort bij 14:00; 14:15/14:30/14:45 horen bij het einduur 15:00.
-        let dStr = t.slice(0, 10);
-        let hh = Number(t.slice(11, 13));
-        const mm = Number(t.slice(14, 16));
-        if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
-        if (mm > 0) {
-          hh += 1;
-          if (hh >= 24) {
-            hh = 0;
-            dStr = addDaysIso(dStr, 1);
-          }
-        }
-        const key = `${dStr}T${String(hh).padStart(2, "0")}:00`;
-        tbl.set(key, (tbl.get(key) || 0) + p);
-      }
-    }
-    return tbl.size > 0 ? tbl : null;
+    return aggregateMinutely15Radar(data, fallbackTimeZone, nowMs);
   } catch (err) {
     if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
 }
 
+function aggregateBuienradarLines(lines, nowParts, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(lines) || !lines.length) return null;
+  const tz = (typeof timeZone === "string" && timeZone.trim()) ? timeZone.trim() : "Europe/Brussels";
+  const yesterdayStr = addDaysIso(nowParts.dateStr, -1);
+  const tomorrowStr = addDaysIso(nowParts.dateStr, 1);
+  const anchorUtcMs = (typeof nowParts?.nowMs === "number" && Number.isFinite(nowParts.nowMs))
+    ? nowParts.nowMs
+    : (resolveSlotUtcInstants({ time: `${nowParts.dateStr}T${String(nowParts.hour ?? 0).padStart(2, "0")}:00` }, tz)[0] ?? null);
+
+  const parsed = [];
+  for (const line of lines) {
+    if (typeof line !== "string") continue;
+    const bar = line.indexOf("|");
+    if (bar < 0 || line.length < bar + 6) continue;
+    const val = Number(line.slice(0, bar));
+    const hh = Number(line.slice(bar + 1, bar + 3));
+    const mm = Number(line.slice(bar + 4, bar + 6));
+    if (!Number.isFinite(val) || !Number.isInteger(hh) || !Number.isInteger(mm)) continue;
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) continue;
+    const mmPerH = val <= 0 ? 0.0 : 10 ** ((val - 109.0) / 32.0);
+    parsed.push({ hh, mm, mm5min: mmPerH / 12.0 });
+  }
+  if (!parsed.length) return null;
+
+  const tbl = new Map();
+  tbl._byUtc = new Map();
+  let prevUtc = null;
+  for (let idx = 0; idx < parsed.length; idx++) {
+    const item = parsed[idx];
+    let u = null;
+    if (prevUtc !== null) {
+      const cand5 = prevUtc + 5 * 60000;
+      const lp = formatUtcToLocalParts(cand5, tz);
+      if (lp.hh === item.hh && lp.mm === item.mm) {
+        u = cand5;
+      }
+    }
+    if (u === null) {
+      const dStr = resolveRadarDate(item.hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
+      const localIso = `${dStr}T${String(item.hh).padStart(2, "0")}:${String(item.mm).padStart(2, "0")}`;
+      const instants = resolveSlotUtcInstants({ time: localIso }, tz);
+      if (!instants.length) {
+        prevUtc = null;
+        continue;
+      }
+      if (instants.length === 1) {
+        u = instants[0];
+      } else {
+        const [uEarly, uLate] = instants;
+        if (prevUtc !== null) {
+          if (uEarly > prevUtc) u = uEarly;
+          else if (uLate > prevUtc) u = uLate;
+          else if (anchorUtcMs !== null) {
+            u = Math.abs(uLate - anchorUtcMs) < Math.abs(uEarly - anchorUtcMs) ? uLate : uEarly;
+          } else {
+            u = uEarly;
+          }
+        } else {
+          const maxLook = Math.min(parsed.length - 1 - idx, 13);
+          const scoreCand = (u0) => {
+            let matched = 0;
+            for (let k = 1; k <= maxLook; k++) {
+              const lp = formatUtcToLocalParts(u0 + k * 300000, tz);
+              if (lp.hh === parsed[idx + k].hh && lp.mm === parsed[idx + k].mm) matched++;
+              else break;
+            }
+            return matched;
+          };
+          const sEarly = scoreCand(uEarly);
+          const sLate = scoreCand(uLate);
+          if (sEarly > sLate) u = uEarly;
+          else if (sLate > sEarly) u = uLate;
+          else if (anchorUtcMs !== null) {
+            u = Math.abs(uLate - anchorUtcMs) < Math.abs(uEarly - anchorUtcMs) ? uLate : uEarly;
+          } else {
+            u = uEarly;
+          }
+        }
+      }
+    }
+    prevUtc = u;
+    const endUtc = radarEndHourUtc(u, item.mm);
+    if (endUtc === null) continue;
+    const localKey = formatUtcToLocalParts(endUtc, tz).hourIso;
+    const nextSum = (tbl._byUtc.get(endUtc) || 0) + item.mm5min;
+    tbl._byUtc.set(endUtc, nextSum);
+    tbl.set(localKey, nextSum);
+  }
+  return tbl._byUtc.size > 0 ? tbl : null;
+}
+
 /**
  * Fetch 5-minute Benelux radar raintext via the Worker proxy (`/api/buienradar`), convert
  * radar intensity values (`10^((v - 109) / 32)` mm/h) into 5-minute accumulations, and
- * sum them into an hourly `Map<isoHour, mm>`.
- *
- * [NL] Berekening van neerslag uit Buienradar raintext:
- * - Elke regel heeft het formaat `waarde|UU:MM`, waarbij `waarde` (0–255) een
- *   logaritmische radar-intensiteit is.
- * - Omrekening naar mm/uur: `mm/uur = 10^((waarde - 109) / 32)` (0 als waarde <= 0).
- *   Omdat Buienradar per 5 minuten een waarde geeft (12 blokken per uur), delen we
- *   door 12 om de neerslag in mm voor dat 5-minutenblok te krijgen, en tellen we
- *   alle blokken van hetzelfde uur op.
- * - Meer lezen:
- *   - https://www.buienradar.nl/overbuienradar/gratis-weerdata
- *   - https://nl.wikipedia.org/wiki/Neerslagradar
+ * sum them into an hourly `Map<isoHour, mm>` (with UTC-disambiguated `_byUtc` map).
  */
 async function fetchBuienradarRadarNowcast(lat, lon, nowParts, signal) {
   try {
-    // Vraag de 5-minuten raintext op via onze eigen Worker-proxy (coördinaten afgerond op 2 decimalen voor betere cache-hit).
     const url = `/api/buienradar?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
-    // Voer het verzoek uit met een timeout van 7 seconden en ondersteuning voor annuleren via AbortSignal.
     const data = await fetchJsonWithTimeout(url, 7000, signal);
-    // Zorg dat `lines` altijd een array is (ook als de API iets onverwachts of leegs teruggeeft).
     const lines = Array.isArray(data?.lines) ? data.lines : [];
-    // Als er geen radarregels zijn, geef `null` terug zodat de engine kan terugvallen op het weermodel.
-    if (!lines.length) return null;
-    // Maak een lege Map aan waarin we de totale neerslag (mm) per ISO-uur opslaan.
-    const tbl = new Map();
-    // Bereken de ISO-datums van gisteren en morgen om tijdstippen rond middernacht correct te plaatsen.
-    const yesterdayStr = addDaysIso(nowParts.dateStr, -1);
-    const tomorrowStr = addDaysIso(nowParts.dateStr, 1);
-    // Loop over elke tekstregel uit de Buienradar-respons (formaat: `waarde|UU:MM`).
-    for (const line of lines) {
-      // Zoek het scheidingsteken `|` tussen de intensiteitswaarde en het tijdstip.
-      const bar = line.indexOf("|");
-      // Sla ongeldige of te korte regels over.
-      if (bar < 0 || line.length < bar + 6) continue;
-      // Lees de numerieke intensiteitswaarde (0–255) vóór het `|`-teken.
-      const val = Number(line.slice(0, bar));
-      // Lees de twee uur-cijfers (`UU`) en minuut-cijfers (`MM`) na het `|`-teken.
-      const hhStr = line.slice(bar + 1, bar + 3);
-      const mmStr = line.slice(bar + 4, bar + 6);
-      const hh = Number(hhStr);
-      const mm = Number(mmStr);
-      // Sla de regel over als waarde, uur of minuut geen geldig eindig getal is.
-      if (!Number.isFinite(val) || !Number.isFinite(hh) || !Number.isFinite(mm)) continue;
-      // Bepaal of dit uur bij gisteren, vandaag of morgen hoort (belangrijk rond 00:00).
-      let dStr = resolveRadarDate(hh, nowParts.hour, yesterdayStr, nowParts.dateStr, tomorrowStr);
-      // Open-Meteo uurslots zijn sommen over het voorgaande uur (14:00 = 13:00–14:00).
-      // Radar van 14:05–14:55 hoort bij het einduur 15:00; 14:00 blijft 14:00.
-      let targetHh = hh;
-      if (mm > 0) {
-        targetHh += 1;
-        if (targetHh >= 24) {
-          targetHh = 0;
-          dStr = addDaysIso(dStr, 1);
-        }
-      }
-      // Stel de sleutel samen als `YYYY-MM-DDTUU:00`.
-      const key = `${dStr}T${String(targetHh).padStart(2, "0")}:00`;
-      // Zet de logaritmische Buienradar-waarde om naar mm/uur via 10^((waarde - 109) / 32).
-      const mmPerH = val <= 0 ? 0.0 : 10 ** ((val - 109.0) / 32.0);
-      // Deel door 12 omdat elke regel exact één blok van 5 minuten (1/12 uur) voorstelt.
-      const mm5min = mmPerH / 12.0;
-      // Tel deze 5 minuten neerslag op bij het subtotaal van dat uur.
-      tbl.set(key, (tbl.get(key) || 0) + mm5min);
-    }
-    // Geef de gevulde Map terug, of `null` als geen enkele regel geldig was.
-    return tbl.size > 0 ? tbl : null;
+    return aggregateBuienradarLines(lines, nowParts, nowParts?.timeZone || "Europe/Brussels");
   } catch (err) {
-    // Gooi een bewuste annulering door; andere fouten vallen stil terug op `null`.
     if (err?.name === "AbortError" && signal?.aborted) throw err;
     return null;
   }
@@ -651,7 +802,7 @@ async function fetchLocationRadarNowcast(lat, lon, nowParts, signal) {
     const br = await fetchBuienradarRadarNowcast(lat, lon, nowParts, signal);
     if (br) return br;
   }
-  return fetchOpenMeteoMinutely15(lat, lon, signal);
+  return fetchOpenMeteoMinutely15(lat, lon, signal, nowParts?.timeZone || "Europe/Brussels", nowParts?.nowMs ?? null);
 }
 
 /*

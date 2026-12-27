@@ -144,6 +144,156 @@ test("radar-dispatch: buiten Benelux nooit de Buienradar-proxy aanroepen", async
 });
 
 // ---------------------------------------------------------------------------
+// Step 7h.3b: UTC-bewuste radaraggregatie (Buienradar 5-min + Open-Meteo 15-min)
+// ---------------------------------------------------------------------------
+
+test("step 7h.3b: Buienradar UTC-aggregatie over normale dag, middernacht, zomertijd en wintertijd", async () => {
+  const e = loadEngine();
+  const mm109 = 1 / 12; // val=109 -> 1.0 mm/u -> 1/12 mm per 5-min blok
+  const mm141 = 10 / 12; // val=141 -> 10.0 mm/u -> 10/12 mm per 5-min blok
+
+  // 1. Normale dag: 14:00 -> 14:00, 14:05 + 14:45 -> 15:00
+  const mNorm = e.aggregateBuienradarLines(
+    ["109|14:00", "109|14:05", "109|14:45"],
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-06-15T12:00:00Z")),
+    "Europe/Brussels"
+  );
+  assert.ok(near(mNorm._byUtc.get(Date.parse("2026-06-15T12:00:00Z")), mm109), "14:00 -> 14:00");
+  assert.ok(near(mNorm._byUtc.get(Date.parse("2026-06-15T13:00:00Z")), 2 * mm109), "14:05 + 14:45 -> 15:00");
+  assert.ok(near(mNorm.get("2026-06-15T14:00"), mm109));
+  assert.ok(near(mNorm.get("2026-06-15T15:00"), 2 * mm109));
+
+  // 2. Middernacht: 23:55 -> 00:00 volgende dag
+  const mMid = e.aggregateBuienradarLines(
+    ["109|23:55"],
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-06-15T21:50:00Z")),
+    "Europe/Brussels"
+  );
+  assert.ok(near(mMid._byUtc.get(Date.parse("2026-06-15T22:00:00Z")), mm109), "23:55 -> 00:00 volgende dag");
+  assert.ok(near(mMid.get("2026-06-16T00:00"), mm109));
+
+  // 3. Zomertijd (2026-03-29): 01:55 -> 03:00 zomeruur (01:00Z), géén niet-bestaand 02:00-slot!
+  const mSpr = e.aggregateBuienradarLines(
+    ["109|01:50", "109|01:55", "109|03:00", "109|03:05"],
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-03-29T00:50:00Z")),
+    "Europe/Brussels"
+  );
+  assert.equal(mSpr.has("2026-03-29T02:00"), false, "geen niet-bestaand 02:00-slot bij zomertijd");
+  assert.ok(near(mSpr._byUtc.get(Date.parse("2026-03-29T01:00:00Z")), 3 * mm109), "01:50+01:55+03:00 -> 03:00 zomeruur");
+  assert.ok(near(mSpr._byUtc.get(Date.parse("2026-03-29T02:00:00Z")), mm109), "03:05 -> 04:00 zomeruur");
+  assert.ok(near(mSpr.get("2026-03-29T03:00"), 3 * mm109));
+  assert.ok(near(mSpr.get("2026-03-29T04:00"), mm109));
+
+  // 4. Wintertijd (2026-10-25): 01:55 -> 02:00 zomer (00:00Z), 02:05 zomer -> 02:00 winter (01:00Z), 02:05 winter -> 03:00 winter (02:00Z)
+  //    Volledige 2u-reeks (01:55 t.e.m. 03:00) zonder dubbeltelling en met exact behoud van totaalregen
+  const fallLines = ["109|01:55", "109|02:00"]; // -> 02:00 zomer (00:00Z): 2 * mm109
+  for (let m = 5; m <= 55; m += 5) fallLines.push(`141|02:${String(m).padStart(2, "0")}`); // 11 * mm141 -> 02:00 winter (01:00Z)
+  fallLines.push("141|02:00"); // 12e blok -> 02:00 winter (01:00Z): totaal 12 * mm141 = 10.0 mm
+  fallLines.push("109|02:05"); // -> 03:00 winter (02:00Z): 1 * mm109
+  const mFall = e.aggregateBuienradarLines(
+    fallLines,
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-10-24T23:55:00Z")),
+    "Europe/Brussels"
+  );
+  const sumSummer02 = mFall._byUtc.get(Date.parse("2026-10-25T00:00:00Z"));
+  const sumWinter02 = mFall._byUtc.get(Date.parse("2026-10-25T01:00:00Z"));
+  const sumWinter03 = mFall._byUtc.get(Date.parse("2026-10-25T02:00:00Z"));
+  assert.ok(near(sumSummer02, 2 * mm109), "01:55 + 02:00 zomer -> 02:00 zomer (00:00Z)");
+  assert.ok(near(sumWinter02, 12 * mm141), "02:05..02:55 zomer + 02:00 winter -> 02:00 winter (01:00Z) = 10.0 mm");
+  assert.ok(near(sumWinter03, mm109), "02:05 winter -> 03:00 winter (02:00Z)");
+  const totalOut = [...mFall._byUtc.values()].reduce((a, b) => a + b, 0);
+  const totalIn = 3 * mm109 + 12 * mm141;
+  assert.ok(near(totalOut, totalIn), "totale radarneerslag exact behouden zonder dubbeltelling");
+
+  // 5. Enkelvoudige 02:05-meting disambigueert via actueel UTC-tijdstip (zomer vs winter)
+  const mSingleSum = e.aggregateBuienradarLines(
+    ["141|02:05"],
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-10-25T00:05:00Z")),
+    "Europe/Brussels"
+  );
+  assert.ok(near(mSingleSum._byUtc.get(Date.parse("2026-10-25T01:00:00Z")), mm141), "02:05 zomer -> 02:00 winter (01:00Z)");
+  assert.equal(mSingleSum._byUtc.has(Date.parse("2026-10-25T02:00:00Z")), false);
+
+  const mSingleWin = e.aggregateBuienradarLines(
+    ["141|02:05"],
+    e.getNowPartsForTimeZone("Europe/Brussels", new Date("2026-10-25T01:05:00Z")),
+    "Europe/Brussels"
+  );
+  assert.ok(near(mSingleWin._byUtc.get(Date.parse("2026-10-25T02:00:00Z")), mm141), "02:05 winter -> 03:00 winter (02:00Z)");
+  assert.equal(mSingleWin._byUtc.has(Date.parse("2026-10-25T01:00:00Z")), false);
+});
+
+test("step 7h.3b: Open-Meteo minutely_15 UTC-aggregatie incl. wintertijd-override, historische grens en Asia/Kolkata (+05:30)", async () => {
+  const e = loadEngine();
+
+  // 1. Zomertijd Brussel: 01:45 -> 03:00 zomeruur (01:00Z), géén 02:00
+  const mSpr = e.aggregateMinutely15Radar({
+    timezone: "Europe/Brussels",
+    minutely_15: {
+      time: ["2026-03-29T01:45", "2026-03-29T03:00", "2026-03-29T03:15"],
+      precipitation: [0.4, 0.6, 0.2],
+    },
+  });
+  assert.equal(mSpr.has("2026-03-29T02:00"), false);
+  assert.ok(near(mSpr._byUtc.get(Date.parse("2026-03-29T01:00:00Z")), 1.0));
+  assert.ok(near(mSpr._byUtc.get(Date.parse("2026-03-29T02:00:00Z")), 0.2));
+
+  // 2. Wintertijd Brussel: radaroverride landt uitsluitend op het bedoelde 02:00-slot en raakt verleden niet
+  const mFall = e.aggregateMinutely15Radar({
+    timezone: "Europe/Brussels",
+    minutely_15: {
+      time: ["2026-10-25T01:45", "2026-10-25T02:00", "2026-10-25T02:15", "2026-10-25T02:00", "2026-10-25T02:15"],
+      precipitation: [0.2, 0.1, 1.5, 0.5, 0.3],
+    },
+  });
+  assert.ok(near(mFall._byUtc.get(Date.parse("2026-10-25T00:00:00Z")), 0.3), "01:45 + 02:00 zomer -> 02:00 zomer (00:00Z)");
+  assert.ok(near(mFall._byUtc.get(Date.parse("2026-10-25T01:00:00Z")), 2.0), "02:15 zomer + 02:00 winter -> 02:00 winter (01:00Z)");
+  assert.ok(near(mFall._byUtc.get(Date.parse("2026-10-25T02:00:00Z")), 0.3), "02:15 winter -> 03:00 winter (02:00Z)");
+
+  const fallTimes = ["2026-10-25T01:00", "2026-10-25T02:00", "2026-10-25T02:00", "2026-10-25T03:00"];
+  const rawFall = { hourly: { time: fallTimes, precipitation: [0, 0, 0, 0], weather_code: [2, 2, 2, 2] } };
+  // Vanaf 01:00: beide 02:00-slots krijgen enkel hun eigen radaroverride (0.3 vs 2.0)
+  const cAll = e.applyMultiModelConsensus(rawFall, null, "2026-10-25T01:00", mFall, [], "Europe/Brussels", Date.parse("2026-10-24T23:15:00Z"));
+  assert.deepEqual(JSON.parse(JSON.stringify(cAll.forecastPrecip)), [0, 0.3, 2.0, 0.3]);
+  assert.equal(cAll.modelsByIdx[1].radar, 0.3);
+  assert.equal(cAll.modelsByIdx[2].radar, 2.0);
+  // Tijdens winter-02:00 (01:30Z): verleden zomer-02:00 (basis 4.2 mm) wordt NIET overschreven door radar!
+  const rawHist = { hourly: { time: fallTimes, precipitation: [0, 4.2, 0, 0], weather_code: [2, 2, 2, 2] } };
+  const cHist = e.applyMultiModelConsensus(rawHist, null, "2026-10-25T02:00", mFall, [], "Europe/Brussels", Date.parse("2026-10-25T01:30:00Z"));
+  assert.deepEqual(JSON.parse(JSON.stringify(cHist.forecastPrecip)), [0, 4.2, 2.0, 0.3]);
+  assert.equal(cHist.modelsByIdx[1], null);
+  assert.equal(cHist.modelsByIdx[2].radar, 2.0);
+
+  // 3. Internationale halfuur-tijdzone: Asia/Kolkata (UTC+05:30)
+  //    14:00 IST = 08:30Z, 15:00 IST = 09:30Z, 00:00 IST (volgende dag) = 18:30Z
+  const mInd = e.aggregateMinutely15Radar({
+    timezone: "Asia/Kolkata",
+    minutely_15: {
+      time: ["2026-06-15T14:00", "2026-06-15T14:15", "2026-06-15T14:45", "2026-06-15T23:45"],
+      precipitation: [0.3, 0.5, 0.7, 0.9],
+    },
+  });
+  assert.ok(near(mInd._byUtc.get(Date.parse("2026-06-15T08:30:00Z")), 0.3), "Kolkata 14:00 -> 08:30Z");
+  assert.ok(near(mInd._byUtc.get(Date.parse("2026-06-15T09:30:00Z")), 1.2), "Kolkata 14:15+14:45 -> 15:00 IST (09:30Z)");
+  assert.ok(near(mInd._byUtc.get(Date.parse("2026-06-15T18:30:00Z")), 0.9), "Kolkata 23:45 -> 00:00 volgende dag (18:30Z)");
+  assert.ok(near(mInd.get("2026-06-15T14:00"), 0.3));
+  assert.ok(near(mInd.get("2026-06-15T15:00"), 1.2));
+  assert.ok(near(mInd.get("2026-06-16T00:00"), 0.9));
+
+  // Koppeling met uurlijkse Asia/Kolkata-slots in applyMultiModelConsensus
+  const indRaw = {
+    hourly: {
+      time: ["2026-06-15T14:00", "2026-06-15T15:00", "2026-06-16T00:00"],
+      precipitation: [0, 0, 0],
+      weather_code: [2, 2, 2],
+    },
+  };
+  const cInd = e.applyMultiModelConsensus(indRaw, null, "2026-06-15T14:00", mInd, [], "Asia/Kolkata", Date.parse("2026-06-15T08:30:00Z"));
+  assert.deepEqual(JSON.parse(JSON.stringify(cInd.forecastPrecip)), [0.3, 1.2, 0.9]);
+  assert.equal(cInd.modelsByIdx[1].radar, 1.2);
+});
+
+// ---------------------------------------------------------------------------
 // Integratie: KMI-observaties in de volledige payload
 // ---------------------------------------------------------------------------
 
