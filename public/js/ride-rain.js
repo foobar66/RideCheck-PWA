@@ -2,6 +2,7 @@
 // Geen afhankelijkheden van DOM, vertalingen of applicatiestatus.
 
 import {
+  hasContiguousWindow,
   resolveStartUtcCandidates,
   stepHourlyUtcCandidates,
   utcMsToLocalParts,
@@ -174,6 +175,38 @@ function countDryDaylightHoursFromArrays(times, precipArr, startIdx, dateStr, su
   });
 }
 
+// Telt het aantal onafhankelijke weermodellen (excl. radar) dat >= 0.2 mm/u voorspelt.
+function countWetModels(pm) {
+  if (!pm || typeof pm !== "object") return 0;
+  let cnt = 0;
+  for (const [k, v] of Object.entries(pm)) {
+    if (k !== "radar" && typeof v === "number" && v >= 0.2) cnt++;
+  }
+  return cnt;
+}
+
+// Zet het hoogste aantal natte modellen om in een onzekerheidsaftrek (0, 8 of 14 pt),
+// afgebouwd met de reeds meegewogen regen om dubbeltelling te vermijden.
+function computeUncertaintyPenaltyFromWetModels(maxWetModels, rainTotal) {
+  const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
+  return Math.max(0, rawPen - Math.round((Number.isFinite(rainTotal) ? rainTotal : 0) * 14));
+}
+
+// Gedeelde modelonzekerheidsaftrek over een ritvenster [startIdx..startIdx+hours]
+// (inclusief aansluitend neerslageindslot indien aaneengesloten), gebruikt door zowel engine.js als app.js.
+function computeWindowUncertaintyPenalty(slots, startIdx, hours, rainTotal, timeZone = "Europe/Brussels") {
+  const list = Array.isArray(slots) ? slots : [];
+  const checkStart = Math.max(0, startIdx);
+  const endIdx = startIdx + hours;
+  const includeTail = endIdx < list.length && endIdx > checkStart && hasContiguousWindow(list, checkStart, endIdx - checkStart + 1, timeZone);
+  const checkEnd = Math.min(list.length - 1, includeTail ? endIdx : endIdx - 1);
+  let maxWetModels = 0;
+  for (let i = checkStart; i <= checkEnd; i++) {
+    maxWetModels = Math.max(maxWetModels, countWetModels(list[i]?.precip_models));
+  }
+  return computeUncertaintyPenaltyFromWetModels(maxWetModels, rainTotal);
+}
+
 if (typeof globalThis !== "undefined") {
   Object.assign(globalThis, {
     getRideRainSlots,
@@ -186,6 +219,9 @@ if (typeof globalThis !== "undefined") {
     countDryDaylightHoursCore,
     countDryDaylightHours,
     countDryDaylightHoursFromArrays,
+    countWetModels,
+    computeUncertaintyPenaltyFromWetModels,
+    computeWindowUncertaintyPenalty,
   });
 }
 
@@ -200,4 +236,7 @@ export {
   countDryDaylightHoursCore,
   countDryDaylightHours,
   countDryDaylightHoursFromArrays,
+  countWetModels,
+  computeUncertaintyPenaltyFromWetModels,
+  computeWindowUncertaintyPenalty,
 };

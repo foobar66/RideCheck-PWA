@@ -1651,23 +1651,7 @@
      }
 
      function computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal) {
-       const slots = Array.isArray(loc?.slots) ? loc.slots : [];
-       const checkStart = Math.max(0, startIdx);
-       const endIdx = startIdx + hours;
-       const includeTail = endIdx < slots.length && endIdx > checkStart && hasContiguousWindow(slots, checkStart, endIdx - checkStart + 1, loc?.timezone);
-       const checkEnd = Math.min(slots.length - 1, includeTail ? endIdx : endIdx - 1);
-       let maxWetModels = 0;
-       for (let i = checkStart; i <= checkEnd; i++) {
-         const pm = slots[i]?.precip_models;
-         if (!pm || typeof pm !== "object") continue;
-         let cnt = 0;
-         for (const [k, v] of Object.entries(pm)) {
-           if (k !== "radar" && typeof v === "number" && v >= 0.2) cnt++;
-         }
-         if (cnt > maxWetModels) maxWetModels = cnt;
-       }
-       const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
-       return Math.max(0, rawPen - Math.round(rainTotal * 14));
+       return computeWindowUncertaintyPenalty(loc?.slots, startIdx, hours, rainTotal, loc?.timezone);
      }
 
      function getDayPrecipSum(loc, dateStr) {

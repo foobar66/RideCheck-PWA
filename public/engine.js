@@ -91,7 +91,14 @@ import {
   utcMsToLocalParts,
   computeRideEndTime,
 } from "./js/ride-window.js";
-import { roundRainMm, isWetRainMm, countDryDaylightHoursFromArrays } from "./js/ride-rain.js";
+import {
+  roundRainMm,
+  isWetRainMm,
+  countDryDaylightHoursFromArrays,
+  countWetModels,
+  computeUncertaintyPenaltyFromWetModels,
+  computeWindowUncertaintyPenalty,
+} from "./js/ride-rain.js";
 import { kmhToBft } from "./js/conversions.js";
 export { kmhToBft };
 
@@ -1769,24 +1776,9 @@ export function computeOffroadScore(mudScore, frozen, precipH, windSpeed, gustWa
   return Math.max(0, Math.min(100, score));
 }
 
-function countWetModels(pm) {
-  if (!pm || typeof pm !== "object") return 0;
-  let cnt = 0;
-  for (const [k, v] of Object.entries(pm)) {
-    if (k !== "radar" && typeof v === "number" && v >= 0.2) cnt++;
-  }
-  return cnt;
-}
-
 /**
- * Penalize ride scores (0–8 pts) when neighbouring NWP models disagree about rain around `idx`,
- * [NL] NWP = Numerical Weather Prediction (de 4 aparte weermodellen die we vergelijken).
- * tapered down once rain is already reflected in `precipH`.
- */
-/*
- * [NL] Modelonzekerheids-straf
- * Geeft een kleine aftrek op de ritscore wanneer de 4 weermodellen het sterk
- * oneens zijn over neerslag in hetzelfde uurslot (bv. 2 modellen droog, 2 nat).
+ * Legacy 3-hour single-slot model uncertainty helper (`[idx-1..idx+1]`).
+ * Production multi-hour Onroad scoring uses `computeWindowUncertaintyPenalty` from `/js/ride-rain.js`.
  */
 function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH, timeZone = "Europe/Brussels") {
   // Bekijk een venster van 3 uur rond `idx`: het uur ervoor, het uur zelf en het uur erna.
@@ -1803,10 +1795,7 @@ function computeModelUncertaintyPenalty(precipModelsMap, times, idx, precipH, ti
     // Update het maximum aantal "natte" modellen (regen >= 0.2 mm/u).
     maxWetModels = Math.max(maxWetModels, countWetModels(pm));
   }
-  // 2+ natte modellen = 14 punten onzekerheidsstraf; 1 nat model = 8 punten; 0 = geen straf.
-  const rawPen = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
-  // Bouw de straf af naarmate die regen al in `precipH` is verrekend (om dubbel straffen te voorkomen).
-  return Math.max(0, rawPen - roundInt(precipH * 14.0));
+  return computeUncertaintyPenaltyFromWetModels(maxWetModels, precipH);
 }
 
 /**
@@ -2145,14 +2134,6 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   if (!hasContiguousWindow(slots, startIdx, hours, timeZone)) return null;
   const endIdx = startIdx + hours;
 
-  // Tel over het neerslagvenster (`startIdx` t.e.m. `endIdx`, indien aaneengesloten) het hoogste aantal modellen dat regen voorspelt.
-  const includeTail = endIdx < slots.length && hasContiguousWindow(slots, startIdx, hours + 1, timeZone);
-  const uncEnd = includeTail ? endIdx : endIdx - 1;
-  let maxWetModels = 0;
-  for (let i = startIdx; i <= uncEnd; i++) {
-    maxWetModels = Math.max(maxWetModels, countWetModels(slots[i]?.precip_models));
-  }
-
   // Houd de zwaarste weg-/asfaltstraf en overige extremen binnen het venster bij.
   let worstPen = 0;
   let anyDampRoad = false;
@@ -2192,9 +2173,8 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     if (hVal >= 93.0) anyHumid = true;
   }
 
-  // Bereken de resterende modelonzekerheidsstraf (gebouwd om dubbel straffen met `rainTot` te vermijden).
-  const rawUnc = maxWetModels >= 2 ? 14 : maxWetModels === 1 ? 8 : 0;
-  const uncPen = Math.max(0, rawUnc - roundInt(rainTot * 14.0));
+  // Bereken de resterende modelonzekerheidsstraf via de gedeelde vensterhelper (identiek aan app.js).
+  const uncPen = computeWindowUncertaintyPenalty(slots, startIdx, hours, rainTot, timeZone);
   const d0 = (slots[startIdx]?.time || "").slice(0, 10);
   const dayRain = safeFloat(dayRainMap.get(d0), 0.0);
 
