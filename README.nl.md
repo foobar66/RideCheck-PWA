@@ -166,10 +166,12 @@ Gebruik Node.js 24 en een Cloudflare-account. Bij handmatig publiceren via de CL
 
 ```bash
 npm ci --ignore-scripts
-npm test         # Draai de volledige test suite
+npm test         # Draai de Node-tests
 npm run dev      # Lokale dev-server via Wrangler
 npm run deploy   # Deploy naar Cloudflare Workers
 ```
+
+De [Playwright-tests](tests/e2e/dashboard.spec.mjs) draaien apart in Chromium. Installeer de browser na `npm ci` met `npx playwright install --with-deps chromium --only-shell` en voer `npm run test:e2e` uit. De tests laden de bestanden uit `public/` met een vaste klok en gesimuleerde API-antwoorden. De echte rekenengine draait in de browser. De Worker en serviceworker vallen buiten deze tests.
 
 Voer in deze repository `make test` uit voor de Node-tests of `make verify` voor de tests, de Wrangler dry-run en de runtime-smoketest. Start na publicatie `make deploywait` om te wachten tot de publieke `/sw.js` dezelfde versie meldt als je lokale kopie. Voor een eigen domein gebruik je bijvoorbeeld `make deploywait DEPLOY_URL=https://ride.example.org/sw.js`.
 

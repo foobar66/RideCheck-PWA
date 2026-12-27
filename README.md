@@ -188,10 +188,12 @@ Use Node.js 24 and a Cloudflare account. A manual CLI deployment runs local veri
 
 ```bash
 npm ci --ignore-scripts
-npm test         # Run the automated test suite
+npm test         # Run the Node tests
 npm run dev      # Local dev server via Wrangler
 npm run deploy   # Deploy to Cloudflare Workers
 ```
+
+The [Playwright tests](tests/e2e/dashboard.spec.mjs) run separately in Chromium. After `npm ci`, install the browser with `npx playwright install --with-deps chromium --only-shell` and run `npm run test:e2e`. The tests load files from `public/` with a fixed clock and mocked API responses. The real scoring engine runs in the browser. These tests exclude the Worker and service worker.
 
 From this repository, run `make test` for the Node tests or `make verify` for the tests, Wrangler dry run and runtime smoke test. After deploying, run `make deploywait` to wait until the public `/sw.js` reports the same version as your local copy. For a custom domain, use `make deploywait DEPLOY_URL=https://ride.example.org/sw.js`.
 

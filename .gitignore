@@ -7,3 +7,6 @@ dist/
 !.dev.vars.example
 volledige_code_dump.txt
 volledige_test_dump.txt
+
+/test-results/
+/playwright-report/
