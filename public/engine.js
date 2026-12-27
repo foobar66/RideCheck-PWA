@@ -584,7 +584,9 @@ function formatUtcToLocalParts(utcMs, timeZone = "Europe/Brussels") {
  * Map a sub-hourly radar observation UTC instant (`utcMs`) to the exact UTC instant
  * of its Open-Meteo hourly end-slot (`HH:00` local time, summing the preceding hour).
  * When `localMm` is provided, works identically for whole-hour, half-hour (e.g. Asia/Kolkata),
- * and quarter-hour timezones as well as spring-forward and fall-back DST transitions.
+ * and quarter-hour timezones as well as standard 1-hour spring-forward and fall-back DST transitions.
+ * Known low-priority international edge case: timezones with a 30-minute DST shift
+ * (e.g. Australia/Lord_Howe) can land on `:30` locally across the transition.
  */
 function radarEndHourUtc(utcMs, localMm = null) {
   if (typeof utcMs !== "number" || !Number.isFinite(utcMs)) return null;

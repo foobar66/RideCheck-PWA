@@ -291,6 +291,16 @@ test("step 7h.3b: Open-Meteo minutely_15 UTC-aggregatie incl. wintertijd-overrid
   const cInd = e.applyMultiModelConsensus(indRaw, null, "2026-06-15T14:00", mInd, [], "Asia/Kolkata", Date.parse("2026-06-15T08:30:00Z"));
   assert.deepEqual(JSON.parse(JSON.stringify(cInd.forecastPrecip)), [0.3, 1.2, 0.9]);
   assert.equal(cInd.modelsByIdx[1].radar, 1.2);
+
+  // 4. Geïsoleerde 02:15-meting tijdens wintertijd disambigueert via UTC-ankerpunt (00:15Z vs 01:15Z)
+  const single0215 = { timezone: "Europe/Brussels", minutely_15: { time: ["2026-10-25T02:15"], precipitation: [0.8] } };
+  const mIsoSummer = e.aggregateMinutely15Radar(single0215, "Europe/Brussels", Date.parse("2026-10-25T00:15:00Z"));
+  assert.ok(near(mIsoSummer._byUtc.get(Date.parse("2026-10-25T01:00:00Z")), 0.8), "geïsoleerde 02:15 om 00:15Z -> 02:00 winter (01:00Z)");
+  assert.equal(mIsoSummer._byUtc.has(Date.parse("2026-10-25T02:00:00Z")), false);
+
+  const mIsoWinter = e.aggregateMinutely15Radar(single0215, "Europe/Brussels", Date.parse("2026-10-25T01:15:00Z"));
+  assert.ok(near(mIsoWinter._byUtc.get(Date.parse("2026-10-25T02:00:00Z")), 0.8), "geïsoleerde 02:15 om 01:15Z -> 03:00 winter (02:00Z)");
+  assert.equal(mIsoWinter._byUtc.has(Date.parse("2026-10-25T01:00:00Z")), false);
 });
 
 // ---------------------------------------------------------------------------
