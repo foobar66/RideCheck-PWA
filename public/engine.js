@@ -2191,14 +2191,17 @@ function resolveHourlyTimesUtc(times, timeZone = "Europe/Brussels") {
     } else {
       const [uEarly, uLate] = instants;
       let chosen = uEarly;
-      if (prevUtc !== null) {
-        if (prevUtc + 3600000 === uEarly) chosen = uEarly;
-        else if (prevUtc + 3600000 === uLate) chosen = uLate;
-        else chosen = uEarly > prevUtc ? uEarly : uLate;
+      if (prevUtc !== null && prevUtc + 3600000 === uEarly) {
+        chosen = uEarly;
+      } else if (prevUtc !== null && prevUtc + 3600000 === uLate) {
+        chosen = uLate;
       } else if (i + 1 < times.length) {
         const nextInstants = resolveSlotUtcInstants({ time: times[i + 1] }, timeZone);
-        if (nextInstants.includes(uEarly + 3600000)) chosen = uEarly;
-        else if (nextInstants.includes(uLate + 3600000)) chosen = uLate;
+        if (nextInstants.includes(uEarly + 3600000) && (prevUtc === null || uEarly > prevUtc)) chosen = uEarly;
+        else if (nextInstants.includes(uLate + 3600000) && (prevUtc === null || uLate > prevUtc)) chosen = uLate;
+        else if (prevUtc !== null) chosen = uEarly > prevUtc ? uEarly : uLate;
+      } else if (prevUtc !== null) {
+        chosen = uEarly > prevUtc ? uEarly : uLate;
       }
       out[i] = chosen;
       prevUtc = chosen;

@@ -1589,4 +1589,13 @@ test("step 7h.3c.3: dashboard matchedNowSlot and checkHourRollover distinguish f
   app.run('appData.generated_at = "2026-10-25T00:15:00Z"; render();');
   const staleCurrentHeader = app.element("headerMeta").innerHTML;
   assert.doesNotMatch(staleCurrentHeader, /·\s*Nu\s*·/, "stale summer 02:00 current is not labeled Nu during winter 02:00");
+
+  // 5. Step 7h.3c.1-fix: even with a fresh generated_at (01:15Z), an ambiguous loc.current from another date is NOT "Nu",
+  //    whereas matching 2026-10-25T02:00 with fresh generated_at (01:15Z) IS "Nu"
+  payload.current = mkSlot("2025-10-26T02:00", 9.0, "Vorig jaar");
+  app.run('appData.generated_at = "2026-10-25T01:15:00Z"; render();');
+  assert.doesNotMatch(app.element("headerMeta").innerHTML, /·\s*Nu\s*·/, "ambiguous loc.current from another date is not labeled Nu");
+  payload.current = mkSlot("2026-10-25T02:00", 7.5, "Winteruur");
+  app.run('appData.generated_at = "2026-10-25T01:15:00Z"; render();');
+  assert.match(app.element("headerMeta").innerHTML, /·\s*Nu\s*·/, "matching ambiguous loc.current with fresh generated_at is labeled Nu");
 });

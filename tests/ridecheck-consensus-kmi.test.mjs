@@ -340,4 +340,15 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   assert.equal(metarH.relative_humidity_2m[1],70,'zomer-02:00 RV onaangeroerd');
   assert.equal(mMeta.applied_current,true);
   assert.equal(mMeta.applied_history,true);
+
+  // 7h.3c.1-fix: lookahead pariteit na een datagat vóór het dubbele wintertijduur
+  const gappedWin=e.resolveHourlyTimesUtc(['2026-10-24T23:00','2026-10-25T02:00','2026-10-25T03:00'],'Europe/Brussels');
+  assert.equal(gappedWin[1],Date.parse('2026-10-25T01:00:00Z'),'lookahead na datagat herkent winter-02:00 (01:00Z)');
+  const gappedBoth=e.resolveHourlyTimesUtc(['2026-10-24T23:00','2026-10-25T02:00','2026-10-25T02:00','2026-10-25T03:00'],'Europe/Brussels');
+  assert.deepEqual(plain(gappedBoth),[
+    Date.parse('2026-10-24T21:00:00Z'),
+    Date.parse('2026-10-25T00:00:00Z'),
+    Date.parse('2026-10-25T01:00:00Z'),
+    Date.parse('2026-10-25T02:00:00Z'),
+  ]);
 });

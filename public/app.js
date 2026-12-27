@@ -2577,7 +2577,10 @@
              isActualNow = nsInstants[0] === nowBrLoc.nowSlotUtc;
            } else if (nsInstants.length === 2 && typeof appData?.generated_at === "string") {
              const genMs = Date.parse(appData.generated_at);
-             isActualNow = Number.isFinite(genMs) && genMs >= nowBrLoc.nowSlotUtc && genMs < nowBrLoc.nowSlotUtc + 3600000;
+             isActualNow = nsInstants.includes(nowBrLoc.nowSlotUtc)
+               && Number.isFinite(genMs)
+               && genMs >= nowBrLoc.nowSlotUtc
+               && genMs < nowBrLoc.nowSlotUtc + 3600000;
            }
          } else {
            isActualNow = nowSlot.time.startsWith(nowBrLoc.nowHourIso);
