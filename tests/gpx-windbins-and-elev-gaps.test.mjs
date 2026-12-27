@@ -212,3 +212,53 @@ test("GPX hoogteprofiel: segmentlabels, themakleur en veilige tooltips", () => {
   assert.equal(svg.match(/<title>/g).length, 4);
   assert.ok(svg.includes("<title>S4 (3–4 km): wind &lt; 5</title>"));
 });
+
+test("GPX (10b): gpx-surface-view.js rendert chips, offroad-KPI, wegdekverdeling, moddergevoeligheid en modderprofiel zonder DOM", () => {
+  const res = loadAppRuntime().run(`
+    const depsEn = { tr: (_nl, en) => en, escapeHtml };
+    const sampleData = {
+      onroad_pct: 40, offroad_pct: 60, onroad_km: 12, offroad_km: 18, unknown_pct: 8,
+      surfaces: [
+        { type: "paved_smooth", km: 12, pct: 40 },
+        { type: "gravel", km: 10, pct: 33 },
+        { type: "path", km: 8, pct: 27 },
+      ],
+    };
+    const chips = renderGpxSurfaceChips({ loading: false, error: false, data: sampleData }, 2, depsEn);
+    const chipsLoad = renderGpxSurfaceChips({ loading: true, error: false, data: null }, 0, depsEn);
+    const kpi = renderGpxOffroadKpi({ loading: false, error: false, data: sampleData }, depsEn);
+    const kpiErr = renderGpxOffroadKpi({ loading: false, error: true, data: null }, depsEn);
+    const bd = renderGpxSurfaceBreakdown({ loading: false, error: false, data: sampleData }, depsEn);
+    const risk = renderGpxMudRiskSummary(sampleData, 60, depsEn);
+    const times = ["2026-06-15T09:00", "2026-06-15T10:00", "2026-06-15T11:00", "2026-06-15T12:00"];
+    const mudState = {
+      key: "poly1", loading: false, error: false,
+      anchors: [
+        { kmStart: 0, kmEnd: 15, lat: 50.93, lon: 4.37, soilType: "zandleem", soilFactor: 1.0, muniName: "A<B>" },
+        { kmStart: 15, kmEnd: 30, lat: 50.73, lon: 4.23, soilType: "leem", soilFactor: 1.12, muniName: "Halle" },
+      ],
+      hourlyList: [{ hourly: { time: times, tag: 0 } }, { hourly: { time: times, tag: 1 } }],
+    };
+    const prof = renderGpxMudProfile(mudState, "poly1", "2026-06-15T10:00", 2, {
+      ...depsEn,
+      computeMudAtIndex: (h) => ({ score: h.tag ? 62 : 20, color: h.tag ? "#fb923c" : "#4ade80", rain_72h_mm: h.tag ? 12.4 : 1.2, frozen: false, thaw_mud: false }),
+    });
+    const profWrongKey = renderGpxMudProfile(mudState, "other", "2026-06-15T10:00", 2, depsEn);
+    ({ chips, chipsLoad, kpi, kpiErr, bd, risk, prof, profWrongKey });
+  `);
+  assert.match(res.chips, /Onroad: <strong>40%<\/strong>/);
+  assert.match(res.chips, /Unknown: 8%/);
+  assert.match(res.chips, /\+2 segm\. omitted/);
+  assert.match(res.chipsLoad, /⏳/);
+  assert.match(res.kpi, /60%/);
+  assert.match(res.kpi, /18\.0 km · 40% onroad/);
+  assert.match(res.kpiErr, /N\/A/);
+  assert.match(res.bd, /Road surface types \(OSM\)/);
+  assert.match(res.bd, /Forest path \/ singletrack/);
+  assert.match(res.risk, /Mud risk by road surface/);
+  assert.match(res.risk, /high risk of heavy mud/);
+  assert.match(res.prof, /Mud profile/);
+  assert.ok(res.prof.includes("A&lt;B&gt;"), "Gemeentenaam moet veilig ge-escaped worden");
+  assert.match(res.prof, /Muddiest section.*Halle.*62\/100/);
+  assert.equal(res.profWrongKey, "");
+});
