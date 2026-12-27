@@ -94,3 +94,39 @@ test("Informatiemodals (10e): Beaufort, Neerslagmodellen, Score-uitleg en Banden
   assert.match(res.tyreEn.title, /^🛞 Tyre pressure guide$/);
   assert.match(res.tyreEn.bodyHtml, /5\.5.*5\.8/);
 });
+
+test("Voorkeurenmodal (10f): renderPrefsModalHtml onderscheidt 0, null en ontbrekende waarden en behoudt selected/checked en opslaan", () => {
+  const app = loadAppRuntime();
+  const res = app.run(`
+    const depsNl = { tr: (nl) => nl };
+    const depsEn = { tr: (_nl, en) => en };
+
+    const htmlZero = renderPrefsModalHtml({ maxRainMm: 0, allowDrizzle: false, minFeelsC: 0, maxBft: 3, maxMud: 20, daylightOnly: true }, depsNl);
+    const htmlNull = renderPrefsModalHtml({ maxRainMm: null, allowDrizzle: true, minFeelsC: null, maxBft: null, maxMud: null, daylightOnly: false }, depsEn);
+    const htmlEmpty = renderPrefsModalHtml({}, depsNl);
+
+    // Opslag + heropening via renderPrefsModal()
+    saveWeatherPrefs(PREFS_PRESETS.hardcore);
+    renderPrefsModal();
+    const reopenedHtml = document.getElementById("prefsModalBody").innerHTML;
+
+    ({ htmlZero, htmlNull, htmlEmpty, reopenedHtml });
+  `);
+
+  assert.ok(res.htmlZero.includes('<option value="0" selected>0 mm (droog)</option>'));
+  assert.ok(res.htmlZero.includes('<option value="0" selected>0°C</option>'));
+  assert.ok(res.htmlZero.includes('<input id="prefAllowDrizzle" type="checkbox" />'));
+  assert.ok(res.htmlZero.includes('<input id="prefDaylight" type="checkbox" checked />'));
+
+  assert.ok(res.htmlNull.includes('<option value="" selected>No limit</option>'));
+  assert.ok(res.htmlNull.includes('<option value="0">0 mm (dry)</option>'));
+  assert.ok(res.htmlNull.includes('<input id="prefAllowDrizzle" type="checkbox" checked />'));
+  assert.ok(res.htmlNull.includes('<input id="prefDaylight" type="checkbox" />'));
+
+  assert.equal((res.htmlEmpty.match(/ selected/g) || []).length, 0, "Ontbrekende waarden selecteren geen optie");
+  assert.ok(res.htmlEmpty.includes('<input id="prefAllowDrizzle" type="checkbox" checked />'), "allowDrizzle defaults to checked wanneer undefined");
+  assert.ok(res.htmlEmpty.includes('<input id="prefDaylight" type="checkbox" />'));
+
+  assert.ok(res.reopenedHtml.includes('id="prefsSaveBtn"'));
+  assert.ok(res.reopenedHtml.includes('data-prefs-preset="hardcore"'));
+});
