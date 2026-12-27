@@ -53,6 +53,10 @@ function loadFrontendHarness(htmlPath) {
       "hmToMinutes",
       "parseSlotTimeParts",
       "resolveSlotUtcInstants",
+      "resolveHourlyTimesUtc",
+      "utcMsToLocalParts",
+      "computeRideEndTime",
+      "getRideEndTime",
       "isNextHourlySlot",
       "hasContiguousWindow",
       "computeAsphaltDrying",
@@ -98,6 +102,8 @@ function loadFrontendHarness(htmlPath) {
     globalThis.__fe = {
       scoreLabel,
       hasContiguousWindow,
+      getRideEndTime,
+      isWindowDark,
       computeAsphaltStatus,
       computeOffroadRideScore,
       computeOnroadRideScore,
@@ -140,6 +146,9 @@ vm.runInContext(
     "slotAsphaltPenalty",
     "parseSlotTimeParts",
     "resolveSlotUtcInstants",
+    "resolveHourlyTimesUtc",
+    "utcMsToLocalParts",
+    "computeRideEndTime",
     "isNextHourlySlot",
     "hasContiguousWindow",
     "slotWindowDark",
@@ -148,7 +157,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, isNextHourlySlot, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, isNextHourlySlot, hasContiguousWindow, computeRideEndTime, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
@@ -560,5 +569,51 @@ for (const target of targets) {
     const locHumid = { ...loc, slots: slotsHumid };
     assert.equal(en.computeWindowOnroadScore(slotsHumid, 0, 2, sun, "05:30", "21:55", dayMap), 76);
     assert.equal(fe.computeOnroadRideScore(locHumid, 0, 2), 76);
+  });
+
+  test(`[${target.name}] Step 7h.4: getRideEndTime & isWindowDark/slotWindowDark parity across normal, midnight, spring-forward & fall-back`, () => {
+    const mk = (t) => ({ time: t });
+    const springSlots = [mk("2026-03-29T01:00"), mk("2026-03-29T03:00"), mk("2026-03-29T04:00")];
+    const fallSlots = [mk("2026-10-25T01:00"), mk("2026-10-25T02:00"), mk("2026-10-25T02:00"), mk("2026-10-25T03:00")];
+    const normalSlots = [mk("2026-06-15T10:00"), mk("2026-06-15T11:00"), mk("2026-06-15T21:00"), mk("2026-06-15T23:00")];
+    const nySpringSlots = [mk("2026-03-08T01:00"), mk("2026-03-08T03:00"), mk("2026-03-08T04:00")];
+
+    const cases = [
+      // [label, slots, tz, idx, dur, expDate, expHm, expMin, expMid, expDst, expEndUtcIso]
+      ["gewone dag 10:00 + 2u", normalSlots, "Europe/Brussels", 0, 2, "2026-06-15", "12:00", 720, false, false, "2026-06-15T10:00:00Z"],
+      ["gewone dag 23:00 + 2u", normalSlots, "Europe/Brussels", 3, 2, "2026-06-16", "01:00", 60, true, false, "2026-06-15T23:00:00Z"],
+      ["zomertijd 01:00 + 1u", springSlots, "Europe/Brussels", 0, 1, "2026-03-29", "03:00", 180, false, true, "2026-03-29T01:00:00Z"],
+      ["zomertijd 01:00 + 2u", springSlots, "Europe/Brussels", 0, 2, "2026-03-29", "04:00", 240, false, true, "2026-03-29T02:00:00Z"],
+      ["wintertijd 01:00 + 2u", fallSlots, "Europe/Brussels", 0, 2, "2026-10-25", "02:00", 120, false, true, "2026-10-25T01:00:00Z"],
+      ["wintertijd 02:00 zomer + 1u", fallSlots, "Europe/Brussels", 1, 1, "2026-10-25", "02:00", 120, false, true, "2026-10-25T01:00:00Z"],
+      ["wintertijd 02:00 winter + 1u", fallSlots, "Europe/Brussels", 2, 1, "2026-10-25", "03:00", 180, false, false, "2026-10-25T02:00:00Z"],
+      ["GPX zomertijd 01:00 + 1u30", springSlots, "Europe/Brussels", 0, 1.5, "2026-03-29", "03:30", 210, false, true, "2026-03-29T01:30:00Z"],
+      ["NY zomertijd 01:00 + 2u", nySpringSlots, "America/New_York", 0, 2, "2026-03-08", "04:00", 240, false, true, "2026-03-08T08:00:00Z"],
+    ];
+
+    for (const [label, sl, tz, idx, dur, expDate, expHm, expMin, expMid, expDst, expEndUtcIso] of cases) {
+      const fRes = fe.getRideEndTime({ slots: sl, timezone: tz }, idx, dur);
+      const eRes = en.computeRideEndTime(sl, idx, dur, tz);
+      assert.ok(fRes && eRes, `${label}: non-null`);
+      assert.deepEqual({ ...fRes }, { ...eRes }, `${label}: frontend & engine parity`);
+      assert.equal(fRes.endDateStr, expDate, `${label}: endDateStr`);
+      assert.equal(fRes.endHm, expHm, `${label}: endHm`);
+      assert.equal(fRes.endMin, expMin, `${label}: endMin`);
+      assert.equal(fRes.crossesMidnight, expMid, `${label}: crossesMidnight`);
+      assert.equal(fRes.crossesDst, expDst, `${label}: crossesDst`);
+      assert.equal(fRes.endUtc, Date.parse(expEndUtcIso), `${label}: endUtc`);
+    }
+
+    // Midnight crossing starting before sunset (21:00 + 4u -> 01:00 next day, sunset 22:00) MUST be dark in both!
+    const juneSun = { "2026-06-15": { sunrise: "05:30", sunset: "22:00" } };
+    assert.equal(fe.isWindowDark({ slots: normalSlots, timezone: "Europe/Brussels", daily_sun: juneSun }, 2, 4), true);
+    assert.equal(en.slotWindowDark(normalSlots, 2, 4, juneSun, "05:30", "22:00", "Europe/Brussels"), true);
+    // Daytime normal slot is light in both
+    assert.equal(fe.isWindowDark({ slots: normalSlots, timezone: "Europe/Brussels", daily_sun: juneSun }, 0, 2), false);
+    assert.equal(en.slotWindowDark(normalSlots, 0, 2, juneSun, "05:30", "22:00", "Europe/Brussels"), false);
+    // Non-existent spring-forward 02:00 slot returns null in both
+    const badSpring = [mk("2026-03-29T02:00")];
+    assert.equal(fe.getRideEndTime({ slots: badSpring, timezone: "Europe/Brussels" }, 0, 1), null);
+    assert.equal(en.computeRideEndTime(badSpring, 0, 1, "Europe/Brussels"), null);
   });
 }

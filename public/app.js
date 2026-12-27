@@ -973,12 +973,14 @@
        }
 
        const startSlot = loc.slots[startIdx];
-       const dateStr = startSlot.time.slice(0, 10);
-       const startMin = hmToMinutes(startSlot.time.slice(11, 16));
-       const endMin = startMin + hours * 60;
-       const endH = Math.floor((endMin % 1440) / 60).toString().padStart(2, "0");
-       const endM = (endMin % 60).toString().padStart(2, "0");
-       const endHm = `${endH}:${endM}`;
+       const endInfo = getRideEndTime(loc, startIdx, hours);
+       const dateStr = endInfo ? endInfo.startDateStr : startSlot.time.slice(0, 10);
+       const startMin = endInfo ? endInfo.startMin : hmToMinutes(startSlot.time.slice(11, 16));
+       const endMin = endInfo ? endInfo.endMin : (startMin !== null ? startMin + hours * 60 : null);
+       const endCrossesMidnight = endInfo ? endInfo.crossesMidnight : (endMin !== null && endMin >= 1440);
+       const endHm = endInfo
+         ? endInfo.endHm
+         : (endMin !== null ? `${Math.floor((endMin % 1440) / 60).toString().padStart(2, "0")}:${(endMin % 60).toString().padStart(2, "0")}` : "—");
 
        const sun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
        const srMin = hmToMinutes(sun.sunrise);
@@ -987,10 +989,14 @@
        const dawnHm = twilight ? formatHmMinutes(twilight.dawnMin) : null;
        const duskHm = twilight ? formatHmMinutes(twilight.duskMin) : null;
 
+       const beforeSr = startMin !== null && srMin !== null && startMin < srMin;
+       const afterSs = endCrossesMidnight || (endMin !== null && ssMin !== null && endMin > ssMin);
+       const nearDusk = !afterSs && endMin !== null && ssMin !== null && endMin > ssMin - 30;
+
        let lightCheck;
-       if (srMin === null || ssMin === null || ssMin <= srMin) {
+       if (srMin === null || ssMin === null || ssMin <= srMin || startMin === null || endMin === null) {
          lightCheck = { cls: "warn", missing: true, text: tr("⚠️ Daglichtgegevens ontbreken", "⚠️ Daylight data missing") };
-       } else if (startMin < srMin && endMin > ssMin) {
+       } else if (beforeSr && afterSs) {
          lightCheck = {
            cls: "warn",
            text: tr(
@@ -998,21 +1004,21 @@
              `🔦 Departure before sunrise (${sun.sunrise}) and finish after sunset (${sun.sunset})`
            )
          };
-       } else if (startMin < srMin) {
+       } else if (beforeSr) {
          lightCheck = {
            cls: "warn",
            text: dawnHm
              ? tr(`🔦 Vertrek vóór zonsopgang (${sun.sunrise}, schemering vanaf ${dawnHm})`, `🔦 Departure before sunrise (${sun.sunrise}, twilight from ${dawnHm})`)
              : tr(`🔦 Vertrek vóór zonsopgang (${sun.sunrise})`, `🔦 Departure before sunrise (${sun.sunrise})`)
          };
-       } else if (endMin > ssMin) {
+       } else if (afterSs) {
          lightCheck = {
            cls: "warn",
            text: duskHm
              ? tr(`🔦 Na zonsondergang (${sun.sunset}, schemering tot ${duskHm})`, `🔦 After sunset (${sun.sunset}, twilight until ${duskHm})`)
              : tr(`🔦 Na zonsondergang (${sun.sunset})`, `🔦 After sunset (${sun.sunset})`)
          };
-       } else if (endMin > ssMin - 30) {
+       } else if (nearDusk) {
          lightCheck = {
            cls: "warn",
            text: duskHm
@@ -1278,17 +1284,13 @@
      }
 
      function isWindowDark(loc, startIdx, hours) {
-       const startSlot = loc.slots[startIdx];
-       if (!startSlot) return null;
-       const dateStr = startSlot.time.slice(0, 10);
-       const startMin = hmToMinutes(startSlot.time.slice(11, 16));
-       if (startMin === null) return null;
-       const endMin = startMin + hours * 60;
-       const sun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
+       const endInfo = getRideEndTime(loc, startIdx, hours);
+       if (!endInfo) return null;
+       const sun = (loc.daily_sun && loc.daily_sun[endInfo.startDateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
        const srMin = hmToMinutes(sun.sunrise);
        const ssMin = hmToMinutes(sun.sunset);
        if (srMin === null || ssMin === null) return null;
-       return startMin < srMin || endMin > ssMin;
+       return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endMin > ssMin;
      }
 
      function mudColor(score) {
@@ -2434,7 +2436,10 @@
            const rain = getRideRainSummary(loc, startIdx, dur);
            const rainComplete = rain.complete;
            const rainTotal = rain.total;
-           const inDaylight = (sMin + dur * 60) <= dSsMin + 15;
+           const endInfo = getRideEndTime(loc, startIdx, dur);
+           const inDaylight = endInfo
+             ? (!endInfo.crossesMidnight && endInfo.endMin <= dSsMin + 15)
+             : ((sMin + dur * 60) <= dSsMin + 15);
            const off = computeOffroadRideScore(loc, startIdx, dur);
            const on = computeOnroadRideScore(loc, startIdx, dur);
            return { dateStr, startIdx, startMin: sMin, dur, hasFullWindow, rainComplete, rainTotal, inDaylight, offroadScore: off, onroadScore: on, score: (off !== null || on !== null) ? Math.max(off ?? -1, on ?? -1) : null, title };
@@ -2457,8 +2462,11 @@
          const bestSlotObj = loc.slots[raw.startIdx];
          const bestWindObj = computeDynamicWind(loc, raw.startIdx, raw.dur);
          const bestStartHm = bestSlotObj.time.slice(11, 16);
+         const bestEndInfo = getRideEndTime(loc, raw.startIdx, raw.dur);
          const bestEndMin = (hmToMinutes(bestStartHm) ?? 540) + raw.dur * 60;
-         const bestEndHm = `${Math.floor((bestEndMin % 1440) / 60).toString().padStart(2, "0")}:${(bestEndMin % 60).toString().padStart(2, "0")}`;
+         const bestEndHm = bestEndInfo
+           ? bestEndInfo.endHm
+           : `${Math.floor((bestEndMin % 1440) / 60).toString().padStart(2, "0")}:${(bestEndMin % 60).toString().padStart(2, "0")}`;
          return {
            title: raw.title,
            idx: raw.startIdx,
@@ -2527,8 +2535,12 @@
              const sRide = loc.slots[dayBest.startIdx + hOff];
              const sRain = loc.slots[dayBest.startIdx + 1 + hOff];
              if (!sRide || !(sRide.time || "").startsWith(d.date)) break;
+             const rEnd = getRideEndTime(loc, dayBest.startIdx + hOff, 1);
              const rH = Number((sRide.time || "").slice(11, 13));
-             if (!Number.isFinite(rH) || (rH + 1) * 60 > ssMinDay) break;
+             const exceedsSunset = rEnd
+               ? (rEnd.crossesMidnight || rEnd.endMin > ssMinDay)
+               : (!Number.isFinite(rH) || (rH + 1) * 60 > ssMinDay);
+             if (exceedsSunset) break;
              const pVal = sRain?.precip_mm;
              if (typeof pVal !== "number" || !Number.isFinite(pVal) || pVal >= 0.05) break;
              recomputedDry++;
@@ -4739,7 +4751,8 @@
                if (!t0.startsWith(dateStr)) continue;
                const sMin = hmToMinutes(t0.slice(11, 16));
                if (sMin === null || sMin < minStartMin || sMin >= Math.min(dSsMin, 18 * 60)) continue;
-               if ((sMin + durHours * 60) > dSsMin + 15) continue;
+               const endInfo = getRideEndTime(loc, i, durHours);
+               if (!endInfo || endInfo.crossesMidnight || endInfo.endMin > dSsMin + 15) continue;
 
                if (!hasContiguousWindow(loc.slots, i, durHours, loc?.timezone)) continue;
                const w = loc.slots.slice(i, i + durHours);
@@ -4759,10 +4772,9 @@
                const asphalt = computeWorstAsphaltStatus(loc, i, durHours);
                const routeMatch = findSuggestedGarminRoute(garminRoutes, effMode, wind.depart_deg, durHours, loc);
                const startHm = t0.slice(11, 16);
-               const endMin = sMin + durHours * 60;
-               const endHm = `${Math.floor((endMin % 1440) / 60).toString().padStart(2, "0")}:${(endMin % 60).toString().padStart(2, "0")}`;
+               const endHm = endInfo.endHm;
 
-               const inDaylight = sMin >= dSrMin && (sMin + durHours * 60) <= dSsMin;
+               const inDaylight = endInfo.startMin >= dSrMin && !endInfo.crossesMidnight && endInfo.endMin <= dSsMin;
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
                  hasFullWindow: true, inDaylight,
@@ -6871,11 +6883,15 @@
            const wb = computeGpxWindBreakdown(gpxData, avgWindDeg, winSlots, estHours, gpxRainSlots);
 
            // Timing & zonsondergang
-           const dateStr = startSlot.time.slice(0, 10);
-           const startHm = startSlot.time.slice(11, 16);
-           const startMin = hmToMinutes(startHm) ?? 600;
-           const endMinNet = startMin + Math.round(estHours * 60);
-           const endMinBreak = startMin + Math.round((estHours + 0.33) * 60);
+           const gpxTz = loc.timezone || getActiveTimeZone();
+           const endNetInfo = getRideEndTime(loc, gpxSlotIdx, estHours);
+           const endBreakInfo = getRideEndTime(loc, gpxSlotIdx, estHours + 0.33);
+           const dateStr = endNetInfo ? endNetInfo.startDateStr : startSlot.time.slice(0, 10);
+           const startHm = endNetInfo ? endNetInfo.startHm : startSlot.time.slice(11, 16);
+           const startMin = endNetInfo ? endNetInfo.startMin : (hmToMinutes(startHm) ?? 600);
+           const endMinNet = endNetInfo ? endNetInfo.endMin : (startMin + Math.round(estHours * 60));
+           const endHmNet = endNetInfo ? endNetInfo.endHm : formatHmMinutes(endMinNet);
+           const endMinBreak = endBreakInfo ? endBreakInfo.endMin : (startMin + Math.round((estHours + 0.33) * 60));
            const dSun = (loc.daily_sun && loc.daily_sun[dateStr]) || { sunrise: loc.sunrise, sunset: loc.sunset };
            const ssMin = hmToMinutes(dSun.sunset);
            const srMin = hmToMinutes(dSun.sunrise);
@@ -6887,14 +6903,24 @@
            let darkUntilKm = null;
            let lightChipCls = "warn", lightMsg = tr("⚠️ Daglichtgegevens ontbreken", "⚠️ Daylight data missing");
            if (srMin !== null && ssMin !== null && ssMin > srMin) {
+             const srInstants = resolveSlotUtcInstants({ time: `${dateStr}T${formatHmMinutes(srMin)}` }, gpxTz);
+             const ssInstants = resolveSlotUtcInstants({ time: `${dateStr}T${formatHmMinutes(ssMin)}` }, gpxTz);
+             const srUtc = srInstants.length ? srInstants[0] : null;
+             const ssUtc = ssInstants.length ? ssInstants[0] : null;
              const latestDepMin = ssMin - Math.round((estHours + 0.25) * 60);
+             const latestDepHm = ssUtc !== null
+               ? (utcMsToLocalParts(ssUtc - Math.round((estHours + 0.25) * 60) * 60000, gpxTz)?.hm || formatHmMinutes(latestDepMin))
+               : formatHmMinutes(latestDepMin);
              const beforeSr = startMin < srMin;
-             const afterSs = endMinNet > ssMin;
+             const afterSs = endNetInfo ? (endNetInfo.crossesMidnight || endNetInfo.endMin > ssMin) : (endMinNet > ssMin);
+             const nearDuskBreak = endBreakInfo ? (endBreakInfo.crossesMidnight || endBreakInfo.endMin > ssMin - 15) : (endMinBreak > ssMin - 15);
+             const minsToSr = (endNetInfo && srUtc !== null) ? (srUtc - endNetInfo.startUtc) / 60000 : (srMin - startMin);
+             const minsToSs = (endNetInfo && ssUtc !== null) ? (ssUtc - endNetInfo.startUtc) / 60000 : (ssMin - startMin);
              if (beforeSr) {
-               darkUntilKm = Math.min(Math.round(gpxData.totalDistKm), Math.max(1, Math.round(((srMin - startMin) / 60) * speedKmh)));
+               darkUntilKm = Math.min(Math.round(gpxData.totalDistKm), Math.max(1, Math.round((minsToSr / 60) * speedKmh)));
              }
              if (afterSs) {
-               lightFromKm = Math.max(0, Math.min(Math.round(gpxData.totalDistKm), Math.round(((ssMin - startMin) / 60) * speedKmh)));
+               lightFromKm = Math.max(0, Math.min(Math.round(gpxData.totalDistKm), Math.round((minsToSs / 60) * speedKmh)));
              }
              if (beforeSr && afterSs) {
                lightChipCls = "bad";
@@ -6914,14 +6940,14 @@
                lightChipCls = "bad";
                lightMsg = gpxDuskHm
                  ? tr(
-                   `🔦 Verlichting nodig vanaf km ${lightFromKm} (zon onder ${dSun.sunset}, schemering tot ${gpxDuskHm}) — vertrek uiterlijk ${formatHmMinutes(latestDepMin)}`,
-                   `🔦 Lights needed from km ${lightFromKm} (sunset ${dSun.sunset}, twilight until ${gpxDuskHm}) — depart by ${formatHmMinutes(latestDepMin)}`
+                   `🔦 Verlichting nodig vanaf km ${lightFromKm} (zon onder ${dSun.sunset}, schemering tot ${gpxDuskHm}) — vertrek uiterlijk ${latestDepHm}`,
+                   `🔦 Lights needed from km ${lightFromKm} (sunset ${dSun.sunset}, twilight until ${gpxDuskHm}) — depart by ${latestDepHm}`
                  )
                  : tr(
-                   `🔦 Aankomst na zonsondergang (${dSun.sunset}) — vertrek best uiterlijk ${formatHmMinutes(latestDepMin)}`,
-                   `🔦 Finishing after sunset (${dSun.sunset}) — depart by ${formatHmMinutes(latestDepMin)}`
+                   `🔦 Aankomst na zonsondergang (${dSun.sunset}) — vertrek best uiterlijk ${latestDepHm}`,
+                   `🔦 Finishing after sunset (${dSun.sunset}) — depart by ${latestDepHm}`
                  );
-             } else if (endMinBreak > ssMin - 15) {
+             } else if (nearDuskBreak) {
                lightChipCls = "warn";
                lightMsg = gpxDuskHm
                  ? tr(
@@ -7108,8 +7134,9 @@
                const ssMin = hmToMinutes(dSun.sunset);
                if (srMin === null || ssMin === null) continue;
                const depMin = hmToMinutes(s.time.slice(11, 16)) ?? 540;
-               const arrMin = depMin + Math.round(estHours * 60);
-               if (depMin < srMin - 30 || arrMin > ssMin + 15) continue;
+               const arrInfo = getRideEndTime(loc, idx, estHours);
+               if (!arrInfo) continue;
+               if (depMin < srMin - 30 || arrInfo.crossesMidnight || arrInfo.endMin > ssMin + 15) continue;
 
                if (!hasContiguousWindow(loc.slots, idx, windowHours, loc?.timezone)) continue;
                const cWin = loc.slots.slice(idx, idx + windowHours);
@@ -7121,7 +7148,7 @@
                const cWb = computeGpxWindBreakdown(gpxData, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots, true);
                const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
                const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
-               const lightOk = depMin >= srMin && arrMin <= ssMin;
+               const lightOk = depMin >= srMin && !arrInfo.crossesMidnight && arrInfo.endMin <= ssMin;
                const lightPen = lightOk ? 0 : 10;
                const routeSc = applySevereWeatherCap(loc, idx, windowHours, Math.max(0, Math.min(100, baseSc - headBias - lightPen)));
                const rainComplete = cRain.complete;
@@ -7132,7 +7159,7 @@
                  idx,
                  dayLbl: formatTimeLabel(s.time).dayLbl,
                  depHm: s.time.slice(11, 16),
-                 arrHm: formatHmMinutes(arrMin),
+                 arrHm: arrInfo.endHm,
                  routeSc,
                  rainComplete,
                  rainMm,
@@ -7548,7 +7575,7 @@
            <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>
            <div class="gpx-chips" style="margin-top:0;">
            <span class="gpx-chip ${lightChipCls}">${escapeHtml(lightMsg)}</span>
-           <span class="gpx-chip">🕒 ${startHm} → ${formatHmMinutes(endMinNet)} (${tr("netto", "net")})</span>
+           <span class="gpx-chip">🕒 ${startHm} → ${endHmNet} (${tr("netto", "net")})</span>
            <span class="gpx-chip">🌡️ ${tr("Gevoel", "Feels like")}: ${minFeel !== null ? `${minFeel.toFixed(1)}°C` : "—"}</span>
            </div>
            ${(() => {
@@ -7585,9 +7612,11 @@
                const maxR = Math.max(...wetSegs.map(x => x.q.rainMmH));
                const t0Min = startMin + Math.round((firstM / totRouteM) * estHours * 60);
                const t1Min = startMin + Math.round((lastM / totRouteM) * estHours * 60);
+               const t0Hm = getRideEndTime(loc, gpxSlotIdx, (firstM / totRouteM) * estHours)?.endHm || formatHmMinutes(t0Min);
+               const t1Hm = getRideEndTime(loc, gpxSlotIdx, (lastM / totRouteM) * estHours)?.endHm || formatHmMinutes(t1Min);
                routeAlerts.push(`<span class="gpx-chip warn">🌧️ ${tr(
-               `Regen onderweg rond km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, tot ${maxR.toFixed(1)} mm/u)`,
-               `Rain en route around km ${firstKm}–${lastKm} (${formatHmMinutes(t0Min)}–${formatHmMinutes(t1Min)}, up to ${maxR.toFixed(1)} mm/h)`
+               `Regen onderweg rond km ${firstKm}–${lastKm} (${t0Hm}–${t1Hm}, tot ${maxR.toFixed(1)} mm/u)`,
+               `Rain en route around km ${firstKm}–${lastKm} (${t0Hm}–${t1Hm}, up to ${maxR.toFixed(1)} mm/h)`
                      )}</span>`);
              }
              if (missingRainSegs.length) {

@@ -1599,3 +1599,98 @@ test("step 7h.3c.3: dashboard matchedNowSlot and checkHourRollover distinguish f
   app.run('appData.generated_at = "2026-10-25T01:15:00Z"; render();');
   assert.match(app.element("headerMeta").innerHTML, /·\s*Nu\s*·/, "matching ambiguous loc.current with fresh generated_at is labeled Nu");
 });
+
+test("step 7h.4: timezone-aware getRideEndTime, daylight/twilight checks, midnight crossing, and fractional GPX across DST", () => {
+  const app = loadAppRuntime({ now: "2026-03-29T00:00:00Z" });
+  const payload = installPayload(app);
+  const mkSlot = (time) => ({
+    time,
+    temp_c: 12,
+    apparent_c: 11,
+    humidity_pct: 70,
+    precip_mm: 0,
+    solar_wm2: 100,
+    visibility_m: 10000,
+    weather: { code: 1, icon: "🌤️", text: "Licht bewolkt" },
+    mud: { score: 10, level: "dry", label: "Droog", color: "#4ade80", rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, rain_48h_mm: 0, frozen: false },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 270, depart_deg: 270, depart_compass: "W", bft: 2 },
+    offroad_scores: [85, 85, 85, 85, 85, 85, 85, 85],
+    onroad_scores: [85, 85, 85, 85, 85, 85, 85, 85],
+  });
+
+  // 1. Spring-forward (2026-03-29, sunrise 07:29, sunset 20:09):
+  //    - 01:00 + 1u -> 03:00 (before sunrise only)
+  //    - 01:00 + 2u -> 04:00 (before sunrise only)
+  //    - 01:00 + 19u -> 21:00 (BOTH before sunrise AND after sunset, whereas naive 1+19=20:00 <= 20:09 missed sunset!)
+  //    - 18:00 + 2u -> 20:00 (around dusk with civil twilight)
+  payload.timezone = "Europe/Brussels";
+  payload.lat = 50.934;
+  payload.daily_sun = {
+    "2026-03-29": { sunrise: "07:29", sunset: "20:09" },
+    "2026-06-15": { sunrise: "05:30", sunset: "22:00" },
+    "2026-10-25": { sunrise: "07:20", sunset: "17:25" },
+  };
+  payload.slots = [
+    mkSlot("2026-03-29T01:00"),
+    mkSlot("2026-03-29T03:00"),
+    mkSlot("2026-03-29T04:00"),
+    mkSlot("2026-03-29T18:00"),
+    mkSlot("2026-03-29T19:00"),
+    mkSlot("2026-03-29T20:00"),
+  ];
+  const chkSpring1 = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 1)");
+  const chkSpring2 = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 2)");
+  const chkSpring19 = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 19)");
+  const chkSpringDusk = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 3, 2)");
+  assert.equal(chkSpring1.endHm, "03:00", "spring-forward 01:00 + 1u -> 03:00");
+  assert.equal(chkSpring2.endHm, "04:00", "spring-forward 01:00 + 2u -> 04:00");
+  assert.match(chkSpring2.lightCheck.text, /Vertrek vóór zonsopgang.*schemering vanaf/, "spring-forward 01:00 + 2u shows sunrise + twilight");
+  assert.equal(chkSpring19.endHm, "21:00", "spring-forward 01:00 + 19u -> 21:00");
+  assert.match(chkSpring19.lightCheck.text, /Vertrek vóór zonsopgang.*én aankomst na zonsondergang/, "spring-forward 01:00 + 19u detects finish after sunset");
+  assert.equal(chkSpringDusk.endHm, "20:00", "18:00 + 2u -> 20:00");
+  assert.match(chkSpringDusk.lightCheck.text, /Rond schemering.*schemering tot/, "18:00 + 2u detects dusk + twilight");
+
+  // 2. Fall-back (2026-10-25, sunrise 07:20, sunset 17:25):
+  //    - 01:00 + 2u -> 02:00 winteruur
+  //    - 01:00 + 17u -> 17:00 CET (before sunrise ONLY; naive 1+17=18:00 wrongly claimed after sunset!)
+  //    - 02:00 summer + 1u -> 02:00 winteruur
+  //    - 02:00 winter + 1u -> 03:00 CET
+  payload.slots = [
+    mkSlot("2026-10-25T01:00"),
+    mkSlot("2026-10-25T02:00"),
+    mkSlot("2026-10-25T02:00"),
+    mkSlot("2026-10-25T03:00"),
+  ];
+  const chkFall01_2 = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 2)");
+  const chkFall01_17 = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 17)");
+  const chkFallSum = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 1, 1)");
+  const chkFallWin = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 2, 1)");
+  assert.equal(chkFall01_2.endHm, "02:00");
+  assert.equal(chkFall01_17.endHm, "17:00");
+  assert.match(chkFall01_17.lightCheck.text, /Vertrek vóór zonsopgang/, "fall-back 01:00 + 17u is before sunrise");
+  assert.doesNotMatch(chkFall01_17.lightCheck.text, /aankomst na zonsondergang/, "fall-back 01:00 + 17u finishes at 17:00 BEFORE 17:25 sunset");
+  assert.equal(chkFallSum.endHm, "02:00");
+  assert.equal(chkFallWin.endHm, "03:00");
+
+  // 3. Normal day midnight crossing (21:00 + 4u -> 01:00 next day, sunset 22:00): MUST report after sunset, NOT daylight!
+  payload.slots = [mkSlot("2026-06-15T21:00"), mkSlot("2026-06-15T22:00"), mkSlot("2026-06-15T23:00"), mkSlot("2026-06-16T00:00")];
+  const chkMid = app.run("computeRideWindowChecks(appData.locations[selectedLoc], 0, 4)");
+  assert.equal(chkMid.endHm, "01:00");
+  assert.match(chkMid.lightCheck.text, /Na zonsondergang/, "21:00 + 4u crossing midnight is after sunset");
+  assert.equal(app.run("isWindowDark(appData.locations[selectedLoc], 0, 4)"), true);
+
+  // 4. GPX fractional duration (1u30) across spring-forward: 01:00 + 1.5h -> 03:30 (netto)
+  const gpxApp = loadAppRuntime({ now: "2026-03-29T00:00:00Z" });
+  const gpxLoc = setupGpx(gpxApp);
+  gpxLoc.timezone = "Europe/Brussels";
+  gpxLoc.daily_sun = { "2026-03-29": { sunrise: "07:29", sunset: "20:09" } };
+  gpxLoc.slots = [
+    mkSlot("2026-03-29T01:00"),
+    mkSlot("2026-03-29T03:00"),
+    mkSlot("2026-03-29T04:00"),
+    mkSlot("2026-03-29T05:00"),
+  ];
+  gpxApp.run('gpxData.totalDistKm = 30; gpxData.avgSpeedKmh = 20; gpxBike = "road"; gpxSlotIdx = 0; renderGpxModal();');
+  const gpxHtml = gpxApp.element("gpxModalBody").innerHTML;
+  assert.match(gpxHtml, /01:00 → 03:30 \(netto\)/, "GPX 1u30 across spring-forward displays 01:00 → 03:30 (netto)");
+});

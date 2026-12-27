@@ -2261,25 +2261,118 @@ function findExactSlotIndex(times, nowStr, timeZone = "Europe/Brussels", nowMs =
   return times.indexOf(nowStr);
 }
 
-function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) {
-  // Controleer of `startIdx` binnen het geldige bereik van `slots` valt.
-  if (startIdx < 0 || startIdx >= slots.length) return null;
-  const tStr = slots[startIdx]?.time || "";
-  // Vereis een geldig ISO-tijdstip (`YYYY-MM-DDTHH:MM`).
-  if (tStr.length < 16) return null;
-  // Splits de datum (`YYYY-MM-DD`) en zet het startuur (`HH:MM`) om naar minuten sinds middernacht.
-  const dateStr = tStr.slice(0, 10);
-  const startMin = hmStrToMins(tStr.slice(11, 16));
-  if (startMin === null) return null;
-  // Bereken het eindtijdstip in minuten sinds middernacht.
-  const endMin = startMin + hours * 60;
-  // Zoek zonsopgang en zonsondergang voor deze datum (of gebruik de fallback-tijden).
-  const sun = dailySun[dateStr];
+function utcMsToLocalParts(utcMs, timeZone = "Europe/Brussels") {
+  if (typeof utcMs !== "number" || !Number.isFinite(utcMs)) return null;
+  const rawTz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
+  const isUtc = rawTz === "UTC" || rawTz === "Etc/UTC" || rawTz === "GMT";
+  let y, mo, d, hh, mm;
+  if (isUtc) {
+    const dt = new Date(utcMs);
+    y = dt.getUTCFullYear();
+    mo = dt.getUTCMonth() + 1;
+    d = dt.getUTCDate();
+    hh = dt.getUTCHours();
+    mm = dt.getUTCMinutes();
+  } else {
+    const fmtCache = utcMsToLocalParts._fmtCache || (utcMsToLocalParts._fmtCache = new Map());
+    let fmt = fmtCache.get(rawTz);
+    if (!fmt) {
+      let tz = rawTz;
+      try {
+        fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+      } catch {
+        tz = "Europe/Brussels";
+        fmt = fmtCache.get(tz) || new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+      }
+      if (fmtCache.size >= 64) fmtCache.clear();
+      fmtCache.set(rawTz, fmt);
+    }
+    const parts = fmt.formatToParts(new Date(utcMs));
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.type === "year") y = Number(p.value);
+      else if (p.type === "month") mo = Number(p.value);
+      else if (p.type === "day") d = Number(p.value);
+      else if (p.type === "hour") hh = Number(p.value);
+      else if (p.type === "minute") mm = Number(p.value);
+    }
+    if (hh === 24) hh = 0;
+  }
+  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) {
+    return null;
+  }
+  const dateStr = `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const hm = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  const mins = hh * 60 + mm;
+  const flooredUtcMinMs = Math.floor(utcMs / 60000) * 60000;
+  const offsetMin = Math.round((Date.UTC(y, mo - 1, d, hh, mm) - flooredUtcMinMs) / 60000);
+  return { dateStr, y, mo, d, hh, mm, hm, mins, offsetMin };
+}
+
+function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(slots) || startIdx < 0 || startIdx >= slots.length) return null;
+  if (typeof durationHours !== "number" || !Number.isFinite(durationHours) || durationHours < 0) return null;
+  const startSlot = slots[startIdx];
+  const parsed = parseSlotTimeParts(startSlot);
+  if (!parsed) return null;
+  const tz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
+  const instants = resolveSlotUtcInstants(startSlot, tz);
+  let startUtc = null;
+  if (instants.length === 1) {
+    startUtc = instants[0];
+  } else if (instants.length === 2) {
+    const timesUtc = resolveHourlyTimesUtc(slots.map(s => s?.time), tz);
+    startUtc = timesUtc[startIdx] ?? instants[0];
+  }
+  if (startUtc === null) return null;
+
+  const endUtc = startUtc + Math.round(durationHours * 3600000);
+  const displayEndUtc = Math.round(endUtc / 60000) * 60000;
+  const startLocal = utcMsToLocalParts(startUtc, tz);
+  const endLocal = utcMsToLocalParts(displayEndUtc, tz);
+  if (!startLocal || !endLocal) return null;
+
+  return {
+    startUtc,
+    endUtc,
+    startDateStr: startLocal.dateStr,
+    startHm: startLocal.hm,
+    startMin: startLocal.mins,
+    endDateStr: endLocal.dateStr,
+    endHm: endLocal.hm,
+    endMin: endLocal.mins,
+    crossesMidnight: endLocal.dateStr !== startLocal.dateStr,
+    crossesDst: startLocal.offsetMin !== endLocal.offsetMin,
+  };
+}
+
+function slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, timeZone = "Europe/Brussels") {
+  // Bereken het tijdzone- en DST-bewuste eindtijdstip op basis van de werkelijk verstreken ritduur.
+  const endInfo = computeRideEndTime(slots, startIdx, hours, timeZone);
+  if (!endInfo) return null;
+  // Zoek zonsopgang en zonsondergang voor de startdatum (of gebruik de fallback-tijden).
+  const sun = dailySun[endInfo.startDateStr];
   const srMin = hmStrToMins(sun?.sunrise || fallbackSr);
   const ssMin = hmStrToMins(sun?.sunset || fallbackSs);
   if (srMin === null || ssMin === null) return null;
-  // Geef `true` terug als de rit vóór zonsopgang start of ná zonsondergang eindigt.
-  return startMin < srMin || endMin > ssMin;
+  // Geef `true` terug als de rit vóór zonsopgang start, over middernacht loopt of ná zonsondergang eindigt.
+  return endInfo.startMin < srMin || endInfo.crossesMidnight || endInfo.endMin > ssMin;
 }
 
 /**
@@ -2357,7 +2450,7 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
   // Rijden in het donker krijgt 10 punten aftrek.
-  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, timeZone) === true) score -= 10;
   // Gevaarlijke weercodes (onweer >= 95, aanvriezende regen 56/57/66/67) begrenzen de score hard.
   let hasThunder = false;
   let hasFreezing = false;
@@ -2466,7 +2559,7 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   else if (anyHumid && anyDampRoad) score -= 3;
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
-  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs) === true) score -= 10;
+  if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, timeZone) === true) score -= 10;
   if (anyWetRoad) score = Math.min(score, 68);
   else if (anyDampRoad) score = Math.min(score, 79);
   if (isWetRainMm(rainTot)) score = Math.min(score, 58);
@@ -2807,7 +2900,11 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const t = times[idx];
           if (t.startsWith(dStr)) {
             const hh = Number(t.slice(11, 13));
-            if (Number.isFinite(hh) && hh * 60 >= minStart && hh * 60 + minRideMins <= ssMin + 15 && hh < 18) {
+            const endInfo = computeRideEndTime(slots, idx - currentIdx, minRideMins / 60, nowParts.timeZone);
+            const endFits = endInfo
+              ? (!endInfo.crossesMidnight && endInfo.endMin <= ssMin + 15)
+              : (hh * 60 + minRideMins <= ssMin + 15);
+            if (Number.isFinite(hh) && hh * 60 >= minStart && endFits && hh < 18) {
               res.push(idx);
             }
           }
@@ -2866,8 +2963,15 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           if (chkIdx + 1 >= nTimes) break;
           const chkT = times[chkIdx];
           if (!chkT.startsWith(dStr)) break;
+          const chkSlotIdx = chkIdx - currentIdx;
+          const chkEnd = chkSlotIdx >= 0 && chkSlotIdx < slots.length
+            ? computeRideEndTime(slots, chkSlotIdx, 1, nowParts.timeZone)
+            : null;
           const chkH = Number(chkT.slice(11, 13));
-          if (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins) break;
+          const exceedsSunset = chkEnd
+            ? (chkEnd.crossesMidnight || chkEnd.endMin > sunsetMins)
+            : (!Number.isFinite(chkH) || (chkH + 1) * 60 > sunsetMins);
+          if (exceedsSunset) break;
           const chkP = vecRefSafe(precipArr, chkIdx + 1);
           if (typeof chkP !== "number" || !Number.isFinite(chkP) || chkP >= 0.05) break;
           dryHours++;
@@ -2925,7 +3029,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const nFirst28 = Math.min(28, slots.length);
   const daylightSlots = [];
   for (let i = 0; i < nFirst28; i++) {
-    if (slotWindowDark(slots, i, 1, dailySun, sunrise, sunset) === false) {
+    if (slotWindowDark(slots, i, 1, dailySun, sunrise, sunset, nowParts.timeZone) === false) {
       daylightSlots.push(slots[i]);
     }
   }

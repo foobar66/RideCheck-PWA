@@ -219,3 +219,108 @@ function findMatchingNowSlot(slots, nowInfo, timeZone = "Europe/Brussels") {
   }
   return slots.find(s => typeof s?.time === "string" && s.time.startsWith(nowHourPrefix)) || null;
 }
+
+function utcMsToLocalParts(utcMs, timeZone = "Europe/Brussels") {
+  if (typeof utcMs !== "number" || !Number.isFinite(utcMs)) return null;
+  const rawTz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
+  const isUtc = rawTz === "UTC" || rawTz === "Etc/UTC" || rawTz === "GMT";
+  let y, mo, d, hh, mm;
+  if (isUtc) {
+    const dt = new Date(utcMs);
+    y = dt.getUTCFullYear();
+    mo = dt.getUTCMonth() + 1;
+    d = dt.getUTCDate();
+    hh = dt.getUTCHours();
+    mm = dt.getUTCMinutes();
+  } else {
+    const fmtCache = utcMsToLocalParts._fmtCache || (utcMsToLocalParts._fmtCache = new Map());
+    let fmt = fmtCache.get(rawTz);
+    if (!fmt) {
+      let tz = rawTz;
+      try {
+        fmt = new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+      } catch {
+        tz = "Europe/Brussels";
+        fmt = fmtCache.get(tz) || new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+      }
+      if (fmtCache.size >= 64) fmtCache.clear();
+      fmtCache.set(rawTz, fmt);
+    }
+    const parts = fmt.formatToParts(new Date(utcMs));
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.type === "year") y = Number(p.value);
+      else if (p.type === "month") mo = Number(p.value);
+      else if (p.type === "day") d = Number(p.value);
+      else if (p.type === "hour") hh = Number(p.value);
+      else if (p.type === "minute") mm = Number(p.value);
+    }
+    if (hh === 24) hh = 0;
+  }
+  if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) {
+    return null;
+  }
+  const dateStr = `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const hm = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  const mins = hh * 60 + mm;
+  const flooredUtcMinMs = Math.floor(utcMs / 60000) * 60000;
+  const offsetMin = Math.round((Date.UTC(y, mo - 1, d, hh, mm) - flooredUtcMinMs) / 60000);
+  return { dateStr, y, mo, d, hh, mm, hm, mins, offsetMin };
+}
+
+function computeRideEndTime(slots, startIdx, durationHours, timeZone = "Europe/Brussels") {
+  if (!Array.isArray(slots) || startIdx < 0 || startIdx >= slots.length) return null;
+  if (typeof durationHours !== "number" || !Number.isFinite(durationHours) || durationHours < 0) return null;
+  const startSlot = slots[startIdx];
+  const parsed = parseSlotTimeParts(startSlot);
+  if (!parsed) return null;
+  const tz = typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "Europe/Brussels";
+  const instants = resolveSlotUtcInstants(startSlot, tz);
+  let startUtc = null;
+  if (instants.length === 1) {
+    startUtc = instants[0];
+  } else if (instants.length === 2) {
+    const timesUtc = resolveHourlyTimesUtc(slots.map(s => s?.time), tz);
+    startUtc = timesUtc[startIdx] ?? instants[0];
+  }
+  if (startUtc === null) return null;
+
+  const endUtc = startUtc + Math.round(durationHours * 3600000);
+  const displayEndUtc = Math.round(endUtc / 60000) * 60000;
+  const startLocal = utcMsToLocalParts(startUtc, tz);
+  const endLocal = utcMsToLocalParts(displayEndUtc, tz);
+  if (!startLocal || !endLocal) return null;
+
+  return {
+    startUtc,
+    endUtc,
+    startDateStr: startLocal.dateStr,
+    startHm: startLocal.hm,
+    startMin: startLocal.mins,
+    endDateStr: endLocal.dateStr,
+    endHm: endLocal.hm,
+    endMin: endLocal.mins,
+    crossesMidnight: endLocal.dateStr !== startLocal.dateStr,
+    crossesDst: startLocal.offsetMin !== endLocal.offsetMin,
+  };
+}
+
+function getRideEndTime(loc, startIdx, durationHours) {
+  return computeRideEndTime(loc?.slots, startIdx, durationHours, loc?.timezone || "Europe/Brussels");
+}
