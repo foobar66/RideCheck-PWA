@@ -139,3 +139,200 @@ test("GPX-hoofdmodal (10h.1): renderGpxModal behoudt geselecteerd tijdslot buite
   assert.ok(res.html.includes(`<option value="${res.lateNightIdx}" selected>`), "Geselecteerd tijdslot buiten selectiegrenzen moet behouden blijven");
   assert.ok(res.html.includes("03:00"), "Nachtslot moet zichtbaar zijn als geselecteerde optie");
 });
+
+test("GPX-hoofdmodal (10h.2): renderGpxRouteKpisHtml toont volledige, onvolledige en ontbrekende route-/weergegevens in NL en EN", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, formatDurationHm, scoreColor, scoreLabel, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, formatDurationHm, scoreColor, scoreLabel, escapeHtml };
+
+    const fullNl = renderGpxRouteKpisHtml({
+      gpxData: { totalDistKm: 52.4, isLoop: true, hasElev: true, smoothedElevGain: 480, minEle: 15, maxEle: 112, avgSpeedKmh: 24.5, movingHours: 2.14 },
+      estHours: 2.14, kmhUnit: "km/u", hUnit: "u", offroadKpiHtml: "<div>OFF</div>",
+      rideScore: 86, forecastIncomplete: false, winSlotsCount: 3, windowHours: 3,
+      weatherIcon: "☀️", minTemp: 16.2, maxTemp: 19.8
+    }, depsNl);
+
+    const partialEn = renderGpxRouteKpisHtml({
+      gpxData: { totalDistKm: 31.0, isLoop: false, hasElev: false, smoothedElevGain: 0, minEle: 0, maxEle: 0, avgSpeedKmh: null, movingHours: null },
+      estHours: 1.5, kmhUnit: "km/h", hUnit: "h", offroadKpiHtml: "<div>OFF</div>",
+      rideScore: null, forecastIncomplete: true, winSlotsCount: 1, windowHours: 2,
+      weatherIcon: "☁️", minTemp: null, maxTemp: null
+    }, depsEn);
+
+    ({ fullNl, partialEn });
+  `);
+
+  assert.ok(res.fullNl.includes("52.4 km"));
+  assert.ok(res.fullNl.includes("Lusroute"));
+  assert.ok(res.fullNl.includes("+480 m"));
+  assert.ok(res.fullNl.includes("15–112 m"));
+  assert.ok(res.fullNl.includes("24.5 km/u"));
+  assert.ok(res.fullNl.includes("86/100"));
+  assert.ok(res.fullNl.includes("16.2–19.8°C"));
+
+  assert.ok(res.partialEn.includes("One-way"));
+  assert.ok(res.partialEn.includes("No elevation"));
+  assert.ok(res.partialEn.includes("no timestamps"));
+  assert.ok(res.partialEn.includes("Weather score (partial)"));
+  assert.ok(res.partialEn.includes("⚠️ 1/2h fcst"));
+});
+
+test("GPX-hoofdmodal (10h.2): renderGpxDeparturesHtml & renderGpxDepartureAdviceHtml (0/1/2/3 opties, noodweer, Plan B, voorkeuren, aria)", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, scoreColor, formatDurationHm, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, scoreColor, formatDurationHm, escapeHtml };
+
+    const emptyDeps = renderGpxDeparturesHtml({ gpxPrepared: [] }, depsNl);
+
+    const mkCand = (idx, dayLbl, depHm, arrHm, routeSc, rainMm, rainComplete, bft, headPct, lightOk, hasThunder = false, hasFreezing = false) => ({
+      idx, dayLbl, depHm, arrHm, routeSc, rainMm, rainComplete, bft, headPct, lightOk, hasThunder, hasFreezing
+    });
+
+    const oneOpt = [{
+      c: mkCand(2, "ma 15", "10:00", "12:00", 88, 0, true, 2, 20, true),
+      i: 0, tempTxt: "18°C", rainTxt: "0.0 mm", windTxt: "20% tegenwind", lightTxt: "Daglicht",
+      isSel: true, tempAvg: 18, lightNum: 1
+    }];
+    const htmlOne = renderGpxDeparturesHtml({ gpxPrepared: oneOpt, adviceHtml: "" }, depsNl);
+
+    const threeOpts = [
+      {
+        c: mkCand(2, "ma <15>", "10:00", "12:00", 90, 0, true, 2, 15, true, true, true),
+        i: 0, tempTxt: "18–20°C", rainTxt: "0.0 mm", windTxt: "15% tegenwind", lightTxt: "Daglicht",
+        isSel: false, tempAvg: 19, lightNum: 1
+      },
+      {
+        c: mkCand(6, "di 16", "14:00", "16:00", 90, 0.4, false, 3, null, false, false, true),
+        i: 1, tempTxt: "—", rainTxt: "0.4+ mm", windTxt: "wind onbekend", lightTxt: "Schemering (−10)",
+        isSel: true, tempAvg: null, lightNum: 0
+      },
+      {
+        c: mkCand(10, "wo 17", "09:00", "11:00", 72, 1.2, true, 4, 45, true, false, false),
+        i: 2, tempTxt: "14°C", rainTxt: "1.2 mm", windTxt: "45% tegenwind", lightTxt: "Daglicht",
+        isSel: false, tempAvg: 14, lightNum: 1
+      }
+    ];
+
+    const adviceBetterNl = renderGpxDepartureAdviceHtml({
+      top: threeOpts[0].c,
+      ref: threeOpts[2].c,
+      scDiff: 18,
+      rainDiff: 1.2,
+      headDiff: 30,
+      betterDaylight: false,
+      bftDiff: 2,
+      planB: { startHm: "14:00", dryHours: 2, estHours: 3.0 },
+      evalTop: { ok: false, insufficient: false, reasons: ["wind > 4 Bft", "<regen>"] }
+    }, depsNl);
+
+    const adviceEqualEn = renderGpxDepartureAdviceHtml({
+      top: threeOpts[0].c,
+      ref: threeOpts[1].c,
+      scDiff: 0,
+      rainDiff: null,
+      headDiff: null,
+      betterDaylight: true,
+      bftDiff: 1,
+      planB: null,
+      evalTop: { ok: true, insufficient: false, reasons: [] }
+    }, depsEn);
+
+    const adviceInsuffNl = renderGpxDepartureAdviceHtml({
+      top: threeOpts[0].c,
+      ref: threeOpts[1].c,
+      scDiff: 0,
+      rainDiff: null,
+      headDiff: null,
+      betterDaylight: false,
+      bftDiff: 0,
+      planB: null,
+      evalTop: { ok: false, insufficient: true, reasons: [] }
+    }, depsNl);
+
+    const htmlThreeNl = renderGpxDeparturesHtml({ gpxPrepared: threeOpts, adviceHtml: adviceBetterNl }, depsNl);
+
+    ({ emptyDeps, htmlOne, htmlThreeNl, adviceBetterNl, adviceEqualEn, adviceInsuffNl });
+  `);
+
+  assert.equal(res.emptyDeps, "");
+
+  // 1 optie: geen legenda, geen =/≠, wel aria-pressed="true" en ✓ Actief
+  assert.ok(res.htmlOne.includes('class="planner-cmp-table cols-1"'));
+  assert.ok(!res.htmlOne.includes("planner-cmp-legend"));
+  assert.ok(!res.htmlOne.includes("planner-cmp-tag"));
+  assert.ok(res.htmlOne.includes('data-gpx-dep-idx="2" aria-pressed="true"'));
+  assert.ok(res.htmlOne.includes("✓ Actief"));
+
+  // 3 opties: cols-3, legenda, noodweerprioriteit (onweer vóór ijzel op optie 1, ijzel op optie 2)
+  assert.ok(res.htmlThreeNl.includes('class="planner-cmp-table cols-3"'));
+  assert.ok(res.htmlThreeNl.includes("planner-cmp-legend"));
+  assert.ok(res.htmlThreeNl.includes('data-gpx-dep-idx="2" aria-pressed="false"'));
+  assert.ok(res.htmlThreeNl.includes('data-gpx-dep-idx="6" aria-pressed="true"'));
+  assert.ok(res.htmlThreeNl.includes('aria-label="🏆 Beste optie ma &lt;15&gt; 10:00–12:00, Routescore: 90/100"'));
+  assert.ok(res.htmlThreeNl.includes("⛈️ Onweer verwacht — niet veilig om te fietsen"));
+  assert.ok(res.htmlThreeNl.includes("🧊 Aanvriezende regen/ijzel verwacht — gevaarlijk glad"));
+  assert.ok(res.htmlThreeNl.includes('title="Neerslagvoorspelling onvolledig"'));
+
+  // Advies, Plan B en persoonlijke voorkeuren
+  assert.ok(res.adviceBetterNl.includes("+18 ptn gunstiger"));
+  assert.ok(res.adviceBetterNl.includes("1.2 mm minder regen, 30% minder tegenwind, 2 Bft minder wind"));
+  assert.ok(res.adviceBetterNl.includes("☂️ Plan B: het droge venster vanaf 14:00 is 2u"));
+  assert.ok(res.adviceBetterNl.includes("Boven jouw grens: wind &gt; 4 Bft, &lt;regen&gt;"));
+
+  assert.ok(res.adviceEqualEn.includes("is comparable to di 16 14:00: fully in daylight, 1 Bft calmer."));
+  assert.ok(!res.adviceEqualEn.includes("Plan B:"));
+  assert.ok(res.adviceEqualEn.includes("✓ Within your weather limits"));
+
+  assert.ok(res.adviceInsuffNl.includes("Onvoldoende gegevens om je weergrenzen te beoordelen"));
+});
+
+test("GPX-hoofdmodal (10h.2): klik op vertrekoptie werkt gpxSlotIdx en gpxStartTime bij", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app, makePayload());
+  const res = app.run(`
+    gpxData = buildGpxFromPoints([
+      { lat: 50.934, lon: 4.372, ele: 40, ts: null, newSeg: true, segIdx: 0 },
+      { lat: 51.05, lon: 4.40, ele: 55, ts: null, newSeg: false, segIdx: 0 }
+    ], "Klikroute", "klik.gpx");
+    gpxBike = "road";
+    gpxSlotIdx = 0;
+    gpxStartTime = null;
+    ensureGpxSurface = () => {};
+    ensureGpxMudProfile = () => {};
+
+    const bodyEl = document.getElementById("gpxModalBody");
+    let depBtns = [];
+    let lastHtml = null;
+    bodyEl.querySelectorAll = (sel) => {
+      if (sel !== "[data-gpx-dep-idx]") return [];
+      if (bodyEl.innerHTML !== lastHtml) {
+        lastHtml = bodyEl.innerHTML;
+        depBtns = [];
+        const re = /data-gpx-dep-idx="(\\d+)"/g;
+        let m;
+        while ((m = re.exec(bodyEl.innerHTML))) {
+          const idxStr = m[1];
+          const handlers = [];
+          depBtns.push({
+            dataset: { gpxDepIdx: idxStr },
+            addEventListener(ev, fn) { if (ev === "click") handlers.push(fn); },
+            click() { handlers.forEach(fn => fn()); }
+          });
+        }
+      }
+      return depBtns;
+    };
+
+    renderGpxModal();
+    assertBtnCount: depBtns.length;
+    const targetBtn = depBtns.find(b => Number(b.dataset.gpxDepIdx) !== gpxSlotIdx) || depBtns[0];
+    const targetIdx = Number(targetBtn.dataset.gpxDepIdx);
+    targetBtn.click();
+
+    ({ btnCount: depBtns.length, targetIdx, gpxSlotIdx, gpxStartTime });
+  `);
+
+  assert.ok(res.btnCount >= 1, "Minstens één vertrekoptieknop verwacht");
+  assert.equal(res.gpxSlotIdx, res.targetIdx);
+  assert.equal(res.gpxStartTime, loc.slots[res.targetIdx].time);
+});

@@ -1,4 +1,4 @@
-// GPX-hoofdmodal HTML-weergave (fase 10h.1: leegmelding, upload/privacy, werkbalk, bediening en tijdslotopties).
+// GPX-hoofdmodal HTML-weergave (fase 10h.1–10h.2: leegmelding, upload/privacy, werkbalk, bediening, tijdslotopties, route-KPI's en vertrekadvies).
 // Geen afhankelijkheden van DOM, statusbeheer, bestandsverwerking of netwerkverkeer.
 
 function renderGpxPrivacyNoticeHtml({ tr }) {
@@ -73,5 +73,195 @@ function renderGpxControlsHtml({ gpxBike, avgSpeedKmh, speedKmh, slotOptions, km
                  ${avgSpeedKmh === null ? `<span style="font-size:0.82rem;color:var(--text-muted);">${tr(`GPX bevat geen tijdsinformatie, ik ga uit van een gemiddelde snelheid van ${Math.round(speedKmh)} km/u`, `GPX has no timestamps, assuming an average speed of ${Math.round(speedKmh)} km/h`)}</span>` : ""}
                </div>
                <select id="gpxSlotSelect" class="gpx-slot-select" aria-label="${tr("Vertrektijd", "Departure time")}">${slotOptsHtml}</select>
+             </div>`;
+}
+
+function renderGpxRouteKpisHtml(
+  {
+    gpxData, estHours, kmhUnit, hUnit, offroadKpiHtml,
+    rideScore, forecastIncomplete, winSlotsCount, windowHours,
+    weatherIcon, minTemp, maxTemp
+  },
+  { tr, formatDurationHm, scoreColor, scoreLabel, escapeHtml }
+) {
+  return `<div class="gpx-kpis">
+               <div class="gpx-kpi">
+                 <div class="gpx-kpi-lbl">${tr("Afstand", "Distance")}</div>
+                 <div class="gpx-kpi-val">${gpxData.totalDistKm.toFixed(1)} km</div>
+                 <div class="gpx-kpi-sub">${gpxData.isLoop ? tr("Lusroute", "Loop") : tr("Enkele rit", "One-way")}</div>
+               </div>
+               <div class="gpx-kpi">
+                 <div class="gpx-kpi-lbl">${tr("Hoogtemeters", "Elevation gain")}</div>
+                 <div class="gpx-kpi-val">${gpxData.hasElev ? `+${gpxData.smoothedElevGain} m` : "—"}</div>
+                 <div class="gpx-kpi-sub">${gpxData.hasElev ? `${gpxData.minEle}–${gpxData.maxEle} m` : tr("Geen hoogtedata", "No elevation")}</div>
+               </div>
+               <div class="gpx-kpi">
+                 <div class="gpx-kpi-lbl">${tr("Geschatte tijd", "Est. ride time")}</div>
+                 <div class="gpx-kpi-val">${formatDurationHm(estHours)}</div>
+                 <div class="gpx-kpi-sub">${tr("met pauze", "w/ break")} ~${formatDurationHm(estHours + 0.33)}</div>
+               </div>
+               <div class="gpx-kpi">
+                 <div class="gpx-kpi-lbl">${tr("Gemiddelde snelheid", "Average speed")}</div>
+                 <div class="gpx-kpi-val">${gpxData.avgSpeedKmh !== null ? `${gpxData.avgSpeedKmh.toFixed(1)} ${kmhUnit}` : "—"}</div>
+                 <div class="gpx-kpi-sub">${gpxData.avgSpeedKmh !== null ? `${tr("gereden", "ridden")} · ${formatDurationHm(gpxData.movingHours)}` : tr("geen tijdstempels", "no timestamps")}</div>
+               </div>
+               <div id="gpxOffroadKpi" class="gpx-kpi">${offroadKpiHtml}</div>
+               <div class="gpx-kpi">
+                 <div class="gpx-kpi-lbl">${tr("Weerscore", "Weather score")}${forecastIncomplete ? ` (${tr("deels", "partial")})` : ""}</div>
+                 <div class="gpx-kpi-val" style="color:${scoreColor(rideScore)};">${rideScore !== null ? `${rideScore}/100${forecastIncomplete ? "*" : ""}` : "—"} <span style="font-size:0.84rem;font-weight:600;">· ${scoreLabel(rideScore)}</span></div>
+                 <div class="gpx-kpi-sub">${forecastIncomplete ? `⚠️ ${winSlotsCount}/${windowHours}${hUnit} ${tr("voorsp.", "fcst")}` : `${escapeHtml(weatherIcon)} ${(minTemp !== null && maxTemp !== null) ? `${minTemp.toFixed(1)}–${maxTemp.toFixed(1)}°C` : "—"}`}</div>
+           </div>
+           </div>`;
+}
+
+function renderGpxDepartureAdviceHtml(
+  { top, ref, scDiff, rainDiff, headDiff, betterDaylight, bftDiff, planB, evalTop },
+  { tr, formatDurationHm, escapeHtml }
+) {
+  if (!ref) return "";
+  const reasons = [];
+  if (typeof rainDiff === "number" && Number.isFinite(rainDiff) && rainDiff >= 0.2) {
+    reasons.push(tr(`${rainDiff.toFixed(1)} mm minder regen`, `${rainDiff.toFixed(1)} mm less rain`));
+  }
+  if (typeof headDiff === "number" && Number.isFinite(headDiff) && headDiff >= 5) {
+    reasons.push(tr(`${headDiff}% minder tegenwind`, `${headDiff}% less headwind`));
+  }
+  if (betterDaylight) {
+    reasons.push(tr("volledig bij daglicht", "fully in daylight"));
+  }
+  if (typeof bftDiff === "number" && Number.isFinite(bftDiff) && bftDiff >= 1) {
+    reasons.push(tr(`${bftDiff} Bft minder wind`, `${bftDiff} Bft calmer`));
+  }
+  const sameDay = top.dayLbl === ref.dayLbl;
+  const topLbl = sameDay ? top.depHm : `${escapeHtml(top.dayLbl)} ${top.depHm}`;
+  const refLbl = sameDay ? ref.depHm : `${escapeHtml(ref.dayLbl)} ${ref.depHm}`;
+  const detail = reasons.length ? `: ${reasons.join(", ")}` : "";
+  const lead = scDiff > 0
+    ? tr(`<b>${topLbl}</b> is +${scDiff} ptn gunstiger dan ${refLbl}${detail}.`, `<b>${topLbl}</b> is +${scDiff} pts better than ${refLbl}${detail}.`)
+    : tr(`<b>${topLbl}</b> is vergelijkbaar met ${refLbl}${detail}.`, `<b>${topLbl}</b> is comparable to ${refLbl}${detail}.`);
+
+  let planBHtml = "";
+  if (planB) {
+    const planBText = tr(
+      `Plan B: het droge venster vanaf ${escapeHtml(planB.startHm || "")} is ${planB.dryHours}u (${formatDurationHm(planB.estHours)} gepland) — met een kortere rit van ~${planB.dryHours}u blijf je droog.`,
+      `Plan B: the dry window from ${escapeHtml(planB.startHm || "")} is ${planB.dryHours}h (${formatDurationHm(planB.estHours)} planned) — a shorter ~${planB.dryHours}h ride keeps you dry.`
+    );
+    planBHtml = `<div style="margin-top:0.3rem;font-size:0.8rem;color:var(--text-secondary);">☂️ ${planBText}</div>`;
+  }
+
+  let prefsBadgeHtml = "";
+  if (evalTop) {
+    prefsBadgeHtml = evalTop.insufficient
+      ? `<div style="margin-top:0.3rem;font-size:0.78rem;color:#fbbf24;">⚠️ ${tr("Onvoldoende gegevens om je weergrenzen te beoordelen", "Insufficient data to evaluate your weather limits")}</div>`
+      : evalTop.ok
+        ? `<div style="margin-top:0.3rem;font-size:0.78rem;color:#4ade80;">✓ ${tr("Binnen jouw weergrenzen", "Within your weather limits")}</div>`
+        : `<div style="margin-top:0.3rem;font-size:0.78rem;color:#fb923c;">⚠️ ${tr("Boven jouw grens", "Above your limit")}: ${escapeHtml(evalTop.reasons.join(", "))}</div>`;
+  }
+
+  return `<div style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-secondary);">💡 ${lead}</div>${planBHtml}${prefsBadgeHtml}`;
+}
+
+function renderGpxDeparturesHtml({ gpxPrepared, adviceHtml = "" }, { tr, scoreColor, escapeHtml }) {
+  if (!Array.isArray(gpxPrepared) || !gpxPrepared.length) return "";
+  const hasMultipleDeps = gpxPrepared.length > 1;
+  const mkGpxRow = (label, keys, cellsHtml, bestValues = null, prefer = "none") => {
+    const allSame = !hasMultipleDeps || keys.every(k => k === keys[0]);
+    const cls = hasMultipleDeps ? (allSame ? "is-same" : "is-diff") : "";
+    const tag = hasMultipleDeps
+      ? (allSame
+        ? `<span class="planner-cmp-tag same" title="${tr("Gelijk voor alle opties", "Same across all options")}">=</span>`
+        : `<span class="planner-cmp-tag diff" title="${tr("Verschil tussen opties", "Differs between options")}">≠</span>`)
+      : "";
+    let bestTarget = null;
+    if (hasMultipleDeps && !allSame && Array.isArray(bestValues)) {
+      const nums = bestValues.filter(v => typeof v === "number" && Number.isFinite(v));
+      if (nums.length >= 2) {
+        bestTarget = prefer === "min" ? Math.min(...nums) : prefer === "max" ? Math.max(...nums) : null;
+      }
+    }
+    return `<tr class="${cls}">
+                 <td class="planner-cmp-lbl">${tag}${escapeHtml(label)}</td>
+                 ${cellsHtml.map((html, idx) => {
+                   const isBest = bestTarget !== null && bestValues[idx] === bestTarget;
+                   return `<td class="${isBest ? "is-best" : ""}">${html}</td>`;
+                 }).join("")}
+               </tr>`;
+  };
+  const gpxRowsHtml = [
+    mkGpxRow(
+      tr("Routescore", "Route score"),
+      gpxPrepared.map(p => String(p.c.routeSc)),
+      gpxPrepared.map(p => `<span class="badge" style="background:${scoreColor(p.c.routeSc)}">${p.c.routeSc}/100</span>`),
+      gpxPrepared.map(p => p.c.routeSc),
+      "max"
+    ),
+    mkGpxRow(
+      tr("Neerslag", "Rain"),
+      gpxPrepared.map(p => p.rainTxt),
+      gpxPrepared.map(p => `<span title="${p.c.rainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">🌧️ <strong>${p.rainTxt}</strong></span>`),
+      gpxPrepared.map(p => p.c.rainMm),
+      "min"
+    ),
+    mkGpxRow(
+      tr("Wind", "Wind"),
+      gpxPrepared.map(p => `${p.c.bft}|${p.c.headPct}`),
+      gpxPrepared.map(p => `💨 <strong>${p.c.bft} Bft</strong><div style="font-size:0.82rem;color:var(--text-muted);">${p.windTxt}</div>`),
+      gpxPrepared.map(p => p.c.headPct !== null ? p.c.headPct : null),
+      "min"
+    ),
+    mkGpxRow(
+      tr("Temperatuur", "Temperature"),
+      gpxPrepared.map(p => p.tempTxt),
+      gpxPrepared.map(p => `🌡️ <strong>${p.tempTxt}</strong>`),
+      gpxPrepared.map(p => p.tempAvg),
+      "max"
+    ),
+    mkGpxRow(
+      tr("Daglicht", "Daylight"),
+      gpxPrepared.map(p => p.lightTxt),
+      gpxPrepared.map(p => `${p.c.lightOk ? "☀️" : "🌅"} <strong>${p.lightTxt}</strong>`),
+      gpxPrepared.map(p => p.lightNum),
+      "max"
+    ),
+  ].join("");
+  const gpxLegendHtml = hasMultipleDeps
+    ? `<div class="planner-cmp-legend"><span><span class="planner-cmp-tag diff">≠</span>${tr("verschil", "differs")}</span><span><span class="planner-cmp-tag same">=</span>${tr("gelijk", "same")}</span></div>`
+    : "";
+  return `
+             <div class="gpx-section" style="padding:0.75rem 0.85rem;">
+               <div class="planner-cmp-headbar" style="margin-bottom:0.2rem;">
+                 <div class="gpx-section-title" style="margin:0;">🏆 ${tr("Beste vertrekuren voor deze route", "Best departure times for this route")}</div>
+                 ${gpxLegendHtml}
+               </div>
+               <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.55rem;">${tr("De routescore houdt ook rekening met windrichting en daglicht. Droge vertrekuren krijgen voorrang in de rangschikking.", "The route score also accounts for wind direction and daylight. Dry departure times take priority in the ranking.")}</div>
+               <div class="planner-cmp-wrap">
+                 <table class="planner-cmp-table cols-${gpxPrepared.length}">
+                   <thead>
+                     <tr>
+                       <th class="planner-cmp-lblcol">${tr("Kenmerk", "Metric")}</th>
+                       ${gpxPrepared.map(p => {
+                         const rankBadge = p.i === 0 ? tr("🏆 Beste optie", "🏆 Best option") : `${tr("Optie", "Option")} #${p.i + 1}`;
+                         const warnHtml = p.c.hasThunder
+                           ? `<div style="color:var(--err);font-size:0.78rem;font-weight:700;">⛈️ ${tr("Onweer verwacht — niet veilig om te fietsen", "Thunderstorm expected — unsafe to ride")}</div>`
+                           : p.c.hasFreezing
+                             ? `<div style="color:var(--err);font-size:0.78rem;font-weight:700;">🧊 ${tr("Aanvriezende regen/ijzel verwacht — gevaarlijk glad", "Freezing rain/ice expected — hazardous roads")}</div>`
+                             : "";
+                         return `<th>
+                           <button type="button" class="planner-col-btn ${p.i === 0 ? "is-top" : ""}" data-gpx-dep-idx="${p.c.idx}" aria-pressed="${p.isSel ? "true" : "false"}" aria-label="${escapeHtml(`${rankBadge} ${p.c.dayLbl} ${p.c.depHm}–${p.c.arrHm}, ${tr("Routescore", "Route score")}: ${p.c.routeSc}/100`)}" style="${p.isSel ? "border:2px solid #38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,0.2);" : ""}">
+                             <span style="display:flex;align-items:center;justify-content:space-between;gap:0.35rem;width:100%;">
+                               <span style="font-size:0.84rem;font-weight:700;color:${p.i === 0 ? "var(--ok)" : "var(--text-muted)"};">${rankBadge}</span>
+                               ${p.isSel ? `<span style="background:#38bdf8;color:#0b1220;font-weight:700;font-size:0.72rem;padding:0.1rem 0.42rem;border-radius:999px;">${tr("✓ Actief", "✓ Active")}</span>` : ""}
+                             </span>
+                             <span style="font-size:0.94rem;font-weight:700;">${escapeHtml(p.c.dayLbl)} ${p.c.depHm}–${p.c.arrHm}</span>
+                             ${warnHtml}
+                           </button>
+                         </th>`;
+                       }).join("")}
+                     </tr>
+                   </thead>
+                   <tbody>${gpxRowsHtml}</tbody>
+                 </table>
+               </div>
+               ${adviceHtml}
              </div>`;
 }
