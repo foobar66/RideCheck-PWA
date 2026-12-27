@@ -78,6 +78,8 @@ function createHarness(htmlPath) {
       "computeGpxMapPointsAndBbox",
       "computeGpxWindBins",
       "computeGpxRouteCore",
+      "encodePolyline6",
+      "computeGpxSurfaceSampling",
       "buildGpxFromPoints",
       "reverseGpxRoute",
     ]

@@ -215,3 +215,49 @@ test('GPX (9d): gpx-route.js berekent segmenten, snelheid, hoogtemeters, klimmen
   assert.equal(longCore.mapPts[0].lat, manyPts[0].lat);
   assert.equal(longCore.mapPts.at(-1).lat, manyPts.at(-1).lat);
 });
+test('GPX (9e): encodePolyline6 en computeGpxSurfaceSampling behouden 250-puntenbudget, 12-segmentlimiet en begin-/eindpunten',()=>{
+  // Eenvoudige onafhankelijke polyline6-decoder voor verificatie
+  const decodePolyline6 = (str) => {
+    const out = [];
+    let idx = 0, lat = 0, lon = 0;
+    while (idx < str.length) {
+      let shift = 0, result = 0, b;
+      do { b = str.charCodeAt(idx++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+      shift = 0; result = 0;
+      do { b = str.charCodeAt(idx++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      lon += (result & 1) ? ~(result >> 1) : (result >> 1);
+      out.push([lat / 1e6, lon / 1e6]);
+    }
+    return out;
+  };
+
+  // 1) Positieve en negatieve coördinaten coderen exact op 1e-6 graad
+  const sample = [{ lat: 50.934123, lon: 4.372456 }, { lat: -33.86882, lon: -151.209295 }];
+  const decoded = decodePolyline6(e.encodePolyline6(sample));
+  assert.equal(decoded.length, 2);
+  assert.ok(Math.abs(decoded[0][0] - 50.934123) < 1e-6 && Math.abs(decoded[0][1] - 4.372456) < 1e-6);
+  assert.ok(Math.abs(decoded[1][0] + 33.86882) < 1e-6 && Math.abs(decoded[1][1] + 151.209295) < 1e-6);
+
+  // 2) 15 geldige segmenten (+ 1 eenpuntssegment dat genegeerd wordt) -> max 12 segmenten, surfaceTruncatedSegs=3, totaal <= 250 punten
+  const multi = [];
+  multi.push({ lat: 50.8, lon: 4.3, newSeg: true }); // eenpuntssegment -> wordt gefilterd
+  for (let s = 0; s < 15; s++) {
+    const len = s === 0 ? 400 : (s === 1 ? 2 : 30);
+    for (let i = 0; i < len; i++) {
+      multi.push({ lat: 50.9 + s * 0.01 + i * 0.0001, lon: 4.35 + i * 0.00005, newSeg: i === 0 });
+    }
+  }
+  const sampled = e.computeGpxSurfaceSampling(multi);
+  assert.equal(sampled.surfaceTruncatedSegs, 3);
+  const segEncoded = sampled.surfacePts.split(',');
+  assert.equal(segEncoded.length, 12);
+  const segDecoded = segEncoded.map(decodePolyline6);
+  const totalEncodedPts = segDecoded.reduce((sum, pts) => sum + pts.length, 0);
+  assert.equal(totalEncodedPts, 250);
+  // Elk segment heeft minstens 2 punten en behoudt exact begin- en eindpunt
+  assert.equal(segDecoded[1].length, 2);
+  assert.ok(segDecoded[0].length > segDecoded[2].length, 'lang segment krijgt proportioneel groter budget');
+  assert.ok(Math.abs(segDecoded[0][0][0] - 50.9) < 1e-6);
+  assert.ok(Math.abs(segDecoded[0].at(-1)[0] - (50.9 + 399 * 0.0001)) < 1e-6);
+});

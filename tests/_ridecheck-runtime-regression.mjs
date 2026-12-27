@@ -16,6 +16,7 @@ export const gpxGeometrySource = readFileSync(new URL("../public/js/gpx-geometry
 export const solarSource = readFileSync(new URL("../public/js/solar.js", import.meta.url), "utf8");
 export const gpxWindSource = readFileSync(new URL("../public/js/gpx-wind.js", import.meta.url), "utf8");
 export const gpxRouteSource = readFileSync(new URL("../public/js/gpx-route.js", import.meta.url), "utf8");
+export const gpxSurfaceSource = readFileSync(new URL("../public/js/gpx-surface.js", import.meta.url), "utf8");
 export const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 
 export function makeElement(id = "") {
@@ -83,6 +84,7 @@ export function loadAppRuntime({ now = NOW, stored = {}, privateHost = false } =
   vm.runInContext(solarSource, ctx, { filename: "public/js/solar.js" });
   vm.runInContext(gpxWindSource, ctx, { filename: "public/js/gpx-wind.js" });
   vm.runInContext(gpxRouteSource, ctx, { filename: "public/js/gpx-route.js" });
+  vm.runInContext(gpxSurfaceSource, ctx, { filename: "public/js/gpx-surface.js" });
   vm.runInContext(appSource.slice(0, boot), ctx, { filename: "public/app.js" });
   const run = code => vm.runInContext(code, ctx);
   const set = (name, value) => { ctx.__arg = value; run(`${name} = __arg`); delete ctx.__arg; };
