@@ -354,85 +354,8 @@
        return (Math.round((Math.atan2(sumSin, sumCos) * 180) / Math.PI) + 360) % 360;
      }
 
-     // Tijdvenster-helpers (parseSlotTimeParts, isNextHourlySlot, hasContiguousWindow) staan in public/js/ride-window.js.
-
-     // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..startIdx+hours) gebruikt `startIdx+1..startIdx+hours`.
-     function getRideRainSlots(loc, startIdx, hours) {
-       const slots = Array.isArray(loc?.slots) ? loc.slots : [];
-       const expectedHours = Math.max(0, Number(hours) || 0);
-       const out = [];
-       let prev = slots[startIdx] || null;
-       for (let k = 1; k <= expectedHours; k++) {
-         const cand = slots[startIdx + k] || null;
-         if (prev && cand && isNextHourlySlot(prev, cand)) {
-           out.push(cand);
-           prev = cand;
-         } else {
-           out.push(null);
-           prev = null;
-         }
-       }
-       return out;
-     }
-
-     function roundRainMm(mm) {
-       if (typeof mm !== "number" || !Number.isFinite(mm) || mm <= 0) return 0;
-       return Math.floor(mm * 10 + 0.5 + 1e-9) / 10;
-     }
-     function isWetRainMm(mm) {
-       return roundRainMm(mm) >= 0.2;
-     }
-
-     function formatRainMm(mm, complete = true) {
-       if (typeof mm !== "number" || !Number.isFinite(mm)) return "—";
-       const value = roundRainMm(mm).toFixed(1);
-       return complete ? `${value} mm` : `~${value} mm*`;
-     }
-
-     // Centrale ritneerslag-samenvatting over [startIdx+1..startIdx+hours]:
-     // sommeert eerst ruwe mm, rondt daarna eenmalig half-up af voor weergave/classificatie.
-     function getRideRainSummary(loc, startIdx, hours) {
-       const expectedHours = Math.max(0, Number(hours) || 0);
-       const slots = getRideRainSlots(loc, startIdx, expectedHours);
-       let total = 0;
-       let complete = expectedHours > 0 && slots.length === expectedHours;
-       for (const slot of slots) {
-         const mm = slot?.precip_mm;
-         if (typeof mm !== "number" || !Number.isFinite(mm)) {
-           complete = false;
-           continue;
-         }
-         total += mm;
-       }
-       const rounded = roundRainMm(total);
-       const wet = isWetRainMm(total);
-       return {
-         slots,
-         total,
-         rounded,
-         complete,
-         isWet: wet,
-         isDry: complete && !wet,
-       };
-     }
-
-     // Tel hoeveel aaneengesloten starturen van een rit cumulatief droog blijven (< 0.2 mm na half-up afronding).
-     function computeDryPrefixHours(rainSlots) {
-       if (!Array.isArray(rainSlots)) return 0;
-       let dryHours = 0;
-       let cumRain = 0;
-       for (const ws of rainSlots) {
-         const p = ws?.precip_mm ?? ws?.rain_mm;
-         if (typeof p !== "number" || !Number.isFinite(p)) break;
-         cumRain += p;
-         if (!isWetRainMm(cumRain)) dryHours++;
-         else break;
-       }
-       return dryHours;
-     }
-
-     // Scoreaftrek-helpers staan in public/js/score-penalties.js en WMO-/plafond-helpers in public/js/score-caps.js
-     // (beide worden vóór app.js geladen).
+     // Tijdvenster-helpers staan in public/js/ride-window.js; ritneerslag- en motregen-helpers in public/js/ride-rain.js;
+     // scoreaftrek-helpers in public/js/score-penalties.js en WMO-/plafond-helpers in public/js/score-caps.js.
 
      function getRideScoreInputs(loc, startIdx, hours) {
        if (!hasContiguousWindow(loc?.slots, startIdx, hours)) {
@@ -478,30 +401,6 @@
          maxWind,
          maxGust,
        };
-     }
-
-     // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
-     // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
-     function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
-       const span = Math.max(1, hours || 1);
-       const wSlots = Array.isArray(loc?.slots)
-         ? loc.slots.slice(startIdx, startIdx + span)
-         : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
-       const hasWeatherCodeDrizzle = wSlots.some(s => {
-         const code = Number(s?.weather?.code);
-         return [51, 53, 55, 56, 57].includes(code)
-           || s?.weather?.icon === "🌦️"
-           || s?.weather?.icon === "🌧️"
-           || /motregen|drizzle|bruine|niesel|llovizna/i.test(s?.weather?.text || s?.weather?.label || "");
-       });
-       if (hasWeatherCodeDrizzle) return true;
-       const rSlots = Array.isArray(loc?.slots)
-         ? getRideRainSlots(loc, startIdx, span)
-         : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
-       return rSlots.some(s => {
-         const pm = s?.precip_models;
-         return pm && Object.entries(pm).some(([k, v]) => k !== "radar" && typeof v === "number" && Number.isFinite(v) && v >= 0.1);
-       });
      }
 
      function computeRideWeather(loc, startIdx, hours) {
