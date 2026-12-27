@@ -24,8 +24,9 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`public/theme.js`](../public/theme.js) | Tiny render-blocking bootstrap script loaded in `<head>` that applies the saved light/dark theme before first paint (prevents flash of wrong theme without inline JS). |
 | [`public/js/score-penalties.js`](../public/js/score-penalties.js) | Pure, zero-dependency score penalty helpers shared by Offroad and Onroad scoring (`computeRideRainPenalty`, `computeRideWindPenalty`, `computeRideGustPenalty`, `computeCommonRidePenalties`). |
 | [`public/js/score-caps.js`](../public/js/score-caps.js) | Pure, zero-dependency WMO severe-weather classifiers and Offroad/Onroad score cap helpers (`isThunderstorm`, `isFreezingPrecipitation`, `getSevereWeatherFlags`, `getSevereWeatherCap`, `getOffroadScoreCap`, `getRoadSurfaceCap`, `getRideRainCap`, `getDayRainCap`). |
-| [`public/js/ride-window.js`](../public/js/ride-window.js) | Pure, zero-dependency timezone- and DST-aware time-window helpers: UTC instant resolution, chronological disambiguation, candidate stepping, contiguous window checks, current-slot matching, and elapsed ride end-times (`resolveSlotUtcInstants`, `stepHourlyUtcCandidates`, `resolveStartUtcCandidates`, `resolveHourlyTimesUtc`, `hasContiguousWindow`, `findMatchingNowSlot`, `computeRideEndTime`, `getRideEndTime`). |
-| [`public/js/ride-rain.js`](../public/js/ride-rain.js) | Pure ride-precipitation helpers (depends on `ride-window.js`): trailing-hour rain slots, half-up dryness thresholds, precipitation formatting, drizzle hints, Plan B dry prefix, and contiguous remaining dry daylight hours (`getRideRainSlots`, `roundRainMm`, `isWetRainMm`, `formatRainMm`, `getRideRainSummary`, `computeDryPrefixHours`, `hasRideDrizzleHint`, `countDryDaylightHours`). |
+| [`public/js/conversions.js`](../public/js/conversions.js) | Shared ES module (`type="module"` + `globalThis`) providing unit conversions shared by `engine.js` and the frontend (`kmhToBft`). |
+| [`public/js/ride-window.js`](../public/js/ride-window.js) | Shared ES module (`type="module"` + `globalThis`) providing pure, zero-dependency timezone- and DST-aware time-window helpers shared by `engine.js` and the frontend: UTC instant resolution, chronological disambiguation, candidate stepping, contiguous window checks, current-slot matching, and elapsed ride end-times (`parseSlotTimeParts`, `resolveSlotUtcInstants`, `stepHourlyUtcCandidates`, `isNextHourlySlot`, `resolveStartUtcCandidates`, `resolveHourlyTimesUtc`, `hasContiguousWindow`, `findMatchingNowSlot`, `utcMsToLocalParts`, `computeRideEndTime`, `getRideEndTime`). |
+| [`public/js/ride-rain.js`](../public/js/ride-rain.js) | Shared ES module (`type="module"` + `globalThis`, imports from `ride-window.js`) providing pure ride-precipitation and model-uncertainty helpers shared by `engine.js` and the frontend: trailing-hour rain slots, half-up dryness thresholds, precipitation formatting, drizzle hints, Plan B dry prefix, shared dry-daylight-hour core & adapters, and window model-uncertainty calculation (`getRideRainSlots`, `roundRainMm`, `isWetRainMm`, `formatRainMm`, `getRideRainSummary`, `computeDryPrefixHours`, `hasRideDrizzleHint`, `countDryDaylightHoursCore`, `countDryDaylightHours`, `countDryDaylightHoursFromArrays`, `countWetModels`, `computeUncertaintyPenaltyFromWetModels`, `computeWindowUncertaintyPenalty`). |
 | [`public/js/weather-extremes.js`](../public/js/weather-extremes.js) | Pure, zero-dependency helper computing temperature, wind, and wind-gust extremes across ride slots without UI fallbacks (`getRideWeatherExtremes`). |
 | [`public/js/asphalt.js`](../public/js/asphalt.js) | Pure, zero-dependency asphalt drying capacity, 7-level road-surface classification, and numeric asphalt metrics (`computeAsphaltDrying`, `classifyAsphalt`, `computeAsphaltMetrics`). |
 | [`public/js/gpx-geometry.js`](../public/js/gpx-geometry.js) | Pure, zero-dependency GPX geodesic and Web Mercator projection helpers (`gpxHaversine`, `gpxBearing`, `gpxLatToMercY`, `gpxMercYToLat`, `gpxProject`, `gpxUnproject`). |
@@ -44,7 +45,7 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 | [`public/js/planner-view.js`](../public/js/planner-view.js) | DOM-free HTML renderers for the Smart Ride Planner (`renderPlannerControlsHtml`, `renderPlannerEmptyHtml`, `renderPlannerResultsHtml`). |
 | [`public/js/gpx-modal-view.js`](../public/js/gpx-modal-view.js) | DOM-free HTML renderers and composition for the full GPX Route Check modal (`renderGpxEmptyHtml`, `renderGpxPrivacyNoticeHtml`, `renderGpxPrivacyDetailsHtml`, `renderGpxUploadHtml`, `renderGpxToolbarHtml`, `renderGpxSlotOptionsHtml`, `renderGpxControlsHtml`, `renderGpxRouteKpisHtml`, `renderGpxDepartureAdviceHtml`, `renderGpxDeparturesHtml`, `renderGpxWindSegmentRowsHtml`, `renderGpxWindDistributionHtml`, `renderGpxWindAnalysisHtml`, `renderGpxRouteAlertsHtml`, `renderGpxGearTipsHtml`, `renderGpxTimingGearHtml`, `renderGpxMapSectionHtml`, `renderGpxElevationSectionHtml`, `renderGpxSurfaceConsentHtml`, `renderGpxSurfaceAdviceHtml`, `renderGpxPoisSectionHtml`, `renderGpxUpcomingDaysHtml`, `renderGpxModalHtml`). |
 | [`public/js/dashboard-view.js`](../public/js/dashboard-view.js) | DOM-free HTML/SVG renderers and composition for the main dashboard (`renderDashboardEmptyHtml`, `renderDashboardHeaderMetaHtml`, `renderDashboardStatusHtml`, `renderDashboardBriefingHtml`, `renderDashboardBestBannerHtml`, `renderDashboardCheckPillsHtml`, `renderDashboardDurationHtml`, `renderDashboardSlotHtml`, `renderDashboardTimelineHtml`, `renderDashboardRideControlsHtml`, `renderDashboardAirQualityHtml`, `renderDashboardRainHtml`, `renderDashboardMudTrendHtml`, `renderDashboardWeatherHtml`, `renderDashboardScoresHtml`, `renderDashboardRouteSuggestionsHtml`, `renderDashboardWindHtml`, `renderDashboardGearHtml`, `renderDashboardDayCardHtml`, `renderDashboardWeeklyOverviewHtml`, `renderDashboardHtml`). |
-| [`public/app.js`](../public/app.js) | Application coordination, state management, DOM event handling, localized copy/explanations, and network/cache orchestration: wires the 13 calculation modules and 9 view modules, manages `localStorage` state, i18n loading (EN/NL built-in + FR/DE/ES), location search/GPS, modal open/close & focus restoration, GPX file reading/drag-and-drop/map pan & zoom, and Service Worker update handling. |
+| [`public/app.js`](../public/app.js) | Application coordination, state management, DOM event handling, localized copy/explanations, and network/cache orchestration: wires the 14 calculation modules and 9 view modules, manages `localStorage` state, i18n loading (EN/NL built-in + FR/DE/ES), location search/GPS, modal open/close & focus restoration, GPX file reading/drag-and-drop/map pan & zoom, and Service Worker update handling. |
 | [`public/engine.js`](../public/engine.js) | Client-side weather & scoring engine. Fetches Open-Meteo multi-model forecasts (European 4-model ensemble in Europe; NOAA GFS/HRRR + ICON Global + ECMWF + GEM outside Europe), 7-day precipitation history, `0–9 cm` multi-layer soil moisture, air quality & pollen, 15-minute/Buienradar nowcasts, KMI/RMI ground observations, airport METAR present-weather observations, and geocoding directly from the user's browser; computes consensus, mud index, wind/tailwind advice, and 1–8h offroad/onroad ride scores in the location's local timezone. |
 | [`public/i18n/*.json`](../public/i18n/) | JSON translation dictionaries for French (`fr.json`), German (`de.json`), and Spanish (`es.json`); English and Dutch are built into `public/app.js`. |
 | [`public/sw.js`](../public/sw.js) | Version-consistent Service Worker using an atomic, SHA-256-verified cache-first release snapshot for HTML, JS modules, translations, manifest, and icons, while keeping `/api/*` network-only. |
@@ -74,39 +75,40 @@ This repository (`foobar66/RideCheck-PWA`) is intentionally compact and zero-fra
 ## 4. Modular Frontend (`/js/`), Service Worker Cache & Update Architecture
 
 ### Script Load Order
-To stay zero-build and zero-framework while keeping `public/app.js` focused on coordination, 22 modular scripts (13 pure calculation modules + 9 DOM-free presentation modules) live under `public/js/` and are loaded synchronously in dependency order before `public/app.js`:
+To stay zero-build and zero-framework while keeping `public/app.js` focused on coordination and eliminating helper duplication with `public/engine.js`, 23 modular scripts (14 pure calculation modules + 9 DOM-free presentation modules) live flat under `public/js/` (matching the private Nginx regex `^/js/[a-z0-9-]+\.js$`). The three shared ES modules (`conversions.js`, `ride-window.js`, `ride-rain.js`) are imported directly by `public/engine.js` and loaded in `index.html` via `<script type="module">`, while the remaining bottom-of-body scripts use `<script defer>` so all 24 scripts execute in strict document order before `DOMContentLoaded`:
 
-1. `/theme.js` (in `<head>`, prevents theme flash)
-2. `/js/score-penalties.js` (pure penalty calculators)
-3. `/js/score-caps.js` (pure WMO classifiers & score caps)
-4. `/js/ride-window.js` (pure timezone/DST window continuity, UTC resolution & ride end-times)
-5. `/js/ride-rain.js` (pure ride-rain, dryness-threshold, drizzle & dry-hours helpers; depends on `/js/ride-window.js`)
-6. `/js/weather-extremes.js` (pure temperature, wind & gust extremes)
-7. `/js/asphalt.js` (pure drying capacity, road-surface classification & numeric asphalt metrics)
-8. `/js/gpx-geometry.js` (pure geodesic distance/bearing & Web Mercator projection)
-9. `/js/solar.js` (pure solar position & civil twilight calculations)
-10. `/js/gpx-wind.js` (pure GPX wind- and segment-breakdown calculations)
-11. `/js/gpx-route.js` (pure GPX route metrics, elevation profile, climbs, bbox & wind-bins; depends on `/js/gpx-geometry.js`)
-12. `/js/gpx-surface.js` (pure polyline6 encoding & 250-point `/api/surface` sampling)
-13. `/js/gpx-mud.js` (pure municipal soil coverage, mud anchors & route mud profile; depends on `/js/gpx-geometry.js`)
-14. `/js/gpx-departures.js` (pure 7-day GPX departure candidate evaluation & ranking; depends on `/js/ride-window.js`, `/js/ride-rain.js`, `/js/weather-extremes.js`, `/js/score-caps.js`)
-15. `/js/gpx-elevation.js` (DOM-free GPX elevation SVG renderer)
-16. `/js/gpx-surface-view.js` (DOM-free GPX surface & mud HTML renderers; depends on `/js/gpx-mud.js` via callback)
-17. `/js/gpx-pois-view.js` (DOM-free GPX midpoint POI HTML renderer)
-18. `/js/gpx-map-view.js` (DOM-free GPX map tiles, SVG route, wind arrows & POI tooltip renderers; depends on `/js/gpx-geometry.js`)
-19. `/js/info-modals-view.js` (DOM-free Beaufort, rain-models, score-info & tyre-pressure modal HTML renderers)
-20. `/js/prefs-modal-view.js` (DOM-free personal weather limits modal HTML renderer)
-21. `/js/planner-view.js` (DOM-free Smart Ride Planner HTML renderers)
-22. `/js/gpx-modal-view.js` (DOM-free GPX Route Check modal HTML renderers & composition)
-23. `/js/dashboard-view.js` (DOM-free main dashboard HTML/SVG renderers & composition)
-24. `/app.js` (application coordination, state, DOM events, localized explanations & network calls; dynamically imports `/engine.js?v=100` as an ES module)
+1. `/theme.js` (synchronous in `<head>`, prevents theme flash)
+2. `/js/score-penalties.js` (`defer`, pure penalty calculators)
+3. `/js/score-caps.js` (`defer`, pure WMO classifiers & score caps)
+4. `/js/conversions.js` (`type="module"`, shared Beaufort conversion imported by `engine.js`)
+5. `/js/ride-window.js` (`type="module"`, shared timezone/DST window continuity, UTC resolution & ride end-times imported by `engine.js`)
+6. `/js/ride-rain.js` (`type="module"`, shared ride-rain, dryness-threshold, drizzle, dry-hours & window model-uncertainty helpers; imports `/js/ride-window.js` and is imported by `engine.js`)
+7. `/js/weather-extremes.js` (pure temperature, wind & gust extremes)
+8. `/js/asphalt.js` (pure drying capacity, road-surface classification & numeric asphalt metrics)
+9. `/js/gpx-geometry.js` (pure geodesic distance/bearing & Web Mercator projection)
+10. `/js/solar.js` (pure solar position & civil twilight calculations)
+11. `/js/gpx-wind.js` (pure GPX wind- and segment-breakdown calculations)
+12. `/js/gpx-route.js` (pure GPX route metrics, elevation profile, climbs, bbox & wind-bins; depends on `/js/gpx-geometry.js`)
+13. `/js/gpx-surface.js` (pure polyline6 encoding & 250-point `/api/surface` sampling)
+14. `/js/gpx-mud.js` (pure municipal soil coverage, mud anchors & route mud profile; depends on `/js/gpx-geometry.js`)
+15. `/js/gpx-departures.js` (pure 7-day GPX departure candidate evaluation & ranking; depends on `/js/ride-window.js`, `/js/ride-rain.js`, `/js/weather-extremes.js`, `/js/score-caps.js`)
+16. `/js/gpx-elevation.js` (DOM-free GPX elevation SVG renderer)
+17. `/js/gpx-surface-view.js` (DOM-free GPX surface & mud HTML renderers; depends on `/js/gpx-mud.js` via callback)
+18. `/js/gpx-pois-view.js` (DOM-free GPX midpoint POI HTML renderer)
+19. `/js/gpx-map-view.js` (DOM-free GPX map tiles, SVG route, wind arrows & POI tooltip renderers; depends on `/js/gpx-geometry.js`)
+20. `/js/info-modals-view.js` (DOM-free Beaufort, rain-models, score-info & tyre-pressure modal HTML renderers)
+21. `/js/prefs-modal-view.js` (DOM-free personal weather limits modal HTML renderer)
+22. `/js/planner-view.js` (DOM-free Smart Ride Planner HTML renderers)
+23. `/js/gpx-modal-view.js` (DOM-free GPX Route Check modal HTML renderers & composition)
+24. `/js/dashboard-view.js` (DOM-free main dashboard HTML/SVG renderers & composition)
+25. `/app.js` (`defer`, application coordination, state, DOM events, localized explanations & network calls; dynamically imports `/engine.js?v=100` as an ES module)
 
 ### Separation of Calculations, Presentation, and Coordination
 Frontend code is organized into three layers with explicit dependency injection (`tr`, `escapeHtml`, `scoreColor`, etc.) and zero circular dependencies:
 
 ```text
-1. Pure Calculations (13 modules in public/js/)
-   score-penalties, score-caps, ride-window, ride-rain, weather-extremes, asphalt,
+1. Pure Calculations (14 modules in public/js/; conversions, ride-window & ride-rain shared as ES modules with engine.js)
+   score-penalties, score-caps, conversions, ride-window, ride-rain, weather-extremes, asphalt,
    gpx-geometry, solar, gpx-wind, gpx-route, gpx-surface, gpx-mud, gpx-departures
                             ↓
 2. DOM-Free Presentation (9 modules in public/js/)
