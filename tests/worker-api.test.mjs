@@ -427,12 +427,30 @@ wtest("kmi-obs: dichtstbijzijnde station, UTC->Brussel, sortering en opschoning"
   assert.equal(typeof d.distance_km, "number");
   assert.ok(d.distance_km < 1);
   assert.deepEqual(d.hours, [
-    { time: "2026-01-15T11:00", precip_mm: 0, temp_c: null, humidity_pct: null, soil_temp_5cm_c: null },
-    { time: "2026-01-15T10:00", precip_mm: 0.33, temp_c: 4.3, humidity_pct: 92, soil_temp_5cm_c: 3 },
+    { time: "2026-01-15T11:00", time_utc: "2026-01-15T10:00:00Z", precip_mm: 0, temp_c: null, humidity_pct: null, soil_temp_5cm_c: null },
+    { time: "2026-01-15T10:00", time_utc: "2026-01-15T09:00:00Z", precip_mm: 0.33, temp_c: 4.3, humidity_pct: 92, soil_temp_5cm_c: 3 },
   ]);
   const u = decodeURIComponent(calls[0].url);
   assert.match(u, /code=6447 AND timestamp>=/);
   assert.match(u, /typenames=aws:aws_1hour/);
+});
+
+wtest("kmi-obs (7h.3a): wintertijd bewaart time_utc en sorteert 01:00Z vóór 00:00Z ondanks gelijke lokale 02:00", async () => {
+  const features = [
+    { properties: { timestamp: "2026-10-25T00:00:00Z", precip_quantity: 0.4, humidity_rel_shelter_avg: 88 } },
+    { properties: { timestamp: "2026-10-25T01:00:00Z", precip_quantity: 1.6, humidity_rel_shelter_avg: 96 } },
+    { properties: { timestamp: "2026-10-24T23:00:00Z", precip_quantity: 0.0, humidity_rel_shelter_avg: 82 } },
+  ];
+  setup(async () => json({ features }));
+  const d = await (await call("/api/kmi-obs?lat=50.80&lon=4.36")).json();
+  assert.deepEqual(
+    d.hours.map((h) => ({ time: h.time, time_utc: h.time_utc, precip_mm: h.precip_mm })),
+    [
+      { time: "2026-10-25T02:00", time_utc: "2026-10-25T01:00:00Z", precip_mm: 1.6 },
+      { time: "2026-10-25T02:00", time_utc: "2026-10-25T00:00:00Z", precip_mm: 0.4 },
+      { time: "2026-10-25T01:00", time_utc: "2026-10-24T23:00:00Z", precip_mm: 0 },
+    ]
+  );
 });
 
 wtest("kmi-obs: zomertijd gebruikt UTC+2", async () => {

@@ -297,6 +297,7 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   assert.equal(nyEst.slots[0].precip_models.icon,1.8);
 
   // 6. KMI en METAR op het 2e 02:00 winteruur onderscheiden zomer- vs winter-02:00
+  //    (zowel met expliciete time_utc in willekeurige volgorde als via chronologische fallback zonder time_utc)
   const kmiH={precipitation:[0,0,0,0],relative_humidity_2m:[70,70,70,70]};
   e.applyKmiObservations(kmiH,fallTimes,'2026-10-25T02:00',{
     station:'Ukkel',
@@ -308,6 +309,21 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   },'Europe/Brussels',Date.parse('2026-10-25T01:30:00Z'));
   assert.deepEqual(plain(kmiH.precipitation),[0,0.4,1.6,0]);
   assert.deepEqual(plain(kmiH.relative_humidity_2m),[70,70,96,70]);
+
+  // 7h.3a: KMI met expliciete time_utc blijft exact, zelfs als de zomer-02:00 (00:00Z) vóór winter-02:00 (01:00Z) in de lijst staat
+  const kmiUtcH={precipitation:[0,0,0,0],relative_humidity_2m:[70,70,70,70]};
+  const kmiUtcMeta=e.applyKmiObservations(kmiUtcH,fallTimes,'2026-10-25T02:00',{
+    station:'Ukkel',
+    hours:[
+      {time:'2026-10-25T02:00',time_utc:'2026-10-25T00:00:00Z',precip_mm:0.4,humidity_pct:88},
+      {time:'2026-10-25T02:00',time_utc:'2026-10-25T01:00:00Z',precip_mm:1.6,humidity_pct:96},
+      {time:'2026-10-25T01:00',time_utc:'2026-10-24T23:00:00Z',precip_mm:0.0,humidity_pct:82},
+    ],
+  },'Europe/Brussels',Date.parse('2026-10-25T01:30:00Z'));
+  assert.deepEqual(plain(kmiUtcH.precipitation),[0,0.4,1.6,0]);
+  assert.deepEqual(plain(kmiUtcH.relative_humidity_2m),[70,70,96,70]);
+  assert.equal(kmiUtcMeta.precip_1h_mm,1.6,'nieuwste KMI-uur op basis van time_utc is 01:00Z (1.6 mm)');
+  assert.equal(kmiUtcMeta.humidity_pct,96);
 
   const metarH={weather_code:[2,2,2,2],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
   const mMeta=e.applyMetarObservations(metarH,fallTimes,'2026-10-25T02:00',{

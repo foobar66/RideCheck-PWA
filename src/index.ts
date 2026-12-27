@@ -901,6 +901,7 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
       const feats = Array.isArray(data?.features) ? data.features : [];
       const hours: Array<{
         time: string;
+        time_utc: string;
         precip_mm: number | null;
         temp_c: number | null;
         humidity_pct: number | null;
@@ -909,8 +910,11 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
       for (const f of feats) {
         const p = f?.properties;
         if (!p || typeof p.timestamp !== "string") continue;
+        const tsMs = Date.parse(p.timestamp);
+        if (!Number.isFinite(tsMs)) continue;
         const localHour = utcIsoToBrusselsHour(p.timestamp);
         if (!localHour) continue;
+        const timeUtc = new Date(tsMs).toISOString().replace(/\.000Z$/, "Z");
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
         const pr = num(p.precip_quantity);
         const tc = num(p.temp_dry_shelter_avg);
@@ -918,13 +922,14 @@ async function handleKmiObs(url: URL, ctx: WorkerCtx): Promise<Response> {
         const st5 = num(p.temp_soil_avg_5cm);
         hours.push({
           time: localHour,
+          time_utc: timeUtc,
           precip_mm: pr !== null ? roundDec(Math.max(0, pr), 2) : null,
           temp_c: tc !== null ? roundDec(tc, 1) : null,
           humidity_pct: hu !== null ? Math.round(hu) : null,
           soil_temp_5cm_c: st5 !== null ? roundDec(st5, 1) : null,
         });
       }
-      hours.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+      hours.sort((a, b) => Date.parse(b.time_utc) - Date.parse(a.time_utc));
       return {
         response: jsonResponse(
           {

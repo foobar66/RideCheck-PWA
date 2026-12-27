@@ -703,7 +703,8 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw, timeZone = "Europe/
   const nowSlotUtc = resolveNowSlotUtc(nowStr, timeZone, nowMs);
   const curIdx = findExactSlotIndex(times, nowStr, timeZone, nowMs, timesUtc);
 
-  // kmiRaw.hours is newest-first; disambiguate chronologically (oldest-first) so repeated fall-back hours stay distinct.
+  // Prefer explicit `time_utc` from KMI WFS when present (exact across fall-back DST);
+  // keep chronological local-time disambiguation as fallback for older cached payloads.
   const chronoTimes = [];
   for (let i = kmiRaw.hours.length - 1; i >= 0; i--) {
     chronoTimes.push(kmiRaw.hours[i]?.time || "");
@@ -715,12 +716,29 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw, timeZone = "Europe/
   const refNowMs = nowSlotUtc !== null ? nowSlotUtc : Date.parse(nowStr);
   let sum24 = 0;
   let sum48 = 0;
+  let latest = kmiRaw.hours[0];
   let latestUtc = null;
+  let latestExactMs = -Infinity;
+  let anyExplicitUtc = false;
   for (let i = 0; i < kmiRaw.hours.length; i++) {
     const h = kmiRaw.hours[i];
     if (!h || typeof h.time !== "string") continue;
-    const hUtc = chronoUtc[kmiRaw.hours.length - 1 - i];
-    if (i === 0) latestUtc = hUtc;
+    const explicitMs = typeof h.time_utc === "string" ? Date.parse(h.time_utc) : NaN;
+    const hasExplicitUtc = Number.isFinite(explicitMs);
+    const hUtc = hasExplicitUtc
+      ? Math.floor(explicitMs / 3600000) * 3600000
+      : chronoUtc[kmiRaw.hours.length - 1 - i];
+    if (hasExplicitUtc) {
+      anyExplicitUtc = true;
+      if (explicitMs > latestExactMs) {
+        latestExactMs = explicitMs;
+        latest = h;
+        latestUtc = hUtc;
+      }
+    } else if (!anyExplicitUtc && i === 0) {
+      latest = h;
+      latestUtc = hUtc;
+    }
     if (hUtc !== null && !byUtc.has(hUtc)) byUtc.set(hUtc, h);
     if (!byTime.has(h.time)) byTime.set(h.time, h);
     if (typeof h.precip_mm === "number" && Number.isFinite(h.precip_mm)) {
@@ -735,7 +753,6 @@ function applyKmiObservations(hourly, times, nowStr, kmiRaw, timeZone = "Europe/
       }
     }
   }
-  const latest = kmiRaw.hours[0];
   const precipArr = Array.isArray(hourly.precipitation) ? hourly.precipitation.slice() : [];
   const humArr = Array.isArray(hourly.relative_humidity_2m) ? hourly.relative_humidity_2m.slice() : [];
   let appliedHours = 0;
