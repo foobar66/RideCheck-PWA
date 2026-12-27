@@ -11,6 +11,8 @@ const request = (path, fetch, init) => worker.fetch(
 test("pages suppress referrers by default and OpenStreetMap tiles opt in to origin sharing", () => {
   const headers = read("../public/_headers");
   assert.match(headers, /^  Referrer-Policy: no-referrer$/m);
+  assert.match(headers, /^  Cross-Origin-Opener-Policy: same-origin$/m);
+  assert.match(headers, /^  Cross-Origin-Resource-Policy: same-origin$/m);
   const mapView = read("../public/js/gpx-map-view.js");
   assert.match(mapView, /tilesHtml.*<img [^>]*referrerpolicy="strict-origin-when-cross-origin"/);
 });
