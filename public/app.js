@@ -5964,12 +5964,6 @@
          let gpxMudState = { key: null, loading: false, anchors: null, hourlyList: null, error: false, fetchedAt: 0 };
 
          // buildGpxMudAnchors() en computeGpxMudProfile() staan in public/js/gpx-mud.js.
-         function computeLocalMudScoreAtIdx(h, idx, soilFactor, soilType = "zandleem") {
-           if (!engineMod?.computeMudAtIndex) return null;
-           const m = engineMod.computeMudAtIndex(h, idx, soilFactor, soilType);
-           return { score: m.score, color: m.color, rain72h: m.rain_72h_mm, frozen: Boolean(m.frozen && m.score >= 35), thawMud: Boolean(m.thaw_mud) };
-         }
-
          function renderGpxMudProfileHtml(startTimeIso, estHours) {
            if (!gpxData || gpxMudState.key !== gpxData.surfacePts) return "";
            if (gpxMudState.loading) {

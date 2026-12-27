@@ -2,34 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { computeMudAtIndex } from "../public/engine.js";
 import { loadFrontendScripts } from "./_helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicIndexPath = path.resolve(__dirname, "../public/index.html");
 const privateIndexPath = path.resolve(__dirname, "../../index.html");
 
-function loadPrivateMudFn() {
-  if (!fs.existsSync(privateIndexPath)) return null;
-  const src = loadFrontendScripts(privateIndexPath).join("\n").replace(/\r\n/g, "\n");
-  const delegated = src.match(
-    /function computeLocalMudScoreAtIdx\([\s\S]*?engineMod\?\.computeMudAtIndex[\s\S]*?\n\s*\}/
-  );
-  if (delegated) {
-    return new Function("engineMod", `return ${delegated[0]}`)({ computeMudAtIndex });
+function extractFn(src, name) {
+  const m = new RegExp(`function\\s+${name}\\s*\\(`).exec(src);
+  if (!m) throw new Error(`Function not found: ${name}`);
+  let i = src.indexOf("{", src.indexOf(")", m.index));
+  let depth = 0;
+  let j = i;
+  for (; j < src.length; j++) {
+    if (src[j] === "{") depth++;
+    else if (src[j] === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
   }
-  const match = src.match(
-    /function computeLocalMudScoreAtIdx\([\s\S]*?\n\s*return \{ score, color, rain72h, frozen, thawMud \};\n\s*\}/
-  );
-  if (!match) {
-    throw new Error(`computeLocalMudScoreAtIdx not found in ${privateIndexPath}`);
-  }
-  return new Function(`return ${match[0]}`)();
+  return src.slice(m.index, j + 1);
+}
+
+function loadMudProfileFn(indexPath) {
+  if (!fs.existsSync(indexPath)) return null;
+  const src = loadFrontendScripts(indexPath).join("\n").replace(/\r\n/g, "\n");
+  const ctx = vm.createContext({ Math, Array, Boolean });
+  vm.runInContext(`${extractFn(src, "computeGpxMudProfile")}\nglobalThis.computeGpxMudProfile = computeGpxMudProfile;`, ctx);
+  return ctx.computeGpxMudProfile;
 }
 
 function makeHourly(overrides = {}) {
   const n = 200;
+  const startMs = Date.UTC(2026, 5, 1, 0, 0);
+  const time = Array.from({ length: n }, (_, i) => new Date(startMs + i * 3600000).toISOString().slice(0, 16));
   const h = {
+    time,
     precipitation: Array(n).fill(0),
     et0_fao_evapotranspiration: Array(n).fill(0.05),
     soil_moisture_0_to_1cm: Array(n).fill(0.25),
@@ -140,7 +151,8 @@ const SCENARIOS = [
   },
 ];
 
-const computePrivateJs = loadPrivateMudFn();
+const publicMudProfileFn = loadMudProfileFn(publicIndexPath);
+const privateMudProfileFn = loadMudProfileFn(privateIndexPath);
 
 for (const sc of SCENARIOS) {
   test(`Mud model regression & parity: ${sc.name}`, () => {
@@ -154,15 +166,30 @@ for (const sc of SCENARIOS) {
 
     assert.deepEqual(pubNorm, sc.expected, `engine.js mismatch for ${sc.name}`);
 
-    if (computePrivateJs) {
-      const priv = computePrivateJs(sc.h, IDX, sc.soilFactor);
-      const privNorm = {
-        score: priv.score,
-        color: priv.color,
-        frozen: Boolean(priv.frozen),
-        thawMud: Boolean(priv.thawMud),
+    // Productiepad via computeGpxMudProfile(): bij 2 ankers, estHours=4 en baseIdx=IDX-1 geldt voor k=0:
+    // hourOffset = round((0.5/2)*4) = 1 -> passIdx = IDX.
+    const anchors = [
+      { kmStart: 0, kmEnd: 10, lat: 50.93, lon: 4.37, soilType: sc.soilType, soilFactor: sc.soilFactor, muniName: "Test" },
+      { kmStart: 10, kmEnd: 20, lat: 50.94, lon: 4.38, soilType: sc.soilType, soilFactor: sc.soilFactor, muniName: "Test" },
+    ];
+    const hourlyList = [{ hourly: sc.h }, { hourly: sc.h }];
+    const startIso = sc.h.time[IDX - 1];
+
+    for (const [label, fn] of [
+      ["public index.html", publicMudProfileFn],
+      ["private index.html", privateMudProfileFn],
+    ]) {
+      if (!fn) continue;
+      const prof = fn(anchors, hourlyList, startIso, 4, computeMudAtIndex);
+      assert.ok(prof && prof.segResults.length === 2, `${label} produced no mud profile for ${sc.name}`);
+      const seg = prof.segResults[0];
+      const norm = {
+        score: seg.score,
+        color: seg.color,
+        frozen: Boolean(seg.frozen),
+        thawMud: Boolean(seg.thawMud),
       };
-      assert.deepEqual(privNorm, pubNorm, `private index.html mismatch vs engine.js for ${sc.name}`);
+      assert.deepEqual(norm, pubNorm, `${label} computeGpxMudProfile mismatch vs engine.js for ${sc.name}`);
     }
   });
 }
