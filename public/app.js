@@ -5592,26 +5592,6 @@
            }
 
            const kmhU = isEn() ? "km/h" : "km/u";
-           const fmtSegKm = (m) => { const v = m / 1000; return Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1); };
-           const quarterRows = wb.quarters.map((q, qi) => {
-             const km0 = fmtSegKm(q.startM);
-             const km1 = fmtSegKm(q.endM);
-             const feel = getGpxQuarterFeel(q).text;
-             const segTempTxt = q.tempC !== null ? `${Math.round(q.tempC)}°C` : "—";
-             const hasRain = typeof q.rainMmH === "number" && Number.isFinite(q.rainMmH);
-             const segWIcon = hasRain && q.rainMmH >= 0.5 ? "🌧️" : hasRain && q.rainMmH >= 0.1 ? "🌦️" : escapeHtml(q.icon || weather.icon || "☁️");
-             const segRainTxt = !hasRain ? ` <span style="color:#9ca3af;" title="${tr("Neerslag onbekend", "Rain unknown")}">🌧️?</span>` : q.rainMmH >= 0.1 ? ` <span style="color:#38bdf8;">${q.rainMmH.toFixed(1)} mm</span>` : "";
-             return `<tr data-gpx-seg-idx="${qi}" style="cursor:pointer;">
-               <td><strong>S${qi + 1}</strong> (${km0}–${km1})</td>
-               <td title="${q.windSpd !== null ? `${q.windSpd} ${kmhU}` : ""}" style="white-space:nowrap;">${q.hasWind ? `${trCompass(q.windComp)} ${q.windBft} Bft` : "—"}</td>
-               <td style="white-space:nowrap;">${q.hasWind || q.tempC !== null || hasRain ? `${segWIcon} ${segTempTxt}${segRainTxt}` : "—"}</td>
-               <td style="color:#fca5a5;">${(q.head / 1000).toFixed(1)} km</td>
-               <td style="color:#fde68a;">${(q.cross / 1000).toFixed(1)} km</td>
-               <td style="color:#86efac;">${(q.tail / 1000).toFixed(1)} km</td>
-               <td>${gpxData.hasElev ? `+${Math.round(q.gain)} m` : "—"}</td>
-               <td>${feel}</td>
-             </tr>`;
-           }).join("");
 
            const climbsHtml = gpxData.climbs.length
                             ? `<p class="gpx-note" style="font-size:0.86rem;color:var(--text-muted);">⛰️ ${tr("Steilste klimmetjes", "Steepest climbs")}: ${gpxData.climbs.slice(0, 4).map(c => `km ${c.km.toFixed(1)} (${c.grad.toFixed(1)}%, +${Math.round(c.gain)} m)`).join(" · ")}</p>`
@@ -5731,43 +5711,10 @@
            <div class="gpx-bottom-grid">
            ${surfaceHtml}
 
-           <div class="gpx-section">
-           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.6rem;margin-bottom:0.55rem;">
-           <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhU} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhU})</div>
-           <div style="display:inline-flex;align-items:center;gap:0.28rem;" aria-label="${tr("Segmentlengte", "Segment length")}">
-           ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
-           </div>
-           </div>
-           ${wb.hasWindCoverage ? `
-                 <div class="gpx-wind-bar">
-                   <div style="width:${wb.headPct}%;background:#f87171;" title="${tr("Tegenwind", "Headwind")} ${wb.headPct}%"></div>
-                   <div style="width:${wb.crossPct}%;background:#fbbf24;" title="${tr("Zijwind", "Crosswind")} ${wb.crossPct}%"></div>
-                   <div style="width:${wb.tailPct}%;background:#4ade80;" title="${tr("Rugwind", "Tailwind")} ${wb.tailPct}%"></div>
-                 </div>
-                 <div class="gpx-wind-legend">
-                   <span>🔴 ${tr("Tegenwind", "Headwind")}: <strong>${wb.headKm.toFixed(1)} km (${wb.headPct}% · ${wb.headBft ?? avgBft} Bft)</strong></span>
-                   <span>🟡 ${tr("Zijwind", "Crosswind")}: <strong>${wb.crossKm.toFixed(1)} km (${wb.crossPct}% · ${wb.crossBft ?? avgBft} Bft)</strong></span>
-                   <span>🟢 ${tr("Rugwind", "Tailwind")}: <strong>${wb.tailKm.toFixed(1)} km (${wb.tailPct}% · ${wb.tailBft ?? avgBft} Bft)</strong></span>
-                   ${wb.unknownKm >= 0.5 ? `<span>⚪ ${tr("Onbekend", "Unknown")}: <strong>${wb.unknownKm.toFixed(1)} km</strong></span>` : ""}
-                 </div>` : `<p class="gpx-note" style="margin-top:0;">${tr("❓ Geen windvoorspelling beschikbaar voor deze route", "❓ No wind forecast available for this route")}</p>`}
-           <div style="overflow-x:auto;">
-           <table class="gpx-table">
-           <thead>
-           <tr>
-           <th>${tr("Segment (km)", "Segment (km)")}</th>
-           <th>${tr("Wind", "Wind")}</th>
-           <th>${tr("Weer", "Weather")}</th>
-           <th>${tr("Tegen", "Head")}</th>
-           <th>${tr("Zij", "Cross")}</th>
-           <th>${tr("Rug", "Tail")}</th>
-           <th>${tr("Hm", "Elev")}</th>
-           <th>${tr("Gevoel", "Feel")}</th>
-           </tr>
-           </thead>
-           <tbody>${quarterRows}</tbody>
-           </table>
-           </div>
-           </div>
+           ${renderGpxWindAnalysisHtml(
+             { wb, avgWindComp, avgWindSpd, avgBft, maxGusts, gpxSegStepKm, hasElev: gpxData.hasElev, defaultWeatherIcon: weather.icon, kmhUnit: kmhU },
+             { tr, trCompass, getQuarterFeel: getGpxQuarterFeel, escapeHtml }
+           )}
 
            <div class="gpx-section">
            <div class="gpx-section-title">⏱️ ${tr("Timing, Temperatuur & Kledij", "Timing, Temp & Gear")}</div>

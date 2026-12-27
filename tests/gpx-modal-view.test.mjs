@@ -324,7 +324,7 @@ test("GPX-hoofdmodal (10h.2): klik op vertrekoptie werkt gpxSlotIdx en gpxStartT
     };
 
     renderGpxModal();
-    assertBtnCount: depBtns.length;
+    if (!depBtns.length) throw new Error("Geen vertrekoptieknoppen gevonden vóór klik");
     const targetBtn = depBtns.find(b => Number(b.dataset.gpxDepIdx) !== gpxSlotIdx) || depBtns[0];
     const targetIdx = Number(targetBtn.dataset.gpxDepIdx);
     targetBtn.click();
@@ -335,4 +335,152 @@ test("GPX-hoofdmodal (10h.2): klik op vertrekoptie werkt gpxSlotIdx en gpxStartT
   assert.ok(res.btnCount >= 1, "Minstens één vertrekoptieknop verwacht");
   assert.equal(res.gpxSlotIdx, res.targetIdx);
   assert.equal(res.gpxStartTime, loc.slots[res.targetIdx].time);
+});
+
+test("GPX-hoofdmodal (10h.3): renderGpxWindAnalysisHtml, verdelingsbalk, Beaufort-fallbacks, 0.5 km-grens en segmentrijen", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, trCompass: (c) => c, getQuarterFeel: getGpxQuarterFeel, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, trCompass: (c) => c, getQuarterFeel: getGpxQuarterFeel, escapeHtml };
+
+    const quarters = [
+      { startM: 0, endM: 5000, hasWind: true, windComp: "ZW", windBft: 3, windSpd: 18, tempC: 17.6, rainMmH: 0.09, icon: "☀️", head: 2100, cross: 1500, tail: 1400, gain: 45 },
+      { startM: 5000, endM: 10200, hasWind: true, windComp: "W", windBft: 4, windSpd: 24, tempC: 16.0, rainMmH: 0.1, icon: "☁️", head: 3000, cross: 1200, tail: 1000, gain: 80 },
+      { startM: 10200, endM: 15000, hasWind: true, windComp: "NW", windBft: 4, windSpd: 26, tempC: null, rainMmH: 0.5, icon: "☁️", head: 1000, cross: 1000, tail: 2800, gain: 20 },
+      { startM: 15000, endM: 20000, hasWind: false, windComp: "", windBft: null, windSpd: null, tempC: null, rainMmH: null, icon: null, head: 0, cross: 0, tail: 0, gain: 10 }
+    ];
+
+    const wbUnder = { hasWindCoverage: true, headPct: 40, crossPct: 25, tailPct: 35, headKm: 6.1, crossKm: 3.7, tailKm: 5.2, headBft: null, crossBft: 4, tailBft: undefined, unknownKm: 0.49, quarters };
+    const wbExact = { ...wbUnder, unknownKm: 0.5 };
+    const wbNoCov = { hasWindCoverage: false, headPct: 0, crossPct: 0, tailPct: 0, headKm: 0, crossKm: 0, tailKm: 0, unknownKm: 20, quarters };
+
+    const htmlUnderNl = renderGpxWindAnalysisHtml(
+      { wb: wbUnder, avgWindComp: "ZW", avgWindSpd: 20.4, avgBft: 3, maxGusts: 36.6, gpxSegStepKm: 5, hasElev: true, defaultWeatherIcon: "⛅", kmhUnit: "km/u" },
+      depsNl
+    );
+    const htmlExactEn = renderGpxWindAnalysisHtml(
+      { wb: wbExact, avgWindComp: "SW", avgWindSpd: 20.4, avgBft: 3, maxGusts: 36.6, gpxSegStepKm: 10, hasElev: false, defaultWeatherIcon: "⛅", kmhUnit: "km/h" },
+      depsEn
+    );
+    const htmlNoCovNl = renderGpxWindAnalysisHtml(
+      { wb: wbNoCov, avgWindComp: "N", avgWindSpd: 0, avgBft: 0, maxGusts: 0, gpxSegStepKm: 20, hasElev: true, defaultWeatherIcon: "☁️", kmhUnit: "km/u" },
+      depsNl
+    );
+
+    ({ htmlUnderNl, htmlExactEn, htmlNoCovNl });
+  `);
+
+  // Segmentlengteknoppen 5/10/20 km en actieve status
+  assert.ok(res.htmlUnderNl.includes('class="planner-pill active" data-gpx-segstep="5"'));
+  assert.ok(res.htmlExactEn.includes('class="planner-pill active" data-gpx-segstep="10"'));
+  assert.ok(res.htmlNoCovNl.includes('class="planner-pill active" data-gpx-segstep="20"'));
+
+  // Beaufort-fallbacks (headBft null -> avgBft 3, crossBft 4, tailBft undefined -> avgBft 3)
+  assert.ok(res.htmlUnderNl.includes("40% · 3 Bft"));
+  assert.ok(res.htmlUnderNl.includes("25% · 4 Bft"));
+  assert.ok(res.htmlUnderNl.includes("35% · 3 Bft"));
+
+  // unknownKm grens 0.5 km: < 0.5 verborgen, >= 0.5 getoond
+  assert.ok(!res.htmlUnderNl.includes("Onbekend"));
+  assert.ok(res.htmlExactEn.includes("⚪ Unknown: <strong>0.5 km</strong>"));
+
+  // Neerslaggrenzen 0.1 en 0.5 mm/u + ontbrekende waarden + hasElev false
+  assert.ok(res.htmlUnderNl.includes("☀️ 18°C</td>")); // 0.09 < 0.1 -> origineel icoon, geen mm
+  assert.ok(res.htmlUnderNl.includes('🌦️ 16°C <span style="color:#38bdf8;">0.1 mm</span>'));
+  assert.ok(res.htmlUnderNl.includes('🌧️ — <span style="color:#38bdf8;">0.5 mm</span>'));
+  assert.ok(res.htmlUnderNl.includes('data-gpx-seg-idx="3"'));
+  assert.ok(res.htmlUnderNl.includes('<td>+45 m</td>'));
+  assert.ok(res.htmlExactEn.includes('<td>—</td>'));
+
+  // Ontbrekende winddekking behoudt de volledige segmenttabel
+  assert.ok(res.htmlNoCovNl.includes("❓ Geen windvoorspelling beschikbaar voor deze route"));
+  assert.ok(!res.htmlNoCovNl.includes("gpx-wind-bar"));
+  assert.ok(res.htmlNoCovNl.includes('<table class="gpx-table">'));
+  assert.ok(res.htmlNoCovNl.includes('data-gpx-seg-idx="0"'));
+});
+
+test("GPX-hoofdmodal (10h.3): klik op segmentlengte en hover op segmentrij werken samen met hoogteprofiel en kaart", () => {
+  const app = loadAppRuntime();
+  installPayload(app, makePayload());
+
+  const res = app.run(`
+    gpxData = buildGpxFromPoints([
+      { lat: 50.934, lon: 4.372, ele: 40, ts: null, newSeg: true, segIdx: 0 },
+      { lat: 51.02, lon: 4.39, ele: 70, ts: null, newSeg: false, segIdx: 0 },
+      { lat: 51.12, lon: 4.41, ele: 55, ts: null, newSeg: false, segIdx: 0 }
+    ], "Windtest", "wind.gpx");
+    gpxBike = "road";
+    gpxSegStepKm = 10;
+    gpxSlotIdx = 0;
+    gpxStartTime = null;
+    ensureGpxSurface = () => {};
+    ensureGpxMudProfile = () => {};
+
+    const bodyEl = document.getElementById("gpxModalBody");
+    let stepBtns = [];
+    let segRows = [];
+    let lastHtml = null;
+    const rebuild = () => {
+      if (bodyEl.innerHTML === lastHtml) return;
+      lastHtml = bodyEl.innerHTML;
+      stepBtns = [];
+      segRows = [];
+      let m;
+      const reStep = /data-gpx-segstep="(\\d+)"/g;
+      while ((m = reStep.exec(bodyEl.innerHTML))) {
+        const val = m[1];
+        const handlers = {};
+        stepBtns.push({
+          dataset: { gpxSegstep: val },
+          addEventListener(ev, fn) { (handlers[ev] ||= []).push(fn); },
+          trigger(ev) { (handlers[ev] || []).forEach(fn => fn()); }
+        });
+      }
+      const reRow = /data-gpx-seg-idx="(\\d+)"/g;
+      while ((m = reRow.exec(bodyEl.innerHTML))) {
+        const val = m[1];
+        const handlers = {};
+        segRows.push({
+          dataset: { gpxSegIdx: val },
+          addEventListener(ev, fn) { (handlers[ev] ||= []).push(fn); },
+          trigger(ev) { (handlers[ev] || []).forEach(fn => fn()); }
+        });
+      }
+    };
+    bodyEl.querySelectorAll = (sel) => {
+      rebuild();
+      if (sel === "[data-gpx-segstep]") return stepBtns;
+      if (sel === "tr[data-gpx-seg-idx]") return segRows;
+      return [];
+    };
+
+    const mapAttrs = {};
+    const mapDot = document.getElementById("gpxHoverMapDot");
+    mapDot.setAttribute = (k, v) => { mapAttrs[k] = v; };
+    const readout = document.getElementById("gpxElevReadout");
+    readout.dataset.default = "standaard";
+    requestAnimationFrame = (fn) => { fn(); return 1; };
+
+    renderGpxModal();
+    const rowsAt10 = segRows.length;
+
+    // Hover op eerste segmentrij -> werkt hoogteprofiel-readout en kaartstip bij
+    segRows[0].trigger("mouseenter");
+    const hoverReadout = readout.innerHTML;
+    const hoverTransform = mapAttrs.transform || "";
+    segRows[0].trigger("mouseleave");
+    const clearedReadout = readout.textContent;
+
+    // Klik op 5 km segmentlengte -> herberekent meer segmentrijen
+    stepBtns.find(b => b.dataset.gpxSegstep === "5").trigger("click");
+    const stepAfterClick = gpxSegStepKm;
+    const rowsAt5 = segRows.length;
+
+    ({ rowsAt10, rowsAt5, stepAfterClick, hoverReadout, hoverTransform, clearedReadout });
+  `);
+
+  assert.equal(res.stepAfterClick, 5);
+  assert.ok(res.rowsAt5 > res.rowsAt10, "5 km segmenten moeten meer rijen opleveren dan 10 km");
+  assert.ok(res.hoverReadout.includes("km "), "Hover op segmentrij moet hoogteprofiel-readout bijwerken");
+  assert.ok(res.hoverTransform.startsWith("translate("), "Hover op segmentrij moet kaartstip positioneren");
+  assert.equal(res.clearedReadout, "standaard");
 });
