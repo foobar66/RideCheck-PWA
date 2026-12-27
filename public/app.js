@@ -354,12 +354,43 @@
        return (Math.round((Math.atan2(sumSin, sumCos) * 180) / Math.PI) + 360) % 360;
      }
 
+     function parseSlotTimeParts(slot) {
+       const t = slot?.time;
+       if (typeof t !== "string" || t.length < 16) return null;
+       const y = Number(t.slice(0, 4));
+       const mo = Number(t.slice(5, 7));
+       const d = Number(t.slice(8, 10));
+       const hh = Number(t.slice(11, 13));
+       const mm = Number(t.slice(14, 16));
+       if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+       return { ts: Date.UTC(y, mo - 1, d, hh, mm), hh };
+     }
+
+     function isNextHourlySlot(prev, next) {
+       const p = parseSlotTimeParts(prev);
+       const n = parseSlotTimeParts(next);
+       if (!p || !n) return false;
+       const diff = n.ts - p.ts;
+       const isDstSpring = p.hh === 1 && n.hh === 3 && diff === 7200000;
+       const isDstFall = p.hh === 2 && n.hh === 2 && diff === 0;
+       return diff === 3600000 || isDstSpring || isDstFall;
+     }
+
      // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..startIdx+hours) gebruikt `startIdx+1..startIdx+hours`.
      function getRideRainSlots(loc, startIdx, hours) {
        const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+       const expectedHours = Math.max(0, Number(hours) || 0);
        const out = [];
-       for (let k = 1; k <= hours; k++) {
-         out.push(slots[startIdx + k] || null);
+       let prev = slots[startIdx] || null;
+       for (let k = 1; k <= expectedHours; k++) {
+         const cand = slots[startIdx + k] || null;
+         if (prev && cand && isNextHourlySlot(prev, cand)) {
+           out.push(cand);
+           prev = cand;
+         } else {
+           out.push(null);
+           prev = null;
+         }
        }
        return out;
      }
@@ -926,26 +957,9 @@
      function hasContiguousWindow(slots, startIdx, hours) {
        if (!Array.isArray(slots) || !Number.isInteger(startIdx) || !Number.isInteger(hours)) return false;
        if (startIdx < 0 || hours < 1 || startIdx + hours > slots.length) return false;
-       let prevTs = null;
-       let prevHh = null;
-       for (let i = startIdx; i < startIdx + hours; i++) {
-         const t = slots[i]?.time;
-         if (typeof t !== "string" || t.length < 16) return false;
-         const y = Number(t.slice(0, 4));
-         const mo = Number(t.slice(5, 7));
-         const d = Number(t.slice(8, 10));
-         const hh = Number(t.slice(11, 13));
-         const mm = Number(t.slice(14, 16));
-         if (!Number.isFinite(y) || !Number.isFinite(mo) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) return false;
-         const ts = Date.UTC(y, mo - 1, d, hh, mm);
-         if (prevTs !== null) {
-           const diff = ts - prevTs;
-           const isDstSpring = prevHh === 1 && hh === 3 && diff === 7200000;
-           const isDstFall = prevHh === 2 && hh === 2 && diff === 0;
-           if (diff !== 3600000 && !isDstSpring && !isDstFall) return false;
-         }
-         prevTs = ts;
-         prevHh = hh;
+       if (!parseSlotTimeParts(slots[startIdx])) return false;
+       for (let i = startIdx + 1; i < startIdx + hours; i++) {
+         if (!isNextHourlySlot(slots[i - 1], slots[i])) return false;
        }
        return true;
      }
@@ -2069,11 +2083,14 @@
      }
 
      function computeModelUncertaintyPenalty(loc, startIdx, hours, rainTotal) {
+       const slots = Array.isArray(loc?.slots) ? loc.slots : [];
        const checkStart = Math.max(0, startIdx);
-       const checkEnd = Math.min(loc.slots.length - 1, startIdx + hours);
+       const endIdx = startIdx + hours;
+       const includeTail = endIdx < slots.length && endIdx > checkStart && isNextHourlySlot(slots[endIdx - 1], slots[endIdx]);
+       const checkEnd = Math.min(slots.length - 1, includeTail ? endIdx : endIdx - 1);
        let maxWetModels = 0;
        for (let i = checkStart; i <= checkEnd; i++) {
-         const pm = loc.slots[i]?.precip_models;
+         const pm = slots[i]?.precip_models;
          if (!pm || typeof pm !== "object") continue;
          let cnt = 0;
          for (const [k, v] of Object.entries(pm)) {

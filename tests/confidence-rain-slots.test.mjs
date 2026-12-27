@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadAppRuntime, installPayload, setupGpx } from "./_ridecheck-runtime-regression.mjs";
+import { loadEngine } from "./engine.mjs";
 
 function setModelRain(slot, values) {
   slot.precip_models = { ...values };
@@ -1167,4 +1168,84 @@ test("getRideScoreInputs centralizes shared score inputs across valid, interrupt
   assert.equal(onFreeze.score, 35);
   assert.equal(offFreeze.rows[offFreeze.rows.length - 1][1], "max 35");
   assert.equal(onFreeze.rows[onFreeze.rows.length - 1][1], "max 35");
+});
+
+test("step 7f: isNextHourlySlot guards tail rain slot against gaps while supporting midnight and DST across app.js and engine.js", () => {
+  const app = loadAppRuntime();
+  const engine = loadEngine();
+  const loc = installPayload(app);
+
+  const mkSlot = (time, precipMm, precipModels = null) => ({
+    time,
+    temp_c: 18,
+    apparent_c: 18,
+    humidity_pct: 55,
+    precip_mm: precipMm,
+    precip_models: precipModels,
+    solar_wm2: 400,
+    visibility_m: 10000,
+    weather: { code: 1, icon: "🌤️", text: "Licht bewolkt" },
+    wind: { speed_kmh: 10, gusts_kmh: 15, from_deg: 220, bft: 2 },
+    mud: { score: 0, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, frozen: false },
+  });
+
+  const dailySun = {
+    "2026-06-15": { sunrise: "06:00", sunset: "21:30" },
+    "2026-03-29": { sunrise: "07:00", sunset: "20:00" },
+    "2026-10-25": { sunrise: "07:30", sunset: "17:30" },
+  };
+  loc.daily_sun = dailySun;
+  loc.sunrise = "06:00";
+  loc.sunset = "21:30";
+  loc.daily_forecast = [];
+
+  const cases = [
+    ["11 -> 12 -> 13 (complete)", ["2026-06-15T11:00", "2026-06-15T12:00", "2026-06-15T13:00"], true],
+    ["11 -> 12 -> 14 (missing 13:00 tail)", ["2026-06-15T11:00", "2026-06-15T12:00", "2026-06-15T14:00"], false],
+    ["11 -> 12 -> null (missing tail)", ["2026-06-15T11:00", "2026-06-15T12:00"], false],
+    ["23 -> 00 -> 01 (midnight)", ["2026-06-15T23:00", "2026-06-16T00:00", "2026-06-16T01:00"], true],
+    ["00 -> 01 -> 03 (DST spring)", ["2026-03-29T00:00", "2026-03-29T01:00", "2026-03-29T03:00"], true],
+    ["01 -> 02 -> 02 (DST fall)", ["2026-10-25T01:00", "2026-10-25T02:00", "2026-10-25T02:00"], true],
+  ];
+
+  for (const [label, times, expComplete] of cases) {
+    loc.slots = times.map(t => mkSlot(t, 0));
+    const rain = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+    assert.equal(rain.complete, expComplete, `${label}: rain.complete`);
+    assert.equal(rain.isDry, expComplete, `${label}: rain.isDry (no dryness bonus when incomplete)`);
+    const feOff = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2).score");
+    const feOn = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2).score");
+    const enOff = engine.computeWindowOffroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30");
+    const enOn = engine.computeWindowOnroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30", new Map());
+    assert.equal(feOff, enOff, `${label}: Offroad parity app.js vs engine.js`);
+    assert.equal(feOn, enOn, `${label}: Onroad parity app.js vs engine.js`);
+  }
+
+  // Gap case (11 -> 12 -> 14): preserves known 0.10 mm rain on 12:00, ignores 5.0 mm + wet models on 14:00, applies -15 missingPrecip, and gives NO dryness bonus
+  loc.slots = [
+    mkSlot("2026-06-15T11:00", 0),
+    mkSlot("2026-06-15T12:00", 0.10),
+    mkSlot("2026-06-15T14:00", 5.0, { ecmwf: 5.0, knmi: 5.0 }),
+  ];
+  const gapRain = app.run("getRideRainSummary(appData.locations.grimbergen, 0, 2)");
+  assert.equal(gapRain.complete, false);
+  assert.ok(Math.abs(gapRain.total - 0.10) < 1e-12, "known 0.10 mm rain preserved");
+  assert.equal(gapRain.isDry, false, "no dryness bonus when tail slot is missing/gapped");
+  const gapOff = app.run("computeOffroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  const gapOn = app.run("computeOnroadScoreDetails(appData.locations.grimbergen, 0, 2)");
+  // Offroad: 100 - 1 (round(0.10*12)) - 15 (missingPrecip) = 84
+  // Onroad: 100 - 32 (wet asphalt pNow=0.10 on 12:00) - 1 (round(0.10*14)) - 15 (missingPrecip) = 52
+  assert.equal(gapOff.score, 84);
+  assert.equal(gapOn.score, 52);
+  assert.ok(gapOff.rows.some(r => r[0].includes("neerslagdata") && r[1] === "−15"));
+  assert.ok(gapOn.rows.some(r => r[0].includes("neerslagdata") && r[1] === "−15"));
+  assert.equal(engine.computeWindowOffroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30"), 84);
+  assert.equal(engine.computeWindowOnroadScore(loc.slots, 0, 2, dailySun, "06:00", "21:30", new Map()), 52);
+
+  // Planner ranking must NOT give +10 dryness bonus to incomplete gap window over an equally-scoring complete dry window
+  const ranked = app.run(`rankRideCandidates([
+    { score: 80, rainComplete: false, rainTotal: 0.10, isDry: false, startIdx: 0 },
+    { score: 75, rainComplete: true, rainTotal: 0.0, isDry: true, startIdx: 1 }
+  ])`);
+  assert.equal(ranked[0].startIdx, 1, "complete dry window (+10 bonus -> 85) beats incomplete gapped window (no bonus -> 80)");
 });

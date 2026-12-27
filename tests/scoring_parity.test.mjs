@@ -49,6 +49,8 @@ function loadFrontendHarness(htmlPath) {
     ${[
       "scoreLabel",
       "hmToMinutes",
+      "parseSlotTimeParts",
+      "isNextHourlySlot",
       "hasContiguousWindow",
       "computeAsphaltDrying",
       "classifyAsphalt",
@@ -132,6 +134,8 @@ vm.runInContext(
     "countWetModels",
     "computeOnroadScore",
     "slotAsphaltPenalty",
+    "parseSlotTimeParts",
+    "isNextHourlySlot",
     "hasContiguousWindow",
     "slotWindowDark",
     "computeWindowOffroadScore",
@@ -139,7 +143,7 @@ vm.runInContext(
   ]
     .map((n) => extractFn(engineSrc, n))
     .join("\n")}
-  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
+  globalThis.__en = { roundRainMm, isWetRainMm, computeOnroadScore, slotAsphaltPenalty, isNextHourlySlot, hasContiguousWindow, slotWindowDark, computeWindowOffroadScore, computeWindowOnroadScore };
 `,
   enCtx
 );
