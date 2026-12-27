@@ -110,6 +110,7 @@ function loadFrontendHarness(htmlPath) {
       getRideRainSlots,
       getRideEndTime,
       isWindowDark,
+      computeAsphaltMetrics,
       computeAsphaltStatus,
       computeOffroadRideScore,
       computeOnroadRideScore,
@@ -706,5 +707,84 @@ for (const target of targets) {
     assert.equal(fe.getRideRainSlots({ slots: winStart, timezone: "Europe/Brussels" }, 0, 1)[0]?.time, "2026-10-25T03:00");
     // Standalone isNextHourlySlot stays true without sequence context
     assert.equal(en.isNextHourlySlot(mk("2026-10-25T02:00"), mk("2026-10-25T03:00"), "Europe/Brussels"), true);
+  });
+
+  test(`[${target.name}] 3-way §5.2 road surface parity: classifyAsphalt ↔ slotAsphaltPenalty ↔ computeOnroadScore`, () => {
+    const cases = [
+      // Dry baseline & fog
+      { label: "dry", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 10000, wmo: 1 },
+      { label: "dry+fog<500", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 400, wmo: 45 },
+      { label: "dry+fog<1000", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 16, h: 60, s: 300, w: 10, vis: 800, wmo: 45 },
+      // Ice (-55) triggers
+      { label: "icy-p", p: 0.05, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 70, s: 100, w: 10, vis: 10000, wmo: 3 },
+      { label: "icy-effR3", p: 0, r3: 0.2, r6: 0.2, r12: 0.2, r24: 0.2, t: 1, h: 80, s: 0, w: 5, vis: 10000, wmo: 3 },
+      { label: "icy-hum90", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 90, s: 100, w: 10, vis: 10000, wmo: 3 },
+      { label: "icy-lightDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 80, s: 100, w: 10, vis: 10000, wmo: 51 },
+      { label: "icy-heavyDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 1, h: 75, s: 100, w: 10, vis: 10000, wmo: 53 },
+      // Puddles (-40) triggers
+      { label: "puddles-p", p: 0.5, r3: 0.5, r6: 0.5, r12: 0.5, r24: 0.5, t: 15, h: 80, s: 100, w: 10, vis: 10000, wmo: 61 },
+      { label: "puddles-effR3", p: 0, r3: 1.5, r6: 1.5, r12: 1.5, r24: 1.5, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
+      { label: "puddles-effR6", p: 0, r3: 0, r6: 3.0, r12: 3.0, r24: 3.0, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
+      // Wet (-32) triggers
+      { label: "wet-p", p: 0.1, r3: 0.1, r6: 0.1, r12: 0.1, r24: 0.1, t: 15, h: 80, s: 100, w: 10, vis: 10000, wmo: 61 },
+      { label: "wet-heavyDrizzle-h85", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 85, s: 100, w: 10, vis: 10000, wmo: 53 },
+      { label: "wet-hum93-r6", p: 0, r3: 0, r6: 0.4, r12: 0.4, r24: 0.4, t: 9, h: 93, s: 250, w: 10, vis: 10000, wmo: 3 },
+      { label: "wet-hum93-r12", p: 0, r3: 0, r6: 0, r12: 1.0, r24: 1.0, t: 9, h: 93, s: 250, w: 10, vis: 10000, wmo: 3 },
+      { label: "wet-r24-5", p: 0, r3: 0, r6: 0, r12: 0, r24: 5.0, t: 9, h: 78, s: 250, w: 10, vis: 10000, wmo: 3 },
+      { label: "wet-r24-3", p: 0, r3: 0, r6: 0, r12: 0, r24: 3.0, t: 5, h: 82, s: 250, w: 10, vis: 10000, wmo: 3 },
+      // Damp (-14) triggers
+      { label: "damp14-effR6", p: 0, r3: 0, r6: 0.35, r12: 0.35, r24: 0.35, t: 15, h: 95, s: 0, w: 5, vis: 10000, wmo: 3 },
+      { label: "damp14-heavyDrizzle-h84", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 84, s: 100, w: 10, vis: 10000, wmo: 55 },
+      { label: "damp14-lightDrizzle-h88", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 88, s: 100, w: 10, vis: 10000, wmo: 51 },
+      { label: "damp14-r6", p: 0, r3: 0, r6: 0.4, r12: 0.4, r24: 0.4, t: 11, h: 82, s: 250, w: 12, vis: 10000, wmo: 3 },
+      { label: "damp14-r12", p: 0, r3: 0, r6: 0, r12: 0.8, r24: 0.8, t: 9, h: 85, s: 250, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp14-hum93-r24", p: 0, r3: 0, r6: 0, r12: 0, r24: 2.0, t: 14, h: 93, s: 90, w: 10, vis: 10000, wmo: 3 },
+      // Residual damp (-10) triggers & just-below-threshold boundaries
+      { label: "damp10-p", p: 0.05, r3: 0.05, r6: 0.05, r12: 0.05, r24: 0.05, t: 15, h: 70, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-lightDrizzle", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 70, s: 200, w: 10, vis: 10000, wmo: 51 },
+      { label: "damp10-r12", p: 0, r3: 0, r6: 0, r12: 0.4, r24: 0.4, t: 11, h: 78, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-r24-0.8", p: 0, r3: 0, r6: 0, r12: 0, r24: 0.8, t: 9, h: 85, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-r24-1.5", p: 0, r3: 0, r6: 0, r12: 0, r24: 1.5, t: 7, h: 65, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-r24-2.0", p: 0, r3: 0, r6: 0, r12: 0, r24: 2.0, t: 11, h: 72, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-r24-4.0", p: 0, r3: 0, r6: 0, r12: 0, r24: 4.0, t: 9, h: 55, s: 200, w: 10, vis: 10000, wmo: 3 },
+      { label: "damp10-dew-r24-0.2", p: 0, r3: 0, r6: 0, r12: 0, r24: 0.2, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
+      { label: "damp10-dew-r12-0.1", p: 0, r3: 0, r6: 0, r12: 0.1, r24: 0.1, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
+      { label: "damp10-dew-h97-calm", p: 0, r3: 0, r6: 0, r12: 0, r24: 0, t: 15, h: 97, s: 50, w: 11, vis: 10000, wmo: 3 },
+      { label: "dry-just-below-dew", p: 0, r3: 0, r6: 0, r12: 0.09, r24: 0.19, t: 15, h: 95, s: 50, w: 12, vis: 10000, wmo: 3 },
+    ];
+
+    for (const c of cases) {
+      const slot = {
+        time: "2026-06-15T12:00",
+        precip_mm: c.p,
+        temp_c: c.t,
+        humidity_pct: c.h,
+        solar_wm2: c.s,
+        visibility_m: c.vis,
+        wind: { speed_kmh: c.w, gusts_kmh: c.w },
+        weather: { code: c.wmo },
+        mud: { score: 0, rain_3h_mm: c.r3, rain_6h_mm: c.r6, rain_12h_mm: c.r12, rain_24h_mm: c.r24 },
+      };
+
+      const metrics = fe.computeAsphaltMetrics(slot);
+      const slotPen = en.slotAsphaltPenalty(slot);
+      assert.equal(slotPen, metrics.penalty, `${c.label}: slotAsphaltPenalty vs computeAsphaltMetrics`);
+
+      const roadPenalty = metrics.breakdown.roadPenalty;
+      const fogPenalty = metrics.breakdown.fogPenalty;
+      let expected = 100 - roadPenalty - fogPenalty;
+      expected -= Math.min(35, Math.round(c.p * 14));
+      if (c.w > 14) expected -= Math.min(22, Math.round((c.w - 14) * 0.8));
+      if (c.t < 2) expected -= 10;
+      if (c.h >= 93 && c.t < 10) expected -= 5;
+      else if (c.h >= 93 && roadPenalty >= 10) expected -= 3;
+      if (roadPenalty >= 32) expected = Math.min(expected, 68);
+      else if (roadPenalty >= 10) expected = Math.min(expected, 79);
+      if (c.p >= 0.2) expected = Math.min(expected, 58);
+      expected = Math.max(0, Math.min(100, expected));
+
+      const actual = en.computeOnroadScore(c.p, c.r3, c.r6, c.r12, c.r24, c.t, c.h, c.s, c.w, false, c.vis, 0, 0, c.wmo);
+      assert.equal(actual, expected, `${c.label}: computeOnroadScore vs classifyAsphalt (roadPen=${roadPenalty})`);
+    }
   });
 }
