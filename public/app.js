@@ -4713,33 +4713,9 @@
                if (sMin === null || sMin < minStartMin || sMin >= Math.min(dSsMin, 18 * 60)) continue;
                if ((sMin + durHours * 60) > dSsMin + 15) continue;
 
+               if (!hasContiguousWindow(loc.slots, i, durHours)) continue;
                const w = loc.slots.slice(i, i + durHours);
-               if (w.length < durHours) continue;
-               let consecutive = true;
-               let prevTs = null;
-               let prevHh = null;
-               for (let k = 0; k < durHours; k++) {
-                 const tk = w[k].time || "";
-                 if (tk.length < 16 || !tk.startsWith(dateStr)) {
-                   consecutive = false;
-                   break;
-                 }
-                 const hh = Number(tk.slice(11, 13));
-                 const mm = Number(tk.slice(14, 16));
-                 const ts = Date.UTC(Number(tk.slice(0, 4)), Number(tk.slice(5, 7)) - 1, Number(tk.slice(8, 10)), hh, mm);
-                 if (prevTs !== null) {
-                   const diff = ts - prevTs;
-                   const isDstSpring = prevHh === 1 && hh === 3 && diff === 7200000;
-                   const isDstFall = prevHh === 2 && hh === 2 && diff === 0;
-                   if (diff !== 3600000 && !isDstSpring && !isDstFall) {
-                     consecutive = false;
-                     break;
-                   }
-                 }
-                 prevTs = ts;
-                 prevHh = hh;
-               }
-               if (!consecutive) continue;
+               if (w.some(s => !(s.time || "").startsWith(dateStr))) continue;
 
                const off = computeOffroadRideScore(loc, i, durHours);
                const on = computeOnroadRideScore(loc, i, durHours);
@@ -7107,24 +7083,8 @@
                const arrMin = depMin + Math.round(estHours * 60);
                if (depMin < srMin - 30 || arrMin > ssMin + 15) continue;
 
+               if (!hasContiguousWindow(loc.slots, idx, windowHours)) continue;
                const cWin = loc.slots.slice(idx, idx + windowHours);
-               if (cWin.length < windowHours) continue;
-               let contiguous = true;
-               for (let k = 1; k < cWin.length; k++) {
-                 const prevStr = cWin[k - 1].time || "";
-                 const curStr = cWin[k].time || "";
-                 const tPrev = Date.parse(`${prevStr}Z`);
-                 const tCur = Date.parse(`${curStr}Z`);
-                 const diff = tCur - tPrev;
-                 const prevHh = Number(prevStr.slice(11, 13));
-                 const curHh = Number(curStr.slice(11, 13));
-                 const isDst = (prevHh === 1 && curHh === 3 && diff === 7200000) || (prevHh === 2 && curHh === 2 && diff === 0);
-                 if (!Number.isFinite(tPrev) || !Number.isFinite(tCur) || (diff !== 3600000 && !isDst)) {
-                   contiguous = false;
-                   break;
-                 }
-               }
-               if (!contiguous) continue;
                const baseSc = isOffroad
                             ? computeOffroadRideScore(loc, idx, windowHours)
                             : computeOnroadRideScore(loc, idx, windowHours);

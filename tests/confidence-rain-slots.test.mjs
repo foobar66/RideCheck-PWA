@@ -1339,3 +1339,43 @@ test("step 8b.1: open GPX modal defers SW APPLY_UPDATE and reload until modal cl
   app.run("retryPendingSwUpdate()");
   assert.equal(posted, 2, "retryPendingSwUpdate defers when GPX modal is open");
 });
+
+test("step 7h.1: Smart Ride Planner and GPX departure comparison delegate window continuity to hasContiguousWindow", () => {
+  const app = loadAppRuntime();
+  const loc = setupGpx(app);
+
+  // Remove 11:00 slot on tomorrow (2026-06-16) to create a gap 10:00 -> 12:00.
+  // Make all other slots rainy so a non-skipped 10:00 window would otherwise rank #1.
+  const tomorrow = "2026-06-16";
+  loc.slots = loc.slots.filter(s => s.time !== `${tomorrow}T11:00`);
+  for (const s of loc.slots) {
+    if (!s.time.startsWith(`${tomorrow}T10:`) && !s.time.startsWith(`${tomorrow}T12:`) && !s.time.startsWith(`${tomorrow}T13:`) && !s.time.startsWith(`${tomorrow}T14:`)) {
+      s.precip_mm = 3.0;
+    }
+  }
+
+  // Spy on hasContiguousWindow to prove both planner and GPX comparison delegate to it.
+  app.run(`
+    globalThis.__origHasContiguous = hasContiguousWindow;
+    globalThis.__contiguousCalls = 0;
+    hasContiguousWindow = function(slots, startIdx, hours) {
+      globalThis.__contiguousCalls++;
+      return globalThis.__origHasContiguous(slots, startIdx, hours);
+    };
+  `);
+
+  const plan = app.run('computeSmartPlan(appData.locations.grimbergen, "onroad", 2, "tomorrow")');
+  const plannerCalls = app.run("globalThis.__contiguousCalls");
+  assert.ok(plannerCalls > 0, "Smart Ride Planner calls hasContiguousWindow");
+  assert.ok(plan.length > 0, "Smart Ride Planner still finds contiguous tomorrow windows");
+  assert.ok(plan.every(c => c.startHm !== "10:00"), "Smart Ride Planner skips gapped 10:00 window");
+  assert.ok(plan.some(c => c.startHm === "12:00"), "Smart Ride Planner picks contiguous 12:00 window");
+
+  // Reset spy counter and check GPX departure comparison
+  app.run("globalThis.__contiguousCalls = 0; renderGpxModal();");
+  const gpxCalls = app.run("globalThis.__contiguousCalls");
+  assert.ok(gpxCalls > 0, "GPX departure comparison calls hasContiguousWindow");
+  const gpxHtml = app.element("gpxModalBody").innerHTML;
+  assert.doesNotMatch(gpxHtml, /Morgen 10:00[–-]12:00/, "GPX departure comparison skips gapped 10:00 window");
+  assert.match(gpxHtml, /Morgen 12:00–14:00/, "GPX departure comparison includes contiguous 12:00 window");
+});
