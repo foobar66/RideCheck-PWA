@@ -176,7 +176,7 @@ test("sw: volledig geslaagde installatie bouwt consistente release zonder geforc
     existingCaches: ["ridecheck-public-v1"],
   });
   await dispatchLifecycle(sw, "install");
-  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/manifest.json"]) {
+  for (const asset of ["/", "/js/score-penalties.js", "/js/score-caps.js", "/js/ride-window.js", "/app.js", "/engine.js", "/engine.js?v=100", "/theme.js", "/manifest.json"]) {
     assert.ok(sw.log.put.includes(asset), asset);
   }
   assert.equal(sw.log.skipWaiting, 0, "geen geforceerde skipWaiting tijdens install");
@@ -364,7 +364,7 @@ test("sw: navigatie met queryparams en onbekende parameters schrijven nooit naar
   for (const reqPath of ["/", "/index.html", "/?lang=fr", "/route?naam=rit", "/?offline=1"]) {
     assert.equal(await (await dispatchFetch(sw, reqPath, { mode: "navigate" })).response.text(), "shell");
   }
-  for (const reqPath of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
+  for (const reqPath of ["/theme.js?extra=1", "/js/score-penalties.js?extra=1", "/js/score-caps.js?extra=1", "/js/ride-window.js?extra=1", "/engine.js?v=other", "/i18n/extra.json"]) {
     assert.equal((await dispatchFetch(sw, reqPath)).handled, false);
   }
   assert.equal((await dispatchFetch(sw, "/app.js", { method: "POST" })).handled, false);
