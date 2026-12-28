@@ -1290,6 +1290,42 @@ test("step 7g: explicit null slots in loc.slots never throw in getDayPrecipSum, 
   loc.slots = [mkSlot("2026-06-15T11:00", 0.4), null, mkSlot("2026-06-15T12:00", 0.2), undefined];
   assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-15")') - 0.6) < 1e-12);
 
+  // 2b. getDayPrecipSum & isDayPrecipSlot: middernacht, jaargrens, zomer-/wintertijd en ontbrekend eindslot
+  loc.slots = [
+    mkSlot("2026-06-15T00:00", 5.0), // 23–24u van 14 jun -> hoort NIET bij 15 jun
+    mkSlot("2026-06-15T01:00", 0.3),
+    mkSlot("2026-06-15T23:00", 0.4),
+    mkSlot("2026-06-16T00:00", 1.2), // 23–24u van 15 jun -> hoort WEL bij 15 jun
+    mkSlot("2026-06-16T01:00", 4.0), // 00–01u van 16 jun -> hoort NIET bij 15 jun
+  ];
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-15")') - 1.9) < 1e-12);
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-16")') - 4.0) < 1e-12);
+
+  // Jaargrens: 2026-12-31 omvat 2027-01-01T00:00
+  assert.equal(app.run('isDayPrecipSlot("2027-01-01T00:00", "2026-12-31")'), true);
+  assert.equal(app.run('isDayPrecipSlot("2026-12-31T00:00", "2026-12-31")'), false);
+
+  // Zomertijd (2026-03-29: geen 02:00) & wintertijd (2026-10-25: dubbel 02:00) + ontbrekend eindslot
+  loc.slots = [
+    mkSlot("2026-03-29T00:00", 9.0),
+    mkSlot("2026-03-29T01:00", 0.2),
+    mkSlot("2026-03-29T03:00", 0.3),
+    mkSlot("2026-03-30T00:00", 0.5),
+  ];
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-03-29")') - 1.0) < 1e-12);
+
+  loc.slots = [
+    mkSlot("2026-10-25T00:00", 8.0),
+    mkSlot("2026-10-25T02:00", 0.4),
+    mkSlot("2026-10-25T02:00", 0.6),
+    mkSlot("2026-10-26T00:00", 0.5),
+  ];
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-10-25")') - 1.5) < 1e-12);
+
+  // Ontbrekend eindslot (geen 00:00 van volgende dag aanwezig) -> telt beschikbare 01:00..23:00 zonder fout
+  loc.slots = [mkSlot("2026-06-15T00:00", 3.0), mkSlot("2026-06-15T14:00", 0.7)];
+  assert.ok(Math.abs(app.run('getDayPrecipSum(appData.locations.grimbergen, "2026-06-15")') - 0.7) < 1e-12);
+
   // 3. Explicit null inside ride window [11:00, null, 13:00] -> incomplete / null, never throws
   loc.slots = [mkSlot("2026-06-15T11:00", 0), null, mkSlot("2026-06-15T13:00", 0)];
   assert.equal(app.run("hasContiguousWindow(appData.locations.grimbergen.slots, 0, 2)"), false);

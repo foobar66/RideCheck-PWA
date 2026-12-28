@@ -59,8 +59,8 @@ function forecast(){
   const days=Array.from({length:6},(_,i)=>`2026-06-0${i+1}`);
   return {timezone:'Europe/Brussels',hourly:h,daily:{time:days,sunrise:days.map(d=>d+'T06:00'),sunset:days.map(d=>d+'T20:00'),temperature_2m_min:Array(6).fill(10),temperature_2m_max:Array(6).fill(20)}};
 }
-function payloadEngine(raw){
-  const instant=Date.parse('2026-06-01T08:00:00Z');
+function payloadEngine(raw, nowIso='2026-06-01T08:00:00Z'){
+  const instant=Date.parse(nowIso);
   class FixedDate extends Date { constructor(...args){super(...(args.length?args:[instant]));} static now(){return instant;} }
   return loadEngine({Date:FixedDate,fetch:async url=>{
     const u=new URL(url,'https://ridecheck.test');
@@ -87,4 +87,31 @@ test('payload: naamtrim, slug en standaardnaam voor andere locatie',async()=>{
 });
 test('payload: core forecast-fout wordt niet als succes verborgen',async()=>{
   const e=loadEngine({fetch:async()=>({ok:false,status:502})});await assert.rejects(e.buildRideCheckPayload(40,-74,'New York'),/HTTP 502/);
+});
+test('payload: dagkaart gebruikt 1u-venster wanneer geen 2u-daglichtvenster meer past (geen onterechte donkerstraf)',async()=>{
+  const raw=forecast();
+  raw.daily.sunset=raw.daily.sunset.map(s=>s.replace(/T\d\d:\d\d/,'T16:44'));
+  // 2026-06-01T13:00Z = 15:00 Europe/Brussels (zomertijd): 15:00..16:00 past (<= 16:59), 15:00..17:00 niet
+  const e=payloadEngine(raw,'2026-06-01T13:00:00Z');
+  const p=await e.buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  const l=p.locations.grimbergen;
+  assert.equal(l.daily_forecast[0].date,'2026-06-01');
+  assert.equal(l.daily_forecast[0].best_time,'2026-06-01T15:00');
+  assert.equal(l.daily_forecast[0].offroad_score,l.slots[0].offroad_scores[0]);
+  assert.equal(l.daily_forecast[0].onroad_score,l.slots[0].onroad_scores[0]);
+  assert.equal(l.daily_forecast[0].offroad_score,100);
+  assert.equal(l.daily_forecast[0].onroad_score,100);
+});
+test('payload: dagregen telt 01:00..23:00 op dag D plus 00:00 op dag D+1 (en sluit 00:00 op dag D uit)',async()=>{
+  const raw=forecast();
+  const idxMid=raw.hourly.time.indexOf('2026-06-02T00:00');
+  assert.ok(idxMid>=0);
+  raw.hourly.precipitation[idxMid]=3.0; // regen van 23:00–24:00 op 2026-06-01
+  const p=await payloadEngine(raw).buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  const d1=p.locations.grimbergen.daily_forecast.find(d=>d.date==='2026-06-01');
+  const d2=p.locations.grimbergen.daily_forecast.find(d=>d.date==='2026-06-02');
+  assert.equal(d1.precip_sum_mm,3.0);
+  assert.ok(d1.onroad_score<=85,'dagregen >= 1.0 mm begrenst 2026-06-01 op <= 85');
+  assert.equal(d2.precip_sum_mm,0);
+  assert.equal(d2.onroad_score,100,'2026-06-02 krijgt geen 3 mm van gisteravond 23–24u');
 });

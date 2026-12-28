@@ -1658,8 +1658,9 @@
        if (!dateStr) return 0;
        const df = (loc?.daily_forecast || []).find(d => d?.date === dateStr);
        if (df && typeof df.precip_sum_mm === "number") return df.precip_sum_mm;
+       const nextDateStr = addDaysDateStr(dateStr, 1);
        return (loc?.slots || []).reduce((acc, s) => (
-         typeof s?.time === "string" && s.time.startsWith(dateStr) && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm)
+         isDayPrecipSlot(s?.time, dateStr, nextDateStr) && typeof s.precip_mm === "number" && Number.isFinite(s.precip_mm)
            ? acc + s.precip_mm
            : acc
        ), 0);

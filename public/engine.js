@@ -98,6 +98,8 @@ import {
   countWetModels,
   computeUncertaintyPenaltyFromWetModels,
   computeWindowUncertaintyPenalty,
+  addDaysDateStr,
+  isDayPrecipSlot,
 } from "./js/ride-rain.js";
 import { kmhToBft } from "./js/conversions.js";
 export { kmhToBft };
@@ -2545,15 +2547,17 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
       // Probeer eerst een rit van 2 uur (120 min), dan 1 uur (60 min).
       // Als er geen daglichturen meer over zijn (bv. 's avonds laat), sla deze dag over zodat geen nachtelijk vertrekuur wordt aangeraden.
       let dayIndices = filterDayHours(120);
-      if (!dayIndices.length) dayIndices = filterDayHours(60);
+      const fits2h = dayIndices.length > 0;
+      if (!fits2h) dayIndices = filterDayHours(60);
 
       if (dayIndices.length > 0) {
         let precipSum = 0.0;
         let precipDayComplete = true;
         let precipDayCount = 0;
-        // Tel de totale dagregen over alle 24 uren van deze datum (en hou bij of alle uren geldig waren).
+        const nextDStr = addDaysDateStr(dStr, 1);
+        // Tel de totale dagregen (00:00–24:00 van `dStr` = slots `01:00..23:00` op `dStr` + `00:00` op `nextDStr`).
         for (let idx = 0; idx < nTimes; idx++) {
-          if (times[idx].startsWith(dStr)) {
+          if (isDayPrecipSlot(times[idx], dStr, nextDStr)) {
             const pr = vecRefSafe(precipArr, idx);
             if (typeof pr === "number" && Number.isFinite(pr)) {
               precipSum += pr;
@@ -2573,7 +2577,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
           const slot0 = slots[slotIdx];
           if (!slot0) continue;
           const hasH2 = slotIdx + 1 < slots.length && (slots[slotIdx + 1].time || "").startsWith(dStr);
-          const winHours = hasH2 ? 2 : 1;
+          const winHours = fits2h && hasH2 ? 2 : 1;
           const offSc = computeWindowOffroadScore(slots, slotIdx, winHours, dailySun, sr, ss, nowParts.timeZone);
           const onSc = computeWindowOnroadScore(slots, slotIdx, winHours, dailySun, sr, ss, dayRainMap, nowParts.timeZone);
           if (offSc === null || onSc === null) continue;

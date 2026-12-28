@@ -207,6 +207,25 @@ function computeWindowUncertaintyPenalty(slots, startIdx, hours, rainTotal, time
   return computeUncertaintyPenaltyFromWetModels(maxWetModels, rainTotal);
 }
 
+// Kalenderdatum-verschuiving op YYYY-MM-DD (UTC-gebaseerd, ongevoelig voor zomertijd/wintertijd).
+function addDaysDateStr(dateStr, deltaDays = 1) {
+  if (typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return "";
+  const y = Number(dateStr.slice(0, 4));
+  const m = Number(dateStr.slice(5, 7));
+  const d = Number(dateStr.slice(8, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+// Open-Meteo `precipitation` op tijdstip `t` is de neerslag van het voorgaande uur (`t-1..t`).
+// De 24u-dagregen van `dateStr` (00:00–24:00) omvat daarom `01:00..23:00` op `dateStr` plus `00:00` op `nextDateStr`.
+function isDayPrecipSlot(timeStr, dateStr, nextDateStr = addDaysDateStr(dateStr, 1)) {
+  if (typeof timeStr !== "string" || timeStr.length < 16 || typeof dateStr !== "string" || !dateStr) return false;
+  const hm = timeStr.slice(11, 16);
+  if (timeStr.startsWith(dateStr)) return hm !== "00:00";
+  return Boolean(nextDateStr) && timeStr.startsWith(nextDateStr) && hm === "00:00";
+}
+
 if (typeof globalThis !== "undefined") {
   Object.assign(globalThis, {
     getRideRainSlots,
@@ -222,6 +241,8 @@ if (typeof globalThis !== "undefined") {
     countWetModels,
     computeUncertaintyPenaltyFromWetModels,
     computeWindowUncertaintyPenalty,
+    addDaysDateStr,
+    isDayPrecipSlot,
   });
 }
 
@@ -239,4 +260,6 @@ export {
   countWetModels,
   computeUncertaintyPenaltyFromWetModels,
   computeWindowUncertaintyPenalty,
+  addDaysDateStr,
+  isDayPrecipSlot,
 };

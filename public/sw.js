@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v328";
-const APP_VERSION = "v328";
+const CACHE_NAME = "ridecheck-public-v329";
+const APP_VERSION = "v329";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -43,7 +43,7 @@ const ASSET_HASHES = {
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
   "/js/conversions.js": "ab82398e19c81b2dcf65e67e390925c96977ee51507c865d76e63de0b3051e0e",
   "/js/ride-window.js": "12fdbd35223de290f9ec35ee321530ee96ad3142d441c26d7837b5a7c647041c",
-  "/js/ride-rain.js": "4ab442d70d4b549dcf8a73a4632dfd1a7ce8e73375c1f98eafee71c6576bed54",
+  "/js/ride-rain.js": "8868f744257e19f1ea24ab1bc1560d4075ae49b4d860954903b1427b058c8a2f",
   "/js/weather-extremes.js": "7f71b326079b4987100597cefbc8ef99b36da30cc7226be628fabf1326a0194e",
   "/js/asphalt.js": "4fa305a4eef1f094130ec4c87a7b8f79eac21fabb7871dda5ca6355cfaf7f36a",
   "/js/gpx-geometry.js": "3e3c6e45ccc6b77c626c4dec20479643b757ec871506b35f1fc90dd23843e470",
@@ -62,9 +62,9 @@ const ASSET_HASHES = {
   "/js/planner-view.js": "7914c48351cdeb21781c9574383b2a44888bbc88ae7a1f85c04a72cad105126e",
   "/js/gpx-modal-view.js": "dd5e47c887d3b0a1243c93a1878cdb8ab67bd15bef476cce29a3305c7817d349",
   "/js/dashboard-view.js": "7be17201b08679ab0d7f1c0d540e361719cb3e9048cda4c13b907210a47446f1",
-  "/app.js": "f3cfd3fe6bd54cdf235356a0f1b4908d7370b5b1276f31bb0bba36317eb11c20",
-  "/engine.js": "d4d48303d63ecc5c8eeadb6b8e6bf03366b7c545891cc3a3dc345bdcd3513fe5",
-  "/engine.js?v=100": "d4d48303d63ecc5c8eeadb6b8e6bf03366b7c545891cc3a3dc345bdcd3513fe5",
+  "/app.js": "e15b14930b89976872a493390f4bd07a433f63c5a8afab7d4da4ee5ffba4098e",
+  "/engine.js": "d91cd8c8c7bb365f4b909fee70c9a17525274590ee27450d65ca9cf634eda0bf",
+  "/engine.js?v=100": "d91cd8c8c7bb365f4b909fee70c9a17525274590ee27450d65ca9cf634eda0bf",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",

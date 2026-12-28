@@ -82,6 +82,8 @@ function loadFrontendHarness(htmlPath) {
       "computeWindowUncertaintyPenalty",
       "computeModelUncertaintyPenalty",
       "isWindowDark",
+      "addDaysDateStr",
+      "isDayPrecipSlot",
       "getDayPrecipSum",
       "computeOffroadRideScore",
       "computeOnroadRideScore",
