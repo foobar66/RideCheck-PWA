@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v334";
-const APP_VERSION = "v334";
+const CACHE_NAME = "ridecheck-public-v335";
+const APP_VERSION = "v335";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -51,7 +51,7 @@ const ASSET_HASHES = {
   "/js/gpx-wind.js": "77ffe6b19391dad6045f99496838bb6421cb8f7466a6a9ed3b382eda3f8ba867",
   "/js/gpx-route.js": "e130c314d26f5fdd0057fd66d0fa8205ee7b5a3b4c03c09a15e807acf1ec9df3",
   "/js/gpx-surface.js": "65b590319b67965ef3b0ee2fb2daf319c828e2cb61301e22042dc62812c1a14d",
-  "/js/gpx-mud.js": "900850d65604fc4b1581551c15f50c7b405f7d611cae2f6ccb4282f875265d96",
+  "/js/gpx-mud.js": "237e4a1e174b1dc90e40289aa06eaeb0edae0c8f1dcb6ea81b22349e634eb934",
   "/js/gpx-departures.js": "3c4b7dc42d2d5a32c49fec0de93bd49bb1197949a0295245e728bde8f13c0885",
   "/js/gpx-elevation.js": "cbc5b212af3811f8654361fea8c610390f3fdcd1aba20a70687867c2a29f4002",
   "/js/gpx-surface-view.js": "85e311d687519b342fa6fe603fe056de92c5af7d3380d62f98e69135311fa12d",
@@ -62,7 +62,7 @@ const ASSET_HASHES = {
   "/js/planner-view.js": "cd591ef96eb8713985bab36ccddf16adc2da5a01653064b358939169894fcb12",
   "/js/gpx-modal-view.js": "10908dac3d162f3fbd1830c0979d1ea65f99fa9b7797454837d84521b0d3164b",
   "/js/dashboard-view.js": "c335be4089e922e568c8b64549bf4cbfda2d6c19f06953a2f084778c94fffbdc",
-  "/app.js": "52984c8cca95fc91e3d8a7d0e5166253c8410f819b1f3259165b33a5f178b30f",
+  "/app.js": "951f847e0346007d6379f65fb932414ddcb27576b55c3278235c6523573ba70c",
   "/engine.js": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
   "/engine.js?v=100": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",

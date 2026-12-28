@@ -3682,6 +3682,7 @@
              }).join("");
              resBox.querySelectorAll("[data-geo-idx]").forEach(btn => {
                btn.addEventListener("click", () => {
+                 if (mySeq !== locSearchSeq) return;
                  const item = validList[Number(btn.dataset.geoIdx)];
                  if (!item) return;
                  const sub = [item.admin1, item.country_code].filter(Boolean).join(", ");
@@ -3715,8 +3716,11 @@
            if (locSearchTimer) clearTimeout(locSearchTimer);
            const mySeq = ++locSearchSeq;
            if (q.length < 2) {
-             resBox.innerHTML = "";
+             if (resBox) resBox.innerHTML = "";
              return;
+           }
+           if (resBox) {
+             resBox.innerHTML = `<div class="loc-item-sub" style="padding:0.35rem 0.2rem;">${tr("Zoeken...", "Searching...")}</div>`;
            }
            locSearchTimer = setTimeout(() => executeLocationSearch(q, mySeq), 300);
          });
@@ -4346,8 +4350,11 @@
                  if (seq !== gpxLoadSeq) throw new DOMException("Cancelled", "AbortError");
                }
                if (el.localName !== pointName) continue;
-               const lat = parseFloat(el.getAttribute("lat"));
-               const lon = parseFloat(el.getAttribute("lon"));
+               const rawLat = (el.getAttribute("lat") || "").trim();
+               const rawLon = (el.getAttribute("lon") || "").trim();
+               if (!numRe.test(rawLat) || !numRe.test(rawLon)) continue;
+               const lat = Number(rawLat);
+               const lon = Number(rawLon);
                if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
                let ele = null, ts = null;
                for (const child of el.children) {

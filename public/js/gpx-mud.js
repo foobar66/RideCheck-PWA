@@ -103,7 +103,8 @@ function computeGpxMudProfile(anchors, hourlyList, startTimeIso, estHours, compu
       baseIdx = times.findIndex(t => t >= startTimeIso);
       if (baseIdx < 0) baseIdx = times.length - 1;
     }
-    const hourOffset = Math.round(((k + 0.5) / n) * Math.max(1, estHours || 2));
+    const durHours = (typeof estHours === "number" && Number.isFinite(estHours) && estHours > 0) ? estHours : 2;
+    const hourOffset = Math.round(((k + 0.5) / n) * durHours);
     const passIdx = baseIdx + hourOffset;
     if (passIdx < 0 || passIdx >= times.length) continue;
     const m = computeMudAtIndex(h, passIdx, a.soilFactor, a.soilType || "zandleem");
