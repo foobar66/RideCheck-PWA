@@ -210,3 +210,45 @@ test('payload: ontbrekende vochtigheid, wind en windstoten blijven null en trekk
   assert.equal(curBad.offroad_scores[0],55);
   assert.equal(curBad.onroad_scores[0],55);
 });
+test('payload: lopend-uur METAR RA (15:05) maakt huidig wegdek/modder nat zonder dubbele dagsom',async()=>{
+  const raw=forecast();
+  // 2026-06-01T13:10Z = 15:10 Europe/Brussels (zomertijd); huidig slot = 15:00, lopend neerslagslot = 16:00
+  const nowIso='2026-06-01T13:10:00Z';
+  const instant=Date.parse(nowIso);
+  class FixedDate extends Date { constructor(...args){super(...(args.length?args:[instant]));} static now(){return instant;} }
+  const metarResp={
+    in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',distance_km:8.7,
+    wet_hours_3h:1,wet_reports_3h:1,
+    latest:{local_hour:'2026-06-01T15:00',time_utc:'2026-06-01T13:05:00.000Z',wx_string:'RA',wmo_code:63,has_precip:true,temp_c:16,dewp_c:15},
+    recent_wx:[{local_hour:'2026-06-01T15:00',time_utc:'2026-06-01T13:05:00.000Z',wx_string:'RA',wmo_code:63,has_precip:true}],
+  };
+  const eng=loadEngine({Date:FixedDate,fetch:async url=>{
+    const u=new URL(url,'https://ridecheck.test');
+    if(u.hostname==='api.open-meteo.com'&&u.pathname==='/v1/forecast'&&!u.searchParams.has('models')&&u.searchParams.has('hourly')) return ok(raw);
+    if(u.pathname==='/api/metar') return ok(metarResp);
+    throw new Error('Optionele bron niet beschikbaar');
+  }});
+  const p=await eng.buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  const l=p.locations.grimbergen;
+  assert.equal(l.current.time,'2026-06-01T15:00');
+  assert.equal(l.current.precip_mm,0.25,'huidig slot 15:00 krijgt gespiegelde 0.25 mm');
+  assert.equal(l.slots[1].precip_mm,0.25,'lopend neerslagslot 16:00 krijgt 0.25 mm');
+  assert.equal(l.current.mud.rain_3h_mm,0.25,'modderindex nu ziet 0.25 mm in rain_3h_mm');
+  assert.equal(l.slots[1].mud.rain_3h_mm,0.25,'toekomstig slot 16:00 telt gespiegelde 0.25 mm niet dubbel (0.25, niet 0.50)');
+  assert.ok(eng.slotAsphaltPenalty(l.current)>=32,'huidig wegdek is nat (>= 32)');
+  assert.equal(l.daily_forecast[0].precip_sum_mm,0.3,'dagsom telt 0.25 mm maar 1x (afgerond 0.3, niet 0.5)');
+  assert.equal(l.daily_forecast[0].precip_complete,true);
+  assert.equal(l.metar_obs.applied_current,true);
+  // Randgeval: oorspronkelijke waarde op huidig slot was null -> precip_complete blijft false
+  const rawNull=structuredClone(raw);
+  rawNull.hourly.precipitation[rawNull.hourly.time.indexOf('2026-06-01T15:00')]=null;
+  const engNull=loadEngine({Date:FixedDate,fetch:async url=>{
+    const u=new URL(url,'https://ridecheck.test');
+    if(u.hostname==='api.open-meteo.com'&&u.pathname==='/v1/forecast'&&!u.searchParams.has('models')&&u.searchParams.has('hourly')) return ok(rawNull);
+    if(u.pathname==='/api/metar') return ok(metarResp);
+    throw new Error('Optionele bron niet beschikbaar');
+  }});
+  const lNull=(await engNull.buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen;
+  assert.equal(lNull.daily_forecast[0].precip_complete,false,'oorspronkelijk ontbrekende neerslag op 15:00 blijft als onvolledig gemarkeerd');
+  assert.equal(lNull.slots[1].mud.rain_3h_mm,0.25,'toekomstig slot 16:00 blijft 0.25 mm ook bij null op 15:00');
+});

@@ -1119,12 +1119,16 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
   const precipArr = hasPrecip ? hourly.precipitation.slice() : null;
   let appliedCurrent = false;
   let appliedHistory = false;
+  let mirrorPrecip = null;
 
   // Apply a conservative trace-moisture floor to past/current METAR-confirmed
   // precipitation hours where rain gauges/models read 0.0 mm.
   // Open-Meteo hourly precipitation at slot `t` covers the preceding hour `(t-1..t]`,
-  // so an intra-hour METAR (e.g. 13:50) rounds up to the trailing-hour slot (14:00 = 13:00..14:00),
+  // so an intra-hour METAR (e.g. 15:05) rounds up to the trailing-hour slot (16:00 = 15:00..16:00),
   // matching `radarEndHourUtc`. The current clock hour's trailing slot is `nowSlotUtc + 1h`.
+  // For a current-hour report, we also mirror the floor onto `curIdx` (`nowSlotUtc`) so current
+  // road surface (`slotAsphaltPenalty`) and mud reflect active rain immediately, while tracking
+  // the mirrored delta so daily totals do not double-count it.
   // Light drizzle (-DZ) uses 0.08 mm (< 0.1 mm wet threshold) so a single -DZ stays
   // Damp (-14) rather than immediately jumping to Wet (-32), while 3h of -DZ
   // (0.24 mm) still carries dampness into the next 1–2 hours.
@@ -1178,6 +1182,19 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
         else appliedHistory = true;
       }
     }
+    // Mirror current-hour METAR floor onto `curIdx` (`nowSlotUtc`) so current road surface & mud see active rain.
+    if (curIdx >= 0 && curIdx < precipArr.length && maxPrecipSlotUtc !== null) {
+      const curHourWc = wetByUtc.get(maxPrecipSlotUtc);
+      if (curHourWc !== undefined) {
+        const traceFloor = (curHourWc >= 61 && curHourWc <= 99) ? 0.25 : curHourWc >= 53 ? 0.15 : 0.08;
+        const prevCurP = precipArr[curIdx];
+        if (typeof prevCurP !== "number" || !Number.isFinite(prevCurP) || traceFloor > prevCurP) {
+          precipArr[curIdx] = traceFloor;
+          appliedCurrent = true;
+          mirrorPrecip = { idx: curIdx, prevVal: prevCurP };
+        }
+      }
+    }
   }
 
   // Only apply current-hour WMO code and dewpoint RH floor when the latest METAR
@@ -1213,7 +1230,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
   hourly.relative_humidity_2m = humArr;
   if (precipArr) hourly.precipitation = precipArr;
 
-  return {
+  const result = {
     icao: metarRaw.icao || null,
     station: metarRaw.station || null,
     distance_km: typeof metarRaw.distance_km === "number" ? metarRaw.distance_km : null,
@@ -1228,6 +1245,10 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
     applied_current: appliedCurrent,
     applied_history: appliedHistory,
   };
+  if (mirrorPrecip) {
+    Object.defineProperty(result, "_mirrorPrecip", { value: mirrorPrecip, enumerable: false });
+  }
+  return result;
 }
 
 // --- 6. Air Quality & Pollen ---
@@ -2460,13 +2481,22 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const solarArr = hourly.shortwave_radiation || [];
   const visArr = hourly.visibility || [];
   const wmoArr = hourly.weather_code || [];
+  // Ongespiegelde neerslagreeks (zonder lopend-uur METAR-spiegeling op `currentIdx`) voor toekomstige modderslots en dagsommen.
+  let precipArrUnmirrored = precipArr;
+  let hourlyUnmirrored = hourly;
+  if (metarMeta?._mirrorPrecip && Array.isArray(precipArr) && metarMeta._mirrorPrecip.idx >= 0 && metarMeta._mirrorPrecip.idx < precipArr.length) {
+    precipArrUnmirrored = precipArr.slice();
+    precipArrUnmirrored[metarMeta._mirrorPrecip.idx] = metarMeta._mirrorPrecip.prevVal;
+    hourlyUnmirrored = { ...hourly, precipitation: precipArrUnmirrored };
+  }
 
   // Bouw voor elk uur een compleet slot-object met modderindex, windadvies, scores en weerdata.
   const slots = [];
   for (let idx = currentIdx; idx < endIdx; idx++) {
     const tStr = times[idx];
     // Bereken de offroad-modderindex (0–100) en het 2-uurs windadvies voor dit uur.
-    const mud = computeMudAtIndex(hourly, idx, loc.soilFactor, loc.soilType);
+    // Gebruik `hourly` voor het huidige uur (ziet gespiegelde actuele METAR-regen) en `hourlyUnmirrored` voor toekomstige uren (geen dubbeltelling).
+    const mud = computeMudAtIndex(idx === currentIdx ? hourly : hourlyUnmirrored, idx, loc.soilFactor, loc.soilType);
     const wind = computeWindAdvice(hourly, idx, 2);
     // Rond temperatuur af op 1 decimaal (of `null` als de meting ontbreekt).
     const tempRaw = vecRefSafe(tempsArr, idx);
@@ -2604,7 +2634,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
             if (nextDStr && tStr.startsWith(nextDStr) && tStr.slice(11, 16) === "00:00") {
               hasNextMidnight = true;
             }
-            const pr = vecRefSafe(precipArr, idx);
+            const pr = vecRefSafe(precipArrUnmirrored, idx);
             if (typeof pr === "number" && Number.isFinite(pr)) {
               precipSum += pr;
               precipDayCount++;

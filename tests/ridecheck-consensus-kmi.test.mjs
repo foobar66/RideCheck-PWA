@@ -342,7 +342,8 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   assert.equal(mMeta.applied_current,true);
   assert.equal(mMeta.applied_history,true);
 
-  // METAR trailing-hour neerslagslot: 13:50 CET (12:50Z) valt in slot 14:00 CET (13–14u), niet in 13:00 CET (12–13u)
+  // METAR trailing-hour neerslagslot + spiegeling naar huidig slot:
+  // 13:50 CET (12:50Z) zet spoorneerslag in lopend uurslot 14:00 (13–14u) én spiegelt naar 13:00 voor actueel wegdek/modder
   const metarTrailTimes=['2026-12-28T12:00','2026-12-28T13:00','2026-12-28T14:00','2026-12-28T15:00'];
   const metarTrailH={weather_code:[3,3,3,3],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
   const mTrail=e.applyMetarObservations(metarTrailH,metarTrailTimes,'2026-12-28T13:00',{
@@ -352,12 +353,35 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
       {local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:50:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
     ],
   },Date.parse('2026-12-28T12:52:00Z'),'Europe/Brussels');
-  assert.equal(metarTrailH.precipitation[1],0,'13:50 CET raakt vorig uurslot 13:00 (12-13u) niet');
+  assert.equal(metarTrailH.precipitation[1],0.08,'13:50 CET spiegelt spoorneerslag naar huidig slot 13:00 voor wegdek/modder nu');
   assert.equal(metarTrailH.precipitation[2],0.08,'13:50 CET plaatst spoorneerslag in lopend uurslot 14:00 (13-14u)');
   assert.equal(metarTrailH.precipitation[3],0,'15:00 blijft onaangeroerd');
   assert.equal(metarTrailH.weather_code[1],51,'actuele weercode blijft op huidig slot 13:00');
   assert.equal(mTrail.applied_current,true);
   assert.equal(mTrail.applied_history,false);
+
+  // Actuele RA-melding om 15:05 lokale tijd (14:05Z) om 15:10 maakt het huidige wegdek direct nat (slotAsphaltPenalty >= 32)
+  const raTimes=['2026-12-28T14:00','2026-12-28T15:00','2026-12-28T16:00','2026-12-28T17:00'];
+  const raH={weather_code:[3,3,3,3],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
+  const mRa=e.applyMetarObservations(raH,raTimes,'2026-12-28T15:00',{
+    in_zone:true,icao:'EBBR',
+    latest:{local_hour:'2026-12-28T15:00',time_utc:'2026-12-28T14:05:00.000Z',wx_string:'RA',wmo_code:63,has_precip:true,temp_c:10,dewp_c:9},
+    recent_wx:[
+      {local_hour:'2026-12-28T15:00',time_utc:'2026-12-28T14:05:00.000Z',wx_string:'RA',wmo_code:63,has_precip:true},
+    ],
+  },Date.parse('2026-12-28T14:10:00Z'),'Europe/Brussels');
+  assert.equal(raH.precipitation[1],0.25,'15:05 RA spiegelt 0.25 mm naar huidig slot 15:00');
+  assert.equal(raH.precipitation[2],0.25,'15:05 RA zet 0.25 mm op lopend slot 16:00 (15-16u)');
+  assert.equal(mRa.applied_current,true);
+  assert.equal(mRa._mirrorPrecip?.idx,1);
+  assert.equal(mRa._mirrorPrecip?.prevVal,0);
+  assert.equal(Object.keys(mRa).includes('_mirrorPrecip'),false,'_mirrorPrecip lekt niet naar JSON');
+  const raAsphaltPen=e.slotAsphaltPenalty({
+    precip_mm:raH.precipitation[1],temp_c:10,humidity_pct:raH.relative_humidity_2m[1],
+    solar_wm2:100,visibility_m:10000,weather:{code:raH.weather_code[1]},
+    wind:{speed_kmh:10},mud:{rain_3h_mm:0.25,rain_6h_mm:0.25,rain_24h_mm:0.25},
+  });
+  assert.ok(raAsphaltPen>=32,`15:05 RA levert nat wegdek op (>= 32), kreeg ${raAsphaltPen}`);
 
   // Exact heel uur (12:00:00Z = 13:00 CET) blijft in slot 13:00 (12-13u), en toekomstige METAR (>5 min) schrijft niet in 14:00
   const metarExactH={weather_code:[3,3,3,3],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
