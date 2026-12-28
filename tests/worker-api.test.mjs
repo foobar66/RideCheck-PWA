@@ -526,6 +526,19 @@ wtest("metar (7h.3c.1): dubbele wintertijduren tellen als twee aparte natte uren
   assert.equal(d.wet_hours_3h, 2, "00:20Z (02:00 zomer) en 01:20Z (02:00 winter) zijn 2 aparte natte uren");
 });
 
+wtest("metar: obsTime (echt meetmoment) heeft voorrang op vooruit-afgeronde reportTime", async () => {
+  const obsSec = Math.floor(Date.parse("2026-12-28T07:50:00Z") / 1000);
+  const reports = [
+    { obsTime: obsSec, reportTime: "2026-12-28T08:00:00.000Z", wxString: "-DZ", temp: 10, dewp: 8, rawOb: "METAR EBBR 280750Z -DZ" },
+    { obsTime: "2026-12-28T08:20:00+01:00", reportTime: "2026-12-28T08:00:00.000Z", wxString: "-DZ", temp: 10, dewp: 8, rawOb: "METAR EBBR 280720Z -DZ" },
+  ];
+  setup(async () => json(reports));
+  const d = await (await call("/api/metar?lat=50.934&lon=4.372")).json();
+  assert.equal(d.latest.time_utc, "2026-12-28T07:50:00.000Z");
+  assert.equal(d.latest.local_hour, "2026-12-28T08:00");
+  assert.equal(d.recent_wx[1].time_utc, "2026-12-28T07:20:00.000Z");
+});
+
 wtest("metar: cache per ICAO-code, distance_km per aanvrager", async () => {
   const { calls, cache, ctx, flush } = setup(async () => json([
     { reportTime: "2026-12-26T10:20:00.000Z", wxString: "-DZ", temp: 9, dewp: 8, rawOb: "METAR EBBR" },

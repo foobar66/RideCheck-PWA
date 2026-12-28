@@ -101,7 +101,8 @@ test('METAR: verouderde waarneming (>60 min t.o.v. exacte tijd 10:55 vs 09:20) w
   },nowMs);
   assert.equal(h.weather_code[2],3);
   assert.equal(h.relative_humidity_2m[2],75);
-  assert.equal(h.precipitation[1],0.08);
+  assert.equal(h.precipitation[1],0,'09:20 CET raakt vorig uurslot 09:00 (08-09u) niet');
+  assert.equal(h.precipitation[2],0.08,'09:20 CET plaatst spoorneerslag in uurslot 10:00 (09-10u)');
   assert.equal(meta.wmo_code,null);
   assert.equal(meta.applied_current,false);
   assert.equal(meta.applied_history,true);
@@ -340,6 +341,37 @@ test('step 7h.3: dubbele wintertijduren behouden aparte modelregen, weercode, AQ
   assert.equal(metarH.relative_humidity_2m[1],70,'zomer-02:00 RV onaangeroerd');
   assert.equal(mMeta.applied_current,true);
   assert.equal(mMeta.applied_history,true);
+
+  // METAR trailing-hour neerslagslot: 13:50 CET (12:50Z) valt in slot 14:00 CET (13–14u), niet in 13:00 CET (12–13u)
+  const metarTrailTimes=['2026-12-28T12:00','2026-12-28T13:00','2026-12-28T14:00','2026-12-28T15:00'];
+  const metarTrailH={weather_code:[3,3,3,3],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
+  const mTrail=e.applyMetarObservations(metarTrailH,metarTrailTimes,'2026-12-28T13:00',{
+    in_zone:true,icao:'EBBR',
+    latest:{local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:50:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true,temp_c:9,dewp_c:8.5},
+    recent_wx:[
+      {local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:50:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+    ],
+  },Date.parse('2026-12-28T12:52:00Z'),'Europe/Brussels');
+  assert.equal(metarTrailH.precipitation[1],0,'13:50 CET raakt vorig uurslot 13:00 (12-13u) niet');
+  assert.equal(metarTrailH.precipitation[2],0.08,'13:50 CET plaatst spoorneerslag in lopend uurslot 14:00 (13-14u)');
+  assert.equal(metarTrailH.precipitation[3],0,'15:00 blijft onaangeroerd');
+  assert.equal(metarTrailH.weather_code[1],51,'actuele weercode blijft op huidig slot 13:00');
+  assert.equal(mTrail.applied_current,true);
+  assert.equal(mTrail.applied_history,false);
+
+  // Exact heel uur (12:00:00Z = 13:00 CET) blijft in slot 13:00 (12-13u), en toekomstige METAR (>5 min) schrijft niet in 14:00
+  const metarExactH={weather_code:[3,3,3,3],relative_humidity_2m:[70,70,70,70],precipitation:[0,0,0,0]};
+  const mExact=e.applyMetarObservations(metarExactH,metarTrailTimes,'2026-12-28T13:00',{
+    in_zone:true,icao:'EBBR',
+    latest:{local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:00:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+    recent_wx:[
+      {local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:00:00.000Z',wx_string:'-DZ',wmo_code:51,has_precip:true},
+      {local_hour:'2026-12-28T13:00',time_utc:'2026-12-28T12:50:00.000Z',wx_string:'RA',wmo_code:61,has_precip:true},
+    ],
+  },Date.parse('2026-12-28T12:05:00Z'),'Europe/Brussels');
+  assert.equal(metarExactH.precipitation[1],0.08,'exact 13:00 CET valt in slot 13:00 (12-13u)');
+  assert.equal(metarExactH.precipitation[2],0,'toekomstige METAR 13:50 om 13:05 mag volgend slot 14:00 niet vullen');
+  assert.equal(mExact.applied_history,true);
 
   // 7h.3c.1-fix: lookahead pariteit na een datagat vóór het dubbele wintertijduur
   const gappedWin=e.resolveHourlyTimesUtc(['2026-10-24T23:00','2026-10-25T02:00','2026-10-25T03:00'],'Europe/Brussels');

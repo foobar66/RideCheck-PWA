@@ -1121,13 +1121,17 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
   let appliedHistory = false;
 
   // Apply a conservative trace-moisture floor to past/current METAR-confirmed
-  // precipitation hours (<= current slot) where rain gauges/models read 0.0 mm.
+  // precipitation hours where rain gauges/models read 0.0 mm.
+  // Open-Meteo hourly precipitation at slot `t` covers the preceding hour `(t-1..t]`,
+  // so an intra-hour METAR (e.g. 13:50) rounds up to the trailing-hour slot (14:00 = 13:00..14:00),
+  // matching `radarEndHourUtc`. The current clock hour's trailing slot is `nowSlotUtc + 1h`.
   // Light drizzle (-DZ) uses 0.08 mm (< 0.1 mm wet threshold) so a single -DZ stays
   // Damp (-14) rather than immediately jumping to Wet (-32), while 3h of -DZ
   // (0.24 mm) still carries dampness into the next 1–2 hours.
   if (precipArr) {
     const wetByUtc = new Map();
     const wetByLocal = new Map();
+    const maxPrecipSlotUtc = nowSlotUtc !== null ? nowSlotUtc + 3600000 : null;
     const mergeWet = (map, key, wc) => {
       const prevWc = map.get(key) ?? -1;
       if (wmoSeverityRank(wc) > wmoSeverityRank(prevWc) || (wmoSeverityRank(wc) === wmoSeverityRank(prevWc) && wc > prevWc)) {
@@ -1142,8 +1146,8 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
       if (wc === null || wc < 51) continue;
       const obsUtcMs = typeof item.time_utc === "string" ? Date.parse(item.time_utc) : NaN;
       if (Number.isFinite(obsUtcMs)) {
-        const itemSlotUtc = Math.floor(obsUtcMs / 3600000) * 3600000;
-        if (nowSlotUtc !== null && itemSlotUtc > nowSlotUtc) continue;
+        const itemSlotUtc = radarEndHourUtc(obsUtcMs);
+        if (itemSlotUtc === null || (maxPrecipSlotUtc !== null && itemSlotUtc > maxPrecipSlotUtc)) continue;
         mergeWet(wetByUtc, itemSlotUtc, wc);
       } else if (typeof item.local_hour === "string") {
         if (item.local_hour > nowStr) continue;
@@ -1153,7 +1157,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
     for (let i = 0; i < times.length; i++) {
       const tStr = times[i];
       const u = timesUtc[i];
-      if (u !== null && nowSlotUtc !== null ? u > nowSlotUtc : tStr > nowStr) break;
+      if (u !== null && maxPrecipSlotUtc !== null ? u > maxPrecipSlotUtc : tStr > nowStr) break;
       const wcUtc = u !== null ? wetByUtc.get(u) : undefined;
       const wcLoc = wetByLocal.get(tStr);
       let wc = wcUtc;
@@ -1167,7 +1171,9 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
       const prevP = precipArr[i];
       if (typeof prevP !== "number" || !Number.isFinite(prevP) || traceFloor > prevP) {
         precipArr[i] = traceFloor;
-        const isCurrentSlot = curIdx >= 0 ? i === curIdx : tStr === nowStr;
+        const isCurrentSlot = (wcUtc !== undefined && u !== null && nowSlotUtc !== null)
+          ? u === nowSlotUtc + 3600000
+          : (curIdx >= 0 ? i === curIdx : tStr === nowStr);
         if (isCurrentSlot) appliedCurrent = true;
         else appliedHistory = true;
       }

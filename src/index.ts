@@ -1019,9 +1019,22 @@ async function handleMetar(url: URL, ctx: WorkerCtx): Promise<Response> {
         raw: string | null;
       }> = [];
 
+      const obsTimeToIso = (obs: unknown): string | null => {
+        if (typeof obs === "number" && Number.isFinite(obs) && obs > 0) {
+          const d = new Date(Math.trunc(obs) * 1000);
+          return Number.isFinite(d.getTime()) ? d.toISOString() : null;
+        }
+        if (typeof obs === "string" && obs.trim()) {
+          const ms = Date.parse(obs.trim());
+          return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+        }
+        return null;
+      };
+
       for (const m of r.data) {
         if (!m || typeof m !== "object") continue;
-        const rt = typeof m.reportTime === "string" ? m.reportTime : null;
+        // Prefer obsTime (exact observation instant) over reportTime (which AWC rounds forward to the hour for :50Z reports).
+        const rt = obsTimeToIso(m.obsTime) ?? (typeof m.reportTime === "string" ? m.reportTime : null);
         if (!rt) continue;
         const localHour = utcIsoToBrusselsHour(rt);
         if (!localHour) continue;
