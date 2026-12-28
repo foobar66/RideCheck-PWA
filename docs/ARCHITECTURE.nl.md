@@ -11,7 +11,7 @@ Deze repository (`foobar66/RideCheck-PWA`) is bewust compact en zonder framework
 | Bestand | Doel |
 | --- | --- |
 | [`src/index.ts`](../src/index.ts) | Entrypoint van de Cloudflare Worker. Serveert de statische PWA-bestanden uit `public/` en biedt lichte, methodebeperkte (`POST` op `/api/surface` met JSON-body; `GET` op alle overige endpoints), origin-/Sec-Fetch-Site-gecontroleerde en rate-limited proxy-endpoints (`/api/buienradar`, `/api/kmi-obs`, `/api/metar` voor Benelux-/grensluchthaven METAR-weerswaarnemingen met 10 min cache per ICAO, `/api/reverse`, `/api/surface` met 250-punts polyline6 & wegdekverdeling per km, `/api/pois` voor Overpass koffie-/bakkerij- & drinkwaterpunten rond het middelpunt met 7 dagen cache) plus `/api/health`, met Cloudflare Edge Caching (`caches.default`). |
-| [`wrangler.jsonc`](../wrangler.jsonc) | Cloudflare Workers-configuratie: Worker-naam (`ridecheck-pwa`), statische assets-map (`./public`), domeinroute, `workers_dev: false`, rate-limiter bindings (`API_LIMITER`, `SURFACE_LIMITER`), observability (logs met `redact_query_string: true` & traces) en de `ENABLE_BUIENRADAR`-flag. |
+| [`wrangler.jsonc`](../wrangler.jsonc) | Cloudflare Workers-configuratie: Worker-naam (`ridecheck-pwa`), statische assets-map (`./public`), domeinroute, `workers_dev: false`, rate-limiter bindings (`API_LIMITER`, `SURFACE_LIMITER`, `UPSTREAM_LIMITER`), `NOMINATIM_GATE` SQLite Durable Object, observability (logs met `redact_query_string: true` & traces), preview-omgeving en feature flags (`ENABLE_BUIENRADAR`, `ENABLE_NOMINATIM`). |
 | [`package.json`](../package.json) | Projectmetadata (MIT-licentie, links), `test`-script (`node --test tests/*.test.mjs`) en `wrangler` devDependency met `dev` / `deploy`-scripts voor Cloudflare Git Builds. |
 
 ---
@@ -120,7 +120,7 @@ De frontend is opgebouwd in drie gescheiden lagen met expliciete afhankelijkheid
    fetch-/cache-orkestratie · dynamische import van public/engine.js?v=100
 ```
 
-In de zelfgehoste private installatie (`foobar66/RideCheck`) verwijzen `index.html`, `theme.js`, `app.js`, `engine.js` en de volledige map `js/` via symlinks rechtstreeks naar `cloudflare-pwa/public/`, terwijl Nginx `^/js/[a-z0-9-]+\.js$` afdwingt en `data-mode="private"` injecteert. Beide Service Workers (`public/sw.js` en private `sw.js`) cachen en verifiëren exact dezelfde 32 statische assets met SHA-256.
+In de zelfgehoste private installatie (`foobar66/RideCheck`) verwijzen `index.html`, `theme.js`, `app.js`, `engine.js` en de volledige map `js/` via symlinks rechtstreeks naar `cloudflare-pwa/public/`, terwijl Nginx `^/js/[a-z0-9-]+\.js$` afdwingt en `data-mode="private"` injecteert. Beide Service Workers (`public/sw.js` en private `sw.js`) cachen en verifiëren exact dezelfde 33 statische assets met SHA-256.
 
 ### Nulmeting versus eindmeting (fase 10 afgerond)
 Historische nulmeting aan het einde van fase 9 (`v305` / `ridecheck-v418`) vergeleken met de eindstand na afronding van fase 10 (`v321` / `ridecheck-v434`):
