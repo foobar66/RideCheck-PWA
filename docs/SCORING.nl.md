@@ -332,6 +332,11 @@ $$
 | Start voor zonsopgang of eindigt na zonsondergang ($`P_{\text{donker}}`$) | `−10` |
 | Ontbrekende temperatuurdata in een uur ($`P_{\text{ontbr}}`$) | `−25` |
 | Ontbrekende neerslagdata in een uur ($`P_{\text{ontbr}}`$) | `−15` |
+| Ontbrekende windsnelheid in een uur ($`P_{\text{ontbr}}`$) | `−10` |
+| Ontbrekende windstoten in een uur ($`P_{\text{ontbr}}`$) | `−5` |
+| Ontbrekende luchtvochtigheid in een uur ($`P_{\text{ontbr}}`$) | `−5` |
+
+Elke categorie ontbrekende data telt maximaal één keer per ritvenster (samen maximaal `−20` voor windsnelheid, windstoten en luchtvochtigheid). De ruwe meetwaarde blijft `null` in de data (nooit omgezet naar `0`), terwijl een werkelijk gemeten `0` een geldige waarneming blijft.
 
 De Offroad-score heeft geen model-onzekerheidsaftrek.
 
@@ -406,6 +411,11 @@ $$
 | Start voor zonsopgang of eindigt na zonsondergang ($`P_{\text{donker}}`$) | `−10` |
 | Ontbrekende temperatuurdata in een uur ($`P_{\text{ontbr}}`$) | `−25` |
 | Ontbrekende neerslagdata in een uur ($`P_{\text{ontbr}}`$) | `−15` |
+| Ontbrekende windsnelheid in een uur ($`P_{\text{ontbr}}`$) | `−10` |
+| Ontbrekende windstoten in een uur ($`P_{\text{ontbr}}`$) | `−5` |
+| Ontbrekende luchtvochtigheid in een uur ($`P_{\text{ontbr}}`$) | `−5` |
+
+Elke categorie ontbrekende data telt maximaal één keer per ritvenster (samen maximaal `−20` voor windsnelheid, windstoten en luchtvochtigheid). De ruwe meetwaarde blijft `null` terwijl een gemeten `0` geldig blijft; voor asfaltdroging en klamme lucht gebruikt ontbrekende luchtvochtigheid neutraal `70%` (en ontbrekende wind conservatief `0 km/u`).
 
 ### 5.4 Scoreplafonds ($`C_{\text{plafonds}}`$)
 

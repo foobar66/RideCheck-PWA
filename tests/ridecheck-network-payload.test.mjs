@@ -117,3 +117,96 @@ test('payload: dagregen telt 01:00..23:00 op dag D plus 00:00 op dag D+1 (en slu
   assert.equal(d2.precip_sum_mm,0);
   assert.equal(d2.onroad_score,100,'2026-06-02 krijgt geen 3 mm van gisteravond 23–24u');
 });
+test('payload: ontbrekende vochtigheid, wind en windstoten blijven null en trekken 5/10/5 af op zowel Offroad als Onroad',async()=>{
+  const base=forecast();
+  const idx=base.hourly.time.indexOf('2026-06-01T10:00');
+  // 1) Alle drie ontbreken: -10 (wind) -5 (stoten) -5 (vochtigheid) = 80
+  const allMissing=structuredClone(base);
+  allMissing.hourly.relative_humidity_2m[idx]=null;
+  allMissing.hourly.wind_speed_10m[idx]=null;
+  allMissing.hourly.wind_gusts_10m[idx]=null;
+  const pAll=await payloadEngine(allMissing).buildRideCheckPayload(50.934,4.372,'Grimbergen');
+  const curAll=pAll.locations.grimbergen.current;
+  assert.equal(curAll.humidity_pct,null);
+  assert.equal(curAll.wind.speed_kmh,null);
+  assert.equal(curAll.wind.gusts_kmh,null);
+  assert.equal(curAll.wind.bft,null);
+  assert.ok(!/Weinig wind/i.test(curAll.wind.summary),'ontbrekende wind mag geen "Weinig wind" melden');
+  assert.equal(curAll.ride_score,80);
+  assert.equal(curAll.offroad_scores[0],80);
+  assert.equal(curAll.onroad_scores[0],80);
+  // 2) Alleen windsnelheid ontbreekt: -10 = 90
+  const windOnly=structuredClone(base);
+  windOnly.hourly.wind_speed_10m[idx]=null;
+  const curWind=(await payloadEngine(windOnly).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curWind.wind.speed_kmh,null);
+  assert.equal(curWind.wind.bft,null);
+  assert.equal(curWind.offroad_scores[0],90);
+  assert.equal(curWind.onroad_scores[0],90);
+  // 3) Alleen windstoten ontbreken: -5 = 95
+  const gustOnly=structuredClone(base);
+  gustOnly.hourly.wind_gusts_10m[idx]=null;
+  const curGust=(await payloadEngine(gustOnly).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curGust.wind.gusts_kmh,null);
+  assert.equal(curGust.offroad_scores[0],95);
+  assert.equal(curGust.onroad_scores[0],95);
+  // 4) Alleen luchtvochtigheid ontbreekt: -5 = 95 op beide
+  const humOnly=structuredClone(base);
+  humOnly.hourly.relative_humidity_2m[idx]=null;
+  const curHum=(await payloadEngine(humOnly).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curHum.humidity_pct,null);
+  assert.equal(curHum.offroad_scores[0],95);
+  assert.equal(curHum.onroad_scores[0],95);
+  // 5) Echte nulwaarden (0%, 0 km/u, 0 stoten) zijn geldige metingen zonder aftrek
+  const zeros=structuredClone(base);
+  zeros.hourly.relative_humidity_2m[idx]=0;
+  zeros.hourly.wind_speed_10m[idx]=0;
+  zeros.hourly.wind_gusts_10m[idx]=0;
+  const curZero=(await payloadEngine(zeros).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curZero.humidity_pct,0);
+  assert.equal(curZero.wind.speed_kmh,0);
+  assert.equal(curZero.wind.gusts_kmh,0);
+  assert.equal(curZero.wind.bft,0);
+  assert.equal(curZero.offroad_scores[0],100);
+  assert.equal(curZero.onroad_scores[0],100);
+  // 6) Meerdere ontbrekende uren in 2u-venster: elke categorie telt max 1x (-20 totaal)
+  const twoMiss=structuredClone(base);
+  for(const k of [idx, idx+1]){
+    twoMiss.hourly.relative_humidity_2m[k]=null;
+    twoMiss.hourly.wind_speed_10m[k]=null;
+    twoMiss.hourly.wind_gusts_10m[k]=null;
+  }
+  const curTwo=(await payloadEngine(twoMiss).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curTwo.offroad_scores[1],80);
+  assert.equal(curTwo.onroad_scores[1],80);
+  // 7) Gedeeltelijk ontbrekende wind (uur 0 null, uur 1 30 km/u): zowel -10 als windstraf voor 30 km/u
+  const partialWind=structuredClone(base);
+  partialWind.hourly.wind_speed_10m[idx]=null;
+  partialWind.hourly.wind_speed_10m[idx+1]=30;
+  const curPart=(await payloadEngine(partialWind).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  // Offroad: 100 - round((30-22)*0.7)=6 - 10 = 84; Onroad: 100 - round((30-14)*0.8)=13 - 10 = 77
+  assert.equal(curPart.offroad_scores[1],84);
+  assert.equal(curPart.onroad_scores[1],77);
+  // 8) Ontbrekende terugkeersnelheid met afwijkende windrichting (225 vs 45): depart_deg blijft 225 (huidige wind)
+  const shiftRet=structuredClone(base);
+  shiftRet.hourly.wind_speed_10m[idx]=20;
+  shiftRet.hourly.wind_direction_10m[idx]=225;
+  shiftRet.hourly.wind_speed_10m[idx+1]=null;
+  shiftRet.hourly.wind_direction_10m[idx+1]=45;
+  const curShift=(await payloadEngine(shiftRet).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curShift.wind.depart_deg,225);
+  assert.equal(curShift.wind.depart_compass,'ZW');
+  // 9) Lege string / false / NaN worden strikt als null behandeld (niet als 0 of 10°C)
+  const badTypes=structuredClone(base);
+  badTypes.hourly.temperature_2m[idx]=false;
+  badTypes.hourly.relative_humidity_2m[idx]='';
+  badTypes.hourly.wind_speed_10m[idx]=false;
+  badTypes.hourly.wind_gusts_10m[idx]=Number.NaN;
+  const curBad=(await payloadEngine(badTypes).buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen.current;
+  assert.equal(curBad.temp_c,null);
+  assert.equal(curBad.humidity_pct,null);
+  assert.equal(curBad.wind.speed_kmh,null);
+  assert.equal(curBad.wind.gusts_kmh,null);
+  assert.equal(curBad.offroad_scores[0],55);
+  assert.equal(curBad.onroad_scores[0],55);
+});

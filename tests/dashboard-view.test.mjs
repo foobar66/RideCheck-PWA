@@ -512,3 +512,98 @@ test("Hoofddashboard (10i.4): klik op dagkaart werkt tijdslot, ritduur, opslag e
   assert.equal(res.storedDur, String(res.targetDur));
   assert.equal(res.scrolledTop?.top, 0);
 });
+
+test("Ontbrekende vochtigheid/wind/stoten: score-details (-10/-5/-5), null-veilige UI en cache-validatie", () => {
+  const now = Date.parse("2026-06-15T07:00:00Z");
+  const app = loadAppRuntime({ now });
+  const payload = makePayload({ now });
+  const loc = payload.locations.grimbergen;
+  // Zet voor slot 0 (10:00) vochtigheid, windsnelheid en windstoten op null
+  loc.slots[0].humidity_pct = null;
+  loc.slots[0].wind.speed_kmh = null;
+  loc.slots[0].wind.gusts_kmh = null;
+  loc.slots[0].wind.bft = null;
+  loc.slots[0].wind.return_speed_kmh = null;
+  loc.slots[0].wind.return_gusts_kmh = null;
+  loc.slots[0].wind.return_bft = null;
+  loc.slots[0].offroad_scores = null;
+  loc.slots[0].onroad_scores = null;
+  installPayload(app, payload);
+
+  const res = app.run(`
+    const loc = appData.locations.grimbergen;
+    const valid = Boolean(validateRideCheckPayload(appData, "grimbergen"));
+    const offDet = computeOffroadScoreDetails(loc, 0, 1);
+    const onDet = computeOnroadScoreDetails(loc, 0, 1);
+    const dynWindNl = computeDynamicWind(loc, 0, 1);
+    lang = "en";
+    const dynWindEn = computeDynamicWind(loc, 0, 1);
+    lang = "nl";
+    const bftLbl = beaufortShortName(null);
+    rideHours = 1;
+    selectedSlotIdx = 0;
+    render();
+    const html = document.getElementById("app").innerHTML;
+    ({ valid, offDet, onDet, dynWindNl, dynWindEn, bftLbl, html });
+  `);
+
+  assert.equal(res.valid, true, "validatePayload accepteert wind.speed_kmh === null");
+  assert.equal(res.offDet.score, 80, "Offroad 1u met ontbrekende wind (-10), stoten (-5) en vochtigheid (-5) = 80");
+  assert.equal(res.onDet.score, 80, "Onroad 1u met ontbrekende wind (-10), stoten (-5) en vochtigheid (-5) = 80");
+  assert.ok(res.offDet.rows.some(([lbl, val]) => lbl === "Ontbrekende winddata" && val === "−10"));
+  assert.ok(res.offDet.rows.some(([lbl, val]) => lbl === "Ontbrekende windstoten" && val === "−5"));
+  assert.ok(res.offDet.rows.some(([lbl, val]) => lbl === "Ontbrekende luchtvochtigheid" && val === "−5"));
+  assert.ok(res.onDet.rows.some(([lbl, val]) => lbl === "Ontbrekende winddata" && val === "−10"));
+  assert.ok(res.onDet.rows.some(([lbl, val]) => lbl === "Ontbrekende windstoten" && val === "−5"));
+  assert.ok(res.onDet.rows.some(([lbl, val]) => lbl === "Ontbrekende luchtvochtigheid" && val === "−5"));
+  assert.equal(res.dynWindNl.summary, "Windgegevens ontbreken voor dit tijdstip.");
+  assert.equal(res.dynWindEn.summary, "Wind data is missing for this time slot.");
+  assert.equal(res.dynWindNl.max_gust_kmh, null);
+  assert.equal(res.dynWindNl.gust_warning, false);
+  assert.equal(res.bftLbl, "Wind onbekend");
+  assert.ok(!res.html.includes("null%"), "Geen 'null%' in dashboard HTML");
+  assert.ok(!res.html.includes("null Bft"), "Geen 'null Bft' in dashboard HTML");
+  assert.ok(res.html.includes("Windgegevens ontbreken voor dit tijdstip."), "Windkaart toont melding ontbrekende winddata");
+  assert.ok(!res.html.includes("(rugwind)"), "Geen rugwind-belofte bij ontbrekende terugkeerwind");
+
+  // Extra randgevallen: GPX zonder stoten, asfalt 70% vs null, inconsistente cache, en ontbrekende terugkeersnelheid
+  const edge = app.run(`(() => {
+    const loc = appData.locations.grimbergen;
+    // 1) Asfaltdroging bij humidity_pct: null is identiek aan 70%
+    const mNull = computeAsphaltMetrics({ precip_mm: 0, temp_c: 12, humidity_pct: null, solar_wm2: 250, wind: { speed_kmh: 15 }, visibility_m: 10000, mud: { rain_3h_mm: 0.5, rain_6h_mm: 1.0, rain_24h_mm: 1.0 } });
+    const m70 = computeAsphaltMetrics({ precip_mm: 0, temp_c: 12, humidity_pct: 70, solar_wm2: 250, wind: { speed_kmh: 15 }, visibility_m: 10000, mud: { rain_3h_mm: 0.5, rain_6h_mm: 1.0, rain_24h_mm: 1.0 } });
+    // 2) GPX windanalyse met geldige wind (18 km/u, 3 Bft) en maxGusts: null toont geen "stoten 0 km/u"
+    const gpxWindHtml = renderGpxWindAnalysisHtml(
+      { wb: { quarters: [], hasWindCoverage: false, headPct: null, crossPct: null, tailPct: null, unknownKm: 0 }, avgWindComp: "ZW", avgWindSpd: 18, avgBft: 3, maxGusts: null, gpxSegStepKm: 10, hasElev: false, defaultWeatherIcon: "☀️", kmhUnit: "km/u" },
+      { tr: (nl) => nl, trCompass: (c) => c, getQuarterFeel: () => ({ cls: "ok", txt: "ok" }), escapeHtml }
+    );
+    // 3) Inconsistente cache (speed_kmh: null maar bft: 0) wordt geweigerd
+    const badCache = JSON.parse(JSON.stringify(appData));
+    badCache.locations.grimbergen.slots[0].wind.bft = 0;
+    const badValid = Boolean(validateRideCheckPayload(badCache, "grimbergen"));
+    // 4) Ontbrekende terugkeersnelheid met gedraaide windrichting (225 vs 45): depart_deg blijft 225
+    loc.slots[0].wind.speed_kmh = 20;
+    loc.slots[0].wind.bft = 3;
+    loc.slots[0].wind.from_deg = 225;
+    loc.slots[1].wind.speed_kmh = null;
+    loc.slots[1].wind.bft = null;
+    loc.slots[1].wind.from_deg = 45;
+    const shiftWind = computeDynamicWind(loc, 0, 2);
+    // 5) Planner-advies belooft geen rugwind bij ontbrekende of weggelaten terugkeersnelheid, en beaufortShortName weigert false/""
+    const adviceNoRet = buildRideAdvice({ effMode: "onroad", score: 85, asphalt: { level: "dry" }, wind: shiftWind });
+    const adviceOmittedRet = buildRideAdvice({ effMode: "onroad", score: 85, asphalt: { level: "dry" }, wind: { speed_kmh: 20, depart_compass: "ZW", has_return_forecast: true } });
+    const bftFalse = beaufortShortName(false);
+    const bftEmpty = beaufortShortName("");
+    return { mNull, m70, gpxWindHtml, badValid, shiftWind, adviceNoRet, adviceOmittedRet, bftFalse, bftEmpty };
+  })()`);
+
+  assert.deepEqual(edge.mNull, edge.m70, "Asfaltdroging bij null-vochtigheid is identiek aan neutraal 70%");
+  assert.ok(!edge.gpxWindHtml.includes("stoten 0"), "GPX windanalyse toont geen 'stoten 0' bij ontbrekende windstoten");
+  assert.ok(edge.gpxWindHtml.includes("18 km/u (3 Bft)"), "GPX windanalyse behoudt geldige windsnelheid en Bft");
+  assert.equal(edge.badValid, false, "Inconsistente cache (speed_kmh null + bft 0) wordt verworpen");
+  assert.equal(edge.shiftWind.depart_deg, 225, "Bij ontbrekende terugkeersnelheid blijft vertrekrichting gelijk aan huidige wind");
+  assert.ok(!edge.adviceNoRet.includes("rugwind"), "Planner belooft geen rugwind wanneer terugkeersnelheid null is");
+  assert.ok(!edge.adviceOmittedRet.includes("rugwind"), "Planner belooft geen rugwind wanneer terugkeersnelheid ontbreekt (undefined)");
+  assert.equal(edge.bftFalse, "Wind onbekend");
+  assert.equal(edge.bftEmpty, "Wind onbekend");
+});

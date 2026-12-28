@@ -92,8 +92,9 @@ function computeBestGpxDepartures({
     const cRain = getRideRainSummary(loc, idx, windowHours);
     const cRainSlots = cRain.slots;
     const cWb = computeWindBreakdown(gpx, s.wind?.from_deg ?? 0, cWin, estHours, cRainSlots, true);
-    const avgWind = cWin.reduce((acc, sl) => acc + (sl.wind?.speed_kmh || 0), 0) / cWin.length;
-    const headBias = (avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
+    const validWindSpds = cWin.map(sl => sl.wind?.speed_kmh).filter(v => typeof v === "number" && Number.isFinite(v));
+    const avgWind = validWindSpds.length ? validWindSpds.reduce((acc, v) => acc + v, 0) / validWindSpds.length : null;
+    const headBias = (avgWind !== null && avgWind >= 12 && cWb.hasWindCoverage) ? Math.round(((cWb.headPct - cWb.tailPct) / 100) * Math.min(12, avgWind * 0.4)) : 0;
     const lightOk = depMin >= srMin && !arrInfo.crossesMidnight && arrInfo.endDateStr === arrInfo.startDateStr && arrInfo.endMin <= ssMin;
     const lightPen = lightOk ? 0 : 10;
     const rawRouteSc = Math.max(0, Math.min(100, baseSc - headBias - lightPen));
@@ -113,7 +114,7 @@ function computeBestGpxDepartures({
       rainMm,
       isDry: cRain.isDry,
       headPct: cWb.headPct,
-      bft: toBft ? toBft(avgWind) : null,
+      bft: (avgWind !== null && toBft) ? toBft(avgWind) : null,
       minT,
       maxT,
       lightOk,

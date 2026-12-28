@@ -376,6 +376,9 @@
            darkWin,
            missingTemp: extremes.missingTemp,
            missingPrecip: !rain.complete,
+           missingWind: extremes.missingWind,
+           missingGust: extremes.missingGust,
+           missingHumidity: extremes.missingHumidity,
          }),
          severeCap: getSevereWeatherCap(windowSlots),
        };
@@ -587,9 +590,11 @@
        const speedRet = retSlot.wind.speed_kmh;
        const gustsRet = retSlot.wind.gusts_kmh;
        const bftRet = retSlot.wind.bft;
+       const hasSpeedNow = typeof speedNow === "number" && Number.isFinite(speedNow);
+       const hasSpeedRet = typeof speedRet === "number" && Number.isFinite(speedRet);
 
-       const calmReturn = hasReturnForecast && speedRet < 8 && speedNow >= 8;
-       const departDeg = (!hasReturnForecast || calmReturn) ? fromNow : fromRet;
+       const calmReturn = hasReturnForecast && hasSpeedRet && hasSpeedNow && speedRet < 8 && speedNow >= 8;
+       const departDeg = (!hasReturnForecast || !hasSpeedRet || calmReturn) ? fromNow : fromRet;
        const returnDeg = (departDeg + 180) % 360;
        const fromCompass = degToCompass16(fromNow);
        const departCompass = degToCompass16(departDeg);
@@ -613,12 +618,17 @@
          : (typeof engineMod?.computeDirectionAnchors === "function" ? engineMod.computeDirectionAnchors(loc.lat, loc.lon, loc.name) : {});
        const anchor = effectiveAnchors[departCompass];
        let summary = "";
-       if (speedNow < 8 && (!hasReturnForecast || speedRet < 10)) {
+       if (!hasSpeedNow) {
+         summary = tr(
+           "Windgegevens ontbreken voor dit tijdstip.",
+           "Wind data is missing for this time slot."
+         );
+       } else if (speedNow < 8 && (!hasReturnForecast || (hasSpeedRet && speedRet < 10))) {
          summary = tr(
            `Weinig wind (${bftNow} Bft · ${Math.round(speedNow)} km/u) — je kunt vrij in elke richting vertrekken.`,
            `Light wind (${bftNow} Bft · ${Math.round(speedNow)} km/h) — you can head out in any direction.`
          );
-       } else if (!hasReturnForecast) {
+       } else if (!hasReturnForecast || !hasSpeedRet) {
          summary = tr(
            `Vertrek richting ${departDisp} tegen de huidige wind (geen volledige windvoorspelling meer beschikbaar voor het terugkeermoment).`,
            `Depart towards ${departDisp} into the current headwind (no full wind forecast available for the return time).`
@@ -645,9 +655,11 @@
        }
 
        const gustEndIdx = Math.min(loc.slots.length, startIdx + hours);
-       const maxGustWindow = loc.slots
-                                .slice(startIdx, gustEndIdx)
-                                .reduce((m, s) => Math.max(m, s.wind?.gusts_kmh || 0), gustsNow);
+       const validWindowGusts = loc.slots
+         .slice(startIdx, gustEndIdx)
+         .map(s => s.wind?.gusts_kmh)
+         .filter(g => typeof g === "number" && Number.isFinite(g));
+       const maxGustWindow = validWindowGusts.length ? Math.max(...validWindowGusts) : null;
 
        return {
          speed_kmh: speedNow,
@@ -665,7 +677,7 @@
          return_compass: returnCompass,
          summary,
          wind_shift_note: windShiftNote,
-         gust_warning: maxGustWindow >= 45,
+         gust_warning: maxGustWindow !== null && maxGustWindow >= 45,
          has_return_forecast: hasReturnForecast,
          eff_wind_hours: effWindHours,
          wind_shifted: hasReturnForecast && shift >= 35
@@ -1366,6 +1378,9 @@
        if (commonPen.darkness > 0) { score -= commonPen.darkness; rows.push([tr("Deels in het donker", "Partly after dark"), `−${commonPen.darkness}`, tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (commonPen.missingTemp > 0) { score -= commonPen.missingTemp; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), `−${commonPen.missingTemp}`]); }
        if (commonPen.missingPrecip > 0) { score -= commonPen.missingPrecip; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), `−${commonPen.missingPrecip}`]); }
+       if (commonPen.missingWind > 0) { score -= commonPen.missingWind; rows.push([tr("Ontbrekende winddata", "Missing wind data"), `−${commonPen.missingWind}`]); }
+       if (commonPen.missingGust > 0) { score -= commonPen.missingGust; rows.push([tr("Ontbrekende windstoten", "Missing wind gusts"), `−${commonPen.missingGust}`]); }
+       if (commonPen.missingHumidity > 0) { score -= commonPen.missingHumidity; rows.push([tr("Ontbrekende luchtvochtigheid", "Missing humidity data"), `−${commonPen.missingHumidity}`]); }
        if (severeCap && score > severeCap.limit) {
          score = severeCap.limit;
          rows.push(
@@ -1679,8 +1694,8 @@
        const worstRoad = asphaltSummary.worstStatus;
        const rainTotal = rain.total;
        const maxWind = extremes.maxWind;
-       const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10);
-       const anyHumid = windowSlots.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93);
+       const anyClammy = windowSlots.some(s => (typeof s.humidity_pct === "number" && Number.isFinite(s.humidity_pct) ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : 10) < 10);
+       const anyHumid = windowSlots.some(s => (typeof s.humidity_pct === "number" && Number.isFinite(s.humidity_pct) ? s.humidity_pct : 70) >= 93);
 
        let score = 100;
        score -= worstRoad.penalty;
@@ -1725,6 +1740,9 @@
        if (commonPen.darkness > 0) { score -= commonPen.darkness; rows.push([tr("Deels in het donker", "Partly after dark"), `−${commonPen.darkness}`, tr("vóór zonsopgang of na zonsondergang", "before sunrise or after sunset")]); }
        if (commonPen.missingTemp > 0) { score -= commonPen.missingTemp; rows.push([tr("Ontbrekende temperatuurdata", "Missing temperature data"), `−${commonPen.missingTemp}`]); }
        if (commonPen.missingPrecip > 0) { score -= commonPen.missingPrecip; rows.push([tr("Ontbrekende neerslagdata", "Missing precipitation data"), `−${commonPen.missingPrecip}`]); }
+       if (commonPen.missingWind > 0) { score -= commonPen.missingWind; rows.push([tr("Ontbrekende winddata", "Missing wind data"), `−${commonPen.missingWind}`]); }
+       if (commonPen.missingGust > 0) { score -= commonPen.missingGust; rows.push([tr("Ontbrekende windstoten", "Missing wind gusts"), `−${commonPen.missingGust}`]); }
+       if (commonPen.missingHumidity > 0) { score -= commonPen.missingHumidity; rows.push([tr("Ontbrekende luchtvochtigheid", "Missing humidity data"), `−${commonPen.missingHumidity}`]); }
        const roadCapLevel = asphaltSummary.anyWetRoad ? "wet" : asphaltSummary.anyDampRoad ? "damp" : "dry";
        const roadCap = getRoadSurfaceCap(roadCapLevel);
        if (roadCap && score > roadCap.limit) {
@@ -1856,7 +1874,7 @@
        const uncPen = computeModelUncertaintyPenalty(loc, startIdx, hours, checks.rainTotal);
        if (uncPen > 0) extras.push(tr(`model-onzekerheid (-${uncPen}: ${uncPen >= 10 ? "meerdere weermodellen zien regen" : "1 weermodel ziet regen"})`, `model uncertainty (-${uncPen}: ${uncPen >= 10 ? "multiple models see rain" : "1 model sees rain"})`));
        const winSlotsEx = (loc?.slots || []).slice(startIdx, Math.min((loc?.slots || []).length, startIdx + hours));
-       if (winSlotsEx.some(s => (typeof s.humidity_pct === "number" ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" ? s.temp_c : 10) < 10)) {
+       if (winSlotsEx.some(s => (typeof s.humidity_pct === "number" && Number.isFinite(s.humidity_pct) ? s.humidity_pct : 70) >= 93 && (typeof s.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : 10) < 10)) {
          extras.push(tr("klamme lucht (-5: ≥93% luchtvochtigheid)", "clammy air (-5: ≥93% humidity)"));
        }
        if (checks.maxWind > 14) extras.push(tr(`wind tot ${Math.round(checks.maxWind)} ${kmhU}`, `wind up to ${Math.round(checks.maxWind)} ${kmhU}`));
@@ -1930,9 +1948,14 @@
          quality = tr(`${rating} voor een ${modeName} — overweeg een ander moment.`, `${rating} for a ${modeName} — consider another time.`);
        }
        const dir = trCompass(opt.wind.depart_compass);
-       const windPart = opt.wind.speed_kmh < 8
+       const hasOptWind = typeof opt.wind.speed_kmh === "number" && Number.isFinite(opt.wind.speed_kmh);
+       const hasOptRetWind = opt.wind.has_return_forecast !== false
+         && typeof opt.wind.return_speed_kmh === "number" && Number.isFinite(opt.wind.return_speed_kmh);
+       const windPart = !hasOptWind
+                      ? tr(" Windgegevens ontbreken voor dit moment.", " Wind data missing for this time.")
+                      : opt.wind.speed_kmh < 8 && (!hasOptRetWind || opt.wind.return_speed_kmh < 10)
                       ? tr(" Weinig wind: je kunt vrij in elke richting vertrekken.", " Light wind: head out in any direction.")
-                      : (opt.wind.has_return_forecast === false
+                      : (!hasOptRetWind
                        ? tr(` Vertrek richting ${dir} tegen de wind in (terugweg valt buiten voorspelling).`, ` Depart towards ${dir} into the wind (return leg beyond forecast range).`)
                        : tr(` Vertrek richting ${dir} voor rugwind op de terugweg.`, ` Depart towards ${dir} for a tailwind home.`));
        return quality + windPart;
@@ -2251,6 +2274,9 @@
            rainComplete: raw.rainComplete,
            rainTotal: raw.rainTotal,
            weather: bestWeatherObj,
+           has_tailwind_forecast: typeof bestWindObj.speed_kmh === "number" && Number.isFinite(bestWindObj.speed_kmh)
+             && bestWindObj.has_return_forecast !== false
+             && typeof bestWindObj.return_speed_kmh === "number" && Number.isFinite(bestWindObj.return_speed_kmh),
            offroad_score: raw.offroadScore,
            onroad_score: raw.onroadScore,
            depart_compass: bestWindObj.depart_compass,
@@ -2426,10 +2452,13 @@
            parts.push(`${tr("Geen geschikt daglichtvenster meer vandaag", "No suitable daylight window left today")}.`);
          }
 
+         const tailwindClause = (obj) => obj?.has_tailwind_forecast
+           ? ` ${tr("voor rugwind terug", "for a tailwind home")}`
+           : "";
          if (todayObj && tomorrowObj && tomSc >= todaySc + 15) {
            parts.push(
              `${tr("Morgen wordt duidelijk beter", "Tomorrow looks noticeably better")} (${tomorrowObj.startHm}, ${tr("richting", "towards")} ${dirTxt(tomorrowObj.depart_compass)}), ` +
-             `${tr("of vertrek vandaag om", "or head out today at")} ${todayObj.startHm} ${tr("richting", "towards")} ${dirTxt(todayObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+             `${tr("of vertrek vandaag om", "or head out today at")} ${todayObj.startHm} ${tr("richting", "towards")} ${dirTxt(todayObj.depart_compass)}${tailwindClause(todayObj)}.`
            );
          } else if (todayObj) {
            const modeLbl = (todayObj.offroad_score ?? 0) >= (todayObj.onroad_score ?? 0)
@@ -2437,7 +2466,7 @@
              : tr("wegfiets", "road bike");
            parts.push(
              `${tr("Beste venster vandaag", "Best window today")}: ${todayObj.startHm}–${todayObj.endHm} (${modeLbl}), ` +
-             `${tr("vertrek richting", "depart towards")} ${dirTxt(todayObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+             `${tr("vertrek richting", "depart towards")} ${dirTxt(todayObj.depart_compass)}${tailwindClause(todayObj)}.`
            );
          } else if (tomorrowObj) {
            const tomDry = tomorrowObj.rainComplete
@@ -2445,7 +2474,7 @@
              : tr("onzekere neerslag", "uncertain rain");
            parts.push(
              `${tr("Beste optie morgen", "Best option tomorrow")}: ${tomorrowObj.startHm}–${tomorrowObj.endHm} (${tomDry}), ` +
-             `${tr("vertrek richting", "depart towards")} ${dirTxt(tomorrowObj.depart_compass)} ${tr("voor rugwind terug", "for a tailwind home")}.`
+             `${tr("vertrek richting", "depart towards")} ${dirTxt(tomorrowObj.depart_compass)}${tailwindClause(tomorrowObj)}.`
            );
          }
          return parts.join(" ");
@@ -2470,7 +2499,9 @@
            isSelectedSlot: idx === selectedSlotIdx,
            isPartialSlot,
            slotDurLbl: isPartialSlot ? `${slotEffH}/${rideHours}${hUnit}` : `${rideHours}${hUnit}`,
-           windTip: `${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft`,
+           windTip: s.wind.bft != null
+             ? `${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} ${s.wind.bft} Bft`
+             : `${trCompass(degToCompass16(computeDominantWindDeg(loc, idx, rideHours)))} —`,
            weatherIcon: s.weather.icon,
            tempC: s.temp_c,
            sOff: computeOffroadRideScore(loc, idx, rideHours),
@@ -2514,7 +2545,7 @@
          rainMm: (checks?.rainComplete && typeof checks?.rainTotal === "number" && Number.isFinite(checks.rainTotal)) ? checks.rainTotal : null,
          hasDrizzle: hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours)),
          feelsC: typeof checks?.minApparent === "number" && Number.isFinite(checks.minApparent) ? checks.minApparent : null,
-         bft: typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) ? kmhToBft(checks.maxWind) : null,
+         bft: (typeof checks?.maxWind === "number" && Number.isFinite(checks.maxWind) && rideWindowSlots.some(s => typeof s.wind?.speed_kmh === "number" && Number.isFinite(s.wind.speed_kmh))) ? kmhToBft(checks.maxWind) : null,
          mudScore: typeof mudView?.score === "number" && Number.isFinite(mudView.score) ? mudView.score : null,
          daylightOk: checks.lightCheck?.missing ? null : !needsLights,
        });
@@ -2784,7 +2815,7 @@
                        const sHm = sl?.time ? sl.time.slice(11, 16) : "—";
                        const smPct = Math.round((sm.soil_moisture ?? 0) * 100);
                        const pTxt = typeof sl?.precip_mm === "number" ? sl.precip_mm.toFixed(1) : "—";
-                       const wTxt = Math.round(sl?.wind?.speed_kmh ?? 0);
+                       const wTxt = (typeof sl?.wind?.speed_kmh === "number" && Number.isFinite(sl.wind.speed_kmh)) ? `${Math.round(sl.wind.speed_kmh)} ${kmhU}` : "—";
                        const apTxt = typeof sl?.apparent_c === "number" ? `${sl.apparent_c.toFixed(1)}°` : "—";
                        return `<tr class="${isWorst ? "in-ride-row" : ""}">
                          <td style="white-space:nowrap;font-weight:${isWorst ? "700" : "500"};">${escapeHtml(sHm)}${isWorst ? " ★" : ""}</td>
@@ -2792,7 +2823,7 @@
                          <td style="white-space:nowrap;">${smPct}%</td>
                          <td style="white-space:nowrap;">${Number(sm.rain_6h_mm ?? 0).toFixed(1)} / ${Number(sm.rain_48h_mm ?? 0).toFixed(1)} / ${Number(sm.rain_7d_mm ?? sm.rain_72h_mm ?? 0).toFixed(1)}</td>
                          <td style="white-space:nowrap;">${Number(sm.et0_48h_mm ?? 0).toFixed(1)} mm</td>
-                         <td style="white-space:nowrap;">${pTxt} mm · ${wTxt} ${kmhU} · ${apTxt}</td>
+                         <td style="white-space:nowrap;">${pTxt} mm · ${wTxt} · ${apTxt}</td>
                        </tr>`;
                      }).join("")}
                    </tbody>
@@ -2963,7 +2994,10 @@
          ];
 
          function beaufortShortName(bft) {
-           const idx = Math.max(0, Math.min(12, Math.round(Number(bft) || 0)));
+           if (typeof bft !== "number" || !Number.isFinite(bft)) {
+             return tr("Wind onbekend", "Wind unknown");
+           }
+           const idx = Math.max(0, Math.min(12, Math.round(bft)));
            const row = BEAUFORT_SCALE[idx];
            return tr(row.shortNl, row.shortEn);
          }
@@ -2978,7 +3012,8 @@
            const titleEl = document.getElementById("beaufortTitle");
            const bodyEl = document.getElementById("beaufortBody");
            if (!modal || !bodyEl) return;
-           const curIdx = Math.max(0, Math.min(12, Math.round(Number(currentBft) || 0)));
+           const hasBft = typeof currentBft === "number" && Number.isFinite(currentBft);
+           const curIdx = hasBft ? Math.max(0, Math.min(12, Math.round(currentBft))) : -1;
            const { title, bodyHtml } = renderBeaufortModalHtml(
              { curIdx, scale: BEAUFORT_SCALE, lang },
              { tr, escapeHtml }
@@ -3157,10 +3192,16 @@
              const parsed = new Date(time + ":00Z");
              return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 16) === time;
            };
+           const isNullableFinite = v => v === null || v === undefined || (typeof v === "number" && Number.isFinite(v));
            const isValidSlot = s => Boolean(
              s && validSlotTime(s.time) &&
              s.wind && typeof s.wind === "object" &&
-             Number.isFinite(s.wind.from_deg) && Number.isFinite(s.wind.speed_kmh) &&
+             Number.isFinite(s.wind.from_deg) &&
+             (s.wind.speed_kmh === null || (typeof s.wind.speed_kmh === "number" && Number.isFinite(s.wind.speed_kmh))) &&
+             isNullableFinite(s.wind.gusts_kmh) &&
+             isNullableFinite(s.wind.bft) &&
+             (s.wind.speed_kmh !== null || s.wind.bft === null || s.wind.bft === undefined) &&
+             isNullableFinite(s.humidity_pct) &&
              s.weather && typeof s.weather === "object" && typeof s.weather.icon === "string" &&
              s.mud && typeof s.mud === "object" && Number.isFinite(s.mud.score)
            );
@@ -4011,8 +4052,9 @@
                  ? (Math.abs(opt.maxT - opt.minT) >= 0.1 ? `${opt.minT.toFixed(1)}–${opt.maxT.toFixed(1)}°C` : `${opt.minT.toFixed(1)}°C`)
                  : "—";
                const rainStr = formatRainMm(opt.rainTotal, opt.rainComplete);
-               const bft = opt.wind.bft ?? kmhToBft(opt.wind.speed_kmh);
-               const windSpd = Math.round(opt.wind.speed_kmh);
+               const hasWindSpd = typeof opt.wind.speed_kmh === "number" && Number.isFinite(opt.wind.speed_kmh);
+               const bft = opt.wind.bft ?? (hasWindSpd ? kmhToBft(opt.wind.speed_kmh) : null);
+               const windSpd = hasWindSpd ? Math.round(opt.wind.speed_kmh) : null;
                const windDir = trCompass(opt.wind.depart_compass);
                const surfKey = opt.effMode === "offroad"
                  ? `mud:${opt.worstMud?.score ?? 0}`
@@ -4922,11 +4964,14 @@
 
            // Weer & wind gemiddeld over het ritvenster
            const rainTotal = gpxRain.total;
-           const { minTemp, maxTemp, maxGust: maxGusts } = getRideWeatherExtremes(winSlots);
+           const { minTemp, maxTemp, maxGust: rawMaxGusts, hasGust } = getRideWeatherExtremes(winSlots);
+           const maxGusts = hasGust ? rawMaxGusts : null;
            const gpxValidFeels = winSlots.map(s => (typeof s.apparent_c === "number" && Number.isFinite(s.apparent_c)) ? s.apparent_c : (typeof s.temp_c === "number" && Number.isFinite(s.temp_c) ? s.temp_c : null)).filter(v => v !== null);
            const minFeel = gpxValidFeels.length ? Math.min(...gpxValidFeels) : null;
-           const avgWindSpd = winSlots.reduce((a, s) => a + (s.wind?.speed_kmh ?? 0), 0) / winSlots.length;
-           const avgBft = Math.round(winSlots.reduce((a, s) => a + (s.wind?.bft ?? 0), 0) / winSlots.length);
+           const gpxValidWindSpds = winSlots.map(s => s.wind?.speed_kmh).filter(v => typeof v === "number" && Number.isFinite(v));
+           const gpxValidBfts = winSlots.map(s => s.wind?.bft).filter(v => typeof v === "number" && Number.isFinite(v));
+           const avgWindSpd = gpxValidWindSpds.length ? gpxValidWindSpds.reduce((a, v) => a + v, 0) / gpxValidWindSpds.length : null;
+           const avgBft = gpxValidBfts.length ? Math.round(gpxValidBfts.reduce((a, v) => a + v, 0) / gpxValidBfts.length) : null;
            // Circulair gemiddelde windrichting
            let sinW = 0, cosW = 0;
            for (const s of winSlots) {
@@ -5120,7 +5165,7 @@
              const gpxSwingTip = buildTempSwingTip(minFeel, gpxMaxFeel, gpxStartFeel, gpxEndFeel);
              if (gpxSwingTip) gearTips.push(gpxSwingTip);
            }
-           if (maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
+           if (maxGusts !== null && maxGusts >= 35) gearTips.push(tr(`💨 Windstoten tot ${Math.round(maxGusts)} km/u`, `💨 Gusts up to ${Math.round(maxGusts)} km/h`));
            if (rainTotal >= 0.3) gearTips.push(tr("🌧️ Regenjasje meenemen", "🌧️ Pack a rain jacket"));
            if ((isOffroad && (mudSc >= 20 || gpxData.loamPct >= 45)) || (!isOffroad && isWetRainMm(rainTotal))) {
              gearTips.push(tr("🛡️ Spatbordje / overschoenen handig", "🛡️ Mudguard / overshoes handy"));

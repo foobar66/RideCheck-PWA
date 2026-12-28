@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v330";
-const APP_VERSION = "v330";
+const CACHE_NAME = "ridecheck-public-v331";
+const APP_VERSION = "v331";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -39,12 +39,12 @@ const STATIC_ASSETS = [
 ];
 const ASSET_HASHES = {
   "/theme.js": "9d365d8e02204c5cae15f6bf672b20536fb7859e544f02bf149c39b68dfc6939",
-  "/js/score-penalties.js": "49605c1f859b50503612836d3bf2d74745b1762631d9bb7369242237a945d4dd",
+  "/js/score-penalties.js": "a8e28425d8a2d48babf5bbe03e9472e2a9939df0bec00f0fbf34d36fb3904eca",
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
   "/js/conversions.js": "ab82398e19c81b2dcf65e67e390925c96977ee51507c865d76e63de0b3051e0e",
   "/js/ride-window.js": "12fdbd35223de290f9ec35ee321530ee96ad3142d441c26d7837b5a7c647041c",
   "/js/ride-rain.js": "8868f744257e19f1ea24ab1bc1560d4075ae49b4d860954903b1427b058c8a2f",
-  "/js/weather-extremes.js": "7f71b326079b4987100597cefbc8ef99b36da30cc7226be628fabf1326a0194e",
+  "/js/weather-extremes.js": "b2849007a1bf6696e6dff3dbe4413b5de76e77bc02b92c60c7a8586364e7caae",
   "/js/asphalt.js": "4fa305a4eef1f094130ec4c87a7b8f79eac21fabb7871dda5ca6355cfaf7f36a",
   "/js/gpx-geometry.js": "3e3c6e45ccc6b77c626c4dec20479643b757ec871506b35f1fc90dd23843e470",
   "/js/solar.js": "acfb36c14d4f90927d5d7c09ba32e4497571bb7553d50d8f9736df7614949a9c",
@@ -52,19 +52,19 @@ const ASSET_HASHES = {
   "/js/gpx-route.js": "e130c314d26f5fdd0057fd66d0fa8205ee7b5a3b4c03c09a15e807acf1ec9df3",
   "/js/gpx-surface.js": "65b590319b67965ef3b0ee2fb2daf319c828e2cb61301e22042dc62812c1a14d",
   "/js/gpx-mud.js": "900850d65604fc4b1581551c15f50c7b405f7d611cae2f6ccb4282f875265d96",
-  "/js/gpx-departures.js": "7940ef36b781bb0589b8e8fcac6b18fd4a4bdc311f766cec1dc6a8d702bb6575",
+  "/js/gpx-departures.js": "3c4b7dc42d2d5a32c49fec0de93bd49bb1197949a0295245e728bde8f13c0885",
   "/js/gpx-elevation.js": "cbc5b212af3811f8654361fea8c610390f3fdcd1aba20a70687867c2a29f4002",
   "/js/gpx-surface-view.js": "85e311d687519b342fa6fe603fe056de92c5af7d3380d62f98e69135311fa12d",
   "/js/gpx-pois-view.js": "6fe73c3382975e394372775430c09d34dffe8a6b04683a17663541f6bdbc78a9",
-  "/js/gpx-map-view.js": "ebcc248764ba3434e8f217a465cc132bd693cc4daf24ac43537ae8b710a32a1f",
+  "/js/gpx-map-view.js": "27a92093f7d552d473b1bf350f9676b2b83cce1ce1f6a5522655f26a25e6ddff",
   "/js/info-modals-view.js": "143c3c8c749c0d2a5b3ea890c84c565db91904600ba4975c58705076838cf06a",
   "/js/prefs-modal-view.js": "b37fe64d55b0c4465857c44c6520ff5a702a9d73832d69815905ddd92462ebf6",
-  "/js/planner-view.js": "7914c48351cdeb21781c9574383b2a44888bbc88ae7a1f85c04a72cad105126e",
-  "/js/gpx-modal-view.js": "dd5e47c887d3b0a1243c93a1878cdb8ab67bd15bef476cce29a3305c7817d349",
-  "/js/dashboard-view.js": "7be17201b08679ab0d7f1c0d540e361719cb3e9048cda4c13b907210a47446f1",
-  "/app.js": "e15b14930b89976872a493390f4bd07a433f63c5a8afab7d4da4ee5ffba4098e",
-  "/engine.js": "2e0e3bb3ac5a868cad00dd960e0431b39fdd83c0b3199a561c76a0ab4b28964d",
-  "/engine.js?v=100": "2e0e3bb3ac5a868cad00dd960e0431b39fdd83c0b3199a561c76a0ab4b28964d",
+  "/js/planner-view.js": "cd591ef96eb8713985bab36ccddf16adc2da5a01653064b358939169894fcb12",
+  "/js/gpx-modal-view.js": "10908dac3d162f3fbd1830c0979d1ea65f99fa9b7797454837d84521b0d3164b",
+  "/js/dashboard-view.js": "0d58b2e0c9e992532145bcb44edf863de106a034e47d49d97301fe5a9a5e1689",
+  "/app.js": "4c20054c839d1ace9d23088bd76e5c99009906174a161c44430dd74aed15c12a",
+  "/engine.js": "a5451ed45362b6803470df6f9bcb7451415097b0110f9446698242531e0ef4ec",
+  "/engine.js?v=100": "a5451ed45362b6803470df6f9bcb7451415097b0110f9446698242531e0ef4ec",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",

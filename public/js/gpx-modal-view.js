@@ -205,7 +205,7 @@ function renderGpxDeparturesHtml({ gpxPrepared, adviceHtml = "" }, { tr, scoreCo
     mkGpxRow(
       tr("Wind", "Wind"),
       gpxPrepared.map(p => `${p.c.bft}|${p.c.headPct}`),
-      gpxPrepared.map(p => `💨 <strong>${p.c.bft} Bft</strong><div style="font-size:0.82rem;color:var(--text-muted);">${p.windTxt}</div>`),
+      gpxPrepared.map(p => `💨 <strong>${p.c.bft != null ? `${p.c.bft} Bft` : "—"}</strong><div style="font-size:0.82rem;color:var(--text-muted);">${p.windTxt}</div>`),
       gpxPrepared.map(p => p.c.headPct !== null ? p.c.headPct : null),
       "min"
     ),
@@ -315,9 +315,12 @@ function renderGpxWindAnalysisHtml(
     { quarters: wb.quarters, hasElev, defaultWeatherIcon, kmhUnit },
     { tr, trCompass, getQuarterFeel, escapeHtml }
   );
+  const windHeaderDetail = (typeof avgWindSpd === "number" && Number.isFinite(avgWindSpd) && avgBft != null)
+    ? `${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhUnit} (${avgBft} Bft${typeof maxGusts === "number" && Number.isFinite(maxGusts) ? `, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhUnit}` : ""})`
+    : tr("windgegevens ontbreken", "wind data missing");
   return `<div class="gpx-section">
            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.35rem 0.6rem;margin-bottom:0.55rem;">
-           <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${trCompass(avgWindComp)} ${Math.round(avgWindSpd)} ${kmhUnit} (${avgBft} Bft, ${tr("stoten", "gusts")} ${Math.round(maxGusts)} ${kmhUnit})</div>
+           <div class="gpx-section-title" style="margin-bottom:0;">💨 ${tr("Windanalyse", "Wind Analysis")} · ${windHeaderDetail}</div>
            <div style="display:inline-flex;align-items:center;gap:0.28rem;" aria-label="${tr("Segmentlengte", "Segment length")}">
            ${[5, 10, 20].map(step => `<button type="button" class="planner-pill ${gpxSegStepKm === step ? "active" : ""}" data-gpx-segstep="${step}" style="padding:0.16rem 0.48rem;font-size:0.74rem;border-radius:7px;">${step} km</button>`).join("")}
            </div>

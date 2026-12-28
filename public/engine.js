@@ -1671,32 +1671,37 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
   const dirs = hourly.wind_direction_10m || [];
 
   // Haal de windwaarden bij vertrek (`idx`) op; `fmod(..., 360)` normaliseert de hoek tussen 0° en 360°.
-  const speedNow = safeFloat(vecRefSafe(speeds, idx), 0.0);
-  const gustNow = safeFloat(vecRefSafe(gusts, idx), 0.0);
+  const rawSpeedNow = vecRefSafe(speeds, idx);
+  const rawGustNow = vecRefSafe(gusts, idx);
+  const speedNow = (typeof rawSpeedNow === "number" && Number.isFinite(rawSpeedNow)) ? rawSpeedNow : null;
+  const gustNow = (typeof rawGustNow === "number" && Number.isFinite(rawGustNow)) ? rawGustNow : null;
   const dirFromNow = fmod(safeFloat(vecRefSafe(dirs, idx), 0.0), 360.0);
 
   // Bepaal het uurslot van het keermoment (`idx + max(1, round(rideHours / 2))`), gelijk aan `computeDynamicWind` in `app.js`.
   const retOffset = Math.max(1, Math.round(rideHours / 2));
   const rawRetIdx = idx + retOffset;
-  const hasReturnForecast = rawRetIdx < speeds.length;
-  const retIdx = Math.min(Math.max(0, speeds.length - 1), rawRetIdx);
+  const axisLen = Math.max((hourly.time || []).length, speeds.length, gusts.length, dirs.length);
+  const hasReturnForecast = rawRetIdx < axisLen;
+  const retIdx = Math.min(Math.max(0, axisLen - 1), rawRetIdx);
   // Haal de verwachte windwaarden voor de terugweg op.
-  const speedRet = safeFloat(vecRefSafe(speeds, retIdx), 0.0);
-  const gustRet = safeFloat(vecRefSafe(gusts, retIdx), 0.0);
+  const rawSpeedRet = vecRefSafe(speeds, retIdx);
+  const rawGustRet = vecRefSafe(gusts, retIdx);
+  const speedRet = (typeof rawSpeedRet === "number" && Number.isFinite(rawSpeedRet)) ? rawSpeedRet : null;
+  const gustRet = (typeof rawGustRet === "number" && Number.isFinite(rawGustRet)) ? rawGustRet : null;
   const dirFromRet = fmod(safeFloat(vecRefSafe(dirs, retIdx), 0.0), 360.0);
 
-  // Als de terugweg buiten de forecast valt of wind wegvalt (< 8 km/u bij >= 8 km/u vertrek), richten we ons op de huidige wind.
-  const calmReturn = hasReturnForecast && speedRet < 8.0 && speedNow >= 8.0;
+  // Als de terugweg buiten de forecast valt, terugkeersnelheid ontbreekt, of wind wegvalt (< 8 km/u bij >= 8 km/u vertrek), richten we ons op de huidige wind.
+  const calmReturn = hasReturnForecast && speedRet !== null && speedNow !== null && speedRet < 8.0 && speedNow >= 8.0;
   // Kies de vertrekrichting tegen de relevante wind in, zodat de terugweg (180° omgekeerd) rugwind geeft.
-  const departDeg = (!hasReturnForecast || calmReturn) ? dirFromNow : dirFromRet;
+  const departDeg = (!hasReturnForecast || speedRet === null || calmReturn) ? dirFromNow : dirFromRet;
   const returnDeg = fmod(departDeg + 180.0, 360.0);
 
   // Vertaal graden naar kompasrichtingen (bv. ZW, NO) en km/u naar Beaufort (Bft).
   const fromCompass = degToCompass(dirFromNow);
   const departCompass = degToCompass(departDeg);
   const returnCompass = degToCompass(returnDeg);
-  const bftNow = kmhToBft(speedNow);
-  const bftRet = kmhToBft(speedRet);
+  const bftNow = speedNow !== null ? kmhToBft(speedNow) : null;
+  const bftRet = speedRet !== null ? kmhToBft(speedRet) : null;
 
   // Bereken de kleinste hoekverschuiving tussen vertrek- en terugwegwind (0–180°).
   const shift = Math.abs(fmod(dirFromRet - dirFromNow + 180.0, 360.0) - 180.0);
@@ -1706,9 +1711,11 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
       ? `Let op: wind draait van ${fromCompass} naar ${degToCompass(dirFromRet)} over ${rideHours} uur.`
       : null;
 
-  // Stel de korte Nederlandse adviestekst voor de PWA op (houd rekening met `hasReturnForecast`).
+  // Stel de korte Nederlandse adviestekst voor de PWA op (houd rekening met `hasReturnForecast` en ontbrekende winddata).
   let summary;
-  if (!hasReturnForecast) {
+  if (speedNow === null) {
+    summary = "Windgegevens ontbreken voor dit tijdstip.";
+  } else if (!hasReturnForecast || speedRet === null) {
     if (speedNow < 8.0) {
       summary = `Weinig wind bij vertrek (${bftNow} Bft · ${roundInt(speedNow)} km/u); terugkeermoment niet in voorspelling.`;
     } else {
@@ -1731,13 +1738,13 @@ function computeWindAdvice(hourly, idx, rideHours = 2) {
   }
 
   return {
-    speed_kmh: roundDec(speedNow, 1),
-    gusts_kmh: roundDec(gustNow, 1),
+    speed_kmh: speedNow !== null ? roundDec(speedNow, 1) : null,
+    gusts_kmh: gustNow !== null ? roundDec(gustNow, 1) : null,
     bft: bftNow,
     from_deg: roundInt(dirFromNow),
     from_compass: fromCompass,
-    return_speed_kmh: roundDec(speedRet, 1),
-    return_gusts_kmh: roundDec(gustRet, 1),
+    return_speed_kmh: speedRet !== null ? roundDec(speedRet, 1) : null,
+    return_gusts_kmh: gustRet !== null ? roundDec(gustRet, 1) : null,
     return_bft: bftRet,
     depart_deg: roundInt(departDeg),
     depart_compass: departCompass,
@@ -2070,6 +2077,9 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   let minTemp = 100.0;
   let missingTemp = false;
   let missingPrecip = false;
+  let missingWind = false;
+  let missingGust = false;
+  let missingHumidity = false;
   let rainCandidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
 
   for (let i = startIdx; i < endIdx; i++) {
@@ -2077,9 +2087,15 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
     const ms = roundInt(safeFloat(s.mud?.score, 0));
     maxMud = Math.max(maxMud, ms);
     if (s.mud?.frozen && ms >= 35) frozenWet = true;
-    maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
-    if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
-    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
+    const wsRaw = s.wind?.speed_kmh;
+    if (typeof wsRaw !== "number" || !Number.isFinite(wsRaw)) missingWind = true;
+    else maxWind = Math.max(maxWind, wsRaw);
+    const gsRaw = s.wind?.gusts_kmh;
+    if (typeof gsRaw !== "number" || !Number.isFinite(gsRaw)) missingGust = true;
+    else if (gsRaw >= 45.0) gust = true;
+    const huRaw = s.humidity_pct;
+    if (typeof huRaw !== "number" || !Number.isFinite(huRaw)) missingHumidity = true;
+    if (typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c)) missingTemp = true;
     minTemp = Math.min(minTemp, safeFloat(s.temp_c, 10.0));
     // Open-Meteo precipitation om `t` is de som van het voorgaande uur (`t-1`..`t`); rit [startIdx..endIdx) gebruikt `i+1`.
     const cand = slots[i + 1];
@@ -2102,9 +2118,12 @@ function computeWindowOffroadScore(slots, startIdx, hours, dailySun, fallbackSr,
   if (maxWind > 22.0) score -= Math.min(18, roundInt((maxWind - 22.0) * 0.7));
   if (gust) score -= 10;
   if (minTemp < 2.0) score -= 10;
-  // Ontbrekende temperatuur of neerslag verlaagt de betrouwbaarheid van de score.
+  // Ontbrekende weergegevens verlagen de betrouwbaarheid van de score.
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
+  if (missingWind) score -= 10;
+  if (missingGust) score -= 5;
+  if (missingHumidity) score -= 5;
   // Rijden in het donker krijgt 10 punten aftrek.
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, timeZone) === true) score -= 10;
   // Gevaarlijke weercodes (onweer >= 95, aanvriezende regen 56/57/66/67) begrenzen de score hard.
@@ -2148,6 +2167,9 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   let anyHumid = false;
   let missingTemp = false;
   let missingPrecip = false;
+  let missingWind = false;
+  let missingGust = false;
+  let missingHumidity = false;
   let rainCandidates = resolveStartUtcCandidates(slots, startIdx, timeZone);
 
   for (let i = startIdx; i < endIdx; i++) {
@@ -2165,11 +2187,17 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
     const rs = rainCandidates.length ? cand : null;
     if (!rs || typeof rs.precip_mm !== "number" || !Number.isFinite(rs.precip_mm)) missingPrecip = true;
     else rainTot += rs.precip_mm;
-    maxWind = Math.max(maxWind, safeFloat(s.wind?.speed_kmh, 0.0));
-    if (safeFloat(s.wind?.gusts_kmh, 0.0) >= 45.0) gust = true;
-    if (s.temp_c === null || s.temp_c === undefined) missingTemp = true;
+    const wsRaw = s.wind?.speed_kmh;
+    if (typeof wsRaw !== "number" || !Number.isFinite(wsRaw)) missingWind = true;
+    else maxWind = Math.max(maxWind, wsRaw);
+    const gsRaw = s.wind?.gusts_kmh;
+    if (typeof gsRaw !== "number" || !Number.isFinite(gsRaw)) missingGust = true;
+    else if (gsRaw >= 45.0) gust = true;
+    if (typeof s.temp_c !== "number" || !Number.isFinite(s.temp_c)) missingTemp = true;
     const tVal = safeFloat(s.temp_c, 10.0);
-    const hVal = safeFloat(s.humidity_pct, 70.0);
+    const huRaw = s.humidity_pct;
+    if (typeof huRaw !== "number" || !Number.isFinite(huRaw)) missingHumidity = true;
+    const hVal = safeFloat(huRaw, 70.0);
     minTemp = Math.min(minTemp, tVal);
     if (hVal >= 93.0 && tVal < 10.0) anyClammy = true;
     if (hVal >= 93.0) anyHumid = true;
@@ -2191,6 +2219,9 @@ function computeWindowOnroadScore(slots, startIdx, hours, dailySun, fallbackSr, 
   else if (anyHumid && anyDampRoad) score -= 3;
   if (missingTemp) score -= 25;
   if (missingPrecip) score -= 15;
+  if (missingWind) score -= 10;
+  if (missingGust) score -= 5;
+  if (missingHumidity) score -= 5;
   if (slotWindowDark(slots, startIdx, hours, dailySun, fallbackSr, fallbackSs, timeZone) === true) score -= 10;
   if (anyWetRoad) score = Math.min(score, 68);
   else if (anyDampRoad) score = Math.min(score, 79);
@@ -2433,12 +2464,13 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const wind = computeWindAdvice(hourly, idx, 2);
     // Rond temperatuur af op 1 decimaal (of `null` als de meting ontbreekt).
     const tempRaw = vecRefSafe(tempsArr, idx);
-    const temp = tempRaw !== null ? roundDec(safeFloat(tempRaw, 10.0), 1) : null;
-    // Gevoelstemperatuur (valt terug op gewone temperatuur of 10 °C als die ontbreekt).
+    const temp = (typeof tempRaw === "number" && Number.isFinite(tempRaw)) ? roundDec(tempRaw, 1) : null;
+    // Gevoelstemperatuur (valt terug op gewone temperatuur als die ontbreekt).
     const appRaw = vecRefSafe(appArr, idx);
-    const apparent = appRaw !== null ? roundDec(safeFloat(appRaw, temp ?? 10.0), 1) : temp;
-    // Relatieve luchtvochtigheid in procenten (afgerond op heel getal).
-    const hum = roundInt(safeFloat(vecRefSafe(humArr, idx), 0.0));
+    const apparent = (typeof appRaw === "number" && Number.isFinite(appRaw)) ? roundDec(appRaw, 1) : temp;
+    // Relatieve luchtvochtigheid in procenten (afgerond op heel getal, of `null` als de meting ontbreekt).
+    const humRaw = vecRefSafe(humArr, idx);
+    const hum = (typeof humRaw === "number" && Number.isFinite(humRaw)) ? roundInt(humRaw) : null;
     // Uurlijkse neerslag in mm (afgerond op 2 decimalen, of `null` als niet beschikbaar).
     const precipRaw = vecRefSafe(precipArr, idx);
     const precipH =
@@ -2450,12 +2482,15 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const solarWm2 = roundDec(safeFloat(vecRefSafe(solarArr, idx), 0.0), 1);
     const visM = roundInt(safeFloat(vecRefSafe(visArr, idx), 10000.0));
     const wmo = wmoInfo(vecRefSafe(wmoArr, idx));
-    // Standaard `ride_score` voor dit uur (offroad) minus extra aftrek bij ontbrekende temp/neerslag.
+    // Standaard `ride_score` voor dit uur (offroad) minus extra aftrek bij ontbrekende weergegevens.
     const rideScore = Math.max(
       0,
-      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH ?? 0.0, wind.speed_kmh, wind.gust_warning, temp ?? 10.0) -
+      computeOffroadScore(mud.score, Boolean(mud.frozen), precipH ?? 0.0, wind.speed_kmh ?? 0.0, wind.gust_warning, temp ?? 10.0) -
         (temp === null ? 25 : 0) -
-        (precipH === null ? 15 : 0)
+        (precipH === null ? 15 : 0) -
+        (wind.speed_kmh === null ? 10 : 0) -
+        (wind.gusts_kmh === null ? 5 : 0) -
+        (hum === null ? 5 : 0)
     );
 
     // Voeg het volledig opgebouwde uurslot toe aan de `slots`-array voor de PWA.

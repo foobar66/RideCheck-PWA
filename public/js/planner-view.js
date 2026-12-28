@@ -94,7 +94,9 @@ function renderPlannerResultsHtml({ prepared, adviceText, kmhUnit }, { tr, score
     mkRow(
       tr("Wind", "Wind"),
       prepared.map(p => `${p.bft}|${p.windSpd}|${p.windDir}`),
-      prepared.map(p => `💨 <strong>${p.bft} Bft · ${p.windSpd} ${kmhUnit}</strong><div style="font-size:0.82rem;color:var(--text-muted);">${tr("vertrek", "depart")} ${p.windDir}</div>`),
+      prepared.map(p => (p.bft != null && p.windSpd != null)
+        ? `💨 <strong>${p.bft} Bft · ${p.windSpd} ${kmhUnit}</strong><div style="font-size:0.82rem;color:var(--text-muted);">${tr("vertrek", "depart")} ${p.windDir}</div>`
+        : `💨 <strong>—</strong><div style="font-size:0.82rem;color:var(--text-muted);">${tr("wind onbekend", "wind unknown")}</div>`),
       prepared.map(p => p.windSpd),
       "min"
     ),

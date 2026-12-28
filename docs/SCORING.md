@@ -332,6 +332,11 @@ $$
 | Starts before sunrise or ends after sunset ($`P_{\text{dark}}`$) | `−10` |
 | Temperature missing for any hour ($`P_{\text{miss}}`$) | `−25` |
 | Precipitation missing for any hour ($`P_{\text{miss}}`$) | `−15` |
+| Wind speed missing for any hour ($`P_{\text{miss}}`$) | `−10` |
+| Wind gusts missing for any hour ($`P_{\text{miss}}`$) | `−5` |
+| Relative humidity missing for any hour ($`P_{\text{miss}}`$) | `−5` |
+
+Each missing-data category is deducted at most once per ride window (up to `−20` combined for wind speed, gusts and humidity). Raw values stay `null` in the payload (never coerced to `0`), while a measured `0` remains a valid observation.
 
 The Offroad score has no model uncertainty penalty.
 
@@ -406,6 +411,11 @@ $$
 | Starts before sunrise or ends after sunset ($`P_{\text{dark}}`$) | `−10` |
 | Temperature missing for any hour ($`P_{\text{miss}}`$) | `−25` |
 | Precipitation missing for any hour ($`P_{\text{miss}}`$) | `−15` |
+| Wind speed missing for any hour ($`P_{\text{miss}}`$) | `−10` |
+| Wind gusts missing for any hour ($`P_{\text{miss}}`$) | `−5` |
+| Relative humidity missing for any hour ($`P_{\text{miss}}`$) | `−5` |
+
+Each missing-data category is deducted at most once per ride window (up to `−20` combined for wind speed, gusts and humidity), raw values stay `null` while measured `0` remains valid, and inside the asphalt drying / clammy-air calculations missing humidity defaults to a neutral `70%` (and missing wind to a conservative `0 km/h`).
 
 ### 5.4 Score caps ($`C_{\text{caps}}`$)
 

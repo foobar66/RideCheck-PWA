@@ -111,7 +111,7 @@ test("buildRideAdvice: benoemt modder, ijzel, nat wegdek en windrichting", () =>
   assert.match(muddy, /modderige bospaden/);
   assert.match(muddy, /Weinig wind/);
 
-  const icy = buildRideAdvice({ effMode: "onroad", primaryScore: 20, asphalt: { level: "icy" }, wind: { speed_kmh: 18, depart_compass: "NO", has_return_forecast: true } });
+  const icy = buildRideAdvice({ effMode: "onroad", primaryScore: 20, asphalt: { level: "icy" }, wind: { speed_kmh: 18, return_speed_kmh: 16, depart_compass: "NO", has_return_forecast: true } });
   assert.match(icy, /ijzelkans/);
   assert.match(icy, /rugwind op de terugweg/);
 

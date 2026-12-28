@@ -307,7 +307,7 @@ function renderDashboardWeatherHtml(
                 </div>
                 <div class="stat-box">
                   <div class="stat-label">${tr("Vochtigheid", "Humidity")}</div>
-                  <div class="stat-value">${rideAvgHum}%</div>
+                  <div class="stat-value">${typeof rideAvgHum === "number" && Number.isFinite(rideAvgHum) ? `${rideAvgHum}%` : "—"}</div>
                 </div>
                 <div class="stat-box" title="${mudView.soil_data_complete === false ? tr("Bodemvochtgegevens ontbreken of onvolledig (geschatte waarde)", "Soil moisture data incomplete (estimated fallback)") : ""}">
                   <div class="stat-label">${tr("Bodemvocht", "Soil moisture")}</div>
@@ -401,6 +401,13 @@ function renderDashboardWindHtml(
   { tr, trCompass, kmhToBft, escapeHtml }
 ) {
   const maxGust = wind.max_gust_kmh ?? wind.gusts_kmh;
+  const hasStartSpeed = typeof wind.speed_kmh === "number" && Number.isFinite(wind.speed_kmh) && wind.bft != null;
+  const hasStartGust = typeof wind.gusts_kmh === "number" && Number.isFinite(wind.gusts_kmh);
+  const hasRetSpeed = typeof wind.return_speed_kmh === "number" && Number.isFinite(wind.return_speed_kmh) && wind.return_bft != null;
+  const hasRetGust = typeof wind.return_gusts_kmh === "number" && Number.isFinite(wind.return_gusts_kmh);
+  const windBadgeTxt = hasStartSpeed
+    ? `${trCompass(wind.from_compass)} · ${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}`
+    : `${trCompass(wind.from_compass)} · —`;
   const prefsAlertHtml = weatherPrefsEval.insufficient
     ? `<div class="alert-note">⚠️ ${tr("Onvoldoende gegevens om je weergrenzen te beoordelen", "Insufficient data to evaluate your weather limits")}</div>`
     : weatherPrefsEval.ok
@@ -414,13 +421,13 @@ function renderDashboardWindHtml(
                   <button id="beaufortInfoBtn" type="button" class="subtle-link-btn">${escapeHtml(beaufortName)} ↗</button>
                 </span>
               </span>
-              <span class="badge" style="background:#60a5fa;white-space:nowrap;flex-shrink:0;">${trCompass(wind.from_compass)} · ${wind.bft} Bft · ${wind.speed_kmh} ${kmhUnit}</span>
+              <span class="badge" style="background:#60a5fa;white-space:nowrap;flex-shrink:0;">${windBadgeTxt}</span>
             </h2>
             <div class="compass-wrap">
               ${compassSvgHtml}
               <div class="compass-legend">
-                <span><i class="dot" style="background:#f87171"></i>${tr("Vertrek", "Depart")}: <strong>${trCompass(wind.depart_compass)}</strong>${wind.wind_shifted ? "" : ` (${tr("tegenwind", "headwind")})`}</span>
-                ${wind.has_return_forecast
+                <span><i class="dot" style="background:#f87171"></i>${tr("Vertrek", "Depart")}: <strong>${trCompass(wind.depart_compass)}</strong>${hasStartSpeed && !wind.wind_shifted ? ` (${tr("tegenwind", "headwind")})` : ""}</span>
+                ${hasStartSpeed && wind.has_return_forecast && hasRetSpeed
                   ? `<span><i class="dot" style="background:#4ade80"></i>${tr("Terug", "Return")}: <strong>${trCompass(wind.return_compass)}</strong> (${tr("rugwind", "tailwind")})</span>`
                   : `<span><i class="dot" style="background:#6b7280"></i>${tr("Terug", "Return")}: ${tr("onbekend", "unknown")}</span>`}
               </div>
@@ -429,14 +436,14 @@ function renderDashboardWindHtml(
             <div class="stats-grid">
               <div class="stat-box">
                 <div class="stat-label">${tr("Bij start", "At start")}</div>
-                <div class="stat-value">${wind.bft} Bft (${wind.speed_kmh} ${kmhUnit})</div>
-                <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${tr("Stoten", "Gusts")}: ${kmhToBft(wind.gusts_kmh)} Bft (${wind.gusts_kmh} ${kmhUnit})</div>
+                <div class="stat-value">${hasStartSpeed ? `${wind.bft} Bft (${wind.speed_kmh} ${kmhUnit})` : "—"}</div>
+                <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${tr("Stoten", "Gusts")}: ${hasStartGust ? `${kmhToBft(wind.gusts_kmh)} Bft (${wind.gusts_kmh} ${kmhUnit})` : "—"}</div>
               </div>
               <div class="stat-box">
                 <div class="stat-label">${tr("Op terugweg", "On return leg")}${wind.has_return_forecast ? ` (+${wind.eff_wind_hours}${hUnit})` : ""}</div>
                 ${wind.has_return_forecast ? `
-       <div class="stat-value">${wind.return_bft} Bft (${wind.return_speed_kmh} ${kmhUnit})</div>
-       <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${tr("Stoten", "Gusts")}: ${kmhToBft(wind.return_gusts_kmh)} Bft (${wind.return_gusts_kmh} ${kmhUnit})</div>
+       <div class="stat-value">${hasRetSpeed ? `${wind.return_bft} Bft (${wind.return_speed_kmh} ${kmhUnit})` : "—"}</div>
+       <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${tr("Stoten", "Gusts")}: ${hasRetGust ? `${kmhToBft(wind.return_gusts_kmh)} Bft (${wind.return_gusts_kmh} ${kmhUnit})` : "—"}</div>
        ` : `
        <div class="stat-value" style="color:var(--text-muted)">—</div>
        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${tr("Geen voorspelling", "No forecast")}</div>

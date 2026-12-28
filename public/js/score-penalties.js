@@ -41,11 +41,16 @@ function computeRideGustPenalty(maxGust, rideType) {
   };
 }
 
-function computeCommonRidePenalties({ minTemp, darkWin, missingTemp, missingPrecip } = {}) {
+function computeCommonRidePenalties({
+  minTemp, darkWin, missingTemp, missingPrecip, missingWind, missingGust, missingHumidity
+} = {}) {
   return {
     cold: typeof minTemp === "number" && Number.isFinite(minTemp) && minTemp < 2 ? 10 : 0,
     darkness: darkWin === true ? 10 : 0,
     missingTemp: Boolean(missingTemp) ? 25 : 0,
     missingPrecip: Boolean(missingPrecip) ? 15 : 0,
+    missingWind: Boolean(missingWind) ? 10 : 0,
+    missingGust: Boolean(missingGust) ? 5 : 0,
+    missingHumidity: Boolean(missingHumidity) ? 5 : 0,
   };
 }

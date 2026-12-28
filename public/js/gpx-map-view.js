@@ -89,7 +89,7 @@ function renderGpxMapWindOverlay(windInfo, { W, H, mapStyle }, { tr, trCompass, 
     }
     windBadgeHtml = `<div style="position:absolute;top:8px;right:8px;z-index:4;display:inline-flex;align-items:center;gap:0.35rem;background:rgba(15,23,42,0.86);border:1px solid rgba(96,165,250,0.45);border-radius:8px;padding:0.22rem 0.55rem;font-size:0.75rem;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);">
                <svg width="14" height="14" viewBox="-12 -12 24 24" aria-hidden="true" style="flex-shrink:0;"><g transform="rotate(${blowDeg.toFixed(1)})"><path d="M0 9 L0 -7 M-4.5 -2.5 L0 -8 L4.5 -2.5" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
-               <span>${tr("Hoofdwindrichting", "Prevailing wind")}: <strong>${escapeHtml(trCompass(windInfo.comp || ""))}</strong> · ${Math.round(windInfo.spd || 0)} ${tr("km/u", "km/h")} (${windInfo.bft ?? 0} Bft)</span>
+               <span>${tr("Hoofdwindrichting", "Prevailing wind")}: <strong>${escapeHtml(trCompass(windInfo.comp || ""))}</strong> · ${typeof windInfo.spd === "number" && Number.isFinite(windInfo.spd) ? `${Math.round(windInfo.spd)} ${tr("km/u", "km/h")}${windInfo.bft != null ? ` (${windInfo.bft} Bft)` : ""}` : "—"}</span>
              </div>`;
   }
   return { windArrowsSvg, windBadgeHtml };
