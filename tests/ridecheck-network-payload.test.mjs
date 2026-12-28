@@ -73,7 +73,9 @@ test('payload: complete forecast werkt bij uitval van alle optionele bronnen',as
   assert.equal(p.default_location,'grimbergen');assert.equal(p.timezone,'Europe/Brussels');assert.equal(p.generated_at,'2026-06-01T08:00:00.000Z');
   const l=p.locations.grimbergen;assert.equal(l.current.time,'2026-06-01T10:00');assert.equal(l.slots.length,121);assert.equal(l.rain_history_48h.length,8);assert.equal(l.kmi_obs,null);assert.equal(l.current.air_quality,null);
   assert.equal(l.current.offroad_scores.length,8);assert.equal(l.current.onroad_scores.length,8);assert.equal(l.slots.at(-1).offroad_scores[1],null);
-  assert.ok(l.daily_forecast.length>=5);assert.ok(l.daily_forecast.every(d=>d.precip_complete&&d.precip_sum_mm===0));assert.deepEqual(raw,snapshot);
+  assert.ok(l.daily_forecast.length>=5);assert.ok(l.daily_forecast.slice(0,5).every(d=>d.precip_complete&&d.precip_sum_mm===0));
+  if(l.daily_forecast[5]) assert.equal(l.daily_forecast[5].precip_complete,false,'laatste dag mist 00:00-eindslot van volgende dag');
+  assert.deepEqual(raw,snapshot);
 });
 test('payload: ontbrekende temperatuur en neerslag blijven null en verlagen score',async()=>{
   const raw=forecast(),idx=raw.hourly.time.indexOf('2026-06-01T10:00');raw.hourly.temperature_2m[idx]=null;raw.hourly.precipitation[idx]=null;raw.hourly.precipitation[idx+1]=null;

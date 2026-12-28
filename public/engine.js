@@ -2554,10 +2554,15 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
         let precipSum = 0.0;
         let precipDayComplete = true;
         let precipDayCount = 0;
+        let hasNextMidnight = false;
         const nextDStr = addDaysDateStr(dStr, 1);
         // Tel de totale dagregen (00:00–24:00 van `dStr` = slots `01:00..23:00` op `dStr` + `00:00` op `nextDStr`).
         for (let idx = 0; idx < nTimes; idx++) {
-          if (isDayPrecipSlot(times[idx], dStr, nextDStr)) {
+          const tStr = times[idx];
+          if (isDayPrecipSlot(tStr, dStr, nextDStr)) {
+            if (nextDStr && tStr.startsWith(nextDStr) && tStr.slice(11, 16) === "00:00") {
+              hasNextMidnight = true;
+            }
             const pr = vecRefSafe(precipArr, idx);
             if (typeof pr === "number" && Number.isFinite(pr)) {
               precipSum += pr;
@@ -2567,6 +2572,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
             }
           }
         }
+        if (precipDayCount === 0 || !hasNextMidnight) precipDayComplete = false;
         const blendedPrecipSum = precipDayCount > 0 ? roundDec(precipSum, 1) : null;
         dayRainMap.set(dStr, safeFloat(blendedPrecipSum, 0.0));
 
