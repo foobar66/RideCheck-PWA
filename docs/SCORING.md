@@ -138,10 +138,11 @@ Space-separated tokens in `wxString` are evaluated in priority order (highest se
 
 | Priority | METAR token(s) | Mapped WMO code | Meaning |
 | --- | --- | --- | --- |
-| 1 | `TS*` | `95` | Thunderstorm |
+| 1 | `GR` / `-GR` / `+GR` (incl. `TSGR`, `SHGR`) | `96` / `99` | Hail / heavy hail (severe cap `<= 25`) |
+| 1 | `TS*` (without `GR`) | `95` | Thunderstorm |
 | 2 | `FZRA` / `+FZRA` | `66` / `67` | Freezing rain |
 | 2 | `FZDZ` / `+FZDZ` | `56` / `57` | Freezing drizzle |
-| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`) | `61` / `63` / `65` | Light / moderate / heavy rain |
+| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`, `UP`) | `61` / `63` / `65` | Light / moderate / heavy rain (`UP` → `61`) |
 | 4 | `-SN` / `SN` / `+SN` (incl. `SG`, `PL`, `GS`) | `71` / `73` / `75` | Light / moderate / heavy snow |
 | 5 | `-DZ` / `DZ` / `+DZ` | `51` / `53` / `55` | Light / moderate / heavy drizzle |
 | 6 | `FZFG` / `FG` | `48` / `45` | Freezing fog / fog |

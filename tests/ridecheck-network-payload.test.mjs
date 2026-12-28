@@ -251,4 +251,23 @@ test('payload: lopend-uur METAR RA (15:05) maakt huidig wegdek/modder nat zonder
   const lNull=(await engNull.buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen;
   assert.equal(lNull.daily_forecast[0].precip_complete,false,'oorspronkelijk ontbrekende neerslag op 15:00 blijft als onvolledig gemarkeerd');
   assert.equal(lNull.slots[1].mud.rain_3h_mm,0.25,'toekomstig slot 16:00 blijft 0.25 mm ook bij null op 15:00');
+  // Hagel (GR -> WMO 96) werkt weercode, neerslagvloer én noodweerplafond (<= 25) direct bij
+  const metarHail={
+    in_zone:true,icao:'EBBR',station:'Brussel-Nationaal',distance_km:8.7,
+    wet_hours_3h:1,wet_reports_3h:1,
+    latest:{local_hour:'2026-06-01T15:00',time_utc:'2026-06-01T13:05:00.000Z',wx_string:'GR',wmo_code:96,has_precip:true,temp_c:16,dewp_c:15},
+    recent_wx:[{local_hour:'2026-06-01T15:00',time_utc:'2026-06-01T13:05:00.000Z',wx_string:'GR',wmo_code:96,has_precip:true}],
+  };
+  const engHail=loadEngine({Date:FixedDate,fetch:async url=>{
+    const u=new URL(url,'https://ridecheck.test');
+    if(u.hostname==='api.open-meteo.com'&&u.pathname==='/v1/forecast'&&!u.searchParams.has('models')&&u.searchParams.has('hourly')) return ok(raw);
+    if(u.pathname==='/api/metar') return ok(metarHail);
+    throw new Error('Optionele bron niet beschikbaar');
+  }});
+  const lHail=(await engHail.buildRideCheckPayload(50.934,4.372,'Grimbergen')).locations.grimbergen;
+  assert.equal(lHail.current.weather.code,96,'hagel zet WMO 96 op huidig slot');
+  assert.equal(lHail.current.precip_mm,0.25,'hagel zet 0.25 mm spoorneerslag op huidig slot');
+  assert.equal(lHail.slots[1].precip_mm,0.25,'hagel zet 0.25 mm op lopend neerslagslot');
+  assert.ok(lHail.current.offroad_scores[0]<=25,'hagel begrenst offroad-score tot <= 25');
+  assert.ok(lHail.current.onroad_scores[0]<=25,'hagel begrenst onroad-score tot <= 25');
 });

@@ -318,7 +318,9 @@ function parseMetarWxToWmo(wxString: unknown): number | null {
     if (!tok || tok.startsWith("VC")) continue;
     const heavy = tok.startsWith("+");
     const light = tok.startsWith("-");
-    if (tok.includes("TS")) {
+    if (tok.includes("GR")) {
+      pick(heavy ? 99 : 96);
+    } else if (tok.includes("TS")) {
       pick(95);
     } else if (tok.includes("FZ") && tok.includes("RA")) {
       pick(heavy ? 67 : 66);
@@ -330,6 +332,8 @@ function parseMetarWxToWmo(wxString: unknown): number | null {
       pick(heavy ? 75 : light ? 71 : 73);
     } else if (tok.includes("DZ")) {
       pick(heavy ? 55 : light ? 51 : 53);
+    } else if (tok.includes("UP")) {
+      pick(61);
     } else if (tok === "FZFG") {
       pick(48);
     } else if (tok === "FG") {

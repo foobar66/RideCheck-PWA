@@ -138,10 +138,11 @@ Spatiegescheiden tokens in `wxString` worden op ernst geprioriteerd (hoogste ern
 
 | Prioriteit | METAR-token(s) | WMO-code | Betekenis |
 | --- | --- | --- | --- |
-| 1 | `TS*` | `95` | Onweer |
+| 1 | `GR` / `-GR` / `+GR` (incl. `TSGR`, `SHGR`) | `96` / `99` | Hagel / zware hagel (noodweerplafond `<= 25`) |
+| 1 | `TS*` (zonder `GR`) | `95` | Onweer |
 | 2 | `FZRA` / `+FZRA` | `66` / `67` | Aanvriezende regen |
 | 2 | `FZDZ` / `+FZDZ` | `56` / `57` | Aanvriezende motregen |
-| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`) | `61` / `63` / `65` | Lichte / matige / zware regen |
+| 3 | `-RA` / `RA` / `+RA` (incl. `SHRA`, `RADZ`, `UP`) | `61` / `63` / `65` | Lichte / matige / zware regen (`UP` → `61`) |
 | 4 | `-SN` / `SN` / `+SN` (incl. `SG`, `PL`, `GS`) | `71` / `73` / `75` | Lichte / matige / zware sneeuw |
 | 5 | `-DZ` / `DZ` / `+DZ` | `51` / `53` / `55` | Lichte / matige / zware motregen |
 | 6 | `FZFG` / `FG` | `48` / `45` | Aanvriezende mist / mist |
