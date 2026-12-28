@@ -539,11 +539,14 @@ wtest("metar: obsTime (echt meetmoment) heeft voorrang op vooruit-afgeronde repo
   assert.equal(d.recent_wx[1].time_utc, "2026-12-28T07:20:00.000Z");
 });
 
-wtest("metar: hagel (GR/-GR/+GR/TSGR) en UP worden naar WMO 96/99/61 vertaald en meegeteld", async () => {
+wtest("metar: hagel (GR/-GR/+GR/TSGR/+TSGR/SHGR) en UP worden naar WMO 96/99/61 vertaald en meegeteld", async () => {
   const reports = [
     { obsTime: "2026-12-28T10:50:00Z", wxString: "+GR", temp: 8, dewp: 6, rawOb: "METAR EBBR 281050Z +GR" },
-    { obsTime: "2026-12-28T09:50:00Z", wxString: "-GR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280950Z -GR" },
-    { obsTime: "2026-12-28T09:20:00Z", wxString: "GR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280920Z GR" },
+    { obsTime: "2026-12-28T10:20:00Z", wxString: "+TSGR", temp: 8, dewp: 6, rawOb: "METAR EBBR 281020Z +TSGR" },
+    { obsTime: "2026-12-28T09:50:00Z", wxString: "TSGR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280950Z TSGR" },
+    { obsTime: "2026-12-28T09:35:00Z", wxString: "SHGR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280935Z SHGR" },
+    { obsTime: "2026-12-28T09:20:00Z", wxString: "-GR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280920Z -GR" },
+    { obsTime: "2026-12-28T09:05:00Z", wxString: "GR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280905Z GR" },
     { obsTime: "2026-12-28T08:50:00Z", wxString: "UP", temp: 8, dewp: 6, rawOb: "METAR EBBR 280850Z UP" },
     { obsTime: "2026-12-28T08:20:00Z", wxString: "VCGR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280820Z VCGR" },
   ];
@@ -551,12 +554,23 @@ wtest("metar: hagel (GR/-GR/+GR/TSGR) en UP worden naar WMO 96/99/61 vertaald en
   const d = await (await call("/api/metar?lat=50.934&lon=4.372")).json();
   assert.equal(d.latest.wmo_code, 99, "+GR -> WMO 99");
   assert.equal(d.latest.has_precip, true);
-  assert.equal(d.recent_wx[1].wmo_code, 96, "-GR -> WMO 96");
-  assert.equal(d.recent_wx[2].wmo_code, 96, "GR -> WMO 96");
-  assert.equal(d.recent_wx[3].wmo_code, 61, "UP -> WMO 61");
-  assert.equal(d.recent_wx[4].wmo_code, null, "VCGR (in de omgeving) wordt genegeerd");
-  assert.equal(d.wet_reports_3h, 4, "4 natte meldingen (+GR, -GR, GR, UP), VCGR niet meegeteld");
+  assert.equal(d.recent_wx[1].wmo_code, 99, "+TSGR -> WMO 99");
+  assert.equal(d.recent_wx[2].wmo_code, 96, "TSGR -> WMO 96");
+  assert.equal(d.recent_wx[3].wmo_code, 96, "SHGR -> WMO 96");
+  assert.equal(d.recent_wx[4].wmo_code, 96, "-GR -> WMO 96");
+  assert.equal(d.recent_wx[5].wmo_code, 96, "GR -> WMO 96");
+  assert.equal(d.wet_reports_3h, 7, "7 natte meldingen (+GR, +TSGR, TSGR, SHGR, -GR, GR, UP), VCGR niet meegeteld");
   assert.equal(d.wet_hours_3h, 3, "3 aparte uren (08u, 09u, 10u)");
+  // Controleer UP en VCGR ook rechtstreeks als latest (recent_wx wordt op 6 afgekapt)
+  setup(async () => json([
+    { obsTime: "2026-12-28T08:50:00Z", wxString: "UP", temp: 8, dewp: 6, rawOb: "METAR EBBR 280850Z UP" },
+    { obsTime: "2026-12-28T08:20:00Z", wxString: "VCGR", temp: 8, dewp: 6, rawOb: "METAR EBBR 280820Z VCGR" },
+  ]));
+  const d2 = await (await call("/api/metar?lat=50.934&lon=4.372")).json();
+  assert.equal(d2.latest.wmo_code, 61, "UP -> WMO 61");
+  assert.equal(d2.recent_wx[1].wmo_code, null, "VCGR (in de omgeving) wordt genegeerd");
+  assert.equal(d2.wet_reports_3h, 1);
+  assert.equal(d2.wet_hours_3h, 1);
 });
 
 wtest("metar: cache per ICAO-code, distance_km per aanvrager", async () => {
