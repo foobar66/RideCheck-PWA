@@ -96,6 +96,82 @@ test("drizzle hint uses ride rain slots for precip_models and window slots for W
   assert.equal(app.run("hasRideDrizzleHint(appData.locations.grimbergen, 0, 2)"), true);
 });
 
+test("option A drizzle_prob: Beste fietsmoment and computeRideWeather distinguish Kans op motregen vs Lichte motregen vs Bewolkt", () => {
+  const app = loadAppRuntime();
+  const loc = installPayload(app);
+  // Grimbergen scenario: start slot[0] (pre-ride hour) has code 51 & drizzle_prob 50,
+  // ride rain slots[1..2] have 0.0 mm and 1/4 models (25%) -> "Kans op motregen (25%)", not "Lichte motregen"
+  loc.slots[0].weather = { code: 51, icon: "🌦️", text: "Lichte motregen" };
+  loc.slots[0].drizzle_prob = 50;
+  loc.slots[0].precip_mm = 0.03;
+  loc.slots[1].weather = { code: 3, icon: "☁️", text: "Bewolkt" };
+  loc.slots[1].drizzle_prob = 25;
+  loc.slots[1].precip_mm = 0.0;
+  loc.slots[2].weather = { code: 3, icon: "☁️", text: "Bewolkt" };
+  loc.slots[2].drizzle_prob = 0;
+  loc.slots[2].precip_mm = 0.0;
+
+  assert.equal(app.run("computeRideDrizzleProb(appData.locations.grimbergen, 0, 2)"), 25);
+  const w25 = app.run("computeRideWeather(appData.locations.grimbergen, 0, 2)");
+  assert.equal(w25.text, "Kans op motregen");
+  assert.equal(w25.drizzle_prob, 25);
+
+  app.set("rideHours", 2);
+  app.run("render()");
+  const html = app.element("app").innerHTML;
+  assert.match(html, /Kans op motregen \(25%\)/);
+  assert.doesNotMatch(html, /🌦️ Lichte motregen/);
+
+  // 0% drizzle_prob during actual ride hours drops pre-ride code 51, falls back to Bewolkt, AND hides "Mogelijk motregen" in rain panel
+  loc.slots[1].drizzle_prob = 0;
+  loc.slots[2].drizzle_prob = 0;
+  const w0 = app.run("computeRideWeather(appData.locations.grimbergen, 0, 2)");
+  assert.equal(w0.text, "Bewolkt");
+  assert.equal(w0.icon, "☁️");
+  app.run("render()");
+  const html0 = app.element("app").innerHTML;
+  assert.doesNotMatch(html0, /Mogelijk motregen/);
+
+  // Partial agreement (50%) on WMO 53 with 0.0 mm shows "Kans op motregen (50%)", not definite "Motregen"
+  loc.slots[0].weather = { code: 53, icon: "🌦️", text: "Motregen" };
+  loc.slots[1].drizzle_prob = 50;
+  const w53Partial = app.run("computeRideWeather(appData.locations.grimbergen, 0, 2)");
+  assert.equal(w53Partial.text, "Kans op motregen");
+  assert.equal(w53Partial.drizzle_prob, 50);
+
+  // 4/4 models / confirmed drizzle (>= 80%) keeps "Lichte motregen"
+  loc.slots[0].weather = { code: 51, icon: "🌦️", text: "Lichte motregen" };
+  loc.slots[1].drizzle_prob = 100;
+  const w100 = app.run("computeRideWeather(appData.locations.grimbergen, 0, 2)");
+  assert.equal(w100.text, "Lichte motregen");
+
+  // Dry window slots with >= 50% drizzle_prob during ride rain slots surfaces "Kans op motregen (50%)"
+  loc.slots[0].weather = { code: 3, icon: "☁️", text: "Bewolkt" };
+  loc.slots[1].drizzle_prob = 50;
+  const w50 = app.run("computeRideWeather(appData.locations.grimbergen, 0, 2)");
+  assert.equal(w50.text, "Kans op motregen");
+  assert.equal(w50.drizzle_prob, 50);
+
+  // Missing ride-rain drizzle_prob does NOT fall back to pre-ride startSlot (prevents pre-ride leak)
+  loc.slots[0].drizzle_prob = 75;
+  loc.slots[1].drizzle_prob = null;
+  loc.slots[1].precip_models = null;
+  loc.slots[2].drizzle_prob = null;
+  loc.slots[2].precip_models = null;
+  assert.equal(app.run("computeRideDrizzleProb(appData.locations.grimbergen, 0, 2)"), null);
+
+  // Live METAR drizzle at current hour (startIdx === 0) applies to a ride starting now, not a future ride
+  loc.metar_obs = { applied_current: true, wmo_code: 51 };
+  loc.slots[0].drizzle_prob = 100;
+  loc.slots[1].drizzle_prob = 0;
+  loc.slots[2].drizzle_prob = 0;
+  assert.equal(app.run("computeRideDrizzleProb(appData.locations.grimbergen, 0, 2)"), 100);
+  loc.slots[1].drizzle_prob = 100;
+  loc.slots[2].drizzle_prob = 0;
+  loc.slots[3].drizzle_prob = 0;
+  assert.equal(app.run("computeRideDrizzleProb(appData.locations.grimbergen, 1, 2)"), 0);
+});
+
 test("0.2 mm dryness threshold is consistent around 0.14, 0.15, 0.10+0.05, 0.16 and 0.20 mm", () => {
   const app = loadAppRuntime();
   const loc = installPayload(app);

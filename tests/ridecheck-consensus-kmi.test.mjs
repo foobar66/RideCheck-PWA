@@ -31,7 +31,25 @@ test('consensus: bevestigd onweer blijft behouden bij weinig neerslag',()=>{
   const r=run(fixture([0,0,0,0],[95,95,2,2]));assert.equal(r.forecastWmo[1],95);
 });
 test('consensus: twee motregenmodellen blijven motregen in plaats van helder',()=>{
-  const r=run(fixture([0.01,0.01,0,0],[51,53,2,2]));assert.equal(r.forecastWmo[1],53);
+  const r=run(fixture([0.01,0.01,0,0],[51,53,2,2]));assert.equal(r.forecastWmo[1],53);assert.equal(r.drizzleProbByIdx[1],50);
+});
+test('consensus: drizzleProbByIdx berekent model-aandeel, negeert <0.05 mm ruis en bevestigt radar',()=>{
+  // 2/4 modellen met WMO 51, ECMWF 0.03 mm bij WMO 3 telt niet als motregen -> 50%
+  const r2=run(fixture([0.1,0,0.2,0.03],[51,3,51,3]));
+  assert.equal(r2.drizzleProbByIdx[1],50);
+  // 4/4 modellen met WMO 51 -> 100%
+  const r4=run(fixture([0.1,0.1,0.1,0.1],[51,51,51,51]));
+  assert.equal(r4.drizzleProbByIdx[1],100);
+  // 0/4 modellen maar live radar 0.12 mm -> 85%
+  const rRad=run(fixture([0,0,0,0.03],[3,3,3,3]),new Map([[times[1],0.12]]));
+  assert.equal(rRad.drizzleProbByIdx[1],85);
+  // 1 enkel beschikbaar model met motregen wordt begrensd op 50% (geen schijnzekerheid)
+  const f1=fixture([0.1,0,0,0],[51,3,3,3]);
+  for (const m of models.slice(1)) {
+    delete f1.consensus.hourly[`precipitation_${m}`];
+    delete f1.consensus.hourly[`weather_code_${m}`];
+  }
+  assert.equal(run(f1).drizzleProbByIdx[1],50);
 });
 test('consensus: zonder extra bronnen blijft basisverwachting intact',()=>{
   const f=fixture();const r=e.applyMultiModelConsensus(f.raw,null,times[1],null,models);

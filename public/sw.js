@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v333";
-const APP_VERSION = "v333";
+const CACHE_NAME = "ridecheck-public-v334";
+const APP_VERSION = "v334";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -43,7 +43,7 @@ const ASSET_HASHES = {
   "/js/score-caps.js": "3b0b5beb01ddfb350f7e01eb7b12ae491cac06753f2c39883371c8f852d64856",
   "/js/conversions.js": "ab82398e19c81b2dcf65e67e390925c96977ee51507c865d76e63de0b3051e0e",
   "/js/ride-window.js": "12fdbd35223de290f9ec35ee321530ee96ad3142d441c26d7837b5a7c647041c",
-  "/js/ride-rain.js": "8868f744257e19f1ea24ab1bc1560d4075ae49b4d860954903b1427b058c8a2f",
+  "/js/ride-rain.js": "fd547430c0f2bb4f788da4eef9512621505eb94abb47d0e4e969f5ac1e22cf6a",
   "/js/weather-extremes.js": "b2849007a1bf6696e6dff3dbe4413b5de76e77bc02b92c60c7a8586364e7caae",
   "/js/asphalt.js": "4fa305a4eef1f094130ec4c87a7b8f79eac21fabb7871dda5ca6355cfaf7f36a",
   "/js/gpx-geometry.js": "3e3c6e45ccc6b77c626c4dec20479643b757ec871506b35f1fc90dd23843e470",
@@ -61,16 +61,16 @@ const ASSET_HASHES = {
   "/js/prefs-modal-view.js": "b37fe64d55b0c4465857c44c6520ff5a702a9d73832d69815905ddd92462ebf6",
   "/js/planner-view.js": "cd591ef96eb8713985bab36ccddf16adc2da5a01653064b358939169894fcb12",
   "/js/gpx-modal-view.js": "10908dac3d162f3fbd1830c0979d1ea65f99fa9b7797454837d84521b0d3164b",
-  "/js/dashboard-view.js": "0d58b2e0c9e992532145bcb44edf863de106a034e47d49d97301fe5a9a5e1689",
-  "/app.js": "4c20054c839d1ace9d23088bd76e5c99009906174a161c44430dd74aed15c12a",
-  "/engine.js": "ebacbe790ba7ef1383d59590633be06d971c8285a79866797eb327e67cbf95a0",
-  "/engine.js?v=100": "ebacbe790ba7ef1383d59590633be06d971c8285a79866797eb327e67cbf95a0",
+  "/js/dashboard-view.js": "c335be4089e922e568c8b64549bf4cbfda2d6c19f06953a2f084778c94fffbdc",
+  "/app.js": "52984c8cca95fc91e3d8a7d0e5166253c8410f819b1f3259165b33a5f178b30f",
+  "/engine.js": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
+  "/engine.js?v=100": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",
-  "/i18n/fr.json": "56fdfddfc3a13267f8f9837cfb7bb386a101f68a3471495d5c480ecd2a8784ff",
-  "/i18n/de.json": "44b146ee38372e727efb3c97a3c95f3bc4f587dc7462e2d351328dd7e30be5a6",
-  "/i18n/es.json": "9d75f2802f8b86878a085dd81302410c0e6955299405ee140fa909ce1c38b9e0"
+  "/i18n/fr.json": "914dce8bb2d7ffae7d06f3757ce7c3ed1334fe46ba16ab2843f2a3261ef23b4a",
+  "/i18n/de.json": "50553e616e479df45a93320fd1e18f8001d164770073cb5bebd44e53739e1bc5",
+  "/i18n/es.json": "4f0e607c8491b69f53db032fc8618723d044b4cabb573de362dca8cadebfc340"
 };
 
 function withDeadline(promise, timeoutMs, onTimeout) {

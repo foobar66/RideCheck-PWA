@@ -75,6 +75,7 @@
        "Bewolkt": "Overcast",
        "Mist": "Fog",
        "Rijpmist": "Rime fog",
+       "Kans op motregen": "Chance of drizzle",
        "Lichte motregen": "Light drizzle",
        "Motregen": "Drizzle",
        "Dichte motregen": "Dense drizzle",
@@ -388,7 +389,6 @@
        const endIdx = Math.min(loc.slots.length, startIdx + hours);
        const windowSlots = loc.slots.slice(startIdx, endIdx);
        if (!windowSlots.length) return loc.slots[startIdx]?.weather || { icon: "⛅", text: "Onbekend" };
-       if (windowSlots.length === 1) return windowSlots[0].weather;
 
        const precipRank = (w) => {
          const code = Number(w?.code ?? -1);
@@ -404,6 +404,9 @@
        };
        const rain = getRideRainSummary(loc, startIdx, hours);
        const rainTotal = rain.total;
+       const rideDrizzleProb = typeof computeRideDrizzleProb === "function"
+         ? computeRideDrizzleProb(loc, startIdx, hours)
+         : null;
        let worstPrecipSlot = null;
        let worstRank = 0;
        for (const s of windowSlots) {
@@ -415,26 +418,38 @@
        }
        // Onweer, aanvriezende neerslag en sneeuw altijd tonen ongeacht mm
        if (worstRank >= 4) return worstPrecipSlot.weather;
-       // Regen/buien tonen zodra er >= 0.2 mm valt, of bij expliciete motregen (51/53/55)
+       // Regen/buien tonen zodra er >= 0.2 mm valt
        if (worstRank >= 2 && rain.isWet) return worstPrecipSlot.weather;
        if (worstRank >= 2) {
          const worstCode = Number(worstPrecipSlot?.weather?.code ?? -1);
+         const isDrizzleCode = worstCode === 51 || worstCode === 53 || worstCode === 55;
          const drizzleCount = windowSlots.filter(s => {
            const c = Number(s.weather?.code ?? -1);
            return c === 51 || c === 53 || c === 55;
          }).length;
-         if (worstCode === 53 || worstCode === 55 || (drizzleCount * 2 >= windowSlots.length) || rainTotal >= 0.05) {
+         if (isDrizzleCode) {
+           if (rideDrizzleProb !== null) {
+             if (rideDrizzleProb >= 80) return worstPrecipSlot.weather;
+             if (rideDrizzleProb >= 25) return { code: worstCode, icon: "🌦️", text: "Kans op motregen", drizzle_prob: rideDrizzleProb };
+           } else if (worstCode === 53 || worstCode === 55 || (drizzleCount * 2 >= windowSlots.length) || rainTotal >= 0.05) {
+             return worstPrecipSlot.weather;
+           }
+         } else if (rainTotal >= 0.05) {
            return worstPrecipSlot.weather;
          }
+       } else if (!rain.isWet && rideDrizzleProb !== null && rideDrizzleProb >= 50) {
+         return { code: 51, icon: "🌦️", text: "Kans op motregen", drizzle_prob: rideDrizzleProb };
        }
        if (worstRank === 1) {
          const fogCount = windowSlots.filter(s => s.weather?.icon === "🌫️").length;
          if (fogCount * 2 >= windowSlots.length) return worstPrecipSlot.weather;
        }
 
-       // Droge rit: kijk of één weertype overheerst (> 50%), anders gewogen gemiddelde van bewolkingsgraad
+       // Droge rit: sluit onderdrukte motregenslots uit, kijk of één weertype overheerst (> 50%), anders gewogen gemiddelde van bewolkingsgraad
+       const dryWindowSlots = windowSlots.filter(s => precipRank(s.weather) < 2);
+       const skyPool = dryWindowSlots.length ? dryWindowSlots : windowSlots;
        const counts = new Map();
-       for (const s of windowSlots) {
+       for (const s of skyPool) {
          const k = s.weather?.text || "";
          counts.set(k, (counts.get(k) || 0) + 1);
        }
@@ -442,9 +457,9 @@
        for (const [k, c] of counts.entries()) {
          if (c > topCount) { topCount = c; topText = k; }
        }
-       if (topCount > windowSlots.length / 2) {
-         const found = windowSlots.find(s => (s.weather?.text || "") === topText);
-         if (found) return found.weather;
+       if (topCount > skyPool.length / 2) {
+         const found = skyPool.find(s => (s.weather?.text || "") === topText);
+         if (found && precipRank(found.weather) < 2) return found.weather;
        }
        const skyScale = [
          { icon: "☀️", text: "Helder" },
@@ -453,8 +468,8 @@
          { icon: "☁️", text: "Bewolkt" }
        ];
        const skyRank = (ic) => (ic === "☀️" ? 0 : ic === "🌤️" ? 1 : ic === "⛅" ? 2 : ic === "☁️" ? 3 : null);
-       const skyRanks = windowSlots.map(s => skyRank(s.weather?.icon)).filter(r => r !== null);
-       if (!skyRanks.length) return windowSlots[0].weather;
+       const skyRanks = skyPool.map(s => skyRank(s.weather?.icon)).filter(r => r !== null);
+       if (!skyRanks.length) return dryWindowSlots.length ? dryWindowSlots[0].weather : { code: 3, icon: "☁️", text: "Bewolkt" };
        const avgRank = skyRanks.reduce((acc, r) => acc + r, 0) / skyRanks.length;
        return skyScale[Math.max(0, Math.min(3, Math.round(avgRank)))];
      }
@@ -2514,12 +2529,19 @@
          { tr, trEaqi, trPollenLvl, trPollenName, aqLevelColor, pm25Label, pm10Label, ozoneLabel, pollenLevelColor, escapeHtml }
        );
        const rainAheadIcon = rainAheadTotal >= 0.2 ? "" : computeRideWeather(loc, selectedSlotIdx, rainAheadSpan).icon;
-       const rideDrizzleHint = !isWetRainMm(checks.rainTotal) && hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours));
+       const rideDrizzleProb = typeof computeRideDrizzleProb === "function"
+         ? computeRideDrizzleProb(loc, selectedSlotIdx, Math.max(1, rideHours))
+         : null;
+       const rideDrizzleHint = !isWetRainMm(checks.rainTotal) && (
+         rideDrizzleProb !== null
+           ? rideDrizzleProb >= 25
+           : hasRideDrizzleHint(loc, selectedSlotIdx, Math.max(1, rideHours))
+       );
        const rainPanelHtml = renderDashboardRainHtml(
          {
            rainAhead, rainAheadTotal, rainAheadSpan, rainAheadComplete, maxRain, rainAheadIcon,
            hm, hUnit, kmiObs: loc.kmi_obs, rideRainTotal: checks.rainTotal, rideRainComplete: checks.rainComplete,
-           hasDrizzleHint: rideDrizzleHint, isEn: isEn()
+           hasDrizzleHint: rideDrizzleHint, drizzleProb: rideDrizzleProb, isEn: isEn()
          },
          { tr, formatRainMm, escapeHtml }
        );

@@ -54,9 +54,12 @@ function renderDashboardBestBannerHtml(
        `;
   }
   const bestW = primaryBestBanner.data.weather;
-  const bestWeatherTxt = bestW && bestW.text
+  const bestWeatherBase = bestW && bestW.text
     ? (typeof trWeather === "function" ? trWeather(bestW.text) : bestW.text)
     : "";
+  const bestWeatherTxt = (bestW && bestW.text === "Kans op motregen" && typeof bestW.drizzle_prob === "number" && Number.isFinite(bestW.drizzle_prob))
+    ? `${bestWeatherBase} (${Math.round(bestW.drizzle_prob)}%)`
+    : bestWeatherBase;
   const bestWeatherLabel = [bestW && bestW.icon ? bestW.icon : "", bestWeatherTxt].filter(Boolean).join(" ").trim();
   const bestWeatherSeg = bestWeatherLabel
     ? ` · ${typeof escapeHtml === "function" ? escapeHtml(bestWeatherLabel) : bestWeatherLabel}`
@@ -193,10 +196,13 @@ function renderDashboardAirQualityHtml(
 function renderDashboardRainHtml(
   {
     rainAhead, rainAheadTotal, rainAheadSpan, rainAheadComplete, maxRain, rainAheadIcon,
-    hm, hUnit, kmiObs, rideRainTotal, rideRainComplete, hasDrizzleHint, isEn
+    hm, hUnit, kmiObs, rideRainTotal, rideRainComplete, hasDrizzleHint, drizzleProb, isEn
   },
   { tr, formatRainMm, escapeHtml }
 ) {
+  const drizzleProbSuffix = (typeof drizzleProb === "number" && Number.isFinite(drizzleProb) && drizzleProb > 0)
+    ? ` (${Math.round(drizzleProb)}%)`
+    : "";
   return `<div class="card-subpanel">
                   <h2 style="margin-bottom:0.25rem;align-items:flex-start;flex-wrap:nowrap;gap:0.5rem;">
                     <span style="display:flex;flex-direction:column;gap:0.15rem;min-width:0;">
@@ -208,7 +214,7 @@ function renderDashboardRainHtml(
                     </span>
                     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:0.18rem;flex-shrink:0;">
                       <span class="badge" style="background:#60a5fa;text-transform:none;white-space:nowrap;" title="${rideRainComplete ? "" : tr("Neerslagvoorspelling onvolledig", "Incomplete precipitation forecast")}">${tr("Rit", "Ride")}: ${formatRainMm(rideRainTotal, rideRainComplete)}</span>
-                      ${hasDrizzleHint ? `<span style="font-size:0.74rem;font-weight:500;color:#93c5fd;text-transform:none;letter-spacing:0;white-space:nowrap;">🌦️ ${tr("Mogelijk motregen", "Possible drizzle")}</span>` : ""}
+                      ${hasDrizzleHint ? `<span style="font-size:0.74rem;font-weight:500;color:#93c5fd;text-transform:none;letter-spacing:0;white-space:nowrap;">🌦️ ${tr("Mogelijk motregen", "Possible drizzle")}${drizzleProbSuffix}</span>` : ""}
                     </span>
                   </h2>
                   <div class="rain-bars" style="grid-template-columns: repeat(${Math.max(1, rainAhead.length)}, minmax(0, 1fr));">
@@ -291,10 +297,14 @@ function renderDashboardWeatherHtml(
   { rideWeather, durLabel, rideTempLbl, minApparent, maxUv, rideAvgHum, mudView, airQuality, rainHtml, mudTrendHtml },
   { tr, trWeather, uvColor, uvLabel, escapeHtml }
 ) {
+  const rideWeatherBase = trWeather(rideWeather.text);
+  const rideWeatherTxt = (rideWeather && rideWeather.text === "Kans op motregen" && typeof rideWeather.drizzle_prob === "number" && Number.isFinite(rideWeather.drizzle_prob))
+    ? `${rideWeatherBase} (${Math.round(rideWeather.drizzle_prob)}%)`
+    : rideWeatherBase;
   return `<section class="card">
               <h2 style="margin-bottom:0.45rem;">
                 <span>${escapeHtml(rideWeather.icon)} ${tr("Verwachtingen tijdens je rit", "Forecast during your ride")} (${durLabel})</span>
-                <span class="badge" style="background:#60a5fa">${escapeHtml(trWeather(rideWeather.text))} · ${rideTempLbl}</span>
+                <span class="badge" style="background:#60a5fa">${escapeHtml(rideWeatherTxt)} · ${rideTempLbl}</span>
               </h2>
               <div class="shared-stats">
                 <div class="stat-box">

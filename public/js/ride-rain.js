@@ -80,6 +80,56 @@ function computeDryPrefixHours(rainSlots) {
   return dryHours;
 }
 
+// Bereken motregenkans (0..100%) op één slot: gebruikt voorberekende `drizzle_prob`
+// uit de 4-model consensus of valt terug op het aandeel modellen met lichte neerslag in `precip_models`.
+function computeSlotDrizzleProb(slot) {
+  if (!slot || typeof slot !== "object") return null;
+  if (typeof slot.drizzle_prob === "number" && Number.isFinite(slot.drizzle_prob)) {
+    return Math.max(0, Math.min(100, Math.round(slot.drizzle_prob)));
+  }
+  const pm = slot.precip_models;
+  if (pm && typeof pm === "object") {
+    let modelCount = 0;
+    let drizzleModels = 0;
+    for (const [k, v] of Object.entries(pm)) {
+      if (k === "radar" || k === "buienradar") continue;
+      if (typeof v === "number" && Number.isFinite(v)) {
+        modelCount += 1;
+        if (v >= 0.05 && v < 0.5) drizzleModels += 1;
+      }
+    }
+    if (modelCount > 0) {
+      let prob = Math.round((drizzleModels * 100) / modelCount);
+      if (modelCount === 1) prob = Math.min(prob, 50);
+      if (typeof pm.radar === "number" && Number.isFinite(pm.radar) && pm.radar >= 0.08 && pm.radar < 0.5) {
+        prob = Math.max(prob, 85);
+      }
+      return prob;
+    }
+  }
+  return null;
+}
+
+// Bereken de piek-motregenkans (0..100%) over de rit-neerslagslots [start+1..einde].
+// Valt nooit terug op het startslot vóór vertrek (tenzij live METAR-motregen op startIdx === 0).
+function computeRideDrizzleProb(loc, startIdx, hours, fallbackSlots) {
+  const span = Math.max(1, hours || 1);
+  const rSlots = Array.isArray(loc?.slots)
+    ? getRideRainSlots(loc, startIdx, span)
+    : (Array.isArray(fallbackSlots) ? fallbackSlots : []);
+  const probs = [];
+  for (const s of rSlots) {
+    const p = computeSlotDrizzleProb(s);
+    if (p !== null) probs.push(p);
+  }
+  // Actieve METAR-motregen op het huidige uur (`startIdx === 0`) weegt direct mee voor een rit die nu start.
+  const startSlot = Array.isArray(loc?.slots) ? loc.slots[startIdx] : null;
+  if (startIdx === 0 && loc?.metar_obs?.applied_current && startSlot?.drizzle_prob === 100) {
+    probs.push(100);
+  }
+  return probs.length > 0 ? Math.max(...probs) : null;
+}
+
 // Controleer motregensignaal: actuele WMO-weercodes op het ritvenster [start..einde),
 // modelneerslag (`precip_models`) op de rit-neerslagslots [start+1..einde].
 function hasRideDrizzleHint(loc, startIdx, hours, fallbackSlots) {
@@ -234,6 +284,8 @@ if (typeof globalThis !== "undefined") {
     formatRainMm,
     getRideRainSummary,
     computeDryPrefixHours,
+    computeSlotDrizzleProb,
+    computeRideDrizzleProb,
     hasRideDrizzleHint,
     countDryDaylightHoursCore,
     countDryDaylightHours,
@@ -253,6 +305,8 @@ export {
   formatRainMm,
   getRideRainSummary,
   computeDryPrefixHours,
+  computeSlotDrizzleProb,
+  computeRideDrizzleProb,
   hasRideDrizzleHint,
   countDryDaylightHoursCore,
   countDryDaylightHours,
