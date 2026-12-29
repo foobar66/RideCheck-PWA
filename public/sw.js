@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v335";
-const APP_VERSION = "v335";
+const CACHE_NAME = "ridecheck-public-v336";
+const APP_VERSION = "v336";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -53,7 +53,7 @@ const ASSET_HASHES = {
   "/js/gpx-surface.js": "65b590319b67965ef3b0ee2fb2daf319c828e2cb61301e22042dc62812c1a14d",
   "/js/gpx-mud.js": "237e4a1e174b1dc90e40289aa06eaeb0edae0c8f1dcb6ea81b22349e634eb934",
   "/js/gpx-departures.js": "3c4b7dc42d2d5a32c49fec0de93bd49bb1197949a0295245e728bde8f13c0885",
-  "/js/gpx-elevation.js": "cbc5b212af3811f8654361fea8c610390f3fdcd1aba20a70687867c2a29f4002",
+  "/js/gpx-elevation.js": "0e5993295861a9ca7fbc936f47f311d70e643bbce2d304f9f6e84f80ecf0917e",
   "/js/gpx-surface-view.js": "85e311d687519b342fa6fe603fe056de92c5af7d3380d62f98e69135311fa12d",
   "/js/gpx-pois-view.js": "6fe73c3382975e394372775430c09d34dffe8a6b04683a17663541f6bdbc78a9",
   "/js/gpx-map-view.js": "27a92093f7d552d473b1bf350f9676b2b83cce1ce1f6a5522655f26a25e6ddff",
@@ -62,7 +62,7 @@ const ASSET_HASHES = {
   "/js/planner-view.js": "cd591ef96eb8713985bab36ccddf16adc2da5a01653064b358939169894fcb12",
   "/js/gpx-modal-view.js": "10908dac3d162f3fbd1830c0979d1ea65f99fa9b7797454837d84521b0d3164b",
   "/js/dashboard-view.js": "c335be4089e922e568c8b64549bf4cbfda2d6c19f06953a2f084778c94fffbdc",
-  "/app.js": "951f847e0346007d6379f65fb932414ddcb27576b55c3278235c6523573ba70c",
+  "/app.js": "d8697f0c19347f31e4f0c5f4d68e52266e2d0d43c7ceb4b1591e00cada4f634c",
   "/engine.js": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
   "/engine.js?v=100": "343037e11dbae390e3c845bd22a7349aca231c6bcb3b0513a33c02d52fa6d8fb",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
@@ -263,18 +263,28 @@ self.addEventListener("fetch", (event) => {
   if (!asset && !navigation) return;
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cacheKey = navigation ? "/" : path;
-    // Onveranderlijke releasecache: HTML en alle releasebestanden komen altijd uit dezelfde CACHE_NAME.
-    const hit = await cache.match(cacheKey);
-    if (hit) return hit;
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const cacheKey = navigation ? "/" : path;
+      // Onveranderlijke releasecache: HTML en alle releasebestanden komen altijd uit dezelfde CACHE_NAME.
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch {
+      // Cache Storage niet beschikbaar: ga door naar geverifieerde netwerk-fallback.
+    }
 
     // Alleen bij onverwachte cache-evictie rechtstreeks van het netwerk (nooit los terugschrijven in CACHE_NAME),
     // en uitsluitend na strenge versie- of SHA-256-verificatie tegen de actieve release.
+    const isHtmlNav = navigation || request.mode === "navigate" || path === "/" || path === "/index.html";
     const startedAt = Date.now();
     try {
-      const { promise, abort } = fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
+      const fetchTarget = isHtmlNav ? (url.pathname === "/index.html" ? "/" : path) : request;
+      const fetchInit = isHtmlNav ? { redirect: "manual", credentials: "same-origin" } : undefined;
+      const { promise, abort } = fetchWithTimeout(fetchTarget, NETWORK_TIMEOUT_MS, fetchInit);
       const raw = await promise;
+      if (isHtmlNav && raw && raw.type === "opaqueredirect") {
+        return raw;
+      }
       if (!raw || raw.type === "opaqueredirect" || raw.status !== 200 || raw.redirected) {
         abort();
         return new Response("Offline", { status: 503 });

@@ -395,7 +395,7 @@
        color: var(--text-primary);
        font-weight: 700;
      }
-     @media (min-width: 821px) {
+     @media (min-width: 1180px) {
        header {
          flex-wrap: nowrap;
          gap: 0.5rem;
@@ -414,7 +414,10 @@
          min-width: 0;
        }
        .header-meta > span:last-child {
-         flex-shrink: 0;
+         overflow: hidden;
+         text-overflow: ellipsis;
+         min-width: 0;
+         flex-shrink: 1;
        }
        .controls {
          flex-wrap: nowrap;
@@ -2003,7 +2006,7 @@
   </head>
   <body>
     <header>
-      <div class="brand">🚴 RideCheck <small class="brand-version">v335</small></div>
+      <div class="brand">🚴 RideCheck <small class="brand-version">v336</small></div>
       <div id="headerMeta" class="header-meta"></div>
       <div class="controls">
         <button id="installBtn" type="button" style="display:none;background:#1d2d44;border-color:#60a5fa;">⬇ Installeer</button>

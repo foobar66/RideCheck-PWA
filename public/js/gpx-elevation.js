@@ -65,9 +65,20 @@ function renderGpxElevation(gpx, wb, { isLightTheme, getGpxQuarterFeel, escapeHt
     for (let qi = 0; qi < nSegs; qi++) {
       const q = segList[qi];
       const feel = getGpxQuarterFeel(q);
-      const midFrac = ((q.startM + q.endM) * 0.5) / totM;
-      const profIdx = Math.min(gpx.profile.length - 1, Math.round(midFrac * (gpx.profile.length - 1)));
-      const { x, y } = ptXY(profIdx);
+      const midFrac = Math.max(0, Math.min(1, ((q.startM + q.endM) * 0.5) / totM));
+      const midKm = midFrac * totKm;
+      let bestIdx = 0;
+      let bestDiff = Infinity;
+      for (let pi = 0; pi < gpx.profile.length; pi++) {
+        const pk = gpx.profile[pi].km;
+        const diff = Number.isFinite(pk) ? Math.abs(pk - midKm) : Math.abs((pi / (gpx.profile.length - 1)) * totKm - midKm);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = pi;
+        }
+      }
+      const x = padX + midFrac * plotW;
+      const { y } = ptXY(bestIdx);
       const iconY = Math.max(15, y - 9);
       const tip = `S${qi + 1} (${fmtKm(q.startM)}–${fmtKm(q.endM)} km): ${feel.text}`;
       markersHtml += `

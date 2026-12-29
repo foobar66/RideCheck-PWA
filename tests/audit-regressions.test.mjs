@@ -148,3 +148,69 @@ test("locSearchInput: verouderde zoekresultaten zijn direct na nieuwe invoer nie
   assert.doesNotMatch(resBox.innerHTML, /data-geo-idx/);
   assert.match(resBox.innerHTML, /Zoeken\.\.\./);
 });
+
+test("gpx-elevation: segmentmarkers blijven uitgelijnd op werkelijke afstand bij gaten in hoogtedata", () => {
+  const app = loadAppRuntime();
+  // 40 km route waarbij enkel 0..20 km hoogtedata heeft
+  const profile = Array.from({ length: 21 }, (_, i) => ({ km: i, ele: 20 + i, segIdx: 0 }));
+  const gpx = { hasElev: true, profile, minEle: 20, maxEle: 40, totalDistKm: 40, totalDistM: 40000 };
+  const quarters = [
+    { startM: 0, endM: 10000 },
+    { startM: 10000, endM: 20000 },
+    { startM: 20000, endM: 30000 },
+    { startM: 30000, endM: 40000 },
+  ];
+  const svg = app.ctx.renderGpxElevation(gpx, { quarters }, {
+    isLightTheme: () => false,
+    getGpxQuarterFeel: () => ({ icon: "🟢", color: "#4ade80", text: "Mee" }),
+    escapeHtml: (s) => String(s),
+    tr: (nl) => nl,
+  });
+  const cxValues = [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map(m => Number(m[1]));
+  assert.equal(cxValues.length, 4);
+  // S4 midden = 35 km op 40 km -> midFrac = 0.875 -> x = 12 + 0.875 * 556 = 498.5 (niet ~260)
+  assert.ok(cxValues[3] > 490 && cxValues[3] < 505, `verwachte S4 rond x=498.5, kreeg ${cxValues[3]}`);
+});
+
+test("closeGpxModal: verhoogt gpxLoadSeq altijd, wist pendingGpxAction en reset lopende POI-spinner", () => {
+  const app = loadAppRuntime();
+  app.set("activeGpxReader", null);
+  app.set("pendingGpxAction", () => "stale");
+  app.set("gpxPoisState", { key: "k1", loading: true, pois: null, error: false });
+  const seqBefore = app.run("gpxLoadSeq");
+  app.run("closeGpxModal()");
+  assert.equal(app.run("gpxLoadSeq"), seqBefore + 1);
+  assert.equal(app.run("pendingGpxAction"), null);
+  assert.equal(app.run("gpxPoisState.loading"), false);
+});
+
+test("computeSmartPlan: gebruikt dezelfde -30m/+15m schemermarge als Beste fietsmoment", () => {
+  const app = loadAppRuntime({ now: Date.parse("2026-12-28T07:00:00Z") });
+  // Zonsondergang 16:50: rit 15:00-17:00 (+10 min marge) moet geldig zijn in Smart Planner
+  const makeSlot = (hh) => ({
+    time: `2026-12-28T${String(hh).padStart(2, "0")}:00`,
+    temp_c: 10, apparent_c: 8, humidity_pct: 75, precip_mm: 0, solar_wm2: 120, visibility_m: 10000, uv_index: 1,
+    weather: { code: 2, icon: "⛅", text: "Half bewolkt" },
+    mud: { score: 20, level: "dry", label: "Droog", color: "#4ade80", frozen: false, rain_3h_mm: 0, rain_6h_mm: 0, rain_12h_mm: 0, rain_24h_mm: 0, rain_48h_mm: 0 },
+    wind: { speed_kmh: 12, gusts_kmh: 20, bft: 3, from_deg: 270, from_compass: "W", depart_deg: 270, depart_compass: "W", return_deg: 90, return_compass: "O", return_speed_kmh: 12, return_gusts_kmh: 20, return_bft: 3, has_return_forecast: true, gust_warning: false },
+    air_quality: null,
+  });
+  app.set("appData", {
+    generated_at: "2026-12-28T07:00:00+01:00",
+    default_location: "grimbergen",
+    location_order: ["grimbergen"],
+    locations: {
+      grimbergen: {
+        id: "grimbergen", name: "Grimbergen", lat: 50.934, lon: 4.372, timezone: "Europe/Brussels",
+        sunrise: "08:45", sunset: "16:50",
+        daily_sun: { "2026-12-28": { sunrise: "08:45", sunset: "16:50" } },
+        slots: [15, 16, 17].map(makeSlot),
+      },
+    },
+  });
+  app.set("selectedLoc", "grimbergen");
+  const picked = app.run('computeSmartPlan(appData.locations.grimbergen, "best", 2, "today")');
+  assert.ok(Array.isArray(picked) && picked.length >= 1, "15:00-17:00 binnen +15m schemermarge (sunset 16:50) moet als kandidaat overblijven");
+  assert.equal(picked[0].startHm, "15:00");
+  assert.equal(picked[0].endHm, "17:00");
+});

@@ -3985,7 +3985,7 @@
                const startHm = t0.slice(11, 16);
                const endHm = endInfo.endHm;
 
-               const inDaylight = endInfo.startMin >= dSrMin && !endInfo.crossesMidnight && endInfo.endDateStr === endInfo.startDateStr && endInfo.endMin <= dSsMin;
+               const inDaylight = endInfo.startMin >= (dSrMin - 30) && !endInfo.crossesMidnight && endInfo.endDateStr === endInfo.startDateStr && endInfo.endMin <= (dSsMin + 15);
                cands.push({
                  dateStr, startIdx: i, startMin: sMin, startHm, endHm, durHours,
                  hasFullWindow: true, inDaylight,
@@ -4233,6 +4233,7 @@
            gpxSurfaceState = { key: null, loading: false, data: null, error: false };
          }
         let gpxPoisState = { key: null, loading: false, pois: null, error: false };
+        let gpxPoisReqSeq = 0;
         let gpxSelectedPoi = null;
          let gpxLoadSeq = 0;
          let gpxLoadingRemote = false;
@@ -4438,6 +4439,10 @@
 
          function reverseGpxRoute() {
            if (!gpxData || !Array.isArray(gpxData.rawPts) || gpxData.rawPts.length < 2) return;
+           if (typeof gpxPoisReqSeq === "number") ++gpxPoisReqSeq;
+           if (typeof gpxPoisState === "object" && gpxPoisState?.loading) {
+             gpxPoisState = { key: null, loading: false, pois: null, error: false };
+           }
            const groups = [];
            for (const p of gpxData.rawPts) {
              if (!groups.length || p.newSeg) groups.push([]);
@@ -4701,6 +4706,8 @@
              if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
              gpxSurfaceState = { key, loading: false, data: null, error: true };
            }
+           if (mySeq !== gpxSurfaceReqSeq || gpxSurfaceState.key !== key) return;
+           if (!document.getElementById("gpxModal")?.classList.contains("open")) return;
            const d = gpxSurfaceState.data;
            const isAlmostAllRoad = d && typeof d.onroad_pct === "number" && d.onroad_pct >= 90;
            const hasGpxBike = Boolean(gpxData?.detectedBikeFromGpx);
@@ -4817,24 +4824,29 @@
            const mp = getGpxMidpoint(gpx);
            const key = gpxPoisKey(gpx);
            if (!mp || !key) return;
+           const mySeq = ++gpxPoisReqSeq;
            const radius = Math.round(Math.min(4000, Math.max(1500, Math.round((gpx.totalDistM || 0) * 0.08))) / 500) * 500;
            gpxPoisState = { key, loading: true, pois: null, error: false };
            const box = document.getElementById("gpxPoisBox");
-           if (box) box.innerHTML = renderGpxPoisInnerHtml(gpx);
+           if (box) box.innerHTML = renderGpxPoisInnerHtml(gpxData || gpx);
            try {
              const resp = await fetch(`/api/pois?lat=${mp.lat.toFixed(3)}&lon=${mp.lon.toFixed(3)}&radius=${radius}`, { cache: "no-store", credentials: "same-origin" });
+             if (mySeq !== gpxPoisReqSeq || gpxPoisState.key !== key) return;
              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
              const json = await resp.json();
-             if (gpxPoisState.key !== key) return;
+             if (mySeq !== gpxPoisReqSeq || gpxPoisState.key !== key) return;
              if (json.error && (!Array.isArray(json.pois) || !json.pois.length)) throw new Error(json.error);
              gpxPoisState = { key, loading: false, pois: Array.isArray(json.pois) ? json.pois : [], error: false };
            } catch (_) {
-             if (gpxPoisState.key !== key) return;
+             if (mySeq !== gpxPoisReqSeq || gpxPoisState.key !== key) return;
              gpxPoisState = { key, loading: false, pois: null, error: true };
            }
+           if (mySeq !== gpxPoisReqSeq || gpxPoisState.key !== key) return;
+           if (!document.getElementById("gpxModal")?.classList.contains("open")) return;
+           const activeGpx = gpxData || gpx;
            const boxAfter = document.getElementById("gpxPoisBox");
            if (boxAfter) {
-             boxAfter.innerHTML = renderGpxPoisInnerHtml(gpx);
+             boxAfter.innerHTML = renderGpxPoisInnerHtml(activeGpx);
              bindGpxPoisEvents();
            }
            if (gpxData && gpxLastWb) renderGpxMap(gpxData, gpxLastWb);
@@ -5743,11 +5755,17 @@
            window.location.reload();
          }
          function closeGpxModal() {
+           ++gpxLoadSeq;
+           ++gpxPoisReqSeq;
+           if (gpxPoisState.loading) {
+             gpxPoisState = { key: null, loading: false, pois: null, error: false };
+           }
+           pendingGpxAction = null;
            if (activeGpxReader) {
-             ++gpxLoadSeq;
              activeGpxReader.abort();
              activeGpxReader = null;
            }
+           resetGpxSurface();
            document.getElementById("gpxModal")?.classList.remove("open");
            if (gpxPrevFocus && gpxPrevFocus.isConnected && typeof gpxPrevFocus.focus === "function") {
              gpxPrevFocus.focus({ preventScroll: true });
