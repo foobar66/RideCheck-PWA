@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadAppRuntime,installPayload,setupGpx} from "./_ridecheck-runtime-regression.mjs";
 
-const todo={};
-test("GPX: een lang tracksegment wordt bij een weer-uurgrens verdeeld",todo,()=>{
+test("GPX: een lang tracksegment wordt bij een weer-uurgrens verdeeld",()=>{
   const app=loadAppRuntime(),loc=setupGpx(app);
   // Deze punten vormen een 2-uursrit met één lang segment dat de uurgrens kruist.
   loc.slots[0].precip_mm=0;
@@ -14,7 +13,7 @@ test("GPX: een lang tracksegment wordt bij een weer-uurgrens verdeeld",todo,()=>
   // eerste helft in het droge eerste uur en de tweede helft in het natte einduur.
   assert.deepEqual(q,[0,0,3,3]);
 });
-test("neerslagkop: regen vóór vertrek verandert het icoon van een droge voorspelling niet",todo,()=>{
+test("neerslagkop: regen vóór vertrek verandert het icoon van een droge voorspelling niet",()=>{
   const app=loadAppRuntime(),loc=installPayload(app);
   for(let i=0;i<9;i++) loc.slots[i].precip_mm=i===0?5:0;
   app.run("render()");
@@ -23,7 +22,7 @@ test("neerslagkop: regen vóór vertrek verandert het icoon van een droge voorsp
   assert.ok(label,"Kop van neerslaggrafiek ontbreekt");
   assert.ok(!label.includes("🌧️")&&!label.includes("🌦️"),"Regen uit voorafgaand uur wordt als voorspelde regen aangeduid");
 });
-test("neerslagkop: zes toekomstige uren plus vertrekwaarde zijn geen zeven toekomstige uren",todo,()=>{
+test("neerslagkop: zes toekomstige uren plus vertrekwaarde zijn geen zeven toekomstige uren",()=>{
   const app=loadAppRuntime();installPayload(app);
   app.run("render()");
   const html=app.element("app").innerHTML;
