@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v337";
-const APP_VERSION = "v337";
+const CACHE_NAME = "ridecheck-public-v338";
+const APP_VERSION = "v338";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
