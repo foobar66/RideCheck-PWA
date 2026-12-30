@@ -2629,14 +2629,8 @@
            }
          }
 
-         let slotLongPressFired = false;
          document.querySelectorAll(".slot-btn").forEach(btn => {
-           btn.addEventListener("click", (e) => {
-             if (slotLongPressFired) {
-               slotLongPressFired = false;
-               e.preventDefault();
-               return;
-             }
+           btn.addEventListener("click", () => {
              selectedSlotIdx = Number(btn.dataset.idx);
              render();
              const nextSlotBtn = document.querySelector(`.slot-btn[data-idx="${selectedSlotIdx}"]`);
@@ -2645,39 +2639,11 @@
              }
            });
            btn.addEventListener("contextmenu", (e) => {
+             // Some browsers still send a MouseEvent without pointerType.
+             if (e.button !== 2 || (e.pointerType && e.pointerType !== "mouse") || e.sourceCapabilities?.firesTouchEvents) return;
              e.preventDefault();
              openSlotIconModal(loc, Number(btn.dataset.idx), btn);
            });
-           let lpTimer = null;
-           let lpStartX = 0;
-           let lpStartY = 0;
-           const cancelLongPress = () => {
-             if (lpTimer !== null) {
-               clearTimeout(lpTimer);
-               lpTimer = null;
-             }
-           };
-           btn.addEventListener("pointerdown", (e) => {
-             if (e.pointerType !== "touch") return;
-             slotLongPressFired = false;
-             lpStartX = e.clientX;
-             lpStartY = e.clientY;
-             cancelLongPress();
-             lpTimer = setTimeout(() => {
-               lpTimer = null;
-               slotLongPressFired = true;
-               openSlotIconModal(loc, Number(btn.dataset.idx), btn);
-             }, 500);
-           });
-           btn.addEventListener("pointermove", (e) => {
-             if (lpTimer === null) return;
-             if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
-               cancelLongPress();
-             }
-           });
-           btn.addEventListener("pointerup", cancelLongPress);
-           btn.addEventListener("pointercancel", cancelLongPress);
-           btn.addEventListener("pointerleave", cancelLongPress);
          });
 
          document.querySelectorAll(".aq-toggle-btn").forEach(btn => {

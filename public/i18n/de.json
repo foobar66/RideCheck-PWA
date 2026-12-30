@@ -585,7 +585,7 @@
     "Drizzle chance": "Nieselregen-Chance",
     "Visibility": "Sichtweite",
     "Solar radiation": "Sonnenstrahlung",
-    "Tip: right-click any time slot (or long-press on mobile) to open this explanation.": "Tipp: Rechtsklick auf ein Zeitfenster (oder langes Drücken auf dem Handy), um diese Erklärung zu öffnen.",
+    "Tip: right-click any time slot to open this explanation.": "Tipp: Rechtsklick auf ein Zeitfenster, um diese Erklärung zu öffnen.",
     "Rain consensus fallback: consensus rainfall is at least 0.15 mm/h, but no model reported a wet weather code, so the median of all available model codes was chosen.": "Regenkonsens-Fallback: Der Konsens-Niederschlag beträgt mindestens 0,15 mm/h, aber kein Modell meldete einen nassen Wettercode; daher wurde der Median aller verfügbaren Modellcodes gewählt.",
     "Radar or short-term nowcast overrode the dry forecast with precipitation (≥ 0.5 mm/h = light rain, < 0.5 mm/h = light drizzle).": "Radar oder Kurzfrist-Nowcast hat die trockene Vorhersage durch Niederschlag überschrieben (≥ 0,5 mm/h = leichter Regen, < 0,5 mm/h = leichter Nieselregen).",
     "Radar / nowcast": "Radar / Nowcast",

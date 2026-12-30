@@ -580,7 +580,7 @@ function renderSlotIconModalHtml(
     ${modelsTableHtml}
     ${metrics.length ? `<div class="modal-note" style="margin-top:0.65rem;display:flex;flex-wrap:wrap;gap:0.35rem 0.85rem;font-size:0.83rem;">${metrics.map(m => `<span>${m}</span>`).join("")}</div>` : ""}
     <p class="modal-note" style="margin-top:0.6rem;margin-bottom:0;font-size:0.78rem;opacity:0.85;">
-      ${tr("Tip: rechtsklik op een tijdsslot (of houd lang ingedrukt op mobiel) om deze uitleg te openen.", "Tip: right-click any time slot (or long-press on mobile) to open this explanation.")}
+      ${tr("Tip: rechtsklik op een tijdsslot om deze uitleg te openen.", "Tip: right-click any time slot to open this explanation.")}
     </p>
   `;
 

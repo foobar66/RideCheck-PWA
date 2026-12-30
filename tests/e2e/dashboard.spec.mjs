@@ -157,3 +157,37 @@ test('locatie zoeken vervangt het weer, de scores en het advies van Grimbergen',
   await expect(offroad).toContainText('kies liever asfalt of jaagpaden');
   await expect(page.locator('#app')).not.toContainText(/Droog en snel asfalt|Goede grip/);
 });
+
+test('rechtsklik toont het aangeklikte uur en behoudt de ritselectie', async ({ page }) => {
+  const slot = page.locator('.slot-btn').nth(2);
+  const modal = page.locator('#slotIconModal');
+  await slot.click({ button: 'right' });
+  await expect(modal).toHaveAccessibleName(/Waarom dit icoon.*14:00/);
+  await expect(modal).toBeVisible();
+  await expect(slot).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await expect(slot).toBeFocused();
+  await slot.click();
+  await expect(slot).toHaveAttribute('aria-pressed', 'true');
+});
+
+test.describe('tijdlijn met aanraakscherm', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('lang indrukken opent geen icoonuitleg en tikken selecteert een slot', async ({ page }) => {
+    const slot = page.locator('.slot-btn').nth(2);
+    const modal = page.locator('#slotIconModal');
+    await slot.scrollIntoViewIfNeeded();
+    await page.clock.install({ time: new Date('2026-06-15T10:00:00Z') });
+    await slot.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await page.clock.runFor(800);
+    await expect(modal).toBeHidden();
+    await slot.evaluate(el => el.dispatchEvent(new PointerEvent('contextmenu', {
+      pointerType: 'touch', button: 2, bubbles: true, cancelable: true,
+    })));
+    await slot.dispatchEvent('pointerup', { pointerType: 'touch' });
+    await expect(modal).toBeHidden();
+    await slot.tap();
+    await expect(slot).toHaveAttribute('aria-pressed', 'true');
+  });
+});
