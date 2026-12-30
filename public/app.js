@@ -2629,8 +2629,14 @@
            }
          }
 
+         let slotLongPressFired = false;
          document.querySelectorAll(".slot-btn").forEach(btn => {
-           btn.addEventListener("click", () => {
+           btn.addEventListener("click", (e) => {
+             if (slotLongPressFired) {
+               slotLongPressFired = false;
+               e.preventDefault();
+               return;
+             }
              selectedSlotIdx = Number(btn.dataset.idx);
              render();
              const nextSlotBtn = document.querySelector(`.slot-btn[data-idx="${selectedSlotIdx}"]`);
@@ -2638,6 +2644,40 @@
                nextSlotBtn.focus({ preventScroll: true });
              }
            });
+           btn.addEventListener("contextmenu", (e) => {
+             e.preventDefault();
+             openSlotIconModal(loc, Number(btn.dataset.idx), btn);
+           });
+           let lpTimer = null;
+           let lpStartX = 0;
+           let lpStartY = 0;
+           const cancelLongPress = () => {
+             if (lpTimer !== null) {
+               clearTimeout(lpTimer);
+               lpTimer = null;
+             }
+           };
+           btn.addEventListener("pointerdown", (e) => {
+             if (e.pointerType !== "touch") return;
+             slotLongPressFired = false;
+             lpStartX = e.clientX;
+             lpStartY = e.clientY;
+             cancelLongPress();
+             lpTimer = setTimeout(() => {
+               lpTimer = null;
+               slotLongPressFired = true;
+               openSlotIconModal(loc, Number(btn.dataset.idx), btn);
+             }, 500);
+           });
+           btn.addEventListener("pointermove", (e) => {
+             if (lpTimer === null) return;
+             if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
+               cancelLongPress();
+             }
+           });
+           btn.addEventListener("pointerup", cancelLongPress);
+           btn.addEventListener("pointercancel", cancelLongPress);
+           btn.addEventListener("pointerleave", cancelLongPress);
          });
 
          document.querySelectorAll(".aq-toggle-btn").forEach(btn => {
@@ -3142,9 +3182,44 @@
            modal.classList.add("open");
          }
 
+         let lastSlotIconTrigger = null;
+         function closeSlotIconModal() {
+           document.getElementById("slotIconModal")?.classList.remove("open");
+           if (lastSlotIconTrigger && typeof lastSlotIconTrigger.focus === "function" && lastSlotIconTrigger.isConnected) {
+             lastSlotIconTrigger.focus({ preventScroll: true });
+           }
+           lastSlotIconTrigger = null;
+         }
+
+         function openSlotIconModal(loc, idx, triggerEl = null) {
+           const slots = Array.isArray(loc?.slots) ? loc.slots : [];
+           const slot = slots[idx];
+           if (!slot) return;
+           const modal = document.getElementById("slotIconModal");
+           const titleEl = document.getElementById("slotIconTitle");
+           const bodyEl = document.getElementById("slotIconBody");
+           if (!modal || !bodyEl) return;
+           lastSlotIconTrigger = triggerEl || document.activeElement;
+           const { dayLbl, hm } = (typeof slot.time === "string" && slot.time.includes("T"))
+             ? formatTimeLabel(slot.time)
+             : { dayLbl: "", hm: typeof slot.time === "string" ? slot.time.slice(11, 16) : "" };
+           const { title, bodyHtml } = renderSlotIconModalHtml(
+             { slot, dayLbl, hm, locName: loc?.name || "" },
+             { tr, isEn, trWeather, escapeHtml }
+           );
+           if (titleEl) titleEl.textContent = title;
+           bodyEl.innerHTML = bodyHtml;
+           modal.classList.add("open");
+           document.getElementById("slotIconClose")?.focus({ preventScroll: true });
+         }
+
          document.getElementById("rainModelsClose")?.addEventListener("click", closeRainModelsModal);
          document.getElementById("rainModelsModal")?.addEventListener("click", (e) => {
            if (e.target.id === "rainModelsModal") closeRainModelsModal();
+         });
+         document.getElementById("slotIconClose")?.addEventListener("click", closeSlotIconModal);
+         document.getElementById("slotIconModal")?.addEventListener("click", (e) => {
+           if (e.target.id === "slotIconModal") closeSlotIconModal();
          });
          document.getElementById("scoreInfoClose")?.addEventListener("click", closeScoreInfoModal);
          document.getElementById("scoreInfoModal")?.addEventListener("click", (e) => {
@@ -4169,6 +4244,7 @@
          });
          document.addEventListener("keydown", (e) => {
            const modalClosers = [
+             ["slotIconModal", closeSlotIconModal],
              ["rainModelsModal", closeRainModelsModal],
              ["scoreInfoModal", closeScoreInfoModal],
              ["beaufortModal", closeBeaufortModal],

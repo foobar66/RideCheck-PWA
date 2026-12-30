@@ -130,3 +130,154 @@ test("Voorkeurenmodal (10f): renderPrefsModalHtml onderscheidt 0, null en ontbre
   assert.ok(res.reopenedHtml.includes('id="prefsSaveBtn"'));
   assert.ok(res.reopenedHtml.includes('data-prefs-preset="hardcore"'));
 });
+
+test("Tijdsslot-icoonuitleg: renderSlotIconModalHtml dekt consensus, radar, METAR, base, fallback en escaping", () => {
+  const res = loadAppRuntime().run(`
+    const depsNl = { tr: (nl) => nl, isEn: () => false, trWeather: (s) => s, escapeHtml };
+    const depsEn = { tr: (_nl, en) => en, isEn: () => true, trWeather: (s) => s === "Half bewolkt" ? "Partly cloudy" : s === "Lichte motregen" ? "Light drizzle" : s, escapeHtml };
+
+    const consDry = renderSlotIconModalHtml({
+      slot: {
+        time: "2026-06-15T10:00",
+        precip_mm: 0.05,
+        drizzle_prob: 25,
+        humidity_pct: 74,
+        visibility_m: 12500,
+        solar_wm2: 420,
+        weather: { code: 2, text: "Half bewolkt", icon: "⛅" },
+        precip_models: { knmi: 0, arome: 0.05, icon: 0.1, ecmwf: 0 },
+        weather_meta: {
+          source: "consensus_dry",
+          base_code: 3,
+          models: { knmi: 1, arome: 2, icon: 51, ecmwf: 2 },
+          pre_override_code: null,
+          radar_mm: null,
+        }
+      },
+      dayLbl: "ma 15 jun",
+      hm: "10:00",
+      locName: "Grimbergen <Test>"
+    }, depsNl);
+
+    const metarEn = renderSlotIconModalHtml({
+      slot: {
+        time: "2026-06-15T10:00",
+        precip_mm: 0.2,
+        weather: { code: 51, text: "Lichte motregen", icon: "🌦️" },
+        weather_meta: {
+          source: "metar",
+          base_code: 2,
+          models: null,
+          pre_override_code: 2,
+          radar_mm: null,
+          metar_icao: "EBBR",
+          metar_station: "Brussels <Apt>",
+          metar_wx: "-DZ"
+        }
+      },
+      dayLbl: "Mon 15 Jun",
+      hm: "10:00",
+      locName: "Brussels"
+    }, depsEn);
+
+    const radarNl = renderSlotIconModalHtml({
+      slot: {
+        time: "2026-06-15T11:00",
+        precip_mm: 0.49,
+        weather: { code: 51, text: "Lichte motregen", icon: "🌦️" },
+        precip_models: { knmi: 0, radar: 0.49 },
+        weather_meta: {
+          source: "radar",
+          base_code: 3,
+          models: { knmi: 3 },
+          pre_override_code: 3,
+          radar_mm: 0.49
+        }
+      },
+      dayLbl: "ma 15 jun",
+      hm: "11:00",
+      locName: "Antwerpen"
+    }, depsNl);
+
+    const rainFallbackNl = renderSlotIconModalHtml({
+      slot: {
+        time: "2026-06-15T12:00",
+        precip_mm: 0.25,
+        weather: { code: 3, text: "Bewolkt", icon: "☁️" },
+        weather_meta: {
+          source: "consensus_rain_fallback",
+          base_code: 3,
+          models: { knmi: 2, arome: 3 },
+          pre_override_code: null,
+          radar_mm: 0.25,
+        }
+      },
+      dayLbl: "ma 15 jun",
+      hm: "12:00",
+      locName: "Gent"
+    }, depsNl);
+
+    const cachedFallback = renderSlotIconModalHtml({
+      slot: {
+        time: "2026-06-15T12:00",
+        weather: { code: 0, text: "Helder", icon: "☀️" }
+      },
+      dayLbl: "ma 15 jun",
+      hm: "12:00",
+      locName: "Gent"
+    }, depsEn);
+
+    ({ consDry, metarEn, radarNl, rainFallbackNl, cachedFallback });
+  `);
+
+  assert.equal(res.consDry.title, "⛅ Waarom dit icoon? · ma 15 jun 10:00");
+  assert.ok(res.consDry.bodyHtml.includes("Grimbergen &lt;Test&gt;"));
+  assert.ok(res.consDry.bodyHtml.includes("Droge consensus"));
+  assert.ok(res.consDry.bodyHtml.includes("KNMI"));
+  assert.ok(res.consDry.bodyHtml.includes("WMO 51"));
+  assert.ok(res.consDry.bodyHtml.includes("Motregenkans"));
+  assert.ok(res.consDry.bodyHtml.includes("12,5 km"));
+
+  assert.equal(res.metarEn.title, "🌦️ Why this icon? · Mon 15 Jun 10:00");
+  assert.ok(res.metarEn.bodyHtml.includes("Live METAR observation overrode"));
+  assert.ok(res.metarEn.bodyHtml.includes("METAR EBBR (Brussels &lt;Apt&gt;) · -DZ"));
+  assert.ok(res.metarEn.bodyHtml.includes("Before override:"));
+  assert.ok(res.metarEn.bodyHtml.includes("Partly cloudy"));
+
+  assert.ok(res.radarNl.bodyHtml.includes("Radar- of kortetermijn-nowcast overschreef"));
+  assert.ok(res.radarNl.bodyHtml.includes("0,49 mm/u"));
+  assert.ok(res.radarNl.bodyHtml.includes("Vóór aanpassing:"));
+
+  assert.ok(res.rainFallbackNl.bodyHtml.includes("Regenconsensus-terugval"));
+  assert.ok(res.rainFallbackNl.bodyHtml.includes("0,25 mm/u"));
+  assert.ok(res.rainFallbackNl.bodyHtml.includes("radar/nowcast boven 0,15 mm/u"));
+  assert.ok(res.cachedFallback.bodyHtml.includes("Based on this time slot&#39;s WMO weather code"));
+
+  // Runtime-integratietest: openSlotIconModal & closeSlotIconModal via formatTimeLabel zonder fouten
+  const runtimeRes = loadAppRuntime().run(`
+    const modal = document.getElementById("slotIconModal");
+    const titleEl = document.getElementById("slotIconTitle");
+    const bodyEl = document.getElementById("slotIconBody");
+    const loc = {
+      name: "Grimbergen",
+      timezone: "Europe/Brussels",
+      slots: [{
+        time: "2026-06-15T10:00",
+        precip_mm: 0,
+        weather: { code: 2, text: "Half bewolkt", icon: "⛅" },
+        weather_meta: { source: "base", base_code: 2, models: null, pre_override_code: null, radar_mm: null }
+      }]
+    };
+    openSlotIconModal(loc, 0);
+    const opened = modal.classList.contains("open");
+    const titleTxt = titleEl.textContent;
+    const bodyHtml = bodyEl.innerHTML;
+    closeSlotIconModal();
+    const closed = !modal.classList.contains("open");
+    ({ opened, titleTxt, bodyHtml, closed });
+  `);
+  assert.equal(runtimeRes.opened, true);
+  assert.equal(runtimeRes.closed, true);
+  assert.match(runtimeRes.titleTxt, /^⛅ Waarom dit icoon\? · .+ 10:00$/);
+  assert.ok(runtimeRes.bodyHtml.includes("Open-Meteo"));
+});

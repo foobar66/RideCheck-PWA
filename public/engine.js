@@ -1199,6 +1199,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
 
   // Only apply current-hour WMO code and dewpoint RH floor when the latest METAR
   // observation is fresh (within 60 minutes of the actual current time).
+  let wmoOverride = null;
   if (curIdx >= 0 && isFresh) {
     if (effWmo !== null) {
       const prevWmo = roundInt(safeFloat(wmoArr[curIdx], -1));
@@ -1207,6 +1208,7 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
       if (effRank > prevRank || (effRank === prevRank && effWmo > prevWmo)) {
         wmoArr[curIdx] = effWmo;
         appliedCurrent = true;
+        wmoOverride = { idx: curIdx, prevCode: prevWmo >= 0 ? prevWmo : null, newCode: effWmo };
       }
     }
     if (
@@ -1247,6 +1249,9 @@ function applyMetarObservations(hourly, times, nowStr, metarRaw, nowMs = null, t
   };
   if (mirrorPrecip) {
     Object.defineProperty(result, "_mirrorPrecip", { value: mirrorPrecip, enumerable: false });
+  }
+  if (wmoOverride) {
+    Object.defineProperty(result, "_wmoOverride", { value: wmoOverride, enumerable: false });
   }
   return result;
 }
@@ -1380,12 +1385,13 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
   const baseTimes = baseH.time || [];
   const modelsByIdx = new Array(baseTimes.length).fill(null);
   const drizzleProbByIdx = new Array(baseTimes.length).fill(null);
+  const weatherMetaByIdx = new Array(baseTimes.length).fill(null);
   // Maak kopieën van neerslag en WMO-code zodat de originele historische arrays intact blijven (voor de modderindex).
   const forecastPrecip = [...(baseH.precipitation || [])];
   const forecastWmo = [...(baseH.weather_code || [])];
   // Controleer of er überhaupt multi-model consensusdata of radardata aanwezig is.
   const hasCons = Boolean(consensusRaw?.hourly?.time);
-  if (!hasCons && !radarMap) return { modelsTbl, modelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo };
+  if (!hasCons && !radarMap) return { modelsTbl, modelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo, weatherMetaByIdx };
 
   // Disambigueer herhaalde lokale wintertijduren via unieke UTC-tijdstippen.
   const baseUtc = resolveHourlyTimesUtc(baseTimes, timeZone);
@@ -1427,9 +1433,12 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     const pVals = [];
     const wVals = [];
     const mObj = {};
+    const wModels = {};
     let hasModels = false;
     let modelCount = 0;
     let drizzleModelCount = 0;
+    const baseWmoRaw = vecRefSafe(baseH.weather_code, idx);
+    const baseWmoCode = baseWmoRaw !== null ? roundInt(safeFloat(baseWmoRaw, -1)) : null;
 
     if (ci !== null && consH) {
       for (const m of consensusModels) {
@@ -1451,6 +1460,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
         }
         if (wi !== null) {
           wVals.push(wi);
+          wModels[shortK] = wi;
         }
       }
     }
@@ -1481,6 +1491,10 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
       forecastPrecip[idx] = blendedP;
     }
 
+    let wmoSource = "base";
+    let preOverrideCode = null;
+    const radarMm = radarOverride ? roundDec(blendedP, 2) : null;
+
     if (wVals.length > 0) {
       const isSevereWmo = (c) =>
         c >= 95 || c === 56 || c === 57 || c === 66 || c === 67 || (c >= 71 && c <= 77) || c === 85 || c === 86;
@@ -1489,29 +1503,45 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
       if (severeCodes.length >= 2 || (severeCodes.length > 0 && severeCodes.length * 2 >= wVals.length)) {
         severeCodes.sort((a, b) => a - b);
         forecastWmo[idx] = severeCodes[Math.floor(severeCodes.length / 2)];
+        wmoSource = "consensus_severe";
       } else if (blendedP < 0.15 && drizzleCodes.length >= 2) {
         drizzleCodes.sort((a, b) => a - b);
         forecastWmo[idx] = drizzleCodes[Math.floor(drizzleCodes.length / 2)];
+        wmoSource = "consensus_drizzle";
       } else if (blendedP < 0.15) {
         const dryCodes = wVals.filter((c) => c < 51);
         const curCode = roundInt(safeFloat(vecRefSafe(forecastWmo, idx), 0.0));
         if (dryCodes.length > 0) {
           dryCodes.sort((a, b) => a - b);
           forecastWmo[idx] = dryCodes[Math.floor(dryCodes.length / 2)];
+          wmoSource = "consensus_dry";
         } else if (curCode >= 51 && !isSevereWmo(curCode)) {
           forecastWmo[idx] = 2;
+          wmoSource = "consensus_dry_fallback";
         }
       } else {
         const rainCodes = wVals.filter((c) => c >= 51);
         const pool = rainCodes.length > 0 ? rainCodes : wVals;
         pool.sort((a, b) => a - b);
         forecastWmo[idx] = pool[Math.floor(pool.length / 2)];
+        wmoSource = rainCodes.length > 0 ? "consensus_rain" : "consensus_rain_fallback";
       }
     }
 
     if (radarOverride && blendedP >= 0.08 && safeFloat(vecRefSafe(forecastWmo, idx), 0.0) < 51.0) {
+      const prevCode = roundInt(safeFloat(vecRefSafe(forecastWmo, idx), -1));
+      preOverrideCode = prevCode >= 0 ? prevCode : null;
       forecastWmo[idx] = blendedP >= 0.5 ? 61 : 51;
+      wmoSource = "radar";
     }
+
+    weatherMetaByIdx[idx] = {
+      source: wmoSource,
+      base_code: baseWmoCode !== null && baseWmoCode >= 0 ? baseWmoCode : null,
+      models: Object.keys(wModels).length ? wModels : null,
+      pre_override_code: preOverrideCode,
+      radar_mm: radarMm,
+    };
 
     let dProb = modelCount > 0 ? roundInt((drizzleModelCount * 100) / modelCount) : null;
     if (dProb !== null && modelCount === 1) {
@@ -1525,7 +1555,7 @@ function applyMultiModelConsensus(raw, consensusRaw, nowStr, radarMap, consensus
     }
   }
 
-  return { modelsTbl, modelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo };
+  return { modelsTbl, modelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo, weatherMetaByIdx };
 }
 
 // --- 8. Mud Index, Wind Advice & Ride Scores ---
@@ -2462,7 +2492,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
   const timeZone = nowParts.timeZone || "Europe/Brussels";
   const nowMs = typeof nowParts.nowMs === "number" && Number.isFinite(nowParts.nowMs) ? nowParts.nowMs : null;
   // Combineer de 4 weermodellen en radar-nowcast tot één verbeterde neerslag- en weercode-verwachting.
-  const { modelsByIdx: precipModelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo } = applyMultiModelConsensus(
+  const { modelsByIdx: precipModelsByIdx, drizzleProbByIdx, forecastPrecip, forecastWmo, weatherMetaByIdx } = applyMultiModelConsensus(
     raw,
     consensusRaw,
     nowStr,
@@ -2561,6 +2591,23 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
     const dProb = (metarCurWmo !== null && metarCurWmo >= 51 && metarCurWmo <= 57)
       ? 100
       : (drizzleProbByIdx[idx] ?? null);
+    const rawMeta = weatherMetaByIdx[idx];
+    const weatherMeta = rawMeta
+      ? { ...rawMeta }
+      : {
+          source: "base",
+          base_code: wmo.code >= 0 ? wmo.code : null,
+          models: null,
+          pre_override_code: null,
+          radar_mm: null,
+        };
+    if (metarMeta?._wmoOverride && metarMeta._wmoOverride.idx === idx) {
+      weatherMeta.source = "metar";
+      weatherMeta.pre_override_code = metarMeta._wmoOverride.prevCode;
+      weatherMeta.metar_icao = metarMeta.icao || null;
+      weatherMeta.metar_station = metarMeta.station || null;
+      weatherMeta.metar_wx = metarMeta.wx_string || null;
+    }
     slots.push({
       time: tStr,
       temp_c: temp,
@@ -2573,6 +2620,7 @@ function buildLocationPayload(loc, raw, nowParts, consensusRaw, aqRaw, radarMap,
       solar_wm2: solarWm2,
       visibility_m: visM,
       weather: wmo,
+      weather_meta: weatherMeta,
       mud,
       wind,
       air_quality: aqEntry,

@@ -340,3 +340,249 @@ function renderTyrePressureModalHtml(
            `;
   return { title, bodyHtml };
 }
+
+const SLOT_WMO_TABLE = {
+  0: { text: "Helder", icon: "☀️" },
+  1: { text: "Licht bewolkt", icon: "🌤️" },
+  2: { text: "Half bewolkt", icon: "⛅" },
+  3: { text: "Bewolkt", icon: "☁️" },
+  45: { text: "Mist", icon: "🌫️" },
+  48: { text: "Rijpmist", icon: "🌫️" },
+  51: { text: "Lichte motregen", icon: "🌦️" },
+  53: { text: "Motregen", icon: "🌦️" },
+  55: { text: "Dichte motregen", icon: "🌧️" },
+  56: { text: "Ijzel / motregen", icon: "🌧️" },
+  57: { text: "Zware ijzel", icon: "🌧️" },
+  61: { text: "Lichte regen", icon: "🌧️" },
+  63: { text: "Matige regen", icon: "🌧️" },
+  65: { text: "Zware regen", icon: "🌧️" },
+  66: { text: "Aanvriezende regen", icon: "🌧️" },
+  67: { text: "Zware aanvriezende regen", icon: "🌧️" },
+  71: { text: "Lichte sneeuw", icon: "🌨️" },
+  73: { text: "Matige sneeuw", icon: "🌨️" },
+  75: { text: "Zware sneeuw", icon: "❄️" },
+  77: { text: "Sneeuwkorrels", icon: "🌨️" },
+  80: { text: "Lichte buien", icon: "🌦️" },
+  81: { text: "Matige buien", icon: "🌧️" },
+  82: { text: "Hevige buien", icon: "🌧️" },
+  85: { text: "Sneeuwbuien", icon: "🌨️" },
+  86: { text: "Zware sneeuwbuien", icon: "❄️" },
+  95: { text: "Onweer", icon: "⛈️" },
+  96: { text: "Onweer met hagel", icon: "⛈️" },
+  99: { text: "Zwaar onweer met hagel", icon: "⛈️" },
+};
+
+function lookupSlotWmo(code) {
+  const c = (typeof code === "number" && Number.isFinite(code)) ? Math.round(code) : -1;
+  const hit = SLOT_WMO_TABLE[c];
+  if (hit) return { code: c, text: hit.text, icon: hit.icon };
+  return { code: c, text: "Onbekend", icon: "⛅" };
+}
+
+function renderSlotIconModalHtml(
+  { slot, dayLbl, hm, locName },
+  { tr, isEn, trWeather, escapeHtml }
+) {
+  const weather = (slot && typeof slot.weather === "object" && slot.weather) ? slot.weather : {};
+  const icon = typeof weather.icon === "string" && weather.icon ? weather.icon : "⛅";
+  const code = (typeof weather.code === "number" && Number.isFinite(weather.code)) ? Math.round(weather.code) : -1;
+  const rawText = typeof weather.text === "string" && weather.text ? weather.text : lookupSlotWmo(code).text;
+  const weatherText = trWeather ? trWeather(rawText) : rawText;
+  const meta = (slot && typeof slot.weather_meta === "object" && slot.weather_meta) ? slot.weather_meta : null;
+  const source = meta?.source || null;
+
+  const whenLbl = [dayLbl, hm].filter(Boolean).join(" ");
+  const title = `${icon} ${tr("Waarom dit icoon?", "Why this icon?")}${whenLbl ? ` · ${whenLbl}` : ""}`;
+
+  const fmtNum = (val, dec = 1) => {
+    const s = Number(val).toFixed(dec);
+    return isEn() ? s : s.replace(".", ",");
+  };
+  const fmtPrecip = (val) => {
+    const n = Number(val);
+    const dec = n > 0 && n < 1 && Math.round(n * 100) % 10 !== 0 ? 2 : 1;
+    return fmtNum(n, dec);
+  };
+  const mmUnit = tr("mm/u", "mm/h");
+
+  let reasonText;
+  if (source === "metar") {
+    reasonText = tr(
+      "Live METAR-observatie overschreef de voorspelling voor het huidige uur omdat de gemeten weercode ernstiger was.",
+      "Live METAR observation overrode the forecast for the current hour because the observed weather code was more severe."
+    );
+  } else if (source === "radar") {
+    reasonText = tr(
+      "Radar- of kortetermijn-nowcast overschreef de droge voorspelling met neerslag (≥ 0,5 mm/u = lichte regen, < 0,5 mm/u = lichte motregen).",
+      "Radar or short-term nowcast overrode the dry forecast with precipitation (≥ 0.5 mm/h = light rain, < 0.5 mm/h = light drizzle)."
+    );
+  } else if (source === "consensus_severe") {
+    reasonText = tr(
+      "Zwaar-weerregel: minstens de helft (of ≥ 2) van de weermodellen voorspelt zwaar weer (onweer, ijzel of sneeuw), dus de mediaan van die zware codes is gekozen.",
+      "Severe weather rule: at least half (or ≥ 2) of the weather models forecast severe weather (thunderstorm, freezing rain, or snow), so the median of those severe codes was chosen."
+    );
+  } else if (source === "consensus_drizzle") {
+    reasonText = tr(
+      "Motregenconsensus: de consensus-neerslag ligt onder 0,15 mm/u, maar minstens 2 modellen melden motregen (WMO 51–57), dus de mediaan van de motregencodes is gekozen.",
+      "Drizzle consensus: consensus rainfall is below 0.15 mm/h, but at least 2 models report drizzle (WMO 51–57), so the median drizzle code was chosen."
+    );
+  } else if (source === "consensus_dry") {
+    reasonText = tr(
+      "Droge consensus: de consensus-neerslag ligt onder 0,15 mm/u en minder dan 2 modellen melden motregen, dus de mediaan van de droge modelcodes (< 51) is gekozen.",
+      "Dry consensus: consensus rainfall is below 0.15 mm/h and fewer than 2 models report drizzle, so the median of the dry model codes (< 51) was chosen."
+    );
+  } else if (source === "consensus_dry_fallback") {
+    reasonText = tr(
+      "Droge consensus: de consensus-neerslag ligt onder 0,15 mm/u zonder droge modelcode; de niet-zware natte code is teruggezet naar half bewolkt (WMO 2).",
+      "Dry consensus: consensus rainfall is below 0.15 mm/h with no dry model code; the non-severe wet code was lowered to partly cloudy (WMO 2)."
+    );
+  } else if (source === "consensus_rain") {
+    reasonText = tr(
+      "Regenconsensus: de consensus-neerslag is minstens 0,15 mm/u, dus de mediaan van de natte modelcodes (≥ 51) is gekozen.",
+      "Rain consensus: consensus rainfall is at least 0.15 mm/h, so the median of the wet model codes (≥ 51) was chosen."
+    );
+  } else if (source === "consensus_rain_fallback") {
+    reasonText = tr(
+      "Regenconsensus-terugval: de consensus-neerslag is minstens 0,15 mm/u, maar geen enkel model gaf een natte weercode; daarom is de mediaan van alle beschikbare modelcodes gekozen.",
+      "Rain consensus fallback: consensus rainfall is at least 0.15 mm/h, but no model reported a wet weather code, so the median of all available model codes was chosen."
+    );
+  } else if (source === "base") {
+    reasonText = tr(
+      "Rechtstreeks uit de primaire Open-Meteo weersvoorspelling voor dit uur (geen modelconsensus-, radar- of METAR-aanpassing).",
+      "Directly from the primary Open-Meteo weather forecast for this hour (no multi-model, radar, or METAR override)."
+    );
+  } else {
+    reasonText = tr(
+      "Gebaseerd op de WMO-weercode van dit tijdsslot. Vernieuw de gegevens voor gedetailleerde modelherkomst.",
+      "Based on this time slot's WMO weather code. Refresh the data for detailed model provenance."
+    );
+  }
+
+  let overrideDetailHtml = "";
+  if (source === "metar") {
+    const metarLabel = [
+      meta?.metar_icao ? `METAR ${meta.metar_icao}` : "METAR",
+      meta?.metar_station ? `(${meta.metar_station})` : "",
+      meta?.metar_wx ? `· ${meta.metar_wx}` : ""
+    ].filter(Boolean).join(" ");
+    const prevInfo = (typeof meta?.pre_override_code === "number" && meta.pre_override_code >= 0)
+      ? lookupSlotWmo(meta.pre_override_code)
+      : null;
+    overrideDetailHtml = `<div class="modal-note" style="margin:0.45rem 0 0;font-size:0.84rem;">
+      <strong>${escapeHtml(metarLabel)}</strong>${prevInfo ? ` — ${tr("Vóór aanpassing:", "Before override:")} ${escapeHtml(prevInfo.icon)} ${escapeHtml(trWeather ? trWeather(prevInfo.text) : prevInfo.text)} (WMO ${prevInfo.code})` : ""}
+    </div>`;
+  } else if (source === "radar") {
+    const prevInfo = (typeof meta?.pre_override_code === "number" && meta.pre_override_code >= 0)
+      ? lookupSlotWmo(meta.pre_override_code)
+      : null;
+    const radarTxt = (typeof meta?.radar_mm === "number" && Number.isFinite(meta.radar_mm))
+      ? `${fmtPrecip(meta.radar_mm)} ${mmUnit}`
+      : "";
+    overrideDetailHtml = `<div class="modal-note" style="margin:0.45rem 0 0;font-size:0.84rem;">
+      <strong>📡 ${tr("Radar / nowcast", "Radar / nowcast")}${radarTxt ? `: ${escapeHtml(radarTxt)}` : ""}</strong>${prevInfo ? ` — ${tr("Vóór aanpassing:", "Before override:")} ${escapeHtml(prevInfo.icon)} ${escapeHtml(trWeather ? trWeather(prevInfo.text) : prevInfo.text)} (WMO ${prevInfo.code})` : ""}
+    </div>`;
+  } else if ((source === "consensus_rain" || source === "consensus_rain_fallback") && typeof meta?.radar_mm === "number" && Number.isFinite(meta.radar_mm)) {
+    overrideDetailHtml = `<div class="modal-note" style="margin:0.45rem 0 0;font-size:0.84rem;">
+      <strong>📡 ${tr("Radar / nowcast", "Radar / nowcast")}: ${escapeHtml(`${fmtPrecip(meta.radar_mm)} ${mmUnit}`)}</strong> — ${tr("Neerslag werd door radar/nowcast boven 0,15 mm/u getild.", "Radar/nowcast raised precipitation above 0.15 mm/h.")}
+    </div>`;
+  }
+
+  const modelLabels = {
+    knmi: "KNMI",
+    arome: "AROME",
+    icon: "ICON",
+    ecmwf: "ECMWF",
+    gfs: "NOAA GFS",
+    gem: "GEM",
+    radar: "Radar",
+  };
+  const modelOrder = ["knmi", "arome", "icon", "ecmwf", "gfs", "gem", "radar"];
+  const wModels = (meta && typeof meta.models === "object" && meta.models) ? meta.models : {};
+  const pModels = (slot && typeof slot.precip_models === "object" && slot.precip_models) ? slot.precip_models : {};
+  const modelKeys = modelOrder.filter(k =>
+    Object.prototype.hasOwnProperty.call(wModels, k) || Object.prototype.hasOwnProperty.call(pModels, k)
+  );
+
+  let modelsTableHtml = "";
+  if (modelKeys.length > 0) {
+    const fmtRain = (val) => {
+      if (typeof val !== "number" || !Number.isFinite(val)) return `<td class="rain-cell-zero">—</td>`;
+      const cls = val >= 2 ? "rain-cell-high" : val >= 0.8 ? "rain-cell-med" : val > 0 ? "rain-cell-low" : "rain-cell-zero";
+      const txt = fmtPrecip(val);
+      return `<td class="${cls}">${txt} ${mmUnit}</td>`;
+    };
+    const modelRowsHtml = modelKeys.map(k => {
+      const mCode = wModels[k];
+      const hasCode = typeof mCode === "number" && Number.isFinite(mCode);
+      const info = hasCode ? lookupSlotWmo(mCode) : null;
+      const wCell = info
+        ? `${escapeHtml(info.icon)} ${escapeHtml(trWeather ? trWeather(info.text) : info.text)} <span style="color:var(--text-muted);font-size:0.78rem;">(WMO ${info.code})</span>`
+        : `<span style="color:var(--text-muted);">—</span>`;
+      return `<tr>
+        <td style="text-align:left;font-weight:600;">${escapeHtml(modelLabels[k] || k)}</td>
+        <td style="text-align:left;">${wCell}</td>
+        ${fmtRain(pModels[k])}
+      </tr>`;
+    }).join("");
+
+    const consRain = (typeof slot?.precip_mm === "number" && Number.isFinite(slot.precip_mm)) ? slot.precip_mm : null;
+    modelsTableHtml = `
+      <div class="models-table-wrap" style="margin-top:0.75rem;">
+        <table class="models-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;">${tr("Model", "Model")}</th>
+              <th style="text-align:left;">${tr("Weericoon", "Weather icon")}</th>
+              <th>${tr("Neerslag", "Rain")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${modelRowsHtml}
+            <tr class="in-ride-row">
+              <td style="text-align:left;font-weight:700;">${tr("Resultaat", "Result")}</td>
+              <td style="text-align:left;font-weight:700;">${escapeHtml(icon)} ${escapeHtml(weatherText)}${code >= 0 ? ` <span style="font-weight:400;color:var(--text-muted);font-size:0.78rem;">(WMO ${code})</span>` : ""}</td>
+              ${fmtRain(consRain)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const metrics = [];
+  if (typeof slot?.precip_mm === "number" && Number.isFinite(slot.precip_mm)) {
+    metrics.push(`${tr("Neerslag", "Rain")}: <strong>${fmtPrecip(slot.precip_mm)} ${mmUnit}</strong>`);
+  }
+  if (typeof slot?.drizzle_prob === "number" && Number.isFinite(slot.drizzle_prob) && slot.drizzle_prob > 0) {
+    metrics.push(`${tr("Motregenkans", "Drizzle chance")}: <strong>${Math.round(slot.drizzle_prob)}%</strong>`);
+  }
+  if (typeof slot?.humidity_pct === "number" && Number.isFinite(slot.humidity_pct)) {
+    metrics.push(`${tr("Luchtvochtigheid", "Humidity")}: <strong>${Math.round(slot.humidity_pct)}%</strong>`);
+  }
+  if (typeof slot?.visibility_m === "number" && Number.isFinite(slot.visibility_m)) {
+    const visTxt = slot.visibility_m >= 1000 ? `${fmtNum(slot.visibility_m / 1000, 1)} km` : `${Math.round(slot.visibility_m)} m`;
+    metrics.push(`${tr("Zicht", "Visibility")}: <strong>${visTxt}</strong>`);
+  }
+  if (typeof slot?.solar_wm2 === "number" && Number.isFinite(slot.solar_wm2)) {
+    metrics.push(`${tr("Zonnestraling", "Solar radiation")}: <strong>${Math.round(slot.solar_wm2)} W/m²</strong>`);
+  }
+
+  const bodyHtml = `
+    <div style="display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.75rem;border-radius:10px;background:rgba(148,163,184,0.1);margin-bottom:0.6rem;">
+      <span style="font-size:2rem;line-height:1;" aria-hidden="true">${escapeHtml(icon)}</span>
+      <div>
+        <div style="font-size:1.02rem;font-weight:700;color:var(--text-primary);">${escapeHtml(weatherText)}${code >= 0 ? ` <span style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">(WMO ${code})</span>` : ""}</div>
+        ${locName ? `<div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(locName)}${whenLbl ? ` · ${escapeHtml(whenLbl)}` : ""}</div>` : ""}
+      </div>
+    </div>
+    <p class="modal-note" style="margin-top:0;color:var(--text-primary);">${escapeHtml(reasonText)}</p>
+    ${overrideDetailHtml}
+    ${modelsTableHtml}
+    ${metrics.length ? `<div class="modal-note" style="margin-top:0.65rem;display:flex;flex-wrap:wrap;gap:0.35rem 0.85rem;font-size:0.83rem;">${metrics.map(m => `<span>${m}</span>`).join("")}</div>` : ""}
+    <p class="modal-note" style="margin-top:0.6rem;margin-bottom:0;font-size:0.78rem;opacity:0.85;">
+      ${tr("Tip: rechtsklik op een tijdsslot (of houd lang ingedrukt op mobiel) om deze uitleg te openen.", "Tip: right-click any time slot (or long-press on mobile) to open this explanation.")}
+    </p>
+  `;
+
+  return { title, bodyHtml };
+}
