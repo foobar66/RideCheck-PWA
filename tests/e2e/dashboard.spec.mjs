@@ -161,6 +161,8 @@ test('locatie zoeken vervangt het weer, de scores en het advies van Grimbergen',
 test('rechtsklik toont het aangeklikte uur en behoudt de ritselectie', async ({ page }) => {
   const slot = page.locator('.slot-btn').nth(2);
   const modal = page.locator('#slotIconModal');
+  await slot.hover();
+  await expect(slot).toHaveAttribute('title', /14:00 · .+ Bft, klik rechts om te zien waarom dit icoon wordt getoond$/);
   await slot.click({ button: 'right' });
   await expect(modal).toHaveAccessibleName(/Waarom dit icoon.*14:00/);
   await expect(modal).toBeVisible();

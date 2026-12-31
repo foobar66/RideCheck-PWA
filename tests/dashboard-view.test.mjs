@@ -214,7 +214,7 @@ test("Hoofddashboard (10i.2): tijdlijn, check-pills, ritduur (1..8u), 0-vs-null 
   // Oorspronkelijke idx (12 en 36), 0 vs null voor temp en scores, dagscheiding met with-line
   assert.ok(res.fullNl.includes('<div class="slot-day-sep " aria-hidden="true"><span>ma</span><span class="slot-day-sub">15</span></div>'));
   assert.ok(res.fullNl.includes('<div class="slot-day-sep with-line" aria-hidden="true"><span>di</span><span class="slot-day-sub">16</span></div>'));
-  assert.ok(res.fullNl.includes('data-idx="12" aria-pressed="true" aria-label="ma 15 10:00, 0°C, Offroad 0/100, Onroad onvolledig" title="ma 15 10:00 · ZW 3 Bft"'));
+  assert.ok(res.fullNl.includes('data-idx="12" aria-pressed="true" aria-label="ma 15 10:00, 0°C, Offroad 0/100, Onroad onvolledig" title="ma 15 10:00 · ZW 3 Bft, klik rechts om te zien waarom dit icoon wordt getoond"'));
   assert.ok(res.fullNl.includes("☀️ 0°</span>"));
   assert.ok(res.fullNl.includes(">0</span>"));
   assert.ok(res.fullNl.includes(">—</span>"));

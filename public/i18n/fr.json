@@ -585,6 +585,7 @@
     "Drizzle chance": "Risque de bruine",
     "Visibility": "Visibilité",
     "Solar radiation": "Rayonnement solaire",
+    "right-click to see why this icon is shown": "faites un clic droit pour voir pourquoi cette icône est affichée",
     "Tip: right-click any time slot to open this explanation.": "Astuce : faites un clic droit sur un créneau horaire pour ouvrir cette explication.",
     "Rain consensus fallback: consensus rainfall is at least 0.15 mm/h, but no model reported a wet weather code, so the median of all available model codes was chosen.": "Repli consensus pluie : les précipitations de consensus atteignent au moins 0,15 mm/h, mais aucun modèle n'a signalé de code humide ; la médiane de tous les codes disponibles a donc été retenue.",
     "Radar or short-term nowcast overrode the dry forecast with precipitation (≥ 0.5 mm/h = light rain, < 0.5 mm/h = light drizzle).": "Le radar ou la prévision immédiate à court terme a remplacé la prévision sèche par des précipitations (≥ 0,5 mm/h = pluie légère, < 0,5 mm/h = bruine légère).",

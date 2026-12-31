@@ -112,9 +112,10 @@ function renderDashboardSlotHtml(
   const tempAria = (typeof tempC === "number" && Number.isFinite(tempC)) ? `${Math.round(tempC)}°C` : "";
   const offAria = `${tr("Offroad", "Offroad")} ${sOff !== null ? `${sOff}/100` : tr("onvolledig", "incomplete")}`;
   const onAria = `${tr("Onroad", "Onroad")} ${sOn !== null ? `${sOn}/100` : tr("onvolledig", "incomplete")}`;
+  const iconHint = tr("klik rechts om te zien waarom dit icoon wordt getoond", "right-click to see why this icon is shown");
   const slotAriaLabel = `${dayLbl} ${hm}${tempAria ? `, ${tempAria}` : ""}, ${offAria}, ${onAria}${partialNote}`;
   return `${showDaySep ? `<div class="slot-day-sep ${isNewDay ? "with-line" : ""}" aria-hidden="true">${daySepHtml}</div>` : ""}
-       <button type="button" class="slot-btn ${isSelectedSlot ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}" aria-pressed="${isSelectedSlot ? "true" : "false"}" aria-label="${escapeHtml(slotAriaLabel)}" title="${escapeHtml(`${dayLbl} ${hm} · ${windTip}`)}">
+       <button type="button" class="slot-btn ${isSelectedSlot ? "active" : ""} ${isPartialSlot ? "slot-partial" : ""}" data-idx="${idx}" aria-pressed="${isSelectedSlot ? "true" : "false"}" aria-label="${escapeHtml(slotAriaLabel)}" title="${escapeHtml(`${dayLbl} ${hm} · ${windTip}, ${iconHint}`)}">
        <span class="slot-time">${hm}</span>
        <span>${escapeHtml(weatherIcon)} ${(typeof tempC === "number" && Number.isFinite(tempC)) ? `${Math.round(tempC)}°` : "—"}</span>
        <span class="slot-scores">

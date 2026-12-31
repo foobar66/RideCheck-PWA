@@ -1,5 +1,5 @@
-const CACHE_NAME = "ridecheck-public-v340";
-const APP_VERSION = "v340";
+const CACHE_NAME = "ridecheck-public-v341";
+const APP_VERSION = "v341";
 const NETWORK_TIMEOUT_MS = 3000;
 const INSTALL_TIMEOUT_MS = 10000;
 const STATIC_ASSETS = [
@@ -61,16 +61,16 @@ const ASSET_HASHES = {
   "/js/prefs-modal-view.js": "b37fe64d55b0c4465857c44c6520ff5a702a9d73832d69815905ddd92462ebf6",
   "/js/planner-view.js": "cd591ef96eb8713985bab36ccddf16adc2da5a01653064b358939169894fcb12",
   "/js/gpx-modal-view.js": "10908dac3d162f3fbd1830c0979d1ea65f99fa9b7797454837d84521b0d3164b",
-  "/js/dashboard-view.js": "c335be4089e922e568c8b64549bf4cbfda2d6c19f06953a2f084778c94fffbdc",
+  "/js/dashboard-view.js": "99f3fef00569b962c92cdcc1dcfe9b0e065554b5ff9bb25cf85685c0a7089db5",
   "/app.js": "8d3606fd15ed7c34d4d4e9a53df7b008d5c4645fce2806fe0e481b871e6870d4",
   "/engine.js": "4a8bfa44ab92b0722d826838af21ca14c3e6f47bcdccc763a1aa081cb359588c",
   "/engine.js?v=100": "4a8bfa44ab92b0722d826838af21ca14c3e6f47bcdccc763a1aa081cb359588c",
   "/manifest.json": "d1e3b085c2bceeea344b130af47e8d66fa2474cd5a5aafcde0ed401159932338",
   "/icon-192.png": "5a01d6d63f147aad0ac5d18a0397e15b9c2dd34b5bb4c7a6b28766ed56eec978",
   "/icon-512.png": "9278d47ceaf3ab7ea7bc9ae1efbe6c4a41e81caef885324001f80b600270a877",
-  "/i18n/fr.json": "3c7dbb5474191807f9f445c490c08f4851153973de3d63638df02b335a6e38fa",
-  "/i18n/de.json": "a8b56207dcba2dd3dffdd2bfffaa49487e6faebc7d3bba104f0e179925022b33",
-  "/i18n/es.json": "4415258b45dcc52617a0500bf516400a11a35ce120c7922f853c120602ae537b"
+  "/i18n/fr.json": "fdc2906c1893a6058766321eaa645da89d6588f3a8220a081cfdd87aec7548ce",
+  "/i18n/de.json": "069e902f5b72ccde85c8ba0fb8f3820a1420346acb0f6ad4237f7a5cd822028a",
+  "/i18n/es.json": "918dcfa3b53709a571e8cb999b28f6efc9908ce27f434b60e8eaad85689bff2b"
 };
 
 function withDeadline(promise, timeoutMs, onTimeout) {

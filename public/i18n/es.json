@@ -585,6 +585,7 @@
     "Drizzle chance": "Prob. de llovizna",
     "Visibility": "Visibilidad",
     "Solar radiation": "Radiación solar",
+    "right-click to see why this icon is shown": "haz clic derecho para ver por qué se muestra este icono",
     "Tip: right-click any time slot to open this explanation.": "Consejo: haz clic derecho en cualquier franja horaria para abrir esta explicación.",
     "Rain consensus fallback: consensus rainfall is at least 0.15 mm/h, but no model reported a wet weather code, so the median of all available model codes was chosen.": "Respaldo de consenso de lluvia: la lluvia de consenso es de al menos 0,15 mm/h, pero ningún modelo indicó un código húmedo; por lo tanto, se eligió la mediana de todos los códigos disponibles.",
     "Radar or short-term nowcast overrode the dry forecast with precipitation (≥ 0.5 mm/h = light rain, < 0.5 mm/h = light drizzle).": "El radar o el pronóstico inmediato a corto plazo sustituyó el pronóstico seco por precipitación (≥ 0,5 mm/h = lluvia ligera, < 0,5 mm/h = llovizna ligera).",
